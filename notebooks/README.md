@@ -37,6 +37,7 @@ and outputs. Review data sizes and training budgets before running training cell
 
 | Task | Before you start | Results |
 | --- | --- | --- |
+| [Compare directional embedding mixtures](experiments/embedding_mixture.ipynb) | Training dependencies; no external dataset | Paired synthetic graph distribution and feasibility comparison |
 | [Experiment with guidance cycles](experiments/guidance_cycles.ipynb) | NSPPK, RDKit, ZINC data, and a saved model or training budget | Guidance cycle summaries and sample comparisons |
 | [Experiment with ZINC generation](experiments/zinc_generation.ipynb) | NSPPK, RDKit, and ZINC data | Development model, sampling and interpolation comparisons |
 | [Optimize graph similarity](experiments/target_similarity.ipynb) | NSPPK, RDKit, and access to the selected dataset | Saved model and similarity-guidance comparisons |

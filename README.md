@@ -261,6 +261,12 @@ prefix. See the complete [notebook guide](docs/NOTEBOOKS.md) for the full
 catalog, recommended starting points, and the distinction between training,
 sampling, analysis, optimization, and validation notebooks.
 
+For an optional LeT-inspired auxiliary objective on fixed node embedding
+directions, set `lambda_embedding_mixture_importance` on the node generator.
+The default is zero (the baseline is unchanged). See the
+[paired synthetic experiment](notebooks/experiments/embedding_mixture.ipynb)
+and [loss documentation](docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md#11-optional-directional-embedding-mixture).
+
 ## Running Tests
 
 ```bash

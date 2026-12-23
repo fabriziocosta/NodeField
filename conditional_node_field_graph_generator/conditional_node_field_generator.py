@@ -21,6 +21,7 @@ from .naming_utils import sanitize_model_token
 from .runtime_utils import get_runtime_logger, verbose_log
 from .graph_generator_state import CheckpointPolicy, MetricsPolicy, TrainingPolicy
 from .metrics_collection import MetricsLogger
+from .embedding_mixture import DirectionalEmbeddingMixture, validate_embedding_mixture
 from .stream_fit import _StreamBatchTimeoutError
 
 try:
@@ -655,6 +656,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         recurrent_sigma_max: Optional[float] = None,
         recurrent_supervise_all_steps: bool = True,
         recurrent_loss_discount: float = 1.0,
+        lambda_embedding_mixture_importance: float = 0.0,
+        embedding_mixture_components: int = 32,
+        embedding_mixture_concentration: float = 16.0,
     ):
         super().__init__()
         self.save_hyperparameters(ignore=["verbose"])
@@ -711,6 +715,13 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self.checkpoint_root_dir = str(checkpoint_root_dir)
         self.important_feature_index = important_feature_index
         self.max_degree = int(max_degree)
+        validate_embedding_mixture(
+            lambda_embedding_mixture_importance, embedding_mixture_components,
+            embedding_mixture_concentration, node_field_mode,
+        )
+        self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
+        self.embedding_mixture_components = int(embedding_mixture_components)
+        self.embedding_mixture_concentration = float(embedding_mixture_concentration)
         self.lambda_degree_importance = lambda_degree_importance
         self.degree_temperature = degree_temperature
         self.lambda_node_exist_importance = lambda_node_exist_importance
@@ -860,6 +871,18 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         })
         if self.node_field_mode == "recurrent_energy":
             self._initialize_recurrent_modules(latent_embedding_dimension)
+        # Construct after existing heads to preserve their initial weights with
+        # a matched seed; zero weight adds no trainable parameters.
+        self.embedding_mixture = None
+        if self.lambda_embedding_mixture_importance > 0:
+            # Restore the CPU RNG after head initialization so enabling the
+            # auxiliary task does not change the initial training RNG stream.
+            with torch.random.fork_rng(devices=[]):
+                self.embedding_mixture = DirectionalEmbeddingMixture(
+                    latent_embedding_dimension, input_feature_dimension,
+                    self.embedding_mixture_components, self.embedding_mixture_concentration,
+                )
+
 
     def _compute_pair_probability_matrices(
         self,
@@ -1227,6 +1250,11 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             latent_clean, loss_node_field, input_examples, node_presence_mask,
             node_degree_targets, node_label_targets,
         )
+        mixture = getattr(self, "embedding_mixture", None)
+        if mixture is not None:
+            mixture_loss = mixture(latent_noisy, input_examples, node_presence_mask)
+            losses["embedding_mixture"] = mixture_loss
+            losses["total"] = losses["total"] + self.lambda_embedding_mixture_importance * mixture_loss
         return losses, latent_clean if self.use_locality_supervision else latent_noisy
 
     def _node_structural_losses(self, latent_clean, loss_node_field, input_examples,
@@ -1437,6 +1465,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             batch_size=batch_size,
         )
         self.log("train_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+        if "embedding_mixture" in losses:
+            self.log("train_embedding_mixture", losses["embedding_mixture"], on_step=False, on_epoch=True, batch_size=batch_size)
         if self.use_existence_head:
             self.log("train_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size)
         if self.use_node_label_head:
@@ -1548,6 +1578,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 batch_size=batch_size,
             )
             self.log("val_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+            if "embedding_mixture" in losses:
+                self.log("val_embedding_mixture", losses["embedding_mixture"], on_step=False, on_epoch=True, batch_size=batch_size)
             if self.use_existence_head:
                 self.log("val_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size)
             if self.use_node_label_head:
@@ -1818,6 +1850,9 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         recurrent_sigma_max: Optional[float] = None,
         recurrent_supervise_all_steps: bool = True,
         recurrent_loss_discount: float = 1.0,
+        lambda_embedding_mixture_importance: float = 0.0,
+        embedding_mixture_components: int = 32,
+        embedding_mixture_concentration: float = 16.0,
     ):
         self.latent_embedding_dimension = latent_embedding_dimension
         self.number_of_transformer_layers = number_of_transformer_layers
@@ -1852,6 +1887,13 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self.metrics_policy_ = MetricsPolicy(plot_on_train_end=True)
         self.training_coordinator_ = None
         self.important_feature_index = important_feature_index
+        validate_embedding_mixture(
+            lambda_embedding_mixture_importance, embedding_mixture_components,
+            embedding_mixture_concentration, node_field_mode,
+        )
+        self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
+        self.embedding_mixture_components = int(embedding_mixture_components)
+        self.embedding_mixture_concentration = float(embedding_mixture_concentration)
         self.lambda_degree_importance = lambda_degree_importance
         self.degree_temperature = degree_temperature
         self.lambda_node_exist_importance = lambda_node_exist_importance
@@ -2652,6 +2694,9 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             important_feature_index=self.important_feature_index,
             max_degree=self.D_max,
             lambda_degree_importance=self.lambda_degree_importance,
+            lambda_embedding_mixture_importance=getattr(self, "lambda_embedding_mixture_importance", 0.0),
+            embedding_mixture_components=getattr(self, "embedding_mixture_components", 32),
+            embedding_mixture_concentration=getattr(self, "embedding_mixture_concentration", 16.0),
             degree_temperature=self.degree_temperature,
             degree_min_val=deg_min_val,
             degree_range_val=deg_range_val,

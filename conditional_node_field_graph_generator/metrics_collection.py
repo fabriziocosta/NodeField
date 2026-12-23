@@ -57,6 +57,7 @@ class MetricsLogger(pl.callbacks.Callback):
     def _component_summary(pl_module, metrics: Dict[str, torch.Tensor], prefix: str):
         component_specs = [
             ("node_field", "node_field", 1.0),
+            ("embedding_mixture", "embedding_mixture", float(getattr(pl_module, "lambda_embedding_mixture_importance", 0.0))),
             ("deg", "deg_ce", float(getattr(pl_module, "lambda_degree_importance", 1.0))),
             ("exist", "exist", float(getattr(pl_module, "lambda_node_exist_importance", 1.0))),
             ("node_count", "node_count_loss", float(getattr(pl_module, "lambda_node_count_importance", 0.0))),
