@@ -39,6 +39,7 @@ and outputs. Review data sizes and training budgets before running training cell
 | --- | --- | --- |
 | [Compare directional embedding mixtures](experiments/embedding_mixture.ipynb) | Training dependencies; no external dataset | Paired synthetic graph distribution and feasibility comparison |
 | [Conditional sequential mixture proposals](experiments/conditional_mixture_proposals.ipynb) | PyTorch, training extras for score-field comparison; no external dataset | Conditional joint set generation, warm-start refinement, variable-size and optional graph diagnostics |
+| [Reconstruct graphs from mixture proposals](experiments/proposal_reconstruction.ipynb) | Training extras; no external dataset | Decoder oracles, robust topology heads, structural consistency and conditional distributions |
 | [Experiment with guidance cycles](experiments/guidance_cycles.ipynb) | NSPPK, RDKit, ZINC data, and a saved model or training budget | Guidance cycle summaries and sample comparisons |
 | [Experiment with ZINC generation](experiments/zinc_generation.ipynb) | NSPPK, RDKit, and ZINC data | Development model, sampling and interpolation comparisons |
 | [Optimize graph similarity](experiments/target_similarity.ipynb) | NSPPK, RDKit, and access to the selected dataset | Saved model and similarity-guidance comparisons |

@@ -9,12 +9,17 @@ __all__ = [
     "ConditionalNodeFieldGenerator",
     "ConditionalMixtureProposal",
     "NodeMixtureProposal",
+    "ProposalReconstructionHead",
+    "refine_embedding_adjacency",
     "feasibility_effort_map",
     "resolve_feasibility_effort",
 ]
 
 
 def __getattr__(name: str):
+    if name in {"ProposalReconstructionHead", "refine_embedding_adjacency"}:
+        from . import proposal_reconstruction
+        return getattr(proposal_reconstruction, name)
     if name in {"ConditionalMixtureProposal", "NodeMixtureProposal"}:
         from . import conditional_mixture_proposal
         return getattr(conditional_mixture_proposal, name)

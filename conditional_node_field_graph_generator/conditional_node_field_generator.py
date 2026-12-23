@@ -113,7 +113,9 @@ class GeneratedNodeBatch:
 
     Rich distribution tensors keep full decoder shapes. Consumers should mask
     inactive nodes with ``node_presence_mask`` and mask inactive/self edges as
-    needed before downstream analysis.
+    needed before downstream analysis. Optional node_degree_probabilities
+    expose full per-slot degree distributions. The ILP uses them only when
+    degree_probability_weight is explicitly set.
     """
 
     node_embeddings_list: Optional[List[np.ndarray]] = None
@@ -130,6 +132,8 @@ class GeneratedNodeBatch:
     edge_label_probabilities: Optional[List[np.ndarray]] = None
     horizon_probability_matrices: Optional[List[np.ndarray]] = None
     horizon: Optional[int] = None
+    node_degree_probabilities: Optional[np.ndarray] = None
+    degree_probability_weight: Optional[float] = None
 
     def __len__(self) -> int:
         if self.node_embeddings_list is not None:
@@ -158,6 +162,8 @@ class GeneratedNodeBatch:
             return int(len(self.edge_label_probabilities))
         if self.horizon_probability_matrices is not None:
             return int(len(self.horizon_probability_matrices))
+        if self.node_degree_probabilities is not None:
+            return int(len(self.node_degree_probabilities))
         return 0
 
 
@@ -3442,16 +3448,27 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
     def predict_with_mixture_proposals(
         self, graph_conditioning: GraphConditioningBatch, proposal_model, *,
         refinement_steps=0, proposal_noise=0.0, generator=None,
-        refinement_step_size=None, refinement_noise_scale=None,
+        refinement_step_size=None, refinement_noise_scale=None, reconstruction_head=None,
+        degree_probability_weight=None,
     ) -> GeneratedNodeBatch:
         """Warm-start the existing stationary score field with sequential proposals.
 
         Node counts select the proposed active slots. Padding starts as
         Gaussian noise; the standard existence/degree/edge heads remain
         authoritative after refinement. Zero steps inspects proposals directly
-        through those heads. No guarantee of an exact final count or topology.
+        through those heads. An optional reconstruction head instead uses
+        the explicit proposal mask and directly predicts topology; its full
+        degree distributions can optionally replace point-degree penalties.
+        The downstream graph decoder still controls final edge constraints.
         """
         self._require_proposal_compatible()
+        if degree_probability_weight is not None and (
+            reconstruction_head is None or not math.isfinite(degree_probability_weight)
+            or degree_probability_weight < 0
+        ):
+            raise ValueError("Degree likelihood requires a reconstruction head and nonnegative finite weight.")
+        if reconstruction_head is not None and (refinement_steps != 0 or proposal_noise != 0.):
+            raise ValueError("A proposal reconstruction head requires direct, unperturbed proposals.")
         if isinstance(refinement_steps, bool) or not isinstance(refinement_steps, int) or refinement_steps < 0:
             raise ValueError("refinement_steps must be a nonnegative integer.")
         if not math.isfinite(proposal_noise) or proposal_noise < 0:
@@ -3460,6 +3477,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             "model": proposal_model, "steps": refinement_steps,
             "noise": proposal_noise, "generator": generator,
             "step_size": refinement_step_size, "noise_scale": refinement_noise_scale,
+            "reconstruction_head": reconstruction_head,
+            "degree_probability_weight": degree_probability_weight,
         })
 
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
@@ -3548,6 +3567,42 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         gen_np = generated.detach().cpu().numpy()
         gen_orig = self._inverse_transform_input(gen_np)
         result = self._build_generated_node_batch(gen_orig)
+        reconstruction = None if proposal_options is None else proposal_options.get("reconstruction_head")
+        if reconstruction is not None:
+            if reconstruction.embedding_dim != generated.shape[-1] or reconstruction.condition_dim != cond_tensor.shape[-1]:
+                raise ValueError("Reconstruction head dimensions do not match this field.")
+            signature = getattr(reconstruction, "scaler_signature", None)
+            if signature is not None and signature.any() and not torch.equal(
+                signature.cpu(), self._proposal_scaler_signature()
+            ):
+                raise ValueError("Reconstruction head was trained with a different fitted scaler schema.")
+            reconstruction = reconstruction.to(device=generated.device, dtype=generated.dtype)
+            # Direct proposals have an explicit count/mask. Do not throw away
+            # their nodes based on an existence head trained for noisy fields.
+            mask = proposed.presence_mask
+            degrees, probabilities, degree_probabilities = reconstruction.predict(
+                generated, cond_tensor, mask, return_degree_probabilities=True
+            )
+            result.node_degree_probabilities = degree_probabilities.detach().cpu().numpy()
+            result.degree_probability_weight = proposal_options.get("degree_probability_weight")
+            result.node_presence_mask = mask.detach().cpu().numpy()
+            result.node_existence_probabilities = result.node_presence_mask.astype(float)
+            result.node_embeddings_list = [
+                np.asarray(z[m], dtype=float) for z, m in zip(gen_orig, result.node_presence_mask)
+            ]
+            result.node_degree_predictions = degrees.detach().cpu().numpy()
+            matrices = list(probabilities.detach().cpu().numpy())
+            result.edge_probability_matrices = matrices
+            result.edge_existence_probabilities = matrices
+            # Semantic labels still come from the original heads. Horizon
+            # constraints belong to the original topology predictor and may
+            # conflict with this separately fitted head.
+            result.horizon_probability_matrices = None
+            result.horizon = None
+            self.last_predicted_node_existence_probabilities_ = result.node_existence_probabilities
+            self.last_predicted_edge_probability_matrices_ = matrices
+            self.last_predicted_edge_existence_probabilities_ = matrices
+            self.last_predicted_horizon_probability_matrices_ = None
         return (result, trajectory) if trajectory is not None else result
 
     def predict_classifier_guided(
