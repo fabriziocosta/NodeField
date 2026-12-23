@@ -1612,8 +1612,13 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         classifier_scale: float = 0.0,
         use_heads_projection: bool = False,
         exist_threshold: float = 0.5,
+        initial_embeddings: Optional[torch.Tensor] = None,
+        refinement_step_size: Optional[float] = None,
+        refinement_noise_scale: Optional[float] = None,
     ) -> torch.Tensor:
         if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
+            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None:
+                raise ValueError("Explicit initial embeddings/refinement overrides require baseline node-field mode.")
             return self.generate_recurrent(
                 global_condition, total_steps=total_steps, desired_target=desired_target,
                 guidance_scale=guidance_scale,
@@ -1628,7 +1633,12 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             raise ValueError(f"classifier_scale must be >= 0 (got {classifier_scale}).")
         self.eval()
         steps = int(total_steps if total_steps is not None else self.sampling_steps)
-        eta = self.sampling_step_size
+        eta = self.sampling_step_size if refinement_step_size is None else float(refinement_step_size)
+        noise_scale = self.langevin_noise_scale if refinement_noise_scale is None else float(refinement_noise_scale)
+        if not math.isfinite(eta) or eta <= 0:
+            raise ValueError("refinement_step_size must be finite and positive.")
+        if not math.isfinite(noise_scale) or noise_scale < 0:
+            raise ValueError("refinement_noise_scale must be finite and nonnegative.")
         batch_size = global_condition.size(0)
         device = global_condition.device
         use_cfg = global_condition_unconditional is not None
@@ -1657,12 +1667,17 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self._last_node_label_probabilities = None
 
         node_mask = None
-        x = torch.randn(
-            batch_size,
-            self.number_of_rows_per_example,
-            self.input_feature_dimension,
-            device=device,
-        )
+        shape = (batch_size, self.number_of_rows_per_example, self.input_feature_dimension)
+        if initial_embeddings is None:
+            x = torch.randn(*shape, device=device)
+        else:
+            if not isinstance(initial_embeddings, torch.Tensor) or tuple(initial_embeddings.shape) != shape:
+                raise ValueError(f"initial_embeddings must be a tensor with shape {shape}.")
+            if not initial_embeddings.is_floating_point() or not torch.isfinite(initial_embeddings).all():
+                raise ValueError("initial_embeddings must contain finite floating-point values.")
+            # The initializer and the score field use exactly the same scaled
+            # coordinates. Clone to avoid mutating the caller's proposals.
+            x = initial_embeddings.detach().to(device=device, dtype=global_condition.dtype).clone()
 
         for _ in range(steps):
             x = x.detach().requires_grad_(True)
@@ -1686,8 +1701,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 if use_classifier_guidance:
                     score = score + classifier_scale * classifier_guidance_fn(x)
             x = (x + eta * score).detach()
-            if self.langevin_noise_scale > 0:
-                x = x + np.sqrt(2.0 * eta) * self.langevin_noise_scale * torch.randn_like(x)
+            if noise_scale > 0:
+                x = x + np.sqrt(2.0 * eta) * noise_scale * torch.randn_like(x)
 
         if use_heads_projection:
             with torch.enable_grad():
@@ -3358,8 +3373,97 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
                                   recurrent_options=dict(total_steps=total_steps,
                                       intervention=intervention, return_trajectory=return_trajectory))
 
+    def _require_proposal_compatible(self):
+        self._require_fitted_for_prediction()
+        if getattr(self, "node_field_mode", "baseline") != "baseline":
+            raise ValueError("Mixture proposals currently require baseline node-field mode.")
+        if self.guidance_enabled_:
+            raise ValueError("Mixture proposals currently require non-CFG vector conditioning.")
+
+    def _proposal_scaler_signature(self):
+        """Detect accidental reuse after refitting the coordinate scalers."""
+        import hashlib
+
+        digest = hashlib.sha256()
+        digest.update(str((self.model.number_of_rows_per_example,
+                           self.model.input_feature_dimension,
+                           self.model.condition_feature_dimension)).encode())
+        for scaler in (self.x_scaler, self.y_scaler):
+            for value in (scaler.scale_, scaler.min_):
+                array = np.asarray(value, dtype="<f8")
+                digest.update(str(array.shape).encode())
+                digest.update(array.tobytes())
+        return torch.tensor(list(digest.digest()), dtype=torch.uint8)
+
+    def fit_mixture_proposals(
+        self, node_batch: NodeGenerationBatch, graph_conditioning: GraphConditioningBatch,
+        *, components=32, hidden_dim=64, layers=2, heads=4, steps=1000,
+        batch_size=64, learning_rate=2e-3, seed=0, min_scale=0.01, max_scale=1.0,
+    ):
+        """Train a separate proposal model on the fitted field's scaled inputs.
+
+        Pass only training graphs. Returns (proposal, training NLL history).
+        The model belongs to the current scaler/condition schema; refitting
+        those requires training a new proposal model. The score model is not
+        retrained or modified.
+        """
+        from .conditional_mixture_proposal import ConditionalMixtureProposal, fit_mixture_proposal
+
+        self._require_proposal_compatible()
+        device = next(self.model.parameters()).device
+        cond = self._compose_condition_array(graph_conditioning)
+        if cond.ndim != 2:
+            raise ValueError("Mixture proposals currently require vector graph conditioning.")
+        capacity = self.model.number_of_rows_per_example
+        padded = self._build_padded_node_array(node_batch.node_embeddings_list, capacity)
+        presence = np.asarray(node_batch.node_presence_mask, dtype=bool)
+        if presence.ndim != 2 or presence.shape[0] != len(padded) or presence.shape[1] > capacity:
+            raise ValueError("Node presence mask must align with the fitted field's capacity.")
+        presence = np.pad(presence, ((0, 0), (0, capacity - presence.shape[1])))
+        expected = np.arange(capacity)[None] < np.array([len(x) for x in node_batch.node_embeddings_list])[:, None]
+        if not np.array_equal(presence, expected):
+            raise ValueError("Proposal training expects compact node rows followed by padding.")
+        if not np.array_equal(presence.sum(1), np.asarray(graph_conditioning.node_counts).reshape(-1)):
+            raise ValueError("Graph node counts must agree with the node presence mask.")
+        x_scaled, cond_scaled = self._transform_data(padded, cond)
+        x = torch.as_tensor(x_scaled, dtype=torch.float32, device=device)
+        c = torch.as_tensor(cond_scaled, dtype=torch.float32, device=device)
+        p = torch.as_tensor(presence, dtype=torch.bool, device=device)
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(seed)
+            proposal = ConditionalMixtureProposal(x.shape[-1], c.shape[-1], components,
+                                                  hidden_dim, layers, heads,
+                                                  min_scale, max_scale).to(device)
+        proposal.scaler_signature.copy_(self._proposal_scaler_signature())
+        history = fit_mixture_proposal(proposal, x, c, p, steps=steps, batch_size=batch_size,
+                                      learning_rate=learning_rate, seed=seed)
+        return proposal, history
+
+    def predict_with_mixture_proposals(
+        self, graph_conditioning: GraphConditioningBatch, proposal_model, *,
+        refinement_steps=0, proposal_noise=0.0, generator=None,
+        refinement_step_size=None, refinement_noise_scale=None,
+    ) -> GeneratedNodeBatch:
+        """Warm-start the existing stationary score field with sequential proposals.
+
+        Node counts select the proposed active slots. Padding starts as
+        Gaussian noise; the standard existence/degree/edge heads remain
+        authoritative after refinement. Zero steps inspects proposals directly
+        through those heads. No guarantee of an exact final count or topology.
+        """
+        self._require_proposal_compatible()
+        if isinstance(refinement_steps, bool) or not isinstance(refinement_steps, int) or refinement_steps < 0:
+            raise ValueError("refinement_steps must be a nonnegative integer.")
+        if not math.isfinite(proposal_noise) or proposal_noise < 0:
+            raise ValueError("proposal_noise must be finite and nonnegative.")
+        return self._predict_impl(graph_conditioning, proposal_options={
+            "model": proposal_model, "steps": refinement_steps,
+            "noise": proposal_noise, "generator": generator,
+            "step_size": refinement_step_size, "noise_scale": refinement_noise_scale,
+        })
+
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
-                      recurrent_options=None):
+                      recurrent_options=None, proposal_options=None):
         """Generate node-field predictions from graph conditioning, optionally with CFG guidance."""
         if guidance_scale < 0:
             raise ValueError(f"guidance_scale must be >= 0 (got {guidance_scale}).")
@@ -3406,6 +3510,27 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
 
         options = dict(recurrent_options or {})
         steps = options.pop("total_steps", None)
+        if proposal_options is not None:
+            if cond_tensor.ndim != 2 or recurrent_options is not None:
+                raise ValueError("Mixture proposals require baseline vector conditioning.")
+            proposal = proposal_options["model"]
+            if proposal.embedding_dim != self.model.input_feature_dimension or proposal.condition_dim != cond_tensor.shape[1]:
+                raise ValueError("Proposal dimensions do not match the fitted score field.")
+            signature = getattr(proposal, "scaler_signature", None)
+            if signature is not None and signature.any() and not torch.equal(
+                signature.cpu(), self._proposal_scaler_signature()
+            ):
+                raise ValueError("Proposal was trained with a different fitted scaler schema.")
+            proposal = proposal.to(device=self.device, dtype=cond_tensor.dtype)
+            rng = proposal_options["generator"]
+            proposed = proposal.sample(
+                cond_tensor, np.asarray(graph_conditioning.node_counts).reshape(-1),
+                capacity=self.model.number_of_rows_per_example, generator=rng,
+            )
+            options["initial_embeddings"] = proposed.warm_start(proposal_options["noise"], generator=rng)
+            steps = proposal_options["steps"]
+            options["refinement_step_size"] = proposal_options["step_size"]
+            options["refinement_noise_scale"] = proposal_options["noise_scale"]
         generate = self.model.generate if recurrent_options is None else self.model.generate_recurrent
         generated = generate(
             cond_tensor,

@@ -3071,6 +3071,46 @@ class ConditionalNodeFieldGraphGenerator(object):
             "replay_buffer": self._concat_generated_guidance_batches(replay_batches),
         }
 
+    def fit_mixture_proposals(self, graphs: List[nx.Graph], **proposal_kwargs):
+        """Fit the separate conditional proposal model on encoded training graphs.
+
+        The graph encoder, score field and decoder stay unchanged. Returns
+        the proposal model and its training NLL history.
+        """
+        self._require_fitted_for_generation()
+        embeddings, conditioning = self.encode(graphs)
+        batch = self._build_node_batch(graphs, embeddings)
+        return self.conditional_node_generator_model.fit_mixture_proposals(
+            batch, conditioning, **proposal_kwargs
+        )
+
+    def decode_with_mixture_proposals(
+        self, graph_conditioning: GraphConditioningBatch, proposal_model, *,
+        refinement_steps=0, proposal_noise=0.0, generator=None,
+        refinement_step_size=None, refinement_noise_scale=None,
+        use_ilp_decoder=True, edge_probability_threshold=None,
+        return_generated_nodes=False,
+    ):
+        """One explicit proposal/score/decoder pass without feasibility retries.
+
+        This experimental path is opt-in and does not change decode() or
+        sample(). In particular, it does not automatically invoke the outer
+        feasibility filter/rejection retry loop. Set return_generated_nodes to
+        inspect the predecoder predictions alongside the decoded graphs.
+        """
+        self._require_fitted_for_generation()
+        generated_nodes = self.conditional_node_generator_model.predict_with_mixture_proposals(
+            graph_conditioning, proposal_model, refinement_steps=refinement_steps,
+            proposal_noise=proposal_noise, generator=generator,
+            refinement_step_size=refinement_step_size, refinement_noise_scale=refinement_noise_scale,
+        )
+        graphs = self._decode_generated_nodes(
+            generated_nodes, graph_conditioning=graph_conditioning,
+            feasibility_oracle_candidates_per_attempt=0, use_ilp_decoder=use_ilp_decoder,
+            edge_probability_threshold=edge_probability_threshold,
+        )
+        return (graphs, generated_nodes) if return_generated_nodes else graphs
+
     def decode(
         self,
         graph_conditioning: GraphConditioningBatch,

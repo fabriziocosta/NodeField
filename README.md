@@ -267,6 +267,13 @@ The default is zero (the baseline is unchanged). See the
 [paired synthetic experiment](notebooks/experiments/embedding_mixture.ipynb)
 and [loss documentation](docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md#11-optional-directional-embedding-mixture).
 
+Alternatively, the experimental **conditional mixture proposal** learns to
+generate node embeddings sequentially from a global condition and previously
+proposed nodes. Use `fit_mixture_proposals` and `decode_with_mixture_proposals`
+on a fitted graph generator; optional score-field refinement is separate.
+See [usage and design](docs/CONDITIONAL_MIXTURE_PROPOSALS.md) and the
+[conditional set experiment](notebooks/experiments/conditional_mixture_proposals.ipynb).
+
 ## Running Tests
 
 ```bash

@@ -7,12 +7,17 @@ __all__ = [
     "ConditionalNodeFieldGraphDecoder",
     "ConditionalNodeFieldGraphGenerator",
     "ConditionalNodeFieldGenerator",
+    "ConditionalMixtureProposal",
+    "NodeMixtureProposal",
     "feasibility_effort_map",
     "resolve_feasibility_effort",
 ]
 
 
 def __getattr__(name: str):
+    if name in {"ConditionalMixtureProposal", "NodeMixtureProposal"}:
+        from . import conditional_mixture_proposal
+        return getattr(conditional_mixture_proposal, name)
     if name in {"RecurrentNodeFieldState", "RecurrentNodeFieldTrajectory"}:
         from . import recurrent_diagnostics
         return getattr(recurrent_diagnostics, name)
