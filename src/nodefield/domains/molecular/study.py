@@ -40,7 +40,14 @@ def _cases(path, count, heldout, seed, min_size, max_size):
                 case = case_from_mol(mol, min_size, max_size)
             if case is None or case.smiles in seen:
                 continue
-            scaffold = MurckoScaffold.MurckoScaffoldSmiles(mol=mol)
+            # Some otherwise valid ZINC molecules trigger an RDKit bond-stereo
+            # precondition failure during scaffold canonicalization. Exclude
+            # these records from both partitions rather than invent a scaffold.
+            try:
+                with rdBase.BlockLogs():
+                    scaffold = MurckoScaffold.MurckoScaffoldSmiles(mol=mol)
+            except RuntimeError:
+                continue
             if not scaffold:
                 scaffold = nx.weisfeiler_lehman_graph_hash(typed_graph(case.atoms, case.adjacency), node_attr=None, edge_attr=None)
             key = hashlib.blake2b(f"{seed}:{scaffold}".encode(), digest_size=8).digest()

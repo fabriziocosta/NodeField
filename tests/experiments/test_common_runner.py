@@ -119,3 +119,37 @@ def test_random_reference_inherits_saved_split_and_bounds(tmp_path):
     assert sample_heldout_reference(corpus.provenance, seed=22).smiles == reference.smiles
     with pytest.raises(ValueError):
         molecular_corpus(path, min_size=10, max_size=6)
+
+
+def test_molecular_corpus_skips_scaffold_stereo_failure(tmp_path, monkeypatch):
+    import csv
+    pytest.importorskip("rdkit")
+    pytest.importorskip("nsppk")
+    from rdkit.Chem.Scaffolds import MurckoScaffold
+    from nodefield.domains.molecular.study import molecular_corpus
+
+    bad = "NN1C(=O)/C(=C/C(Cl)=C/c2ccccc2)SC1=S"
+    path = tmp_path / "stereo.csv"
+    with path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["smiles"])
+        writer.writerows([[bad], ["CCCCCC"], ["CCCCCCC"], ["CCCCCCCC"],
+                          ["C1CCCCC1"], ["C1CCCCCC1"], ["CC(C)CCC"],
+                          ["C1CCCCCCC1"], ["C1CCCCCCCC1"]])
+    original = MurckoScaffold.MurckoScaffoldSmiles
+    from rdkit import Chem
+    bad_canonical = Chem.MolToSmiles(Chem.MolFromSmiles(bad), isomericSmiles=False)
+    hits = []
+
+    def scaffold(**kwargs):
+        if Chem.MolToSmiles(kwargs["mol"], isomericSmiles=False) == bad_canonical:
+            hits.append(True)
+            raise RuntimeError("Pre-condition Violation: bad bond stereo")
+        return original(**kwargs)
+
+    monkeypatch.setattr(MurckoScaffold, "MurckoScaffoldSmiles", scaffold)
+    corpus = molecular_corpus(path, train_count=1, heldout_count=1, min_size=6, max_size=20)
+    train, heldout = list(corpus.train()), list(corpus.heldout())
+    assert len(hits) == 2
+    assert len(train) == len(heldout) == 1
+    assert all(case.smiles != bad_canonical for case in train + heldout)
