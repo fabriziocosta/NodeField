@@ -54,6 +54,7 @@ and outputs. Review data sizes and training budgets before running training cell
 | [Experiment with ZINC generation](experiments/09_zinc_generation.ipynb) | NSPPK, RDKit, and ZINC data | Development model, sampling and interpolation comparisons |
 | [Experiment with guidance cycles](experiments/10_guidance_cycles.ipynb) | NSPPK, RDKit, ZINC data, and a saved model or training budget | Guidance cycle summaries and sample comparisons |
 | [Optimize graph similarity](experiments/11_target_similarity.ipynb) | NSPPK, RDKit, and access to the selected dataset | Saved model and similarity-guidance comparisons |
+| [Real molecular NSPPK-vector-only generation](experiments/12_molecular_nsppk_conditioning.ipynb) | Local ZINC data for training; archived results for visualization | Scaffold-disjoint 1k/4k/16k learning curve, chemical validity, NSPPK agreement, novelty, and molecular renders |
 
 ## Validation
 

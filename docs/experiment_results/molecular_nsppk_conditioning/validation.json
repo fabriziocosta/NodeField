@@ -1,0 +1,11 @@
+{
+  "1000": {
+    "outputs": 256,
+    "valid_outputs": 252,
+    "paired_requests": true,
+    "independently_sanitized": true,
+    "raw_graph_nsppk_recomputed": true,
+    "max_cosine_error": 1.0048156140474163e-07,
+    "nested_training_prefix": true
+  }
+}

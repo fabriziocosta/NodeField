@@ -18,6 +18,8 @@ Experimental [proposal reconstruction](docs/PROPOSAL_RECONSTRUCTION.md) separate
 
 [Exact artificial graph grammar](docs/ARTIFICIAL_GRAMMAR.md) checks requested cycle–path–star parameter classes independently of the learned model. See the [conditional-generation visual notebook](notebooks/experiments/07_artificial_grammar_generation.ipynb) and [measured report](docs/ARTIFICIAL_GRAMMAR_EXPERIMENT.md).
 
+[Real molecular NSPPK conditioning](notebooks/experiments/12_molecular_nsppk_conditioning.ipynb) tests generation given only a graph-level NSPPK vector, without the target molecule inventory or its node embeddings.
+
 The main technical documentation lives under [`docs/`](docs/). The documents are split by responsibility so that the modeling details, orchestration layer, decoder logic, and API surface can each be read independently.
 
 For the automatic experiment controller, start with
