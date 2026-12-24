@@ -32,3 +32,16 @@ outputs are smoke checks, not full-scale quality estimates.
 Training notebooks reserve a separate validation partition and expose
 `PATIENCE`, `VALIDATION_INTERVAL` and `RESTORE_BEST`. The final held-out
 partition is not used for weight selection.
+
+
+## Train and generate artificial graphs
+
+1. [01 – Train artificial](artificial/01_train.ipynb): select the parameter
+   protocol and budget; call `NodeField.fit()` with independent validation,
+   then `NodeField.save()`.
+2. [02 – Generate artificial](artificial/02_generate.ipynb): call
+   `NodeField.load()` and `NodeField.generate()` for an explicit four-element
+   structural condition (or a random held-out class). Inspect the generated
+   graphs, exact structural error and class-matching rate.
+
+The remaining artificial notebooks are supplementary diagnostics.

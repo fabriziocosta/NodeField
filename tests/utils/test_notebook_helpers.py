@@ -22,7 +22,7 @@ MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
     NOTEBOOK_ROOT / "experiments/molecular/22_tune_zinc.ipynb",
     NOTEBOOK_ROOT / "experiments/molecular/09_zinc_generation.ipynb",
-    NOTEBOOK_ROOT / "artificial/02_sample.ipynb",
+    NOTEBOOK_ROOT / "artificial/02_generate.ipynb",
     NOTEBOOK_ROOT / "experiments/shared/01_node_order_equivariance.ipynb",
     NOTEBOOK_ROOT / "molecular/01_prepare_zinc.ipynb",
 ]
