@@ -235,15 +235,21 @@ def analyze_archive(archive_root, output):
     summary=parameter_summary(measured)
     measured.to_csv(output/"per_graph_parameters.csv.gz",index=False,
                     compression={"method":"gzip","mtime":0})
-    summary.to_csv(output/"summary.csv",index=False)
-    by_request(measured).to_csv(output/"by_requested_value.csv",index=False)
+    # Keep local plain CSVs for inspection, and versionable compressed tables
+    # for checkouts whose repository policy ignores PNG/CSV files.
+    def write_table(table,name):
+        table.to_csv(output/f"{name}.csv",index=False)
+        table.to_csv(output/f"{name}.csv.gz",index=False,
+                     compression={"method":"gzip","mtime":0})
+    write_table(summary,"summary")
+    write_table(by_request(measured),"by_requested_value")
     # Seeds 101 and 103 share the same grid-direct protocol and method budget.
     # Pool only the common native and directed methods, not post-hoc repairs.
     combined=measured[(measured.study=="grid-directed") &
                       measured.archive.isin(["main","replication"]) &
                       measured.method.isin(["initial","component_directed"])].assign(archive="combined")
     combined_summary=parameter_summary(combined)
-    combined_summary.to_csv(output/"matched_grid_two_seed.csv",index=False)
+    write_table(combined_summary,"matched_grid_two_seed")
     fig=plot_parameter_control(combined,combined_summary,[
         ("combined","grid-directed","initial","Native decoder"),
         ("combined","grid-directed","component_directed","Grammar-directed search")],

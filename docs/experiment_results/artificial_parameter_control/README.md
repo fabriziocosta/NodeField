@@ -15,7 +15,7 @@ Matched low-budget pilot, 64 requests per proposal, the **native learned decoder
 
 Correlations and MAE are conditional on having an identifiable component; exact-match rates count malformed or missing components as failures. The result is evidence of control, not a 97% success rate. Only 16/64 complete native motif composites satisfy the exact grammar, and this is a single-seed pilot. All four desired parameters vary, unlike the simple-family experiment.
 
-![Four-parameter matched pilot](grid_pilot.png)
+Rendered figure: notebook section 11 (also generated locally as `grid_pilot.png`).
 
 ## Measured control after grammar-directed search
 
@@ -30,7 +30,7 @@ Two matched seeds (101 and 103; 192 requests per common method; no post-hoc ray 
 
 Because coverage changes substantially, the conditional errors alone are not fairly comparable. In particular, the native arm-length MAE is 0.240 but applies to only 110/192 graphs, whereas directed search measures every graph. In seed 101, targeted ray balancing improves exact arm-length recovery from 75/96 to 86/96 (78% to 90%), lowering per-arm MAE from 0.245 to 0.113 without extra feature encodings.
 
-![Two-seed comparison](grid_two_seed.png)
+Rendered figure: notebook section 11 (also generated locally as `grid_two_seed.png`).
 
 ## Measurement definitions and limitations
 
@@ -44,16 +44,16 @@ Because coverage changes substantially, the conditional errors alone are not fai
 
 ## Additional figures and raw measurements
 
-- [Simple family, two seeds](simple.png)
-- [Motif-conditioned simple family](motif.png)
-- [Four-parameter grid, seed 101 and ray balancing](grid.png)
-- [Four-parameter grid, replication seed 103](grid_replication.png)
-- [Full summary including seen/held-out splits](summary.csv) (Pearson, Spearman, coverage, conditional MAE and unconditional exact rate)
-- [Pooled matched grid summary](matched_grid_two_seed.csv)
-- [Per-request-value statistics](by_requested_value.csv)
+- Simple family, two seeds: `simple.png` (generated locally)
+- Motif-conditioned simple family: `motif.png` (generated locally)
+- Four-parameter grid, seed 101 and ray balancing: `grid.png` (generated locally)
+- Four-parameter grid, replication seed 103: `grid_replication.png` (generated locally)
+- [Full summary including seen/held-out splits](summary.csv.gz) (Pearson, Spearman, coverage, conditional MAE and unconditional exact rate)
+- [Pooled matched grid summary](matched_grid_two_seed.csv.gz)
+- [Per-request-value statistics](by_requested_value.csv.gz)
 - [Raw measured per-graph parameters](per_graph_parameters.csv.gz), including each arm length and missing-value indicator.
 
-Reproduce from the repository root without training:
+The repository ignores PNG and plain CSV artifacts. Compressed tables and raw measurements are committed, and the two main plots are embedded in the notebook. Reproduce all local PNGs and plain CSVs from the repository root without training:
 
 ```sh
 python -m conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control
