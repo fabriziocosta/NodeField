@@ -98,3 +98,21 @@ The matched joint residual correction transformer completed 1,800 shared + 1,200
 ### Full raw allocation training
 
 The training matrix contains 320,000 padded root rows × 2,048 raw feature bins (48,894,133 nonzero values), verified to sum exactly to each of the 16,000 original graph descriptors. The direct set transformer is warm-started from the 16k set-matching checkpoint. Its new feature-allocation head is trained for 1,600 shared steps followed by two matched 1,000-step arms (with/without the typed realization objective). In the train-development set, the fully matched allocation model has node RMSE .6404, allocation KL 1.5596, decoder loss 1.3014. The realization-aware version has .6490, KL 1.5616 and decoder loss .8756. Both preserve the full raw input summation to relative numerical error around 1.37e-7. This is conservation in the predicted continuous rooted feature allocations; reconstruction quality must still be measured on the actual graph.
+
+On the second 48-query scaffold-held-out set, the shared raw-allocation checkpoint already generates 96/96 chemically valid, training-novel graphs with exact node/edge counts, cosine .8702 and actual raw L2 .4895 at 64 raw+feasibility evaluations (initial .8490/.5487). This is a modest numerical improvement over the conventional 16k parallel set-only model (.8657/.5100) at the same budget. Adding node-guidance at this checkpoint gives .8684/.4915 rather than further improvement. All generated raw allocations have zero negative contributions or absent-feature support violations and maximum relative conservation error 1.45e-7. The raw-reembedding error is still substantial despite exact conservation of the predicted contributions: those contributions need not correspond to one realizable graph.
+
+The allocation diagnostic makes the remaining limitation concrete: 99.89% of nonzero allocated entries are fractional, and the relative error against the matched true raw-root set is .7585 despite near-zero summed error. Sparse, discrete-like per-root support (rather than spreading every positive feature across all nodes through a softmax) is therefore a hypothesis worth testing next. Conservation alone cannot establish compatibility of the individual roots.
+
+The query-level paired bootstrap for the shared raw-allocation checkpoint versus the conventional 16k joint generator confirms a small raw L2 gain (−.0204, 95% CI −.0431 to −.0017); the cosine gain (+.0045, CI −.0005 to +.0101) is less conclusive.
+
+All new joint-set experiments here use genuine held-out descriptor conditions with an existing reference molecule. The separate arc-interpolation experiment (Notebook 14) tests interpolated conditions that do not generally correspond to a real molecule. The new model's improvement on those arc interiors and trajectory smoothness is not established by these reconstruction results.
+
+The two additional matched-length raw-allocation training arms, evaluated in the same challenge, do not improve on the shared checkpoint; all values below are actual re-embeddings at the same 64-evaluation budget.
+
+| Raw allocator | Valid novel / 96 | Cosine raw only | L2 raw only | Cosine node+raw | L2 node+raw |
+|---|---:|---:|---:|---:|---:|
+| Shared checkpoint | 96 | .8702 | .4895 | .8684 | .4915 |
+| Matching continuation | 94 | .8502 | .4963 | .8523 | .4810 |
+| Realization-aware continuation | 95 | .8574 | .5032 | .8616 | .4864 |
+
+Every allocation preserves the full query (maximum relative discrepancy 1.78e-7, zero absent-feature support violations). Neither continuation gives a statistically established raw-only gain over the conventional projected parallel set model, and both lower validity. Node-guidance improves paired-valid descriptor error within the two continued allocators, but it does not erase the validity cost. The shared checkpoint is the best all-request allocator tested here; the 30k realization-aware projected joint-set model remains the strongest learned generator overall. The conservation result is useful in its own right but not a solution to graph realizability.
