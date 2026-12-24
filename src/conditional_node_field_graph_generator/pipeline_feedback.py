@@ -77,8 +77,12 @@ class DenoisingRefiner:
         choices = [self.decoder(proposal)]
         # Generic preserve-label alternative, using the same typed probabilities.
         if not np.array_equal(proposal.node_probabilities.argmax(-1), labels):
-            onehot = np.eye(proposal.node_probabilities.shape[-1])[labels]
-            choices.append(self.decoder(replace(proposal, node_probabilities=onehot)))
+            relabel = getattr(self.decoder, "relabel", None)
+            if choices[0] is not None and callable(relabel):
+                choices.append(relabel(choices[0], labels))
+            else:
+                onehot = np.eye(proposal.node_probabilities.shape[-1])[labels]
+                choices.append(self.decoder(replace(proposal, node_probabilities=onehot)))
         valid = [replace(c, proposal=candidate.proposal) for c in choices if c is not None]
         if not valid:
             return candidate

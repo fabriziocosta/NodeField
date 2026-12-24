@@ -1,0 +1,67 @@
+{
+  "baseline": "f05538b",
+  "protocol": "First eight held-out queries in each saved cohort; same checkpoint, condition vectors and seed (914), generic/MILP decoding with original inventory. No target graph used.",
+  "results": {
+    "artificial": {
+      "node_embeddings": {
+        "requests": 8,
+        "bitwise_equal": 8,
+        "max_abs_difference": 0.0
+      },
+      "typed_edge_probabilities": {
+        "requests": 8,
+        "bitwise_equal": 8,
+        "max_abs_difference": 0.0
+      },
+      "decoded_typed_adjacency": {
+        "requests": 8,
+        "bitwise_equal": 8,
+        "max_abs_difference": 0.0
+      }
+    },
+    "molecular": {
+      "node_embeddings": {
+        "requests": 8,
+        "bitwise_equal": 8,
+        "max_abs_difference": 0.0
+      },
+      "typed_edge_probabilities": {
+        "requests": 8,
+        "bitwise_equal": 8,
+        "max_abs_difference": 0.0
+      },
+      "decoded_typed_adjacency": {
+        "requests": 8,
+        "bitwise_equal": 8,
+        "max_abs_difference": 0.0
+      }
+    }
+  },
+  "public_pipeline_replay": {
+    "artificial": {
+      "requests": 4,
+      "connected_count_correct": 4,
+      "exact_class": 3
+    },
+    "molecular": {
+      "requests": 4,
+      "valid_count_correct": 4
+    }
+  },
+  "unit_tests": {
+    "passed": 715,
+    "skipped": 2,
+    "why_skipped": "No bundled PubChem fixtures"
+  },
+  "environment": {
+    "python": "3.12.13",
+    "torch": "2.14.1",
+    "numpy": "2.2.6",
+    "scipy": "1.17.1",
+    "scikit-learn": "1.9.1",
+    "networkx": "3.6.1",
+    "rdkit": "2026.3.4",
+    "pulp": "3.3.2"
+  },
+  "dependencies": "requirements/research.txt"
+}

@@ -317,3 +317,9 @@ class GenericTypedDecoder:
             time_limit=self.time_limit,
         )
         return GraphCandidate(graph_from_typed(a, labels), proposal, diag)
+
+    def relabel(self, candidate: GraphCandidate, labels: np.ndarray) -> GraphCandidate:
+        """Node labels do not constrain generic connectivity; reuse the solve."""
+        graph = candidate.graph.copy()
+        nx.set_node_attributes(graph, {i: int(label) for i, label in enumerate(labels)}, "label")
+        return GraphCandidate(graph, candidate.proposal, candidate.diagnostics)
