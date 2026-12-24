@@ -1,7 +1,7 @@
 # Notebook guide
 
 The [notebook task chooser](../notebooks/README.md) is the maintained catalog,
-including prerequisites and expected outputs. Start with [environment setup](../notebooks/setup.ipynb).
+including prerequisites and expected outputs. Start with [environment setup](../notebooks/00_setup.ipynb).
 
 Notebooks are grouped by purpose: synthetic graphs, molecules, campaigns,
 experiments, and validation. Experimental workflows are separate from standard

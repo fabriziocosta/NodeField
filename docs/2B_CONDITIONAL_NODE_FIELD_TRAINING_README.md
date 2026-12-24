@@ -409,7 +409,7 @@ on `ConditionalNodeFieldGenerator` to enable the loss. Tune
 It is logged as `embedding_mixture` and added to the ordinary total loss with
 its configured weight. The first implementation supports the baseline
 stationary field; enabling it with recurrent energy raises an explicit error.
-See [the matched experiment](../notebooks/experiments/embedding_mixture.ipynb).
+See [the matched experiment](../notebooks/experiments/02_embedding_mixture.ipynb).
 
 ## Total Training Objective
 

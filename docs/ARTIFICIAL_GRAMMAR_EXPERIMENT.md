@@ -2,7 +2,7 @@
 
 ## Research question
 
-Learn to generate graphs that belong to a requested compositional parameter class, not just connected graphs of the right size. The original artificial graph notebook defines a cycle, a path and a branching star. Each motif uses its own randomly sampled labels. The correct structure is evaluated independently from the learned model by the [exact grammar checker](ARTIFICIAL_GRAMMAR.md). The dedicated [visual notebook](../notebooks/experiments/artificial_grammar_generation.ipynb) reproduces the analysis and renders the measured graphs.
+Learn to generate graphs that belong to a requested compositional parameter class, not just connected graphs of the right size. The original artificial graph notebook defines a cycle, a path and a branching star. Each motif uses its own randomly sampled labels. The correct structure is evaluated independently from the learned model by the [exact grammar checker](ARTIFICIAL_GRAMMAR.md). The dedicated [visual notebook](../notebooks/experiments/07_artificial_grammar_generation.ipynb) reproduces the analysis and renders the measured graphs.
 
 The conditional vector consists of cycle length, path length, number of rays and ray length; the number of cycles and iterations is fixed to one in these experiments. The model receives these four numerical parameters plus the normal hard node/edge counts, not a graph ID or a target adjacency. We remove constructor metadata, role annotations and deterministic node ordering from training inputs except the known training condition. No corresponding target graph is passed at generation time. Exact-class membership uses only the generated typed topology and the requested parameters.
 

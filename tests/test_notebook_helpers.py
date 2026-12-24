@@ -11,22 +11,22 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks"
 SCRIPT_ROOT = PROJECT_ROOT / "scripts"
 MAINTAINED_NOTEBOOKS = [
-    NOTEBOOK_ROOT / "campaigns/monitor.ipynb",
-    NOTEBOOK_ROOT / "synthetic/train.ipynb",
-    NOTEBOOK_ROOT / "synthetic/reconstruct.ipynb",
-    NOTEBOOK_ROOT / "synthetic/evaluate_conditioning.ipynb",
-    NOTEBOOK_ROOT / "molecular/generate.ipynb",
-    NOTEBOOK_ROOT / "experiments/target_similarity.ipynb",
-    NOTEBOOK_ROOT / "molecular/train_zinc.ipynb",
-    NOTEBOOK_ROOT / "molecular/train_zinc_streaming.ipynb",
-    NOTEBOOK_ROOT / "experiments/guidance_cycles.ipynb",
-    NOTEBOOK_ROOT / "molecular/evaluate_feasibility.ipynb",
-    NOTEBOOK_ROOT / "campaigns/tune_zinc.ipynb",
-    NOTEBOOK_ROOT / "experiments/zinc_generation.ipynb",
-    NOTEBOOK_ROOT / "campaigns/review_best_trial.ipynb",
-    NOTEBOOK_ROOT / "synthetic/sample.ipynb",
-    NOTEBOOK_ROOT / "validation/node_order_equivariance.ipynb",
-    NOTEBOOK_ROOT / "molecular/prepare_zinc.ipynb",
+    NOTEBOOK_ROOT / "campaigns/02_monitor.ipynb",
+    NOTEBOOK_ROOT / "synthetic/01_train.ipynb",
+    NOTEBOOK_ROOT / "synthetic/04_reconstruct.ipynb",
+    NOTEBOOK_ROOT / "synthetic/03_evaluate_conditioning.ipynb",
+    NOTEBOOK_ROOT / "molecular/04_generate.ipynb",
+    NOTEBOOK_ROOT / "experiments/11_target_similarity.ipynb",
+    NOTEBOOK_ROOT / "molecular/02_train_zinc.ipynb",
+    NOTEBOOK_ROOT / "molecular/03_train_zinc_streaming.ipynb",
+    NOTEBOOK_ROOT / "experiments/10_guidance_cycles.ipynb",
+    NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
+    NOTEBOOK_ROOT / "campaigns/01_tune_zinc.ipynb",
+    NOTEBOOK_ROOT / "experiments/09_zinc_generation.ipynb",
+    NOTEBOOK_ROOT / "campaigns/03_review_best_trial.ipynb",
+    NOTEBOOK_ROOT / "synthetic/02_sample.ipynb",
+    NOTEBOOK_ROOT / "validation/01_node_order_equivariance.ipynb",
+    NOTEBOOK_ROOT / "molecular/01_prepare_zinc.ipynb",
 ]
 
 
@@ -60,7 +60,7 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
 
 
 def test_molecule_script_uses_same_config_and_helper_as_notebook():
-    notebook = json.loads((NOTEBOOK_ROOT / "campaigns/tune_zinc.ipynb").read_text())
+    notebook = json.loads((NOTEBOOK_ROOT / "campaigns/01_tune_zinc.ipynb").read_text())
     notebook_source = "\n".join(
         "".join(cell.get("source", []))
         for cell in notebook["cells"]
@@ -85,13 +85,14 @@ def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
         code_cells = [cell for cell in notebook["cells"] if cell.get("cell_type") == "code"]
         source = "\n".join("".join(cell.get("source", [])) for cell in code_cells)
         assert all(term not in source for term in legacy_terms), notebook_path
-        assert all(not cell.get("outputs") for cell in code_cells), notebook_path
         assert "from conditional_node_field_graph_generator.notebooks import configure_notebook" in source
 
 
-def test_notebook_cells_have_valid_python_and_no_saved_outputs():
-    for path in [NOTEBOOK_ROOT / "setup.ipynb", *MAINTAINED_NOTEBOOKS]:
+def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
+    import nbformat
+    for path in [NOTEBOOK_ROOT / "00_setup.ipynb", *MAINTAINED_NOTEBOOKS]:
         notebook = json.loads(path.read_text())
+        nbformat.validate(nbformat.read(path, as_version=4))
         for index, cell in enumerate(notebook["cells"]):
             if cell["cell_type"] != "code":
                 continue
@@ -101,8 +102,18 @@ def test_notebook_cells_have_valid_python_and_no_saved_outputs():
                 line for line in source.splitlines() if not line.startswith(("%", "!"))
             )
             ast.parse(python_source, filename=f"{path}:cell-{index}")
-            assert cell["execution_count"] is None
-            assert not cell["outputs"]
+            assert cell["execution_count"] is None or isinstance(cell["execution_count"], int)
+            if notebook.get("metadata", {}).get("nodefield_run"):
+                assert all(o.get("output_type") != "error" for o in cell["outputs"])
+
+
+def test_notebook_filenames_follow_reading_order():
+    for folder in [NOTEBOOK_ROOT, *(p for p in NOTEBOOK_ROOT.iterdir() if p.is_dir() and p.name != "datasets")]:
+        paths=sorted(folder.glob("*.ipynb"))
+        if not paths:
+            continue
+        start=0 if folder == NOTEBOOK_ROOT else 1
+        assert [p.name[:3] for p in paths] == [f"{i:02d}_" for i in range(start,start+len(paths))]
 
 
 def test_shared_molecule_summary_handles_empty_and_labeled_graphs(capsys):

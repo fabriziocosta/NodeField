@@ -78,7 +78,7 @@ compared within the same condition and checker settings.
 
 ## Conditional-generation experiment
 
-See the dedicated [notebook](../notebooks/experiments/artificial_grammar_generation.ipynb)
+See the dedicated [notebook](../notebooks/experiments/07_artificial_grammar_generation.ipynb)
 and the [measured experiment](ARTIFICIAL_GRAMMAR_EXPERIMENT.md). We deliberately
 keep free learned generation distinct from hard motif count projection and
 explicit grammar-aware postprocessing; using the grammar to steer the

@@ -15,7 +15,7 @@ This is an encouraging improvement in the learned proposal, but not yet reliable
 
 ![Fixed sampled graph pairs](examples.png)
 
-The per-seed archives include actual generated node labels, edges, condition and checker errors. The validation record recomputes the grammar error for all 384 outputs. The [notebook](../../../notebooks/experiments/artificial_grammar_generation.ipynb) includes this separate pilot.
+The per-seed archives include actual generated node labels, edges, condition and checker errors. The validation record recomputes the grammar error for all 384 outputs. The [notebook](../../../notebooks/experiments/07_artificial_grammar_generation.ipynb) includes this separate pilot.
 
 Reproduce either model with:
 ```sh

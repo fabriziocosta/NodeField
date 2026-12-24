@@ -1,6 +1,6 @@
 # Re-encoding attributed molecular graphs
 
-[Run the visual notebook](../notebooks/experiments/molecular_reencoding.ipynb) ·
+[Run the visual notebook](../notebooks/experiments/08_molecular_reencoding.ipynb) ·
 [Experiment script](../scripts/run_molecular_reencoding.py) ·
 [Plots and summaries](../scripts/plot_molecular_reencoding.py)
 

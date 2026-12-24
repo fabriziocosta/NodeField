@@ -59,4 +59,4 @@ The repository ignores PNG and plain CSV artifacts. Compressed tables and raw me
 python -m conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control
 ```
 
-The [experiment notebook](../../../notebooks/experiments/artificial_grammar_generation.ipynb) section 11 includes the plots and tables.
+The [experiment notebook](../../../notebooks/experiments/07_artificial_grammar_generation.ipynb) section 11 includes the plots and tables.
