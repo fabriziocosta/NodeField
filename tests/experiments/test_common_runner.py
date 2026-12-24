@@ -57,3 +57,65 @@ def test_molecular_sum_and_exact_inventory(tmp_path):
     assert project_integer_counts([2.3,-.1,1.9],5).sum() == 5
     metrics, _ = fit.evaluate(held)
     assert metrics["requests"] == 1
+
+
+def test_reference_generation_uses_only_one_repeated_descriptor():
+    from types import SimpleNamespace
+    pytest.importorskip("rdkit")
+    pytest.importorskip("nsppk")
+    from nodefield.domains.molecular.study import generate_from_reference
+
+    reference = SimpleNamespace(smiles="CCCCCC", atoms=np.zeros(6, dtype=int))
+    calls = []
+
+    class Fitted:
+        def __init__(self):
+            self.domain = SimpleNamespace(conditions=self.conditions)
+
+        def conditions(self, examples):
+            calls.append(examples)
+            return np.array([[6., 10., 3.]])
+
+        def evaluate_conditions(self, q, *, seed):
+            assert q.shape == (4, 3)
+            assert np.array_equal(q, np.tile([6., 10., 3.], (4, 1)))
+            assert seed == 19
+            return {"rows": [{"valid": True, "smiles": "CCCCCC"},
+                             {"valid": False, "smiles": None},
+                             {"valid": True, "smiles": "CCCCCO"},
+                             {"valid": True, "smiles": "CCCCCC"}]}, [None]*4
+
+    q, metrics, candidates = generate_from_reference(Fitted(), reference, samples=4, seed=19)
+    assert calls == [[reference]]
+    assert q.tolist() == [6., 10., 3.]
+    assert metrics["reference_nodes"] == 6
+    assert [row["exact_smiles"] for row in metrics["rows"]] == [True, False, False, True]
+    assert len(candidates) == 4
+
+
+def test_random_reference_inherits_saved_split_and_bounds(tmp_path):
+    import csv
+    pytest.importorskip("rdkit")
+    pytest.importorskip("nsppk")
+    from nodefield.domains.molecular.study import molecular_corpus, sample_heldout_reference
+
+    path = tmp_path / "zinc.csv"
+    smiles = ["CCCCCC", "CCCCCCC", "CCCCCCCC", "CCCCCCCCC", "CCCCCCCCCC",
+              "C1CCCCC1", "C1CCCCCC1", "C1CCCCCCC1", "C1CCCCCCCC1",
+              "C1CCCCCCCCC1", "C1CCC(CC1)C", "C1CCC(CC1)CC",
+              "CC(C)CCCC", "CC(C)CCCCC", "CC(C)CCCCCC", "CC(C)CCCCCCC",
+              "CC(C)(C)CCC", "CC(C)(C)CCCC", "CC(C)(C)CCCCC", "CC(C)(C)CCCCCC",
+              "C1=CC=CC=C1", "C1=CC=CC=C1C", "C1=CC=CC=C1CC", "C1=CC=CC=C1CCC"]
+    with path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["smiles"])
+        writer.writerows([[s] for s in smiles])
+    corpus = molecular_corpus(path, train_count=2, heldout_count=2, min_size=6, max_size=10)
+    heldout = {r.smiles for r in corpus.heldout()}
+    training = {r.smiles for r in corpus.train()}
+    reference = sample_heldout_reference(corpus.provenance, seed=22)
+    assert reference.smiles in heldout and reference.smiles not in training
+    assert 6 <= len(reference.atoms) <= 10
+    assert sample_heldout_reference(corpus.provenance, seed=22).smiles == reference.smiles
+    with pytest.raises(ValueError):
+        molecular_corpus(path, min_size=10, max_size=6)

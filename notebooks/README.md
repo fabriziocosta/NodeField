@@ -15,3 +15,16 @@ investigations are grouped under [experiments](experiments/).
 
 All implementation is installed from `src/nodefield/`. Local datasets, weights
 and outputs live under `.artifacts/`. See [experiment reports](../docs/experiments/README.md).
+
+## Train and generate from ZINC
+
+1. [02 – Train ZINC](molecular/02_train_zinc.ipynb): set inclusive
+   `MIN_NODES`, `MAX_NODES`, training count and budget. The fitted joint-set
+   model and provenance are saved to a timestamped run.
+2. [04 – Generate](molecular/04_generate.ipynb): select the saved run, randomly
+   sample one molecule from its original held-out size range, embed that
+   reference once and generate multiple molecules from the NSPPK vector.
+   The notebook renders the reference, generated molecules and fidelity metrics.
+
+Set `SMOKE_TEST = False` for the full training schedule. The executed notebook
+outputs are smoke checks, not full-scale quality estimates.

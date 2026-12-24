@@ -381,7 +381,7 @@ class NodeField:
             raise ValueError("Scorer must return one finite discrepancy per candidate")
         return scores
 
-    def generate(self, conditions) -> list[GraphCandidate | None]:
+    def generate(self, conditions, *, seed=None) -> list[GraphCandidate | None]:
         """Decode, select and refine exactly one candidate per request."""
         q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
         settings = self.settings.generation
@@ -394,8 +394,8 @@ class NodeField:
             for i, proposal in enumerate(
                 self.propose(
                     q,
-                    seed=settings.seed + draw
-                    if settings.draws > 1 or settings.latent_noise
+                    seed=(settings.seed if seed is None else seed) + draw
+                    if seed is not None or settings.draws > 1 or settings.latent_noise
                     else None,
                 )
             ):

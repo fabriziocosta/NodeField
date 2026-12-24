@@ -56,6 +56,10 @@ def _cases(path, count, heldout, seed, min_size, max_size):
 
 def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
                      min_size=6, max_size=20, streaming=True):
+    if not 1 <= min_size <= max_size:
+        raise ValueError("Require 1 <= min_size <= max_size")
+    if min(train_count, heldout_count) < 1:
+        raise ValueError("Training and held-out counts must be positive")
     args = dict(path=Path(path).resolve(), seed=seed, min_size=min_size, max_size=max_size)
     train = partial(_cases, count=train_count, heldout=False, **args)
     heldout = partial(_cases, count=heldout_count, heldout=True, **args)
@@ -174,3 +178,40 @@ def prepare_zinc(csv_path, output_dir, *, maximum_size=20, max_rows=None):
         print(f"{len(subset):,} rows → {target}")
     print(f"{len(valid):,} valid / {len(frame):,} input rows")
     return valid.graph_node_count.value_counts().sort_index().rename("rows").to_frame()
+
+
+
+def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=None):
+    """Choose one random ZINC reference from the saved model's held-out split.
+
+    The split seed and size bounds are inherited from the fitted model's
+    manifest. Sampling seed affects reference choice, never split membership.
+    Sampling is uniform over a configurable prefix of eligible held-out
+    molecules; it does not pretend to be a uniform draw from all ZINC.
+    """
+    if provenance.get("domain") != "molecular":
+        raise ValueError("Expected a molecular experiment manifest")
+    pool_size = provenance["heldout_count"] if pool_size is None else pool_size
+    if pool_size < 1:
+        raise ValueError("Reference pool must be positive")
+    path = provenance["path"] if csv_path is None else csv_path
+    pool = list(_cases(path, pool_size, True, provenance["seed"],
+                       provenance["min_size"], provenance["max_size"]))
+    rng = np.random.default_rng(seed)
+    return pool[int(rng.integers(len(pool)))]
+
+
+def generate_from_reference(fit, reference, *, samples=4, seed=None):
+    """Embed the reference once; every generated graph sees exactly that vector."""
+    if samples < 1:
+        raise ValueError("Request at least one generated molecule")
+    q = fit.domain.conditions([reference])
+    if seed is None:
+        seed = int(np.random.default_rng().integers(0, 2**31 - 1))
+    metrics, candidates = fit.evaluate_conditions(np.repeat(q, samples, axis=0), seed=seed)
+    metrics["reference_smiles"] = reference.smiles
+    metrics["reference_nodes"] = len(reference.atoms)
+    metrics["seed"] = int(seed)
+    for row in metrics["rows"]:
+        row["exact_smiles"] = row["valid"] and row["smiles"] == reference.smiles
+    return q[0], metrics, candidates

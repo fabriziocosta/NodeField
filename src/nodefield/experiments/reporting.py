@@ -64,3 +64,18 @@ def show_molecular(metrics, limit=12):
 
 def read_manifest(path):
     return json.loads((Path(path) / "manifest.json").read_text())
+
+
+
+def show_conditioned_molecules(metrics):
+    """Display the reference and all reconstructed molecules side by side."""
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+    molecules = [Chem.MolFromSmiles(metrics["reference_smiles"])]
+    labels = [f'Reference · {metrics["reference_nodes"]} nodes']
+    for row in metrics["rows"]:
+        molecules.append(Chem.MolFromSmiles(row["smiles"]) if row.get("smiles") else None)
+        labels.append(f'Output {row["query"]+1} · L2={row["relative_l2"]:.3f}' if row["valid"] else
+                      f'Output {row["query"]+1} · invalid')
+    return Draw.MolsToGridImage(molecules, molsPerRow=min(4, len(molecules)),
+                               legends=labels, subImgSize=(260, 210))

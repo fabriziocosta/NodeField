@@ -152,13 +152,17 @@ class FittedExperiment:
     domain: Domain
     field: NodeField
 
-    def generate(self,conditions):
-        return self.field.generate(conditions)
+    def generate(self,conditions, *, seed=None):
+        return self.field.generate(conditions, seed=seed)
 
-    def evaluate(self, examples):
-        q=self.domain.conditions(examples)
+    def evaluate(self, examples, *, seed=None):
+        return self.evaluate_conditions(self.domain.conditions(examples), seed=seed)
+
+    def evaluate_conditions(self, conditions, *, seed=None):
+        """Generate and score using only numeric conditioning requests."""
+        q=np.atleast_2d(np.asarray(conditions, dtype=np.float32))
         start=time.perf_counter()
-        candidates=self.generate(q)
+        candidates=self.generate(q, seed=seed)
         elapsed=time.perf_counter()-start
         rows=[]
         for i,(condition,candidate) in enumerate(zip(q,candidates)):
