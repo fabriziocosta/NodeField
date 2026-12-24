@@ -151,6 +151,27 @@ class FittedExperiment:
     config: ExperimentConfig
     domain: Domain
     field: NodeField
+    training_history: list[dict] = field(default_factory=list)
+    provenance: dict = field(default_factory=dict)
+    training_seconds: float = 0.
+
+    @classmethod
+    def fit(cls, domain, corpus: Corpus, config: ExperimentConfig):
+        """Fit the representation and shared conditional graph model."""
+        model, _, _ = train_experiment(domain, corpus, config)
+        return model
+
+    def save(self, root, *, metrics=None):
+        """Persist the trained model and its split metadata, independently of generation."""
+        if metrics is None:
+            metrics = {"rows": [], "requests": 0, "decoded": 0, "generation_seconds": 0.}
+        return save_run(root, self, self.training_history, metrics,
+                        self.provenance, self.training_seconds)
+
+    @classmethod
+    def load(cls, path):
+        """Reload a trusted model and its saved training metadata."""
+        return load_run(path)
 
     def generate(self,conditions, *, seed=None):
         return self.field.generate(conditions, seed=seed)
@@ -207,7 +228,8 @@ def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
                 yield _batch(domain,examples,config)
     start=time.perf_counter()
     history=field.fit(batches)
-    return FittedExperiment(config,domain,field),history,time.perf_counter()-start
+    seconds=time.perf_counter()-start
+    return FittedExperiment(config,domain,field,history,dict(corpus.provenance),seconds),history,seconds
 
 
 def save_run(root,fit: FittedExperiment,history,metrics,provenance,training_seconds):
@@ -236,13 +258,19 @@ def load_run(path):
     model=p/"model.pkl"
     if hashlib.sha256(model.read_bytes()).hexdigest()!=manifest["model_sha256"]:
         raise ValueError("Saved experiment checksum does not match")
-    with model.open("rb") as stream:return load_trusted_artifact(stream)
+    with model.open("rb") as stream:fit=load_trusted_artifact(stream)
+    if not getattr(fit, "training_history", None):
+        fit.training_history=json.loads((p/"training.json").read_text())
+    if not getattr(fit, "provenance", None):
+        fit.provenance=manifest["dataset"]
+    fit.training_seconds=manifest["training_seconds"]
+    return fit
 
 
 def run_experiment(domain,corpus,config,root):
-    fit,history,seconds=train_experiment(domain,corpus,config)
+    fit=FittedExperiment.fit(domain,corpus,config)
     queries=list(corpus.heldout())
     if not queries:raise ValueError("No held-out queries")
     metrics,candidates=fit.evaluate(queries)
-    path=save_run(root,fit,history,metrics,corpus.provenance,seconds)
+    path=fit.save(root,metrics=metrics)
     return fit,metrics,candidates,path

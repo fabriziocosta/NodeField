@@ -196,22 +196,21 @@ def prepare_zinc(csv_path, output_dir, *, maximum_size=20, max_rows=None):
 
 
 
-def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=None):
-    """Choose one random ZINC reference from the saved model's held-out split.
-
-    The split seed and size bounds are inherited from the fitted model's
-    manifest. Sampling seed affects reference choice, never split membership.
-    Sampling is uniform over a configurable prefix of eligible held-out
-    molecules; it does not pretend to be a uniform draw from all ZINC.
-    """
+def heldout_molecules(provenance, *, pool_size=None, csv_path=None):
+    """Recover the eligible held-out pool described in a model manifest."""
     if provenance.get("domain") != "molecular":
         raise ValueError("Expected a molecular experiment manifest")
     pool_size = provenance["heldout_count"] if pool_size is None else pool_size
     if pool_size < 1:
         raise ValueError("Reference pool must be positive")
     path = provenance["path"] if csv_path is None else csv_path
-    pool = list(_cases(path, pool_size, True, provenance["seed"],
+    return list(_cases(path, pool_size, True, provenance["seed"],
                        provenance["min_size"], provenance["max_size"]))
+
+
+def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=None):
+    """Choose uniformly from the saved model's eligible held-out pool."""
+    pool = heldout_molecules(provenance, pool_size=pool_size, csv_path=csv_path)
     if not pool:
         raise ValueError("No eligible held-out reference molecules in the selected size range")
     rng = np.random.default_rng(seed)

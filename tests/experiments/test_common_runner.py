@@ -185,3 +185,20 @@ def test_molecular_corpus_counts_are_caps(tmp_path):
     streamed = molecular_corpus(path, streaming=True, **settings)
     assert len(list(streamed.train())) == len(train)
     assert len(list(streamed.heldout())) == len(heldout)
+
+
+def test_explicit_class_fit_save_load_without_generation(tmp_path):
+    pytest.importorskip("nsppk")
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.experiments.runner import FittedExperiment
+    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
+    model = FittedExperiment.fit(ArtificialStudy(), corpus, config("explicit-api", "linear"))
+    assert len(model.training_history) == 4
+    saved = model.save(tmp_path)
+    assert read_evaluation(saved)["requests"] == 0
+    loaded = FittedExperiment.load(saved)
+    assert loaded.provenance == model.provenance
+    assert loaded.training_history == model.training_history
+    queries = list(corpus.heldout())
+    metrics, _ = loaded.evaluate(queries)
+    assert metrics["requests"] == len(queries)
