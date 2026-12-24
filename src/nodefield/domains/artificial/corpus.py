@@ -1,5 +1,7 @@
 """Labeled synthetic graphs and class-disjoint condition splits."""
 import itertools
+from numbers import Integral
+from collections import Counter
 import networkx as nx
 import numpy as np
 from .datasets import generate_cycle_path_star_graph
@@ -47,3 +49,68 @@ def training_graph(condition, rng):
     h.add_nodes_from((i,{"label":int(g.nodes[v]["label"])}) for i,v in enumerate(order))
     h.add_edges_from((index[u],index[v],{"label":int(d["label"])}) for u,v,d in g.edges(data=True))
     return h
+
+
+
+def parameter_grid(cycle_sizes, path_lengths, branching_factors, branch_lengths):
+    """Cartesian product of independently selected integer structural levels.
+
+    Any axis may be a single integer or an iterable (list, tuple, range).
+    Repeated levels are removed; every distinct combination occurs once.
+    """
+    def levels(values):
+        if isinstance(values, Integral):
+            values = [values]
+        values = list(values)
+        if not values or any(isinstance(v, bool) or not isinstance(v, Integral) for v in values):
+            raise ValueError("Each structural axis must contain at least one integer")
+        return sorted(set(map(int, values)))
+
+    parameters = dict(cycle_sizes=levels(cycle_sizes), path_lengths=levels(path_lengths),
+                      branching_factors=levels(branching_factors), branch_lengths=levels(branch_lengths))
+    classes = [ArtificialCondition(*v) for v in itertools.product(*parameters.values())]
+    if min(c.node_count for c in classes) < 2:
+        raise ValueError("All selected conditions must contain at least two nodes")
+    return classes, parameters
+
+
+def split_parameter_grid(classes, *, seed, validation=True):
+    """Seeded, disjoint class partitions for an arbitrary custom grid.
+
+    Prefer test classes with a train class of identical size and retain those
+    counterparts during validation selection when possible. Small custom
+    grids may not admit size-matched partitions; record that fact explicitly.
+    """
+    minimum = 3 if validation else 2
+    if len(classes) < minimum:
+        raise ValueError(f"Select at least {minimum} distinct parameter combinations for disjoint partitions")
+    rng = np.random.default_rng(seed)
+    order = [classes[i] for i in rng.permutation(len(classes))]
+    keep = set(classes)
+    test, val = [], []
+    n_test = min(max(1, round(.2 * len(classes))), len(classes) - minimum + 1)
+    n_val = min(max(1, round(.2 * len(classes))), len(classes) - n_test - 1) if validation else 0
+
+    sizes = {c: (c.node_count, c.edge_count) for c in classes}
+    counts = Counter(sizes.values())
+
+    def take(destination, count, *, prefer_match):
+        while len(destination) < count:
+            # First preserve all currently available test-size counterparts.
+            protected = {sizes[c] for c in test if counts[sizes[c]] > 0}
+            preferred = [
+                c for c in order if c in keep and
+                (not prefer_match or counts[sizes[c]] > 1) and
+                (sizes[c] not in protected or counts[sizes[c]] > 1)
+            ]
+            # A custom grid may consist entirely of unique graph sizes.
+            # Preserve the class split rather than silently dropping requests.
+            candidate = preferred[0] if preferred else next(c for c in order if c in keep)
+            keep.remove(candidate)
+            counts[sizes[candidate]] -= 1
+            destination.append(candidate)
+
+    take(test, n_test, prefer_match=True)
+    take(val, n_val, prefer_match=False)
+    train = [c for c in classes if c in keep]
+    return train, val, test

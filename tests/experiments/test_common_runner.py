@@ -298,3 +298,38 @@ def test_molecular_validation_partition_is_disjoint_and_test_is_unchanged(tmp_pa
     assert not (sets[0]&sets[1] or sets[0]&sets[2] or sets[1]&sets[2])
     assert sets[2] == {c.smiles for c in baseline.heldout()}
     assert corpus.provenance["validation_count"] == len(val)
+
+
+def test_configurable_artificial_grid_uses_all_selected_combinations():
+    from itertools import product
+    pytest.importorskip("nsppk")
+    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield.domains.artificial.grammar import ArtificialCondition
+    kwargs = dict(cycle_sizes=[3, 5], path_lengths=range(1, 3), branching_factors=2,
+                  branch_lengths=[1, 2, 3], train_per_class=2, validation_per_class=1,
+                  heldout_per_class=1, seed=42)
+    corpus = artificial_corpus("custom", **kwargs)
+    p = corpus.provenance
+    train, val, test = [{tuple(c) for c in p[key]} for key in
+                        ("train_classes", "validation_classes", "heldout_classes")]
+    expected = set(product([3, 5], [1, 2], [2], [1, 2, 3]))
+    assert train | val | test == expected
+    assert not (train & val or train & test or val & test)
+    assert train and val and test
+    assert p["condition_class_count"] == len(expected)
+    assert p["max_nodes"] == max(ArtificialCondition.from_vector(c).node_count for c in expected)
+    assert p["parameter_values"]["branching_factors"] == [2]
+    assert len(list(corpus.train())) == len(train)*2
+    assert {tuple(g.graph["training_condition"][:4]) for g in corpus.validation()} == val
+    assert {tuple(g.graph["training_condition"][:4]) for g in corpus.heldout()} == test
+    assert artificial_corpus("custom", **kwargs).provenance == p
+
+
+def test_custom_artificial_grid_reports_incompatible_selections():
+    pytest.importorskip("nsppk")
+    from nodefield.domains.artificial.study import artificial_corpus
+    with pytest.raises(ValueError, match="all four"):
+        artificial_corpus("custom", cycle_sizes=[3, 4])
+    with pytest.raises(ValueError, match="distinct parameter combinations"):
+        artificial_corpus("custom", cycle_sizes=3, path_lengths=1,
+                          branching_factors=2, branch_lengths=1, validation_per_class=1)

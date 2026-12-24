@@ -36,8 +36,7 @@ partition is not used for weight selection.
 
 ## Train and generate artificial graphs
 
-1. [01 – Train artificial](artificial/01_train.ipynb): select the parameter
-   protocol and budget; call `NodeField.fit()` with independent validation,
+1. [01 – Train artificial](artificial/01_train.ipynb): select independent cycle sizes, path lengths, branching factors and branch lengths, plus the budget; call `NodeField.fit()` with independent validation,
    then `NodeField.save()`.
 2. [02 – Generate artificial](artificial/02_generate.ipynb): call
    `NodeField.load()` and `NodeField.generate()` for an explicit four-element
