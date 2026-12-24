@@ -14,7 +14,7 @@ The fitted NodeField model uses actual NodeNSPPK (radius 1, distance 2, connecto
 
 | Study | Native learned exact class | Structural intervention | Exact class | Held-out exact |
 | --- | --- | --- | --- | --- |
-| directed | 4/48 (8.3%) | Projection + directed search | 43/48 (89.6%) | 8/8 |
+| directed | 6/96 (6.2%) | Projection + directed search | 89/96 (92.7%) | 16/16 |
 | grid-directed | 4/96 (4.2%) | Directed + ray balancing | 82/96 (85.4%) | 6/9 |
 | motif | 34/48 (70.8%) | Adaptive exact-check gate | 47/48 (97.9%) | 8/8 |
 | scaffold | 4/48 (8.3%) | Adaptive exact-check gate | 45/48 (93.8%) | 8/8 |
@@ -26,7 +26,7 @@ Only complete seed grids are included. Training sizes, budgets and sampled reque
 
 | Study | Seeds | Training/seed | Classes | Held out | Field epochs | Mixture steps | Head steps | Draws/class/seed | Budget | Source requests |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| directed | 41 | 320 | 6 | 1 | 30 | 1500 | 700 | 8 | 256 | 48 |
+| directed | 41, 73 | 320 | 6 | 1 | 30 | 1500 | 700 | 8 | 256 | 96 |
 | grid-directed | 101 | 464 | 32 | 3 | 16 | 800 | 400 | 3 | 128 | 96 |
 | motif | 41 | 320 | 6 | 1 | 30 | 1500 | 700 | 8 | 192 | 48 |
 | scaffold | 41 | 320 | 6 | 1 | 30 | 1500 | 700 | 8 | 192 | 48 |
@@ -54,11 +54,11 @@ The complete grammar gives an independent *evaluation* metric even when we also 
 
 | Method | Draws | Seen exact | Held-out exact | Overall exact | Correct motif counts | Mean error | Node MSE | Median seconds | Mean encodes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Learned decoder | 48 | 10.0% | 0.0% | 8.3% | 10.4% | 29.25 | 0.0158 | 0.000 | 0.0 |
-| Count projection | 48 | 12.5% | 0.0% | 10.4% | 100.0% | 31.54 | 0.0162 | 0.000 | 0.0 |
-| Projection + embeddings | 48 | 0.0% | 0.0% | 0.0% | 100.0% | 46.71 | 0.0130 | 3.192 | 220.9 |
-| Projection + grammar | 48 | 35.0% | 25.0% | 33.3% | 100.0% | 8.17 | 0.0163 | 3.040 | 198.5 |
-| Projection + directed search | 48 | 87.5% | 100.0% | 89.6% | 100.0% | 0.96 | 0.0165 | 3.895 | 165.4 |
+| Learned decoder | 96 | 6.2% | 6.2% | 6.2% | 8.3% | 29.08 | 0.0160 | 0.000 | 0.0 |
+| Count projection | 96 | 8.8% | 6.2% | 8.3% | 100.0% | 29.55 | 0.0163 | 0.000 | 0.0 |
+| Projection + embeddings | 96 | 0.0% | 0.0% | 0.0% | 100.0% | 45.03 | 0.0132 | 4.132 | 223.2 |
+| Projection + grammar | 96 | 40.0% | 37.5% | 39.6% | 100.0% | 8.02 | 0.0163 | 3.955 | 197.6 |
+| Projection + directed search | 96 | 91.2% | 100.0% | 92.7% | 100.0% | 0.71 | 0.0167 | 5.300 | 165.9 |
 
 ![directed exact-class rates](experiment_results/artificial_grammar/directed_success.png)
 
@@ -216,7 +216,7 @@ The galleries show fixed first draws of the first seed for each displayed reques
 
 The notebook reads the archived data and runs the independent checker on every reported graph. Complete raw per-seed JSON files (compressed), summary and per-condition CSVs, class outcomes, marginal label entropy and validation records are in [the results directory](experiment_results/artificial_grammar/). To reproduce training and inference, install NodeField and actual NSPPK, then use the exact recorded configurations:
 
-    python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol simple --output artifact/artificial_grammar/directed --seeds 41 --epochs 30 --proposal-steps 1500 --head-steps 700 --train-per-class 64 --draws 8 --budget 256 --proposal-kind whole --methods initial projected_initial projected_feature projected_grammar projected_directed
+    python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol simple --output artifact/artificial_grammar/directed --seeds 41 73 --epochs 30 --proposal-steps 1500 --head-steps 700 --train-per-class 64 --draws 8 --budget 256 --proposal-kind whole --methods initial projected_initial projected_feature projected_grammar projected_directed
 
     python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol grid --output artifact/artificial_grammar/grid-directed --seeds 101 --epochs 16 --proposal-steps 800 --head-steps 400 --train-per-class 16 --draws 3 --budget 128 --proposal-kind whole --methods initial projected_initial component_initial component_grammar component_directed
 
@@ -227,3 +227,10 @@ The notebook reads the archived data and runs the independent checker on every r
     python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol simple --output artifact/artificial_grammar/simple --seeds 41 --epochs 35 --proposal-steps 1800 --head-steps 900 --train-per-class 96 --draws 16 --budget 256 --proposal-kind whole --methods initial raw_feature raw_grammar projected_initial projected_feature projected_grammar
 
 For the rendering helpers, call `write_figures(directory)` in the companion plotting module against per-study result directories. Rule-only repair can be rerun directly on the archived component initializer using `repair_grammar_graph`. The exact checker and benchmark helpers are covered by independent unit tests, including a 780-colored-graph exhaustive audit.
+
+## Additional complete matched pilot and grid replication
+
+- [Lower-budget matched proposal pilot](experiment_results/artificial_grammar_pilot/README.md): on the 32-class grid, native exact recovery improved from 0/64 (whole proposal) to 16/64 (motif-conditioned); projection improved from 3/64 to 18/64. The held-out native result was only 1/6 vs 0/6. A separate lower-budget pilot, not pooled with the main studies.
+- [Additional grid experiments and independent seed](experiment_results/artificial_grammar_replication/README.md): a seed-103 repeat of directed search recovered 74/96 (7/9 held-out), versus 8/96 native. Combined with seed 101, the original directed search recovered 145/192 (12/18 held-out) versus 12/192 native. The larger earlier ordinary-grammar baseline is documented separately because its training and search budgets differ.
+
+Across the main studies and these separate archives, 4,896 method outputs are checked, with raw graphs, validation records, and fixed-sample graph renders available. The two-seed directed-search experiments support the structural intervention; the matched proposal comparisons remain single-seed pilot evidence and should be repeated.

@@ -1,19 +1,21 @@
 study,heldout,method,classification,count
-directed,False,initial,off grammar,36
-directed,False,initial,requested,4
-directed,False,projected_directed,off grammar,5
-directed,False,projected_directed,requested,35
-directed,False,projected_feature,off grammar,40
-directed,False,projected_grammar,off grammar,26
-directed,False,projected_grammar,requested,14
-directed,False,projected_initial,off grammar,35
-directed,False,projected_initial,requested,5
-directed,True,initial,off grammar,8
-directed,True,projected_directed,requested,8
-directed,True,projected_feature,off grammar,8
-directed,True,projected_grammar,off grammar,6
-directed,True,projected_grammar,requested,2
-directed,True,projected_initial,off grammar,8
+directed,False,initial,off grammar,75
+directed,False,initial,requested,5
+directed,False,projected_directed,off grammar,7
+directed,False,projected_directed,requested,73
+directed,False,projected_feature,off grammar,80
+directed,False,projected_grammar,off grammar,48
+directed,False,projected_grammar,requested,32
+directed,False,projected_initial,off grammar,73
+directed,False,projected_initial,requested,7
+directed,True,initial,off grammar,15
+directed,True,initial,requested,1
+directed,True,projected_directed,requested,16
+directed,True,projected_feature,off grammar,16
+directed,True,projected_grammar,off grammar,10
+directed,True,projected_grammar,requested,6
+directed,True,projected_initial,off grammar,15
+directed,True,projected_initial,requested,1
 grid-directed,False,adaptive_grammar,off grammar,20
 grid-directed,False,adaptive_grammar,requested,67
 grid-directed,False,component_directed,off grammar,21

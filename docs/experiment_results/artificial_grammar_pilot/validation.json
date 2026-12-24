@@ -1,0 +1,14 @@
+{
+  "grid-motif-small-101": {
+    "requests": 64,
+    "method_rows": 192,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  },
+  "grid-whole-small-101": {
+    "requests": 64,
+    "method_rows": 192,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  }
+}

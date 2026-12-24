@@ -5,6 +5,12 @@
     "exact_grammar_recomputed": true,
     "all_evaluation_caps_respected": true
   },
+  "directed-73": {
+    "requests": 48,
+    "method_rows": 240,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  },
   "grid-directed-101": {
     "requests": 96,
     "method_rows": 864,
