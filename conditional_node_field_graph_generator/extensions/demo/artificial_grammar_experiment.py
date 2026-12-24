@@ -51,6 +51,19 @@ def conditions(protocol):
         lo=min(c.node_count for c in classes);hi=max(c.node_count for c in classes)
         held={c for c in held if c.node_count not in (lo,hi)}
         held={c for c in held if any(d not in held and d.node_count==c.node_count for d in classes)}
+    elif protocol=="wide":
+        # Pair-balanced fractional factorial: every coordinate has four
+        # levels, every pair of levels occurs exactly four times. The fourth
+        # coordinate is a cyclic design column, avoiding a 256-class training
+        # grid while testing combinations across all levels.
+        classes=[ArtificialCondition(i+3,j+1,k+2,(i+j+k)%4+1)
+                 for i,j,k in itertools.product(range(4),repeat=3)]
+        held={c for c in classes if ((c.cycle_length-3)-(c.path_length-1))%4==1}
+        # Exactly four held-out requests per level, and all held-out classes
+        # have a training counterpart with the same number of nodes/edges.
+        assert len(held)==16
+        assert all(any(d not in held and (d.node_count,d.edge_count)==
+                           (c.node_count,c.edge_count) for d in classes) for c in held)
     else:
         raise ValueError(protocol)
     return classes,held
@@ -357,7 +370,7 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--protocol",choices=["simple","grid"],default="simple")
+    p.add_argument("--protocol",choices=["simple","grid","wide"],default="simple")
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--seeds",type=int,nargs="+",default=[41,73])
     p.add_argument("--epochs",type=int,default=24)

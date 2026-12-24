@@ -17,7 +17,7 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
-from .artificial_grammar_plots import graph_from_row, load_results
+from .artificial_grammar_plots import graph_from_row, load_results, validate
 
 PARAMETERS = ("cycle_length", "path_length", "num_rays", "ray_length")
 PARAMETER_NAMES = ("Cycle length", "Path length", "Number of arms", "Arm length")
@@ -259,6 +259,39 @@ def analyze_archive(archive_root, output):
         fig=plot_parameter_control(measured,summary,selections,title)
         fig.savefig(output/f"{key}.png",dpi=140);plt.close(fig)
     return measured,summary
+
+
+def analyze_wide_archive(directory, output=None):
+    """Re-score complete wide-grid runs, retaining four levels per parameter."""
+    root=Path(directory)
+    output=Path(output) if output is not None else root
+    output.mkdir(parents=True,exist_ok=True)
+    rows,metadata=load_results(root)
+    validation=validate(rows,metadata)
+    measured=measure_rows(rows,"wide")
+    stats=parameter_summary(measured)
+    tables={"parameter_summary":stats,"by_requested_value":by_request(measured),
+            "per_graph_parameters":measured}
+    for name,table in tables.items():
+        table.to_csv(output/f"{name}.csv",index=False)
+        table.to_csv(output/f"{name}.csv.gz",index=False,
+                     compression={"method":"gzip","mtime":0})
+    (output/"validation.json").write_text(json.dumps(validation,indent=2)+"\n")
+    selections=[]
+    for study,method,label in [
+        ("whole","initial","Whole-graph proposal"),
+        ("motif","initial","Motif-conditioned proposal"),
+        ("motif","projected_initial","Motif + count projection"),
+        ("motif","component_directed","Motif + directed search"),
+    ]:
+        if ((measured.study==study)&(measured.method==method)).any():
+            selections.append(("wide",study,method,label))
+    if selections:
+        fig=plot_parameter_control(measured,stats,selections,
+            "Wide grid: four values for each structural parameter")
+        fig.savefig(output/"wide_parameter_control.png",dpi=140)
+        plt.close(fig)
+    return rows,metadata,measured,stats
 
 
 def main():

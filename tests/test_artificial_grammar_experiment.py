@@ -147,3 +147,23 @@ def test_equal_ray_repair_fixes_exact_topology_tie():
     repaired,n=balance_ray_lengths(g,checker)
     assert n==1 and checker(repaired)==0
     assert nx.is_connected(repaired) and repaired.number_of_edges()==g.number_of_edges()
+
+
+def test_wide_protocol_has_four_levels_and_balanced_heldout_design():
+    from collections import Counter
+    from itertools import combinations
+    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import conditions
+    classes, held = conditions("wide")
+    training = [c for c in classes if c not in held]
+    assert len(classes) == 64 and len(training) == 48 and len(held) == 16
+    assert [set(c.vector[i] for c in classes) for i in range(4)] == [
+        {3,4,5,6}, {1,2,3,4}, {2,3,4,5}, {1,2,3,4}]
+    for i in range(4):
+        assert set(Counter(c.vector[i] for c in classes).values()) == {16}
+        assert set(Counter(c.vector[i] for c in held).values()) == {4}
+        assert len({c.vector[i] for c in training}) == 4
+    for i,j in combinations(range(4),2):
+        pairs=Counter((c.vector[i],c.vector[j]) for c in classes)
+        assert len(pairs)==16 and set(pairs.values())=={4}
+    assert all(any((c.node_count,c.edge_count)==(d.node_count,d.edge_count)
+                   for d in training) for c in held)
