@@ -23,7 +23,7 @@ Paired differences versus the two-kernel baseline, bootstrap over queries valid 
 
 ## Interpretation
 
-There is no demonstrated need for two distinct raw kernels. Reusing one rooted NSPPK vector and retaining two projections is essentially competitive on this cohort, although the head reconstructs true node embeddings less accurately according to its validation loss. Neither single-projection variant matched the two-kernel baseline on this run; fitting the single projection on node rows is better for the head than fitting it to graph sums, but does not close the gap end to end. Retain the existing default until larger multi-seed comparisons; the shared-kernel variant is the most promising simplification. The experiment does not establish statistical equivalence or universal necessity, and timing is a single run with other local CPU work active.
+There is no demonstrated need for two distinct raw kernels. Reusing one rooted NSPPK vector and retaining two projections is essentially competitive on this cohort, although the head reconstructs graphs from true node embeddings less accurately according to its validation loss. Neither single-projection variant matched the two-kernel baseline on this run; fitting the single projection on node rows is better for the head than fitting it to graph sums, but does not close the gap end to end. Retain the existing default until larger multi-seed comparisons; the shared-kernel variant is the most promising simplification. The experiment does not establish statistical equivalence or universal necessity, and timing is a single run with other local CPU work active.
 
 ## Repeat
 
