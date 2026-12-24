@@ -101,3 +101,15 @@ were bit-for-bit identical. Real-model smoke checks through the new public
 pipeline generated four connected artificial graphs (three of four exact
 parameter classes) and four valid count-correct molecular graphs.
 These are regression checks, not a new estimate of generalization quality.
+
+To reproduce the full checkpoint equivalence test on a machine with these
+local artifacts, run:
+
+```bash
+python -m conditional_node_field_graph_generator.experiments.refactor_replay --baseline f05538b --count 8
+```
+
+The tool runs the original Git revision and the installed implementation in
+separate interpreters. It exits nonzero if any of the 48 compared arrays differs.
+The [verified manifest](experiment_results/shared_pipeline_refactor/manifest.json)
+records the results and test environment.
