@@ -32,21 +32,26 @@ def evaluation_graph(row):
     return graph
 
 
-def show_artificial(metrics, limit=8):
+def show_artificial(metrics, limit=8, *, n_cols=4, show_label=True):
+    """Render decoded graphs with the original cycle/path/star palette."""
     import matplotlib.pyplot as plt
-    rows = metrics["rows"][:limit]
-    fig, axes = plt.subplots(1, len(rows), figsize=(3.0*len(rows), 3), squeeze=False)
-    for row, ax in zip(rows, axes[0]):
-        g = evaluation_graph(row)
-        ax.set_title(f'{row["condition"]}\nerror={row["structural_error"]}', fontsize=9)
-        if g is not None:
-            nx.draw(g, pos=nx.spring_layout(g, seed=17), ax=ax, node_size=110,
-                    node_color=[d["label"] for _,d in g.nodes(data=True)], cmap="tab10",
-                    vmin=0, vmax=9)
-        ax.axis("off")
-    plt.tight_layout()
+    from nodefield.domains.artificial.datasets import make_artificial_graph_plotter
     from io import BytesIO
     from IPython.display import Image
+
+    rows = metrics["rows"][:limit]
+    if not rows:
+        return None
+    plot = make_artificial_graph_plotter(node_alphabet_size=3)
+    graphs = [evaluation_graph(row) for row in rows]
+    titles = [f'{row["condition"]}\nerror={row["structural_error"]}' for row in rows]
+    fig = plot(
+        graphs,
+        titles=titles,
+        n_cols=max(1,min(n_cols,len(rows))),
+        layout="kamada_kawai",
+        show_label=show_label,
+    )
     stream = BytesIO()
     fig.savefig(stream, format="png", dpi=130, bbox_inches="tight")
     plt.close(fig)
