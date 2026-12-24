@@ -1,0 +1,13 @@
+{
+  "16000": {
+    "outputs": 1152,
+    "valid": 1131,
+    "paired": true,
+    "chemistry_rechecked": true,
+    "cosine_recomputed": true,
+    "raw_l2_recomputed": true,
+    "fresh_challenge": false,
+    "maximum_cosine_error": 3.521224445357518e-08,
+    "maximum_relative_l2_error": 2.935844334306381e-08
+  }
+}

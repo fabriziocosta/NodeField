@@ -280,3 +280,55 @@ def test_absolute_node_coordinates_can_affect_field_energy():
     _,shift_e2,_=raw._compute_score_field((x+shift).requires_grad_(),c,node_mask=mask,create_graph=False)
     assert (e2-shift_e2).abs().max()>1e-4
     assert score2.sum(-1)[mask].abs().max()>1e-4
+
+
+def test_proposal_aware_joint_score_uses_same_condition_and_active_mask():
+    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    class Score(torch.nn.Module):
+        input_feature_dimension=3
+        condition_feature_dimension=2
+        number_of_rows_per_example=3
+        def _compute_score_field(self,x,c,node_mask,create_graph):
+            self.condition=c.detach().clone();self.mask=node_mask.detach().clone()
+            return torch.ones_like(x),None,None
+    model=ConditionalNodeFieldModule(number_of_rows_per_example=3,input_feature_dimension=3,
+        condition_feature_dimension=2,latent_embedding_dimension=8,number_of_transformer_layers=1,
+        transformer_attention_head_count=2,max_degree=2)
+    z=torch.randn(2,3,3);c=torch.randn(2,2);m=torch.tensor([[1,1,0],[1,1,1]],dtype=torch.bool)
+    ref=Score()
+    refined=model.generate(c,total_steps=2,initial_embeddings=z,initial_node_mask=m,
+        refinement_step_size=.01,refinement_noise_scale=0.,joint_score_model=ref)
+    torch.testing.assert_close(ref.condition,c)
+    torch.testing.assert_close(ref.mask,m)
+    torch.testing.assert_close(refined[m],z[m]+.02)
+    assert torch.count_nonzero(refined[~m])==0
+    with pytest.raises(ValueError,match="population mask"):
+        model.generate(c,total_steps=1,initial_embeddings=z,joint_score_model=ref)
+
+
+def test_joint_alignment_is_permutation_invariant():
+    from scripts.molecular_proposal_refinement import aligned_clean
+    x=np.array([[[1.,2.],[3.,4.],[8.,7.],[0.,0.]]])
+    z=x[:,[2,0,1,3]];mask=np.array([[1,1,1,0]],bool)
+    np.testing.assert_array_equal(aligned_clean(x,z,mask),z)
+    np.testing.assert_array_equal(aligned_clean(x[:,[1,2,0,3]],z,mask),z)
+
+
+def test_additive_condition_is_preserved_through_joint_dynamics():
+    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    g=ConditionalNodeFieldModule(number_of_rows_per_example=3,input_feature_dimension=4,
+        condition_feature_dimension=2,latent_embedding_dimension=8,number_of_transformer_layers=1,
+        transformer_attention_head_count=2,max_degree=2)
+    c=torch.randn(2,2);z=torch.randn(2,3,4)
+    m=torch.tensor([[1,1,0],[1,1,1]],dtype=torch.bool)
+    goal=torch.tensor([[2.,-1.],[1.,3.]])
+    y=g.generate(c,total_steps=0,initial_embeddings=z,initial_node_mask=m,
+                 additive_feature_indices=[1,3],additive_sum_target=goal)
+    torch.testing.assert_close(y[:,:,[1,3]].sum(1),goal)
+    torch.testing.assert_close(y[:,:,[0,2]][m],z[:,:,[0,2]][m])
+    assert torch.count_nonzero(y[~m])==0
+    y=g.generate(c,total_steps=5,initial_embeddings=z,initial_node_mask=m,
+        refinement_step_size=.01,refinement_noise_scale=.25,
+        additive_feature_indices=[1,3],additive_sum_target=goal)
+    torch.testing.assert_close(y[:,:,[1,3]].sum(1),goal,atol=1e-5,rtol=1e-5)
+    assert torch.count_nonzero(y[~m])==0

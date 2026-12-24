@@ -34,3 +34,9 @@ def evaluate_cycle_repair(*args):
     from scripts.run_molecular_cycle_repair import evaluate
     if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
     return evaluate(_EVAL_MODEL,*args)
+
+
+def evaluate_root_dictionary(proposal,target,request,budget,seed):
+    from scripts.molecular_root_dictionary import eval_root_dictionary
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return eval_root_dictionary(_EVAL_MODEL,proposal,target,request,budget,seed)

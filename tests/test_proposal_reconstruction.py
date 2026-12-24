@@ -203,6 +203,15 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
     np.testing.assert_array_equal(joint_batch.node_presence_mask,batch.node_presence_mask)
     assert joint_batch.node_degree_probabilities.shape == b2.node_degree_probabilities.shape
     assert all(h.number_of_nodes()==8 and h.number_of_edges()==8 for h in joint_graphs)
+    from scripts.molecular_proposal_refinement import fit_proposal_aware_joint_field
+    refiner,history=fit_proposal_aware_joint_field(g,proposal,graphs,steps=3,batch_size=3,seed=21)
+    assert len(history)==3 and np.isfinite(history).all()
+    refined_batch=field.predict_with_mixture_proposals(
+        cond,proposal,reconstruction_head=head,refinement_steps=2,
+        preserve_proposal_mask=True,joint_score_model=refiner,
+        generator=torch.Generator().manual_seed(11))
+    np.testing.assert_array_equal(refined_batch.node_presence_mask,batch.node_presence_mask)
+    assert all(np.isfinite(z).all() for z in refined_batch.node_embeddings_list)
     # The optional consistency objective also honors graph-level features,
     # not just node/edge counts. Deliberately conflicting node and graph
     # targets make the effect of the conditional term observable.

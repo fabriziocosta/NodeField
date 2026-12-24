@@ -1,0 +1,128 @@
+"""Conditioned equivariant typed graph reconstruction from a set of node vectors.
+
+A joint transformer sees every node vector and the original raw NSPPK vector.
+Separate edge-existence and bond-type heads model topology and bond semantics
+without conflating rare bonds with the much larger absent-pair class. Train
+on clean node embeddings or proposal-aligned corruptions. All counts and
+chemical constraints used at inference are inferred from the query.
+"""
+from __future__ import annotations
+import time
+import numpy as np
+import torch
+from torch import nn
+from torch.nn import functional as F
+from scipy.optimize import linear_sum_assignment
+from sklearn.preprocessing import MaxAbsScaler
+from scripts.molecular_nsppk_features import ELEMENTS
+
+class TypedGraphHead(nn.Module):
+    def __init__(self,node_dim,condition_dim,hidden_dim=96,layers=3,heads=4,max_degree=6,n_labels=len(ELEMENTS)):
+        super().__init__()
+        self.node_dim=node_dim;self.condition_dim=condition_dim;self.max_degree=max_degree;self.n_labels=n_labels
+        self.node=nn.Linear(node_dim,hidden_dim)
+        self.condition=nn.Sequential(nn.Linear(condition_dim,hidden_dim),nn.GELU(),nn.Linear(hidden_dim,hidden_dim))
+        layer=nn.TransformerEncoderLayer(hidden_dim,heads,2*hidden_dim,dropout=.05,
+                                         activation="gelu",batch_first=True,norm_first=True)
+        self.transformer=nn.TransformerEncoder(layer,layers,enable_nested_tensor=False)
+        dim=hidden_dim+node_dim
+        self.atom=nn.Sequential(nn.Linear(dim,hidden_dim),nn.GELU(),nn.Linear(hidden_dim,n_labels))
+        self.degree=nn.Sequential(nn.Linear(dim,hidden_dim),nn.GELU(),nn.Linear(hidden_dim,max_degree+1))
+        self.edge=nn.Sequential(nn.Linear(3*dim,hidden_dim),nn.GELU(),nn.Linear(hidden_dim,hidden_dim),nn.GELU())
+        self.edge_exist=nn.Linear(hidden_dim,1);self.edge_type=nn.Linear(hidden_dim,3)
+
+    def forward(self,x,q,mask):
+        if x.ndim!=3 or x.shape[-1]!=self.node_dim or q.shape!=(len(x),self.condition_dim) or mask.shape!=x.shape[:2]:
+            raise ValueError("Typed graph head input dimensions must align.")
+        x=torch.where(mask[...,None],x,0.)
+        h=self.transformer(self.node(x)+self.condition(q)[:,None],src_key_padding_mask=~mask)
+        h=torch.cat([h,x],-1);i,j=h[:,:,None,:],h[:,None,:,:]
+        pair=self.edge(torch.cat([i+j,(i-j).abs(),i*j],-1))
+        return self.atom(h),self.degree(h),self.edge_exist(pair).squeeze(-1),self.edge_type(pair)
+
+    @torch.no_grad()
+    def predict(self,x,q,mask):
+        self.eval()
+        atom,degree,e,types=self(x,q,mask)
+        p=e.sigmoid();valid=mask[:,:,None]&mask[:,None,:]
+        valid&=~torch.eye(x.shape[1],dtype=torch.bool,device=x.device)[None]
+        p=p.masked_fill(~valid,0.)
+        bt=types.softmax(-1);full=torch.cat([(1-p)[...,None],p[...,None]*bt],-1)
+        d=degree.softmax(-1)
+        expected=(d*torch.arange(d.shape[-1],device=d.device,dtype=d.dtype)).sum(-1)
+        return atom.softmax(-1),expected,full
+
+def typed_loss(model,x,q,mask,atoms,adj,*,consistency_weight=.2):
+    atom,degree,e,types=model(x,q,mask)
+    pair=mask[:,:,None]&mask[:,None,:]&torch.triu(torch.ones_like(adj,dtype=torch.bool),1)
+    bonded=pair&(adj>0)
+    deg=(adj>0).sum(-1).clamp(max=model.max_degree)
+    a=F.cross_entropy(atom[mask],atoms[mask])
+    d=F.cross_entropy(degree[mask],deg[mask].long())
+    existence=F.binary_cross_entropy_with_logits(e[pair],(adj[pair]>0).float())
+    bond=F.cross_entropy(types[bonded],adj[bonded].long()-1) if bonded.any() else e.new_zeros(())
+    valid=mask[:,:,None]&mask[:,None,:]&~torch.eye(x.shape[1],dtype=torch.bool,device=x.device)[None]
+    p=e.sigmoid()*valid
+    expected_degree=(degree.softmax(-1)*torch.arange(degree.shape[-1],device=x.device)).sum(-1)
+    degree_agreement=F.smooth_l1_loss(p.sum(-1)[mask],expected_degree[mask])
+    count_agreement=F.smooth_l1_loss(p.sum((1,2))/2/mask.sum(1),(adj>0).sum((1,2))/2/mask.sum(1))
+    return a+d+existence+bond+consistency_weight*(degree_agreement+count_agreement)
+
+def prepare_training(graph_generator,proposal,raw_features,cases,graphs,seed=914):
+    f=graph_generator.conditional_node_generator_model
+    raw,cond=graph_generator.encode(graphs);cap=f.model.number_of_rows_per_example
+    n=np.asarray(cond.node_counts,int);x=f._build_padded_node_array(raw,cap)
+    x,c=f._transform_data(x,f._compose_condition_array(cond));x=x.astype(np.float32);c=c.astype(np.float32)
+    mask=np.arange(cap)[None]<n[:,None]
+    q_raw=raw_features.graph_rows(cases)
+    q_scale=MaxAbsScaler().fit(q_raw)
+    q=q_scale.transform(q_raw).toarray().astype(np.float32)
+    device=next(f.model.parameters()).device;rng=torch.Generator().manual_seed(seed)
+    proposed=[]
+    for start in range(0,len(x),128):
+        sl=slice(start,start+128)
+        z=proposal.sample(torch.as_tensor(c[sl],device=device),n[sl],capacity=cap,generator=rng)
+        proposed.append(z.embeddings.detach().cpu().numpy())
+    proposed=np.concatenate(proposed)
+    xa=np.zeros_like(x);labels=np.zeros(mask.shape,np.int64);adj=np.zeros((len(x),cap,cap),np.int64)
+    for i,count in enumerate(n):
+        cost=((proposed[i,:count,None]-x[i,None,:count])**2).mean(-1)
+        row,col=linear_sum_assignment(cost);perm=col[np.argsort(row)]
+        xa[i,:count]=x[i,perm];labels[i,:count]=cases[i].atoms[perm]
+        adj[i,:count,:count]=cases[i].adjacency[np.ix_(perm,perm)]
+    return tuple(torch.as_tensor(t) for t in (xa,proposed,q,mask,labels,adj)),q_scale
+
+def fit_typed_decoder(training,*,device,steps=1500,batch_size=64,seed=914,proposal_fraction=.0,hidden_dim=96,layers=3):
+    x,z,q,p,a,adj=training
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(seed)
+        model=TypedGraphHead(x.shape[-1],q.shape[-1],hidden_dim,layers).to(device)
+    optimizer=torch.optim.AdamW(model.parameters(),lr=.0015)
+    rng=torch.Generator().manual_seed(seed+1);torch.manual_seed(seed+2)
+    losses=[];model.train()
+    for step in range(steps):
+        ix=torch.randint(len(x),(batch_size,),generator=rng)
+        clean=x[ix].to(device);proposal=z[ix].to(device);qb=q[ix].to(device)
+        mask=p[ix].to(device);atoms=a[ix].to(device);edges=adj[ix].to(device)
+        mix=(torch.rand((len(ix),1,1),generator=rng)<proposal_fraction).to(device)
+        t=(.2+.8*torch.rand((len(ix),1,1),generator=rng)).to(device)
+        noise=.035*torch.randn_like(clean)
+        inp=torch.where(mix,clean+t*(proposal-clean)+noise,clean+noise)
+        loss=typed_loss(model,inp,qb,mask,atoms,edges)
+        optimizer.zero_grad(set_to_none=True);loss.backward();torch.nn.utils.clip_grad_norm_(model.parameters(),1.);optimizer.step()
+        losses.append(float(loss.detach().cpu()))
+        if (step+1)%500==0:print(f"Typed decoder {proposal_fraction:.2f}: {step+1}/{steps}, loss {np.mean(losses[-100:]):.4f}",flush=True)
+    return model.eval(),losses
+
+def predict_typed(model,q_scale,batch,field,q_raw):
+    """Run typed decoder on the exact same generated node set as another head."""
+    mask=np.asarray(batch.node_presence_mask,bool)
+    x=np.zeros((*mask.shape,model.node_dim),np.float32)
+    for i,m in enumerate(mask):
+        if m.any():x[i,m]=field.x_scaler.transform(np.asarray(batch.node_embeddings_list[i])).astype(np.float32)
+    q=q_scale.transform(q_raw).astype(np.float32)
+    device=next(model.parameters()).device
+    # Each batch supplied here has a learned, positive population.
+    if not mask.any(1).all():raise ValueError("Typed head requires a nonempty predicted population.")
+    out=model.predict(torch.as_tensor(x,device=device),torch.as_tensor(q,device=device),torch.as_tensor(mask,device=device))
+    return tuple(t.detach().cpu().numpy() for t in out)

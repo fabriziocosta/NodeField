@@ -27,6 +27,10 @@ VARIANT_LABELS={
     "local_support":"Local node support","inventory_support":"Inventory + support",
     "joint_size_inventory_support":"Learned size + inventory + support",
     "retrieval_seed":"Training-neighbor seed",
+    "retrieval_count_seed":"Training neighbor, exact N/E",
+    "retrieval_inventory_seed":"Training neighbor, inferred inventory",
+    "root_sum":"Conditional root-sum dictionary",
+    "root_sum_degree":"Root-sum, exact degree sum",
     "score_field":"NodeField score sampler","score_field_masked":"NodeField score sampler, fixed population","direct_mixture_head":"NodeField direct mixture + head",
     "mixture_warm_start":"NodeField mixture warm-start",
     **{f"mixture_joint_{s}":f"Sequential + joint {s} steps" for s in (0,5,20,50,100)},
@@ -57,6 +61,9 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
         assert len(g)==n*meta["draws"]*len(variants)*len(methods)
         assert not g.duplicated(["target_id","draw","variant","method"]).any()
         assert set(g.target_smiles)==set(meta["targets"])<=set(manifest["heldout"])
+        if "additive_sum_relative_l2" in g:
+            projected=g[g.variant.str.startswith(("additive_projected_","additive_proposal_aware_","residual_projected_","dictionary_projected_","dictionary_prior_projected_"))]
+            if len(projected):assert projected.additive_sum_relative_l2.max()<1e-4
         if fresh:
             assert not set(meta["targets"])&set(manifest["targets"])
             excluded=meta.get("exclusion_targets",manifest["targets"])
@@ -88,7 +95,7 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
                             np.bincount(a[np.triu_indices(len(atoms),1)],minlength=4)[1:]]
             rows.loc[r.Index,"atom_l1"]=float(np.abs(candidate[1:1+len(ELEMENTS)]-actual[1:1+len(ELEMENTS)]).sum())
             rows.loc[r.Index,"bond_l1"]=float(np.abs(candidate[1+len(ELEMENTS):]-actual[1+len(ELEMENTS):]).sum())
-            if r.variant=="retrieval_seed" and r.method=="initial":assert not r.novel
+            if r.variant.startswith("retrieval_") and r.method=="initial":assert not r.novel
             graphs.append(typed_graph(atoms,a))
         vec=kernel.transform(graphs).toarray()
         target_raw=qraw[vs.target_id.to_numpy(int)];norm=np.linalg.norm(vec,axis=1);qn=qnorm[vs.target_id.to_numpy(int)]
@@ -140,6 +147,7 @@ def summarize_variants(rows):
             novel_valid=v.novel.mean(),valid_novel_cos90=(g.valid&g.novel.eq(True)&(g.graph_cosine.fillna(0)>=.9)).mean(),
             size_mae=(g.predicted_n-g.target_n).abs().mean(),realized_size_mae=(v.realized_n-v.target_n).abs().mean(),
             atom_l1=v.atom_l1.mean() if "atom_l1" in v else np.nan,bond_l1=v.bond_l1.mean() if "bond_l1" in v else np.nan,
+            additive_sum_error=g.additive_sum_relative_l2.mean() if "additive_sum_relative_l2" in g else np.nan,
             target_cycle_rank=g.target_cycle_rank.mean() if "target_cycle_rank" in g else np.nan,
             realized_cycle_rank=v.realized_cycle_rank.mean() if "realized_cycle_rank" in v else np.nan,
             cycle_rank_mae=(v.realized_cycle_rank-v.target_cycle_rank).abs().mean() if "realized_cycle_rank" in v else np.nan,

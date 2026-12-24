@@ -1629,9 +1629,12 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         refinement_step_size: Optional[float] = None,
         refinement_noise_scale: Optional[float] = None,
         initial_node_mask: Optional[torch.Tensor] = None,
+        joint_score_model=None,
+        additive_feature_indices=None,
+        additive_sum_target: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None or initial_node_mask is not None:
+            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None or initial_node_mask is not None or joint_score_model is not None or additive_sum_target is not None or additive_feature_indices is not None:
                 raise ValueError("Explicit initial embeddings/refinement overrides require baseline node-field mode.")
             return self.generate_recurrent(
                 global_condition, total_steps=total_steps, desired_target=desired_target,
@@ -1646,6 +1649,15 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         if classifier_scale < 0:
             raise ValueError(f"classifier_scale must be >= 0 (got {classifier_scale}).")
         self.eval()
+        score_model=self if joint_score_model is None else joint_score_model
+        if joint_score_model is not None:
+            if initial_node_mask is None:
+                raise ValueError("A proposal-aware joint score model requires an explicit population mask.")
+            if (score_model.input_feature_dimension!=self.input_feature_dimension
+                    or score_model.condition_feature_dimension!=self.condition_feature_dimension
+                    or score_model.number_of_rows_per_example!=self.number_of_rows_per_example):
+                raise ValueError("Joint score model dimensions must match the fitted field.")
+            score_model=score_model.to(device=global_condition.device,dtype=global_condition.dtype).eval()
         steps = int(total_steps if total_steps is not None else self.sampling_steps)
         eta = self.sampling_step_size if refinement_step_size is None else float(refinement_step_size)
         noise_scale = self.langevin_noise_scale if refinement_noise_scale is None else float(refinement_noise_scale)
@@ -1702,19 +1714,46 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             # coordinates. Clone to avoid mutating the caller's proposals.
             x = initial_embeddings.detach().to(device=device, dtype=global_condition.dtype).clone()
 
+        if (additive_feature_indices is None)!=(additive_sum_target is None):
+            raise ValueError("Additive feature indices and a sum target must be provided together.")
+        project_sum=None
+        if additive_sum_target is not None:
+            if node_mask is None:
+                raise ValueError("An additive sum constraint requires an explicit population mask.")
+            indices=torch.as_tensor(additive_feature_indices,device=device)
+            if (indices.ndim!=1 or not len(indices) or indices.dtype not in (torch.int32,torch.int64)
+                    or torch.any(indices<0) or torch.any(indices>=shape[-1])
+                    or len(torch.unique(indices))!=len(indices)):
+                raise ValueError("Additive feature indices must be distinct valid coordinate indices.")
+            indices=indices.long()
+            target=torch.as_tensor(additive_sum_target,device=device,dtype=global_condition.dtype)
+            if target.shape!=(batch_size,len(indices)) or not torch.isfinite(target).all():
+                raise ValueError("Additive sum target must be finite with shape (batch, additive coordinates).")
+            count=node_mask.sum(1,keepdim=True).to(dtype=global_condition.dtype)
+            def project_sum(values):
+                # Orthogonal affine projection on sum_i x_i = target in the
+                # selected scaled coordinates. The remaining coordinates and
+                # inactive rows are unchanged. Applying after every update
+                # projects the field's score onto the constraint tangent.
+                component=values.index_select(-1,indices)
+                correction=(target-component.masked_fill(~node_mask[...,None],0.).sum(1))/count
+                values=values.clone()
+                values[...,indices]=component+correction[:,None,:]*node_mask[...,None]
+                return values
         if node_mask is not None:
             x = torch.where(node_mask[..., None], x, 0.)
+        if project_sum is not None:x=project_sum(x)
         for _ in range(steps):
             x = x.detach().requires_grad_(True)
             with torch.enable_grad():
-                score_cond, _, latent_tokens = self._compute_score_field(
+                score_cond, _, latent_tokens = score_model._compute_score_field(
                     x,
                     global_condition,
                     node_mask=node_mask,
                     create_graph=False,
                 )
                 if use_cfg:
-                    score_uncond, _, _ = self._compute_score_field(
+                    score_uncond, _, _ = score_model._compute_score_field(
                         x,
                         global_condition_unconditional,
                         node_mask=node_mask,
@@ -1730,6 +1769,7 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 x = x + np.sqrt(2.0 * eta) * noise_scale * torch.randn_like(x)
             if node_mask is not None:
                 x = torch.where(node_mask[..., None], x, 0.)
+            if project_sum is not None:x=project_sum(x)
 
         if use_heads_projection:
             with torch.enable_grad():
@@ -3489,7 +3529,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self, graph_conditioning: GraphConditioningBatch, proposal_model, *,
         refinement_steps=0, proposal_noise=0.0, generator=None,
         refinement_step_size=None, refinement_noise_scale=None, reconstruction_head=None,
-        degree_probability_weight=None, preserve_proposal_mask=False,
+        degree_probability_weight=None, preserve_proposal_mask=False, joint_score_model=None,
+        additive_feature_indices=None, additive_sum_target=None,
     ) -> GeneratedNodeBatch:
         """Warm-start the existing stationary score field with sequential proposals.
 
@@ -3507,6 +3548,16 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         controls final edge constraints.
         """
         self._require_proposal_compatible()
+        if (additive_feature_indices is None)!=(additive_sum_target is None):
+            raise ValueError("Additive feature indices and a sum target must be provided together.")
+        if additive_sum_target is not None and not preserve_proposal_mask:
+            raise ValueError("An additive sum constraint requires preserve_proposal_mask=True.")
+        if joint_score_model is not None:
+            if not preserve_proposal_mask:
+                raise ValueError("A proposal-aware joint score model requires preserve_proposal_mask=True.")
+            signature=getattr(joint_score_model,"proposal_scaler_signature",None)
+            if signature is None or not torch.equal(signature.cpu(),self._proposal_scaler_signature()):
+                raise ValueError("Joint score model must match the fitted proposal scaler schema.")
         if degree_probability_weight is not None and (
             reconstruction_head is None or not math.isfinite(degree_probability_weight)
             or degree_probability_weight < 0
@@ -3525,6 +3576,9 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             "reconstruction_head": reconstruction_head,
             "degree_probability_weight": degree_probability_weight,
             "preserve_proposal_mask": bool(preserve_proposal_mask),
+            "joint_score_model": joint_score_model,
+            "additive_feature_indices": additive_feature_indices,
+            "additive_sum_target": additive_sum_target,
         })
 
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
@@ -3605,6 +3659,11 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             options["initial_embeddings"] = proposed.warm_start(proposal_options["noise"], generator=rng)
             if proposal_options.get("preserve_proposal_mask", False):
                 options["initial_node_mask"] = proposed.presence_mask
+            if proposal_options.get("joint_score_model") is not None:
+                options["joint_score_model"] = proposal_options["joint_score_model"]
+            if proposal_options.get("additive_sum_target") is not None:
+                options["additive_feature_indices"]=proposal_options["additive_feature_indices"]
+                options["additive_sum_target"]=proposal_options["additive_sum_target"]
             steps = proposal_options["steps"]
             options["refinement_step_size"] = proposal_options["step_size"]
             options["refinement_noise_scale"] = proposal_options["noise_scale"]
