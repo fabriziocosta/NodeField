@@ -9,7 +9,7 @@ node vectors. Fractional root counts are not assumed realizable: learn
 their actual train-only distributions and measure decoded graphs separately.
 """
 from __future__ import annotations
-import argparse,json,time
+import argparse,json,time,shutil
 from pathlib import Path
 import numpy as np
 import torch
