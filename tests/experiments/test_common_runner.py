@@ -153,3 +153,35 @@ def test_molecular_corpus_skips_scaffold_stereo_failure(tmp_path, monkeypatch):
     assert len(hits) == 2
     assert len(train) == len(heldout) == 1
     assert all(case.smiles != bad_canonical for case in train + heldout)
+
+
+def test_molecular_corpus_counts_are_caps(tmp_path):
+    import csv
+    pytest.importorskip("rdkit")
+    pytest.importorskip("nsppk")
+    from nodefield.domains.molecular.study import molecular_corpus, sample_heldout_reference
+
+    path = tmp_path / "zinc.csv"
+    smiles = ["CCCCCC", "CCCCCCC", "CCCCCCCC", "CCCCCCCCC", "CCCCCCCCCC",
+              "C1CCCCC1", "C1CCCCCC1", "C1CCCCCCC1", "C1CCCCCCCC1",
+              "C1CCCCCCCCC1", "C1CCC(CC1)C", "C1CCC(CC1)CC",
+              "CC(C)CCCC", "CC(C)CCCCC", "CC(C)CCCCCC", "CC(C)CCCCCCC",
+              "CC(C)(C)CCC", "CC(C)(C)CCCC", "CC(C)(C)CCCCC", "CC(C)(C)CCCCCC"]
+    with path.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["smiles"])
+        writer.writerows([[s] for s in smiles])
+    settings = dict(train_count=10000, heldout_count=100, min_size=6, max_size=10)
+    corpus = molecular_corpus(path, streaming=False, **settings)
+    train, heldout = list(corpus.train()), list(corpus.heldout())
+    assert 2 <= len(train) < 10000
+    assert 1 <= len(heldout) < 100
+    assert corpus.provenance["train_count"] == len(train)
+    assert corpus.provenance["heldout_count"] == len(heldout)
+    assert corpus.provenance["requested_train_count"] == 10000
+    assert corpus.provenance["requested_heldout_count"] == 100
+    assert {c.smiles for c in train}.isdisjoint(c.smiles for c in heldout)
+    assert sample_heldout_reference(corpus.provenance, pool_size=1000).smiles in {c.smiles for c in heldout}
+    streamed = molecular_corpus(path, streaming=True, **settings)
+    assert len(list(streamed.train())) == len(train)
+    assert len(list(streamed.heldout())) == len(heldout)

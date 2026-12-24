@@ -58,7 +58,7 @@ def _cases(path, count, heldout, seed, min_size, max_size):
             accepted += 1
             if accepted == count:
                 return
-    raise ValueError(f"Only {accepted} of {count} requested molecules available")
+    # The count is a cap, not a quota: exhaustion is normal for narrow size ranges.
 
 
 def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
@@ -70,13 +70,21 @@ def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
     args = dict(path=Path(path).resolve(), seed=seed, min_size=min_size, max_size=max_size)
     train = partial(_cases, count=train_count, heldout=False, **args)
     heldout = partial(_cases, count=heldout_count, heldout=True, **args)
+    provenance = dict(domain="molecular", path=str(args["path"]),
+                      split="scaffold-disjoint; unlabeled connectivity hash for acyclic molecules",
+                      seed=seed, train_count=train_count, heldout_count=heldout_count,
+                      requested_train_count=train_count, requested_heldout_count=heldout_count,
+                      min_size=min_size, max_size=max_size, streaming=streaming)
     if not streaming:
-        train = partial(iter, list(train()))
-        heldout = partial(iter, list(heldout()))
-    return Corpus(train, heldout, dict(domain="molecular", path=str(args["path"]),
-                   split="scaffold-disjoint; unlabeled connectivity hash for acyclic molecules",
-                   seed=seed, train_count=train_count, heldout_count=heldout_count,
-                   min_size=min_size, max_size=max_size, streaming=streaming))
+        training_cases, heldout_cases = list(train()), list(heldout())
+        if len(training_cases) < 2:
+            raise ValueError("Fewer than two eligible training molecules; widen the size range")
+        if not heldout_cases:
+            raise ValueError("No eligible held-out molecules; widen the size range")
+        provenance.update(train_count=len(training_cases), heldout_count=len(heldout_cases))
+        train = partial(iter, training_cases)
+        heldout = partial(iter, heldout_cases)
+    return Corpus(train, heldout, provenance)
 
 
 class MolecularStudy:
@@ -204,6 +212,8 @@ def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=
     path = provenance["path"] if csv_path is None else csv_path
     pool = list(_cases(path, pool_size, True, provenance["seed"],
                        provenance["min_size"], provenance["max_size"]))
+    if not pool:
+        raise ValueError("No eligible held-out reference molecules in the selected size range")
     rng = np.random.default_rng(seed)
     return pool[int(rng.integers(len(pool)))]
 
