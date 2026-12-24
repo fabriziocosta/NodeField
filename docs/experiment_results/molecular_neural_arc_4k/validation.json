@@ -1,0 +1,9 @@
+{
+  "rows": 288,
+  "valid": 285,
+  "checked_graph_vectors": 285,
+  "arcs": 8,
+  "train_size": 4000,
+  "all_conditions_recomputed": true,
+  "all_valid_graphs_reembedded": true
+}

@@ -74,20 +74,26 @@ def analyze(source,cohort,dest):
             base=min(relative(z,q) for z in ep)
             df.loc[r.Index,'best_generated_endpoint_l2']=base
             df.loc[r.Index,'beats_generated_endpoints']=float(r.relative_l2<base)
-        adj=[];angular=[];actual_len=ideal_len=0.;fp=[]
+        adj=[];strict=[];stalled=[];angular=[];actual_len=ideal_len=0.;fp=[]
         for i in range(1,len(g)):
             x,y=g.iloc[i-1],g.iloc[i]
             if not (x.valid and y.valid):continue
             p,z=np.asarray(x.actual_q),np.asarray(y.actual_q)
             a,b=(np.asarray(cond[(arc,mode,int(k))]['q']) for k in (x.step,y.step))
             actual_len+=np.linalg.norm(z-p);ideal_len+=np.linalg.norm(b-a)
-            adj.append(float(y.realized_progress>=x.realized_progress-1e-6))
+            step=float(y.realized_progress-x.realized_progress)
+            adj.append(float(step>=-1e-6));strict.append(float(step>1e-6));stalled.append(float(abs(step)<=1e-6))
             angular.append(cosine(p,z))
             fp.append(DataStructs.TanimotoSimilarity(FP.GetFingerprint(Chem.MolFromSmiles(x.smiles)),FP.GetFingerprint(Chem.MolFromSmiles(y.smiles))))
-        corr=float(spearmanr(v.target_progress,v.realized_progress).statistic) if len(v)>1 and v.realized_progress.nunique()>1 else np.nan
+        nonconstant=bool(len(v)>1 and np.ptp(v.realized_progress.to_numpy())>1e-6)
+        corr=float(spearmanr(v.target_progress,v.realized_progress).statistic) if nonconstant else np.nan
+        displacement=float(v.realized_progress.iloc[-1]-v.realized_progress.iloc[0]) if len(v)>1 else np.nan
         trajectories.append(dict(generator=keys[0],mode=mode,arc=arc,draw=keys[3],same_counts=bool(g.same_counts.iloc[0]),
             valid_steps=len(v),requests=len(g),progress_spearman=corr,progress_mae=v.progress_error.mean(),
-            monotone_fraction=np.mean(adj) if adj else np.nan,adjacent_cosine=np.mean(angular) if angular else np.nan,
+            monotone_fraction=np.mean(adj) if adj else np.nan,strict_progress_fraction=np.mean(strict) if strict else np.nan,
+            stall_fraction=np.mean(stalled) if stalled else np.nan,
+            nonconstant_progress=nonconstant,realized_displacement=displacement,
+            adjacent_cosine=np.mean(angular) if angular else np.nan,
             adjacent_morgan=np.mean(fp) if fp else np.nan,path_length_ratio=actual_len/ideal_len if ideal_len else np.nan,
             distinct_valid_molecules=v.smiles.nunique()/max(1,len(v))))
     tt=pd.DataFrame(trajectories)
@@ -98,7 +104,9 @@ def analyze(source,cohort,dest):
         summaries.append(dict(generator=gen,mode=mode,requests=len(g),valid_count=len(h),novel_all=g.novel.mean(),
             exact_count_all=g.count_exact.mean(),cosine_all=g.cosine.fillna(0).mean(),relative_l2_valid=h.relative_l2.mean(),
             mean_integer_lower_bound=h.integer_l2_lower_bound.mean(),progress_mae=h.progress_error.mean(),
-            monotone_fraction=tr.monotone_fraction.mean(),progress_spearman=tr.progress_spearman.mean(),
+            monotone_fraction=tr.monotone_fraction.mean(),strict_progress_fraction=tr.strict_progress_fraction.mean(),
+            stall_fraction=tr.stall_fraction.mean(),nonconstant_progress_fraction=tr.nonconstant_progress.mean(),
+            realized_displacement=tr.realized_displacement.mean(),progress_spearman=tr.progress_spearman.mean(),
             path_length_ratio=tr.path_length_ratio.mean(),adjacent_morgan=tr.adjacent_morgan.mean(),
             distinct_valid_molecules=tr.distinct_valid_molecules.mean(),nearest_step_mae=h.step_error.mean(),
             beats_nearest_training_all=g.beats_retrieval.mean(),
@@ -120,10 +128,10 @@ def analyze(source,cohort,dest):
         Draw.MolsToGridImage(mols,molsPerRow=m['steps']+2,subImgSize=(155,145),legends=legs,useSVG=False).save(dest/f'{gen}_{mode}_gallery.png')
     (dest/'validation.json').write_text(json.dumps(dict(rows=len(df),valid=int(df.valid.sum()),checked_graph_vectors=int(df.valid.sum()),arcs=len(m['pairs']),train_size=m['train_size'],all_conditions_recomputed=True,all_valid_graphs_reembedded=True),indent=2)+'\n')
     lines=['# Molecular arc reconstruction evaluation','','Independent check: actual graph re-embedding and original arc vectors, not hidden targets. Novel is relative to training.', '',
-           '| Generator | Path | Valid/all | Exact N/E | Cosine | Relative L2 | Progress MAE | Adjacent monotonic | Progress Spearman | Beats generated endpoints |',
-           '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+           '| Generator | Path | Valid/all | Exact N/E | Cosine | Relative L2 | Progress MAE | Adjacent nondecreasing | Strict progress | Stalls | Nonconstant paths | Progress Spearman | Beats generated endpoints |',
+           '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for r in stats.itertuples():
-        lines.append(f'| {r.generator} | {r.mode} | {r.valid_count}/{r.requests} | {r.exact_count_all:.1%} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.progress_mae:.3f} | {r.monotone_fraction:.1%} | {r.progress_spearman:.3f} | {r.beats_generated_endpoints:.1%} |')
+        lines.append(f'| {r.generator} | {r.mode} | {r.valid_count}/{r.requests} | {r.exact_count_all:.1%} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.progress_mae:.3f} | {r.monotone_fraction:.1%} | {r.strict_progress_fraction:.1%} | {r.stall_fraction:.1%} | {r.nonconstant_progress_fraction:.1%} | {r.progress_spearman:.3f} | {r.beats_generated_endpoints:.1%} |')
     (dest/'README.md').write_text('\n'.join(lines)+'\n')
     print(stats.round(4).to_string(index=False),flush=True)
 if __name__=='__main__':
