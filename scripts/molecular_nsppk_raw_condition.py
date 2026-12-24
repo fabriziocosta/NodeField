@@ -5,10 +5,15 @@ vector. No requested size, inventory or graph structure is added.
 """
 from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
+import json
 import numpy as np
 from scipy.sparse import csr_matrix, vstack
 from sklearn.preprocessing import StandardScaler
 from conditional_node_field_graph_generator.reencoding import reencode_adjacency
+from conditional_node_field_graph_generator.condition_feedback import (CandidateFeedbackBatch,
+    ConditionFeedback,DirectDescriptorFeedback,ScalarErrorFeedback)
 from scripts.molecular_nsppk_features import typed_graph
 from scripts.run_molecular_nsppk_conditioning import (
     FittedRepresentations,VectorOnlyGenerator,score_candidate,molecule,
@@ -17,7 +22,7 @@ from scripts.run_molecular_nsppk_conditioning import (
 
 
 def encode_raw_search_batch(generator, atoms, batch, z_dim, norm, *, graph_only, with_feasibility,
-                            optimized=True, feasibility_specialized=None, pair_batch=True, aggregate_graph=True):
+                            optimized=True, feasibility_specialized=None, pair_batch=True, aggregate_graph=True, return_components=False):
     """Compute the exact legacy objective; optimized path shares typed graphs and roots.
 
     `optimized=False` is the explicit pre-optimization reference used for paired
@@ -76,30 +81,89 @@ def encode_raw_search_batch(generator, atoms, batch, z_dim, norm, *, graph_only,
                 violations=generator.violations(atoms,batch)
             else:
                 violations = molecular_violations(generator.feasibility, graphs, specialize=feasibility_specialized)
+    if return_components:
+        return node_z,graphs,raw_graph.toarray(),(np.asarray(violations,dtype=float) if with_feasibility else None)
     vectors = raw_graph.toarray() / norm
     if with_feasibility:
         vectors = np.c_[vectors, np.sqrt(np.asarray(violations, dtype=float) / len(atoms))]
     return node_z, vectors
 
 
-def raw_search_result(generator, atoms, a, z, q, method, budget, seed, *, optimized=True, target_loss=0.0, feasibility_specialized=None, pair_batch=True, aggregate_graph=True):
-    """Full bounded raw search result; same candidate moves, budget and score."""
+@lru_cache(maxsize=4)
+def load_feedback_critic(path):
+    """Worker-local cache: only a path is carried with proposal packets."""
+    from scripts.molecular_condition_critic import load_critic
+    return load_critic(Path(path))
+
+
+def resolve_feedback_config(mode="direct", critic_path=None, critic_scale=None, direct_fraction=.5):
+    if mode not in ("direct","critic","hybrid"):raise ValueError("Invalid feedback mode")
+    if not 0<=direct_fraction<=1:raise ValueError("Expected direct fraction in [0,1]")
+    if mode=="direct":return dict(feedback_mode=mode)
+    if critic_path is None:raise ValueError("Critic or hybrid feedback requires --feedback-critic")
+    p=Path(critic_path).resolve()
+    if not p.is_file():raise FileNotFoundError(p)
+    if critic_scale is None:
+        summary=p.with_name(p.stem.replace("_","-")+"-summary.json")
+        meta=json.loads(summary.read_text())
+        critic_scale=meta.get("score_to_squared_l2_scale",meta.get("nll_to_squared_l2_scale"))
+        if critic_scale is None:raise ValueError(f"Missing calibration scale in {summary}")
+    critic_scale=float(critic_scale)
+    if not np.isfinite(critic_scale) or critic_scale<=0:raise ValueError("Positive calibrated --feedback-scale required")
+    return dict(feedback_mode=mode,feedback_critic=str(p),feedback_scale=critic_scale,feedback_direct_fraction=0. if mode=="critic" else float(direct_fraction))
+
+
+def molecular_feedback(q, atoms, *, mode="direct", critic=None, critic_scale=1.,
+                       direct_fraction=.5, with_feasibility=True):
+    """One shared protocol for raw NSPPK direct, critic-only, and hybrid feedback.
+
+    A learned critic may consume the already encoded raw descriptor, so the
+    candidate extraction cost and exact node/feasibility path are shared.
+    Its calibration is a fixed train-dev scale, in relative L2-squared units.
+    """
+    if mode not in ("direct","critic","hybrid"):raise ValueError(f"Unknown feedback mode {mode}")
+    if mode!="direct" and critic is None:raise ValueError("Critic feedback needs a fitted critic")
+    if not 0<=direct_fraction<=1:raise ValueError("Expected convex direct fraction")
+    frac=1. if mode=="direct" else 0. if mode=="critic" else float(direct_fraction)
+    terms=[]
+    if frac:
+        terms.append(DirectDescriptorFeedback(q,weight=.5*GRAPH_WEIGHT*frac,name="direct_nsppk"))
+    if frac<1:
+        if not np.isfinite(critic_scale) or critic_scale<=0:raise ValueError("Expected positive critic calibration")
+        def predicted(batch):
+            return critic.predict(batch.labels,batch.adjacency,batch.condition,actual_q=batch.actual_descriptor)
+        terms.append(ScalarErrorFeedback(predicted,weight=.5*GRAPH_WEIGHT*(1-frac),
+                                         scale=critic_scale,name="learned_condition"))
+    if with_feasibility:
+        terms.append(ScalarErrorFeedback(lambda b:np.asarray(b.extras["violations"],float)/len(atoms),
+                                         weight=FEASIBILITY_WEIGHT,name="learned_feasibility"))
+    return ConditionFeedback(terms)
+
+
+def raw_search_result(generator, atoms, a, z, q, method, budget, seed, *, optimized=True, target_loss=0.0,
+                      feasibility_specialized=None, pair_batch=True, aggregate_graph=True,
+                      feedback_mode="direct", critic=None, critic_scale=1., direct_fraction=.5):
+    """Full bounded search with interchangeable condition feedback.
+
+    The default direct mode retains the exact established objective, weights,
+    moves and feasibility; only opt-in modes replace condition compatibility.
+    """
     norm = float(np.linalg.norm(q))
     with_feasibility = method.endswith("feasibility")
     graph_only = method == "graph_raw_only_feasibility"
+    feedback=molecular_feedback(q,atoms,mode=feedback_mode,critic=critic,critic_scale=critic_scale,
+                                direct_fraction=direct_fraction,with_feasibility=with_feasibility)
     def valid(x):
         return molecule(atoms, x, allow_aromatic=True) is not None
     def encode(batch):
-        return encode_raw_search_batch(generator, atoms, batch, z.shape[-1], norm,
+        node,graphs,raw,violations=encode_raw_search_batch(generator, atoms, batch, z.shape[-1], norm,
                                        graph_only=graph_only, with_feasibility=with_feasibility,
-                                       optimized=optimized, feasibility_specialized=feasibility_specialized, pair_batch=pair_batch, aggregate_graph=aggregate_graph)
-    target = q / norm
-    weights = np.full(len(q), .5 * GRAPH_WEIGHT)
-    if with_feasibility:
-        target = np.r_[target, 0.]
-        weights = np.r_[weights, FEASIBILITY_WEIGHT]
+                                       optimized=optimized, feasibility_specialized=feasibility_specialized,
+                                       pair_batch=pair_batch, aggregate_graph=aggregate_graph,return_components=True)
+        ctx=CandidateFeedbackBatch(q,graphs,batch,atoms,raw,{"violations":violations})
+        return node,feedback.encode(ctx)
     return reencode_adjacency(a, np.zeros_like(z) if graph_only else z, encode, validity=valid,
-        condition_target=target, condition_weight=float(weights.sum()), condition_feature_weights=weights,
+        **feedback.search_kwargs(),
         allow_node_reassignment=not graph_only, reassignment_groups=atoms, preserve_edge_labels=False,
         edge_label_values=[1,2,3], max_evaluations=budget, max_iterations=20, beam_width=2,
         batch_size=32, neighbors_per_state=32, seed=seed, target_loss=target_loss)

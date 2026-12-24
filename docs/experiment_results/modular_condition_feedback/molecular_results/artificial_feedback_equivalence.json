@@ -1,0 +1,42 @@
+{
+  "legacy": "00e943d",
+  "cases": [
+    {
+      "condition": [
+        3.0,
+        4.0,
+        2.0,
+        4.0
+      ],
+      "same_output_and_scores": true
+    },
+    {
+      "condition": [
+        4.0,
+        1.0,
+        2.0,
+        2.0
+      ],
+      "same_output_and_scores": true
+    },
+    {
+      "condition": [
+        5.0,
+        2.0,
+        2.0,
+        4.0
+      ],
+      "same_output_and_scores": true
+    },
+    {
+      "condition": [
+        6.0,
+        3.0,
+        2.0,
+        2.0
+      ],
+      "same_output_and_scores": true
+    }
+  ],
+  "all_equal": true
+}

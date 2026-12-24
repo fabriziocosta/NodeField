@@ -13,8 +13,8 @@ import numpy as np
 import torch
 from torch import nn
 from scipy.optimize import linear_sum_assignment
-from scripts.molecular_joint_set_generator import ConditionalJointSet,graph_balanced_mse,slot_labels
-from scripts.molecular_typed_graph_head import TypedGraphHead,typed_loss
+from conditional_node_field_graph_generator.joint_set import ConditionalJointSet,graph_balanced_mse,slot_labels
+from conditional_node_field_graph_generator.typed_graph_head import TypedGraphHead,typed_loss
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
 
 
@@ -25,7 +25,7 @@ class GenericConditionalJointSet(nn.Module):
         self.register_buffer('q_scale',torch.as_tensor(q_scale,dtype=torch.float32))
         # All coordinates are ordinary generated node features. The raw
         # four-parameter condition contains no graph-NSPPK sum information.
-        self.set_model=ConditionalJointSet(q_dim=4,node_dim=node_dim,local_dim=node_dim,capacity=capacity,width=width,layers=layers,heads=heads,dropout=dropout,n_types=3)
+        self.set_model=ConditionalJointSet(q_dim=4,node_dim=node_dim,local_dim=None,capacity=capacity,width=width,layers=layers,heads=heads,dropout=dropout,n_types=3)
     def forward(self,q,n,e,counts,slots):
         qs=q/self.q_scale;goal=q.new_zeros((len(q),0))
         if not self.motif_slots:

@@ -159,7 +159,9 @@ def benchmark(model_dir,checkpoint,cohort,out,device='cpu',repeats=5,threads=2):
     artifact=dict(device=device,threads=threads,capacity=net.capacity,repeats=repeats,requests=len(q),checkpoint=checkpoint,comparisons=comparisons)
     (out/'proposal_equivalence.json').write_text(json.dumps(artifact,indent=2)+'\n');print(summary.to_string(),flush=True);print(artifact,flush=True)
 
-def evaluate(model_dir,checkpoint,cohort,out,device='cpu',limit_per_bin=4,budget=64,workers=4,old_manifest=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'),decoder_path=None,decode_policy='all_pairs',method='both'):
+def evaluate(model_dir,checkpoint,cohort,out,device='cpu',limit_per_bin=4,budget=64,workers=4,old_manifest=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'),decoder_path=None,decode_policy='all_pairs',method='both',feedback_mode='direct',feedback_critic=None,feedback_scale=None,feedback_direct_fraction=.5):
+    from scripts.molecular_nsppk_raw_condition import resolve_feedback_config
+    feedback=resolve_feedback_config(feedback_mode,feedback_critic,feedback_scale,feedback_direct_fraction)
     torch.set_num_threads(2);out=Path(out);out.mkdir(parents=True,exist_ok=True)
     pipe=load_pipeline(model_dir,checkpoint,device,decoder_path=decoder_path);ev,inv,net,*_=pipe
     m,targets,meta=query_targets(cohort,limit_per_bin,net.capacity)
@@ -189,6 +191,7 @@ def evaluate(model_dir,checkpoint,cohort,out,device='cpu',limit_per_bin=4,budget
         r=dict(target_id=i,draw=0,variant=checkpoint.removesuffix('.pt'),target_smiles=t.smiles,target_n=int(info['n']),target_bin=info['bin'],predicted_n=len(p['atoms']),predicted_cycle_rank=int(p['edge_target'])-len(p['atoms'])+1,query_encode_ms=qt,proposal_ms_per_graph=by_size[info['n']],target_node_rmse=target_node_rmse,projected_sum_rel_error=sum_err)
         if decode_policy not in ('all_pairs','adaptive'):raise ValueError(decode_policy)
         p['decode_policy']=decode_policy
+        p.update(feedback)
         if method=='node_raw':p['reconstruction_methods']=('graph_raw_plus_feasibility',)
         elif method=='raw_only':p['reconstruction_methods']=('graph_raw_only_feasibility',)
         elif method!='both':raise ValueError(method)
@@ -203,7 +206,7 @@ def evaluate(model_dir,checkpoint,cohort,out,device='cpu',limit_per_bin=4,budget
             if i%4==0 or i==len(tasks):print(f'Reconstructed {i}/{len(tasks)} in {time.perf_counter()-now:.1f}s',flush=True)
             if i%8==0:write_json_gz(out/'partial.json.gz',dict(rows=results))
     search_wall=time.perf_counter()-now;results.sort(key=lambda r:(r['target_id'],r['method']))
-    write_json_gz(out/'generation.json.gz',dict(metadata=dict(checkpoint=checkpoint,decoder_path=str(decoder_path) if decoder_path else None,decode_policy=decode_policy,reconstruction_method=method,capacity=net.capacity,device=device,budget=budget,workers=workers,queries=len(targets),proposal_wall_seconds=proposal_wall,inventory_ms=inv_ms,reconstruction_wall_seconds=search_wall),rows=results))
+    write_json_gz(out/'generation.json.gz',dict(metadata=dict(checkpoint=checkpoint,decoder_path=str(decoder_path) if decoder_path else None,decode_policy=decode_policy,reconstruction_method=method,feedback=feedback,capacity=net.capacity,device=device,budget=budget,workers=workers,queries=len(targets),proposal_wall_seconds=proposal_wall,inventory_ms=inv_ms,reconstruction_wall_seconds=search_wall),rows=results))
     (out/'partial.json.gz').unlink(missing_ok=True)
     df=pd.DataFrame(results);df['cosine_all']=df.graph_cosine.fillna(0);df['exact_ne']=df.valid & (df.realized_n==df.target_n) & (df.realized_edges==df.target_n-1+df.predicted_cycle_rank);df['valid_novel']=df.valid & df.novel.eq(True)
     s=df.groupby(['target_bin','method'],sort=False).agg(n=('target_n','mean'),requests=('valid','size'),valid=('valid','sum'),valid_novel=('valid_novel','sum'),exact_ne=('exact_ne','sum'),median_seconds=('seconds','median'),median_evaluated=('evaluated','median'),cosine_all=('cosine_all','mean'),raw_l2_valid=('raw_relative_l2','mean'),query_encode_ms=('query_encode_ms','median'),proposal_ms_per_graph=('proposal_ms_per_graph','median'),target_node_rmse=('target_node_rmse','mean'),projected_sum_max_rel_error=('projected_sum_rel_error','max')).reset_index()
@@ -215,8 +218,8 @@ if __name__=='__main__':
     for mode in ('benchmark','evaluate'):
         x=sp.add_parser(mode);x.add_argument('--model-dir',type=Path,required=True);x.add_argument('--checkpoint',default='joint_set_realizable.pt');x.add_argument('--cohort',type=Path,default=ROOT/'cohort.json.gz');x.add_argument('--out',type=Path,required=True);x.add_argument('--device',default='cpu')
         if mode=='benchmark':x.add_argument('--repeats',type=int,default=5);x.add_argument('--threads',type=int,default=2)
-        else:x.add_argument('--limit-per-bin',type=int,default=4);x.add_argument('--budget',type=int,default=64);x.add_argument('--workers',type=int,default=4);x.add_argument('--decoder-path',type=Path);x.add_argument('--decode-policy',choices=['all_pairs','adaptive'],default='all_pairs');x.add_argument('--method',choices=['both','node_raw','raw_only'],default='both')
+        else:x.add_argument('--limit-per-bin',type=int,default=4);x.add_argument('--budget',type=int,default=64);x.add_argument('--workers',type=int,default=4);x.add_argument('--decoder-path',type=Path);x.add_argument('--decode-policy',choices=['all_pairs','adaptive'],default='all_pairs');x.add_argument('--method',choices=['both','node_raw','raw_only'],default='both');x.add_argument('--feedback-mode',choices=['direct','critic','hybrid'],default='direct');x.add_argument('--feedback-critic',type=Path);x.add_argument('--feedback-scale',type=float);x.add_argument('--feedback-direct-fraction',type=float,default=.5)
     a=p.parse_args()
     if a.action=='expand':expand_checkpoint(a.source,a.dest,a.capacity)
     elif a.action=='benchmark':benchmark(a.model_dir,a.checkpoint,a.cohort,a.out,a.device,a.repeats,a.threads)
-    else:evaluate(a.model_dir,a.checkpoint,a.cohort,a.out,a.device,a.limit_per_bin,a.budget,a.workers,decoder_path=a.decoder_path,decode_policy=a.decode_policy,method=a.method)
+    else:evaluate(a.model_dir,a.checkpoint,a.cohort,a.out,a.device,a.limit_per_bin,a.budget,a.workers,decoder_path=a.decoder_path,decode_policy=a.decode_policy,method=a.method,feedback_mode=a.feedback_mode,feedback_critic=a.feedback_critic,feedback_scale=a.feedback_scale,feedback_direct_fraction=a.feedback_direct_fraction)

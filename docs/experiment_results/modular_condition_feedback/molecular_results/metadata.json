@@ -1,0 +1,119 @@
+{
+  "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+  "source_metadata": {
+    "checkpoint": "joint_set_realizable.pt",
+    "decoder_path": null,
+    "decode_policy": "adaptive",
+    "reconstruction_method": "node_raw",
+    "capacity": 38,
+    "device": "cpu",
+    "budget": 64,
+    "workers": 4,
+    "queries": 100,
+    "proposal_wall_seconds": 0.12876574974507093,
+    "inventory_ms": 32.402082812041044,
+    "reconstruction_wall_seconds": 29.398658665828407
+  },
+  "critic": ".artifacts/molecular_size_scaling/molecular_critic/critic.pkl",
+  "calibration_scale": 2.8946827975333096,
+  "critic_target": "Mean TV of typed graph structural profiles plus topology-stat discrepancy; not raw NSPPK distance",
+  "arms": [
+    {
+      "name": "direct",
+      "mode": "direct",
+      "direct_fraction": 1.0
+    },
+    {
+      "name": "critic",
+      "mode": "critic",
+      "direct_fraction": 0.0
+    },
+    {
+      "name": "hybrid_direct50",
+      "mode": "hybrid",
+      "direct_fraction": 0.5
+    }
+  ],
+  "calibration": "train-dev mean relative raw L2 squared / mean predicted structural error",
+  "requested_budget": 64,
+  "workers": 6,
+  "queries": 100,
+  "seed": 914,
+  "legacy_revision": "00e943d",
+  "legacy_checks": [
+    0,
+    14,
+    28,
+    42,
+    56,
+    70,
+    84,
+    99
+  ],
+  "same_saved_initial_and_node_proposal": true,
+  "fixed_budget": true,
+  "target_only_for_evaluation": true,
+  "search_timing_excludes_independent_final_scoring": true,
+  "elapsed_seconds": 37.098813167307526,
+  "legacy_equivalence": [
+    {
+      "target_id": 0,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 14,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 28,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 42,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 56,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 70,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 84,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    },
+    {
+      "target_id": 99,
+      "trace_equal": true,
+      "adjacency_equal": true,
+      "loss_equal": true,
+      "evaluated_equal": true
+    }
+  ],
+  "saved_direct_adjacency_equal": 100,
+  "saved_direct_identity_equal": 100,
+  "legacy_equivalence_all": true
+}

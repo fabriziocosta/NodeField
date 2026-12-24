@@ -160,9 +160,21 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
         raise ValueError("Expected a nonempty subset of supported reconstruction methods")
     for method in chosen:
         now=time.perf_counter()
+        feedback_mode=proposal.get("feedback_mode","direct")
         if a is None:b,e=None,0
-        else:b,e=ev.refine(atoms,a,z,q,method,budget,seed)
+        elif feedback_mode=="direct":b,e=ev.refine(atoms,a,z,q,method,budget,seed)
+        else:
+            from scripts.molecular_nsppk_raw_condition import raw_search_result,load_feedback_critic
+            critic=load_feedback_critic(proposal["feedback_critic"])
+            rep=raw_search_result(ev,atoms,a,z,q,method,budget,seed,feedback_mode=feedback_mode,critic=critic,
+                                  critic_scale=proposal["feedback_scale"],direct_fraction=proposal.get("feedback_direct_fraction",.5))
+            b,e=rep.adjacency,rep.evaluated
         records.append(ev.score(atoms,b,z,q,target,method,time.perf_counter()-now,e,request))
+        if "feedback_mode" in proposal:
+            records[-1]["feedback_mode"]=feedback_mode
+            if feedback_mode!="direct":
+                records[-1]["feedback_scale"]=proposal["feedback_scale"]
+                records[-1]["feedback_direct_fraction"]=proposal.get("feedback_direct_fraction",.5)
     return records
 
 

@@ -22,55 +22,15 @@ from scripts.molecular_absolute_count_curve import CountHead,project_integer_cou
 from scripts.molecular_nsppk_features import ELEMENTS
 from scripts.run_molecular_nsppk_conditioning import read_json_gz
 
-def slot_labels(counts,capacity):
-    out=np.zeros((len(counts),capacity),np.int64)
-    for i,c in enumerate(counts):
-        t=np.repeat(np.arange(len(c)),np.asarray(c,dtype=int))
-        if len(t)>capacity:raise ValueError("Inventory outside capacity")
-        out[i,:len(t)]=t
-    return out
+from conditional_node_field_graph_generator.joint_set import (
+    ConditionalJointSet as _ConditionalJointSet, slot_labels,project_root_sum,graph_balanced_mse,
+)
 
-def project_root_sum(z,mask,goal,local_dim):
-    """Projection in the fitted standardized additive coordinates."""
-    m=mask[...,None].to(z.dtype);n=m.sum(1).clamp_min(1.)
-    local=z[...,:local_dim]*m
-    root=z[...,local_dim:]*m
-    root=(root+(goal-root.sum(1))[:,None,:]/n[:,None,:])*m
-    return torch.cat((local,root),dim=-1)
-
-class ConditionalJointSet(nn.Module):
-    """Learn global correlated slots, with a conditional population mask."""
+class ConditionalJointSet(_ConditionalJointSet):
+    """Legacy molecular defaults; all backbone logic lives in the common module."""
     def __init__(self,q_dim=2048,node_dim=96,local_dim=32,capacity=20,width=128,
                  layers=3,heads=4,dropout=.08,n_types=len(ELEMENTS)):
-        super().__init__()
-        self.config=dict(q_dim=q_dim,node_dim=node_dim,local_dim=local_dim,capacity=capacity,width=width,
-            layers=layers,heads=heads,dropout=dropout,n_types=n_types)
-        self.local_dim=local_dim;self.capacity=capacity;self.n_types=n_types
-        self.condition=nn.Sequential(nn.Linear(q_dim+node_dim-local_dim+n_types+2,width*2),
-                                     nn.LayerNorm(width*2),nn.GELU(),nn.Linear(width*2,width))
-        self.slot=nn.Parameter(torch.randn(capacity,width)*.08)
-        self.atom=nn.Embedding(n_types,width)
-        self.context_norm=nn.LayerNorm(width)
-        layer=nn.TransformerEncoderLayer(width,heads,2*width,dropout=dropout,
-            activation='gelu',batch_first=True,norm_first=True)
-        self.self_attention=nn.TransformerEncoder(layer,layers,enable_nested_tensor=False)
-        self.output=nn.Sequential(nn.LayerNorm(width),nn.Linear(width,width*2),nn.GELU(),nn.Linear(width*2,node_dim))
-        nn.init.normal_(self.output[-1].weight,std=.02);nn.init.zeros_(self.output[-1].bias)
-
-    def forward(self,q,goal,n,e,counts,slots):
-        # Callers may supply only the active batch width. The learned slot
-        # coordinates and condition normalization remain those of the model's
-        # capacity, so cropping masks is exact in deterministic inference.
-        active_width=slots.shape[1]
-        if active_width>self.capacity:raise ValueError("Slots exceed model capacity.")
-        n_float=n.to(q.dtype);mask=torch.arange(active_width,device=q.device)[None]<n[:,None]
-        c=torch.cat((q,goal/n_float[:,None],counts/n_float[:,None],
-                     n_float[:,None]/self.capacity,e[:,None]/(2*self.capacity)),dim=-1)
-        h=self.context_norm(self.slot[None,:active_width]+self.atom(slots)+self.condition(c)[:,None])
-        h=self.self_attention(h,src_key_padding_mask=~mask)
-        z=self.output(h)
-        # Exact sum projection removes the global affine ambiguity.
-        return project_root_sum(z,mask,goal,self.local_dim),mask
+        super().__init__(q_dim,node_dim,local_dim,capacity,width,layers,heads,dropout,n_types)
 
 def assignment(pred,x,labels,adj,slots,n,type_cost=.10,*,batched_cost=True):
     """Align unordered true rows to predicted slots (no adjacency signal in matching)."""
@@ -99,9 +59,6 @@ def assignment(pred,x,labels,adj,slots,n,type_cost=.10,*,batched_cost=True):
     aa=adj.gather(1,order[...,None].expand(-1,-1,adj.shape[-1]))
     aa=aa.gather(2,order[:,None,:].expand(-1,adj.shape[1],-1))
     return xx,yy,aa
-
-def graph_balanced_mse(x,y,mask):
-    return (((x-y).square().mean(-1)*mask).sum(1)/mask.sum(1)).mean()
 
 def fitted_inputs(data,ev,xs,ys,head):
     q=np.asarray(data['q'],np.float32);n=np.asarray(data['n'],np.int64);e=np.rint(q[:,1]/2).astype(int)

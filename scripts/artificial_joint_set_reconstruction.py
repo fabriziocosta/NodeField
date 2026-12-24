@@ -15,6 +15,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.optimize import milp,Bounds,LinearConstraint
 from conditional_node_field_graph_generator.direct_graph_decoder import connected_probability_initialization
 from conditional_node_field_graph_generator.reencoding import reencode_adjacency
+from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,ScalarErrorFeedback
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar,ERROR_NAMES
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
 
@@ -112,7 +113,7 @@ class CriticRankedMoves:
             used.add(k);yield moves[k]
 
 
-def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_weight=0.,moves=None):
+def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_weight=0.,moves=None,feedback=None):
     """Generic learned plausibility regularizer, never the grammar error.
 
     Add the negative log probability of actual typed edges/nonedges from the
@@ -138,7 +139,7 @@ def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_w
             return [ObjectiveEvaluation(add_prior(x.original),add_prior(x.aligned))
                     for x in super().evaluate(matrices)]
     objective=LearnedPriorObjective(z,encode,allow_node_reassignment=True,reassignment_groups=labels,
-        **(dict(condition_target=np.zeros(1),condition_weight=critic_weight) if critic_weight else {}))
+        **(feedback.search_kwargs() if feedback is not None else (dict(condition_target=np.zeros(1),condition_weight=critic_weight) if critic_weight else {})))
     constraints=GraphConstraints(a,preserve_edge_labels=False)
     config=SearchConfig(max_evaluations=budget,max_iterations=20,beam_width=2,batch_size=32,
                         neighbors_per_state=32,seed=seed,target_loss=None)
@@ -158,15 +159,21 @@ def evaluate_packet(packet,condition,budget,seed,encode_graphs,method_prefix="jo
     init_seconds=time.perf_counter()-t
     check=ArtificialGrammar(condition)
     rows=[]
+    q=np.asarray(condition.vector[:4],float)
+    feedback=None
+    if critic is not None:
+        # The same composable scalar feedback protocol used by the molecular
+        # direct/critic/hybrid objective. The critic sees candidate graphs and
+        # supplied q, not a reference graph. Explicit known-checker diagnostic
+        # can use the identical interface without being called learned.
+        feedback=ConditionFeedback([ScalarErrorFeedback(
+            lambda b:np.maximum(np.asarray(critic.predict_graphs(b.graphs,b.condition),float),0.),
+            weight=critic_weight,name="condition_compatibility")])
     def encode(batch):
         graphs=[graph_from_typed(x,labels,endpoint_types) for x in batch]
         nodes=np.asarray(encode_graphs(graphs),dtype=float).reshape(len(batch),len(labels),-1)
-        if critic is None:return nodes
-        # A learned C(G,q) predicts log1p(condition error) using only candidate
-        # graph features and supplied parameters. The actual checker is not
-        # called during search; sqrt makes squared condition term linear.
-        predicted=np.asarray(critic.predict_graphs(graphs,np.asarray(condition.vector[:4],float)),float)
-        return nodes,np.sqrt(np.maximum(predicted,0.))[:,None]
+        if feedback is None:return nodes
+        return nodes,feedback.encode(CandidateFeedbackBatch(q,graphs,batch,labels))
     def record(a,method,seconds,evaluated,objective=None):
         g=graph_from_typed(a,labels,endpoint_types);err=check.error(g);actual=realized_parameters(g)
         rows.append(dict(method=method_prefix+"_"+method,condition=list(condition.vector),exact_class=bool(err.valid),
@@ -182,13 +189,13 @@ def evaluate_packet(packet,condition,budget,seed,encode_graphs,method_prefix="jo
         screened_moves=CriticRankedMoves(critic,labels,np.asarray(condition.vector[:4],float),factor=screen_factor,prob=prob,degree=degree,prior_weight=prior_weight,critic_weight=critic_weight) if screen_factor else None
         if prior_weight:
             if endpoint_types:raise ValueError("Learned typed prior needs native typed edges")
-            rep=typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,prior_weight,critic_weight,moves=screened_moves)
+            rep=typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,prior_weight,critic_weight,moves=screened_moves,feedback=feedback)
         else:
             rep=reencode_adjacency(a,z,encode,allow_node_reassignment=True,reassignment_groups=labels,
                 preserve_edge_labels=False,edge_label_values=([1] if endpoint_types else [1,2,3]),max_evaluations=budget,max_iterations=20,
                 beam_width=2,batch_size=32,neighbors_per_state=32,seed=seed,target_loss=None,
                 moves=screened_moves,
-                **(dict(condition_target=np.zeros(1),condition_weight=critic_weight) if critic is not None else {}))
+                **(feedback.search_kwargs() if feedback is not None else {}))
         rows[0]["node_mse"]=float(rep.initial_components["embedding_mse"])
         record(rep.adjacency,"node_search",init_seconds+time.perf_counter()-t,rep.evaluated,float(rep.final_components["embedding_mse"]))
         rows[-1]["cheap_scorer_calls"]=screened_moves.scored if screened_moves is not None else 0

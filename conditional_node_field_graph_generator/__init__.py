@@ -32,10 +32,27 @@ __all__ = [
     "connected_probability_initialization",
     "feasibility_effort_map",
     "resolve_feasibility_effort",
+    "ConditionalJointSet",
+    "TypedGraphHead",
+    "CandidateFeedbackBatch",
+    "ConditionFeedback",
+    "FeedbackTerm",
+    "DirectDescriptorFeedback",
+    "ScalarErrorFeedback",
 ]
 
 
 def __getattr__(name: str):
+    if name in {"CandidateFeedbackBatch", "ConditionFeedback", "FeedbackTerm",
+                "DirectDescriptorFeedback", "ScalarErrorFeedback"}:
+        from . import condition_feedback
+        return getattr(condition_feedback, name)
+    if name == "ConditionalJointSet":
+        from .joint_set import ConditionalJointSet
+        return ConditionalJointSet
+    if name == "TypedGraphHead":
+        from .typed_graph_head import TypedGraphHead
+        return TypedGraphHead
     if name == "connected_probability_initialization":
         from .direct_graph_decoder import connected_probability_initialization
         return connected_probability_initialization
