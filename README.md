@@ -16,6 +16,8 @@ Experimental [proposal reconstruction](docs/PROPOSAL_RECONSTRUCTION.md) separate
 
 [Modular graph-space re-encoding](docs/GRAPH_REENCODING.md) adds bounded discrete refinement, typed-edge and domain constraints, an explicit conditioning loss, and optional exact isomorphism encoder caching. The independent graph, molecular and NSPPK experiments are linked from the guide.
 
+[Exact artificial graph grammar](docs/ARTIFICIAL_GRAMMAR.md) checks requested cycle–path–star parameter classes independently of the learned model. See the [conditional-generation visual notebook](notebooks/experiments/artificial_grammar_generation.ipynb) and [measured report](docs/ARTIFICIAL_GRAMMAR_EXPERIMENT.md).
+
 The main technical documentation lives under [`docs/`](docs/). The documents are split by responsibility so that the modeling details, orchestration layer, decoder logic, and API surface can each be read independently.
 
 For the automatic experiment controller, start with

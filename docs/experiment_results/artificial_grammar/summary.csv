@@ -1,0 +1,11 @@
+study,heldout,method,draws,valid_graph,motif_counts_correct,exact_class,mean_error,mean_node_mse,median_seconds,mean_evaluated,mean_physical_encodes
+directed,False,initial,40,0.975,0.125,0.1,30.075,0.015786453310517076,0.0,0.0,0.0
+directed,False,projected_initial,40,1.0,1.0,0.125,31.8,0.01622047807538367,0.0,0.0,0.0
+directed,False,projected_feature,40,1.0,1.0,0.0,46.7,0.013105652008171412,3.2079576375017496,256.0,219.9
+directed,False,projected_grammar,40,1.0,1.0,0.35,8.45,0.01634570252545898,3.5216725829995994,256.0,199.2
+directed,False,projected_directed,40,1.0,1.0,0.875,1.15,0.01629189536342459,4.654170746000091,256.0,166.4
+directed,True,initial,8,1.0,0.0,0.0,25.125,0.015572468814469177,0.0,0.0,0.0
+directed,True,projected_initial,8,1.0,1.0,0.0,30.25,0.01612468831643407,0.0,0.0,0.0
+directed,True,projected_feature,8,1.0,1.0,0.0,46.75,0.012413558767455684,2.451671308501318,256.0,225.625
+directed,True,projected_grammar,8,1.0,1.0,0.25,6.75,0.016198107307562423,1.199780559998544,256.0,194.875
+directed,True,projected_directed,8,1.0,1.0,1.0,0.0,0.017462710971616013,1.5936997749995498,256.0,160.375

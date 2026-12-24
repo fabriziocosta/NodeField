@@ -57,6 +57,20 @@ class ArtificialCondition:
             raise ValueError("Expected four or six integer-valued parameters in ArtificialCondition.vector order")
         return cls(*map(int, values))
 
+    @classmethod
+    def from_graph_conditioning(cls, conditioning, index=0):
+        """Read a NodeField GraphConditioningBatch's explicit parameter row.
+
+        The batch stores node/edge counts separately. Do not pass its
+        internally concatenated conditioning array to from_vector, since
+        its last two coordinates are counts, not grammar parameters.
+        """
+        result=cls.from_vector(conditioning.graph_embeddings[index])
+        if (conditioning.node_counts[index]!=result.node_count or
+                conditioning.edge_counts[index]!=result.edge_count):
+            raise ValueError("Requested graph counts disagree with the fixed grammar class")
+        return result
+
     @property
     def units(self):
         return sum(self.num_rays**i for i in range(self.n_iterations))
