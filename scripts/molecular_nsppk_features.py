@@ -19,3 +19,7 @@ def encode_chunk(cases,graph_kernel,node_kernel):
     """Both kernels have been initialized from training graphs only."""
     graphs=[typed_graph(atoms,a) for atoms,a in cases]
     return graph_kernel.transform(graphs),node_kernel.transform(graphs)
+
+
+def encode_graph_chunk(cases, graph_kernel):
+    return graph_kernel.transform([typed_graph(atoms,a) for atoms,a in cases])

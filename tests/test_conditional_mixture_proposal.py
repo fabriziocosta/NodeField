@@ -159,6 +159,10 @@ def test_wrapper_scales_proposals_and_reuses_existing_heads():
             continue
         keep = p[i][mask]
         np.testing.assert_allclose(vals[keep], proposal_orig[i][mask][keep], rtol=1e-5, atol=1e-5)
+    masked = g.predict_with_mixture_proposals(cond, model, refinement_steps=2,
+                 preserve_proposal_mask=True,generator=torch.Generator(device=c.device).manual_seed(seed))
+    np.testing.assert_array_equal(masked.node_presence_mask,p)
+    assert [len(v) for v in masked.node_embeddings_list]==[2,3]
     assert model.scaler_signature.any()
     g.x_scaler.min_ = g.x_scaler.min_ + 0.1
     with pytest.raises(ValueError, match="different fitted scaler"):
@@ -234,3 +238,23 @@ def test_refinement_override_does_not_change_normal_sampler():
     assert m.sampling_step_size == .01 and m.langevin_noise_scale == .1
     with pytest.raises(ValueError,match="positive"):
         m.generate(c,total_steps=2,initial_embeddings=x,refinement_step_size=0)
+
+
+def test_masked_joint_refinement_ignores_padding_and_keeps_population():
+    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    m = ConditionalNodeFieldModule(
+        number_of_rows_per_example=3,input_feature_dimension=3,condition_feature_dimension=2,
+        latent_embedding_dimension=8,number_of_transformer_layers=1,
+        transformer_attention_head_count=2,transformer_dropout=0,max_degree=2)
+    c=torch.randn(2,2);x=torch.randn(2,3,3)
+    mask=torch.tensor([[True,True,False],[True,False,False]])
+    other=x.clone();other[~mask]+=1000
+    a=m.generate(c,total_steps=3,initial_embeddings=x,initial_node_mask=mask,
+                 refinement_noise_scale=0.,use_heads_projection=True)
+    b=m.generate(c,total_steps=3,initial_embeddings=other,initial_node_mask=mask,
+                 refinement_noise_scale=0.,use_heads_projection=True)
+    torch.testing.assert_close(a,b)
+    assert torch.count_nonzero(a[~mask])==0
+    assert torch.equal(m._last_node_presence_mask,mask)
+    with pytest.raises(ValueError,match="Boolean"):
+        m.generate(c,total_steps=1,initial_embeddings=x,initial_node_mask=mask.float())

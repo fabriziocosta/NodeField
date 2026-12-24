@@ -270,6 +270,75 @@ def pair_features(z,i,j,c):
     return np.concatenate((x+y,np.abs(x-y),x*y,np.broadcast_to(c,(len(i),len(c)))),axis=1).astype(np.float32)
 
 
+def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_count_prior=None):
+    """Typed chemically constrained graph from learned pair probabilities.
+
+    No target graph information; edge and optional bond inventory priors are soft.
+    """
+    from scipy.sparse import coo_matrix
+    atoms=np.asarray(atoms,int);n=len(atoms)
+    if n<2:return atoms,None
+    i,j=np.triu_indices(n,1);m=len(i);ids=np.arange(m*3).reshape(m,3)
+    prob=np.asarray(prob,float)
+    if prob.shape!=(m,4) or not np.isfinite(prob).all():
+        raise ValueError("Expected finite nonbond/single/double/triple pair probabilities")
+    odds=np.log(np.maximum(prob[:,1:],1e-6))-np.log(np.maximum(prob[:,:1],1e-6))
+    d=np.clip(np.asarray(degree_target,float),1,MAX_VALENCE[atoms])
+    edge_target=max(n-1,float(edge_target))
+    extra=3 if bond_count_prior is not None else 0
+    if extra:
+        bond_count_prior=np.asarray(bond_count_prior,float)
+        if bond_count_prior.shape!=(3,) or np.any(bond_count_prior<0):
+            raise ValueError("Expected three nonnegative predicted bond counts")
+        edge_target=.5*edge_target+.5*float(bond_count_prior.sum())
+    cost=np.r_[-odds.ravel(),np.full(n,.75),2.,np.full(extra,.75)]
+    edge_slack=m*3+n
+    size=edge_slack+1+extra; constraints=[]
+    def add(indices,values,lo,hi):constraints.append((np.asarray(indices,int),np.asarray(values,float),lo,hi))
+    for pair in ids:add(pair,[1,1,1],0,1)
+    for node in range(n):
+        incident=ids[(i==node)|(j==node)].ravel()
+        add(incident,np.tile([1,2,3],len(incident)//3),1,MAX_VALENCE[atoms[node]])
+        add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),-1.],-np.inf,d[node])
+        add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),1.],d[node],np.inf)
+    add(np.r_[ids.ravel(),edge_slack],np.r_[np.ones(m*3),-1.],-np.inf,edge_target)
+    add(np.r_[ids.ravel(),edge_slack],np.r_[np.ones(m*3),1.],edge_target,np.inf)
+    if extra:
+        for k in range(3):
+            slack=edge_slack+1+k
+            add(np.r_[ids[:,k],slack],np.r_[np.ones(m),-1.],-np.inf,bond_count_prior[k])
+            add(np.r_[ids[:,k],slack],np.r_[np.ones(m),1.],bond_count_prior[k],np.inf)
+    start=time.perf_counter()
+    for _ in range(15):
+        remaining=time_limit-(time.perf_counter()-start)
+        if remaining<=0:break
+        rr=[];cc=[];vv=[];lo=[];hi=[]
+        for row,(idx,vals,low,high) in enumerate(constraints):
+            rr.extend([row]*len(idx));cc.extend(idx);vv.extend(vals);lo.append(low);hi.append(high)
+        mat=coo_matrix((vv,(rr,cc)),shape=(len(constraints),size)).tocsr()
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore",message="Unrecognized options detected*")
+            result=milp(cost,integrality=np.r_[np.ones(m*3),np.zeros(n+1+extra)],
+                bounds=Bounds(np.zeros(size),np.r_[np.ones(m*3),np.full(n+1+extra,max(n*n,25))]),
+                constraints=LinearConstraint(mat,lo,hi),
+                options={"time_limit":remaining,"mip_rel_gap":.025,"threads":1})
+        if result.x is None:break
+        x=result.x[:m*3].reshape(m,3)
+        if np.max(np.abs(x-np.rint(x)))>1e-5:break
+        a=np.zeros((n,n),np.int8);a[i,j]=(np.rint(x)@np.array([1,2,3])).astype(np.int8);a[j,i]=a[i,j]
+        count,labels=connected_components(a>0,directed=False)
+        if count>1:
+            for component in range(count):
+                cut=ids[(labels[i]==component)^(labels[j]==component)].ravel()
+                add(cut,np.ones(len(cut)),1,np.inf)
+            continue
+        if molecule(atoms,a,allow_aromatic=True) is not None:return atoms,a
+        chosen=ids[np.rint(x).astype(bool)]
+        if not len(chosen):break
+        add(chosen,np.ones(len(chosen)),0,len(chosen)-1)
+    return atoms,None
+
+
 class VectorOnlyGenerator:
     """All generation/decoding APIs accept only NSPPK-vector-derived inputs."""
     def __init__(self,train,reps,seed,workers,steps,*,device="mps"):
@@ -341,56 +410,22 @@ class VectorOnlyGenerator:
         emb=embeddings.embeddings.detach().cpu().numpy()
         return [(pairs[i][0],c[i],emb[i,:n]) for i,n in enumerate(ns)]
 
-    def decode(self,q,c,z,*,time_limit=3.0):
-        """Predict atom labels, bond categories and a soft edge-count prior."""
+    def decode(self,q,c,z,*,time_limit=3.0,atom_override=None,bond_count_prior=None):
+        """Predict typed graph; optional priors must be learned from the request.
+
+        atom_override is an inferred label assignment, not target atoms.
+        bond_count_prior is a soft predicted inventory, never a hard constraint.
+        """
         from scipy.sparse import coo_matrix
-        atoms=self.r.decode_atoms(z);n=len(atoms)
+        atoms=self.r.decode_atoms(z) if atom_override is None else np.asarray(atom_override,int)
+        n=len(atoms)
+        if n!=len(z):raise ValueError("Atom assignment must match proposed node slots")
         i,j=np.triu_indices(n,1);m=len(i);ids=np.arange(m*3).reshape(m,3)
         pred=self.pair.predict_proba(pair_features(z,i,j,c))
         prob=np.full((m,4),1e-6);prob[:,self.pair.classes_.astype(int)]=pred
-        odds=np.log(np.maximum(prob[:,1:],1e-6))-np.log(np.maximum(prob[:,:1],1e-6))
-        d=np.clip(self.r.expected_degree(z),1,MAX_VALENCE[atoms])
-        edge_target=max(n-1,float(self.edges.predict(np.r_[c,n][None])[0]))
-        cost=np.r_[-odds.ravel(),np.full(n,.75),2.]
-        size=m*3+n+1; constraints=[]
-        def add(indices,values,lo,hi):constraints.append((np.asarray(indices,int),np.asarray(values,float),lo,hi))
-        for pair in ids:add(pair,[1,1,1],0,1)
-        for node in range(n):
-            incident=ids[(i==node)|(j==node)].ravel()
-            add(incident,np.tile([1,2,3],len(incident)//3),1,MAX_VALENCE[atoms[node]])
-            add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),-1.],-np.inf,d[node])
-            add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),1.],d[node],np.inf)
-        add(np.r_[ids.ravel(),size-1],np.r_[np.ones(m*3),-1.],-np.inf,edge_target)
-        add(np.r_[ids.ravel(),size-1],np.r_[np.ones(m*3),1.],edge_target,np.inf)
-        start=time.perf_counter()
-        for _ in range(15):
-            remaining=time_limit-(time.perf_counter()-start)
-            if remaining<=0:break
-            rr=[];cc=[];vv=[];lo=[];hi=[]
-            for row,(idx,vals,low,high) in enumerate(constraints):
-                rr.extend([row]*len(idx));cc.extend(idx);vv.extend(vals);lo.append(low);hi.append(high)
-            mat=coo_matrix((vv,(rr,cc)),shape=(len(constraints),size)).tocsr()
-            with warnings.catch_warnings():
-                warnings.filterwarnings("ignore",message="Unrecognized options detected*")
-                result=milp(cost,integrality=np.r_[np.ones(m*3),np.zeros(n+1)],
-                    bounds=Bounds(np.zeros(size),np.r_[np.ones(m*3),np.full(n+1,max(n*n,25))]),
-                    constraints=LinearConstraint(mat,lo,hi),
-                    options={"time_limit":remaining,"mip_rel_gap":.025,"threads":1})
-            if result.x is None:break
-            x=result.x[:m*3].reshape(m,3)
-            if np.max(np.abs(x-np.rint(x)))>1e-5:break
-            a=np.zeros((n,n),np.int8);a[i,j]=(np.rint(x)@np.array([1,2,3])).astype(np.int8);a[j,i]=a[i,j]
-            count,labels=connected_components(a>0,directed=False)
-            if count>1:
-                for component in range(count):
-                    cut=ids[(labels[i]==component)^(labels[j]==component)].ravel()
-                    add(cut,np.ones(len(cut)),1,np.inf)
-                continue
-            if molecule(atoms,a,allow_aromatic=True) is not None:return atoms,a
-            chosen=ids[np.rint(x).astype(bool)]
-            if not len(chosen):break
-            add(chosen,np.ones(len(chosen)),0,len(chosen)-1)
-        return atoms,None
+        return solve_typed_graph(atoms,prob,self.r.expected_degree(z),
+            self.edges.predict(np.r_[c,n][None])[0],time_limit=time_limit,
+            bond_count_prior=bond_count_prior)
 
     def evaluation_methods(self):
         methods=["node_reembedding","graph_conditioned"]

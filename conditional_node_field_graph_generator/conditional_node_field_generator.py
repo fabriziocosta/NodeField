@@ -1621,9 +1621,10 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         initial_embeddings: Optional[torch.Tensor] = None,
         refinement_step_size: Optional[float] = None,
         refinement_noise_scale: Optional[float] = None,
+        initial_node_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None:
+            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None or initial_node_mask is not None:
                 raise ValueError("Explicit initial embeddings/refinement overrides require baseline node-field mode.")
             return self.generate_recurrent(
                 global_condition, total_steps=total_steps, desired_target=desired_target,
@@ -1674,6 +1675,15 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
 
         node_mask = None
         shape = (batch_size, self.number_of_rows_per_example, self.input_feature_dimension)
+        if initial_node_mask is not None:
+            if (not isinstance(initial_node_mask, torch.Tensor)
+                    or initial_node_mask.dtype != torch.bool
+                    or tuple(initial_node_mask.shape) != shape[:2]
+                    or not torch.all(initial_node_mask.any(dim=1))):
+                raise ValueError("initial_node_mask must be a Boolean (batch, slots) mask with a present node per graph.")
+            # The mask can come from a learned size-conditioned proposal. It
+            # is not an extra target supplied by the caller.
+            node_mask = initial_node_mask.to(device=device).clone()
         if initial_embeddings is None:
             x = torch.randn(*shape, device=device)
         else:
@@ -1685,6 +1695,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             # coordinates. Clone to avoid mutating the caller's proposals.
             x = initial_embeddings.detach().to(device=device, dtype=global_condition.dtype).clone()
 
+        if node_mask is not None:
+            x = torch.where(node_mask[..., None], x, 0.)
         for _ in range(steps):
             x = x.detach().requires_grad_(True)
             with torch.enable_grad():
@@ -1709,6 +1721,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             x = (x + eta * score).detach()
             if noise_scale > 0:
                 x = x + np.sqrt(2.0 * eta) * noise_scale * torch.randn_like(x)
+            if node_mask is not None:
+                x = torch.where(node_mask[..., None], x, 0.)
 
         if use_heads_projection:
             with torch.enable_grad():
@@ -1720,6 +1734,10 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                     create_graph=False,
                 )
             self._cache_generation_heads(latent_tokens, exist_threshold)
+            if node_mask is not None:
+                # Keep the inferred proposal population during refinement.
+                # Preserve the head's probabilities as a separate diagnostic.
+                self._last_node_presence_mask = node_mask.detach().cpu()
 
         return x.detach()
 
@@ -3449,7 +3467,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self, graph_conditioning: GraphConditioningBatch, proposal_model, *,
         refinement_steps=0, proposal_noise=0.0, generator=None,
         refinement_step_size=None, refinement_noise_scale=None, reconstruction_head=None,
-        degree_probability_weight=None,
+        degree_probability_weight=None, preserve_proposal_mask=False,
     ) -> GeneratedNodeBatch:
         """Warm-start the existing stationary score field with sequential proposals.
 
@@ -3459,7 +3477,9 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         through those heads. An optional reconstruction head instead uses
         the explicit proposal mask and directly predicts topology; its full
         degree distributions can optionally replace point-degree penalties.
-        The downstream graph decoder still controls final edge constraints.
+        If preserve_proposal_mask is True, the joint dynamics and semantic
+        heads operate only on the inferred active proposal slots. The
+        downstream graph decoder still controls final edge constraints.
         """
         self._require_proposal_compatible()
         if degree_probability_weight is not None and (
@@ -3479,6 +3499,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             "step_size": refinement_step_size, "noise_scale": refinement_noise_scale,
             "reconstruction_head": reconstruction_head,
             "degree_probability_weight": degree_probability_weight,
+            "preserve_proposal_mask": bool(preserve_proposal_mask),
         })
 
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
@@ -3547,6 +3568,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
                 capacity=self.model.number_of_rows_per_example, generator=rng,
             )
             options["initial_embeddings"] = proposed.warm_start(proposal_options["noise"], generator=rng)
+            if proposal_options.get("preserve_proposal_mask", False):
+                options["initial_node_mask"] = proposed.presence_mask
             steps = proposal_options["steps"]
             options["refinement_step_size"] = proposal_options["step_size"]
             options["refinement_noise_scale"] = proposal_options["noise_scale"]

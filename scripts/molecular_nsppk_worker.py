@@ -16,3 +16,15 @@ def evaluate_request(proposal,target,request,budget,seed):
     from scripts.run_molecular_nsppk_conditioning import evaluate_one
     if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
     return evaluate_one(_EVAL_MODEL,proposal,target,request,budget,seed)
+
+
+def evaluate_ablation(proposal,target,request,budget,seed):
+    from scripts.run_molecular_nsppk_ablations import evaluate_ablation_request
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate_ablation_request(_EVAL_MODEL,proposal,target,request,budget,seed)
+
+
+def evaluate_full_field(proposal,target,request,budget,seed):
+    from scripts.run_molecular_nodefield_conditioning import evaluate_field_request
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate_field_request(_EVAL_MODEL,proposal,target,request,budget,seed)
