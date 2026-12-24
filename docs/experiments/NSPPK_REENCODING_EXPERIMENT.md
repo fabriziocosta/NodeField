@@ -52,7 +52,7 @@ node features, rather than an invented degree/triangle feature vector.
 The [notebook](../../notebooks/experiments/06_reencoding_nsppk.ipynb) displays
 the archived rows and figures by default, and provides the reproducible
 rerun commands. Raw results and plots are under
-[experiment_results/nsppk_reencoding](nsppk_reencoding).
+[experiments/nsppk_reencoding](nsppk_reencoding).
 
 ## Measured graph reconstruction and conditional generation
 

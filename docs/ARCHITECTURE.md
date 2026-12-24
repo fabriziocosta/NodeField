@@ -1,115 +1,95 @@
-# NodeField architecture
+# Architecture
 
-The maintained joint-generation API is `NodeField.fit()` / `NodeField.generate()`
-in `pipeline.py`. All Python implementation is installed from
-`src/conditional_node_field_graph_generator/`; there is no checkout-local
-`scripts/` source tree. Experiment entry points are package modules, runnable
-with `python -m conditional_node_field_graph_generator.experiments.<experiment>`.
+NodeField generates a graph G conditioned on a vector q. The condition and the
+node representation can be different feature spaces. In particular, the
+conditioning vector may be an NSPPK descriptor, a few structural parameters,
+or an arbitrary continuous embedding.
 
-## Dependency direction
+## Shared pipeline
 
-| Stage | Implementation | Boundary |
-|---|---|---|
-| Condition and inventory | `RequestPlanner` | q → `RequestPlan` (N, E, inferred category counts, optional additive goal) |
-| Joint node field | `ConditionalJointSet` | batched encoded q and mask → node vectors |
-| Context reconstruction | `ContextReconstruction` | sum / linear / nonlinear; training loss and bounded latent correction |
-| Typed graph head | `TypedGraphHead` | node vectors → typed label, degree and edge distributions |
-| Graph realization | `GraphDecoder`, `connected_milp` | `NodeProposal` → graph or explicit failure |
-| Actual graph feedback | `ReembeddingScorer`, `ConditionFeedback` | generated graphs → comparable discrepancies |
-| Learned refinement | `DenoisingRefiner` | graph and condition → candidate corrected graph |
-| Training | `EncodedBatch`, `joint_training_loss` | permutation matching and graph-balanced losses |
-
-The domain adapters supply representations, inventory predictions and constraint
-rows. In particular, artificial graphs use generic connected typed reconstruction;
-molecules add valence/bond-category constraints and an RDKit validity predicate.
-Both call the same sparse connected-MILP engine. The domain checker is used for
-evaluation, not supplied to the node-field generator.
-
-`PipelineSettings` groups training, generation and context parameters; the
-pipeline receives typed callables instead of passing itself to services.
-A decoder or refiner that violates requested N/E or simple-graph connectivity
-is rejected. Scoring uses the actual decoded graph and requested condition, never
-the target graph. Portfolio size and refinement rounds are explicit budgets.
-
-## Public usage
-
-```python
-from conditional_node_field_graph_generator import (
-    NodeField, ConditionalJointSet, TypedGraphHead, PipelineSettings,
-    TrainingSettings, GenerationSettings, ContextReconstructionSettings,
-)
-from conditional_node_field_graph_generator.domains.artificial import (
-    ArtificialRequestPlanner, GenericTypedDecoder,
-)
-
-model = NodeField(
-    ConditionalJointSet(q_dim=4, node_dim=32, capacity=40),
-    TypedGraphHead(node_dim=32, condition_dim=4, n_labels=9),
-    planner=ArtificialRequestPlanner(),
-    decoder=GenericTypedDecoder(),
-    settings=PipelineSettings(
-        training=TrainingSettings(head_steps=200, node_steps=1000),
-        generation=GenerationSettings(draws=1),
-    ),
-)
-# train_batches is a repeatable factory of EncodedBatch objects.
-model.fit(train_batches)
-graphs = model.generate([[4, 3, 2, 2]])
+```mermaid
+flowchart LR
+  Q[Requested q] --> I[Inventory]
+  Q --> F[Joint node field]
+  I --> F
+  F --> R[Context reconstruction]
+  Q --> R
+  R --> H[Typed graph head]
+  H --> D[Connected graph decoder]
+  I --> D
+  D --> C[Actual graph feedback]
+  Q --> C
+  C --> E[Optional learned refinement]
+  E --> G[Generated graph]
 ```
 
-`generate()` returns `GraphCandidate` records (networkx graph, initial proposal
-and solver diagnostics), with explicit `None` on decoding failure.
-Learned reverse correction requires a fitted context estimator; attach one
-with `context=...` or `PipelineSettings(context=ContextReconstructionSettings(...))`.
-Multiple draws require a candidate scorer. Denoising is optional and accepted
-only if the same scorer improves.
+1. **Request planner:** obtains the node and edge counts and optional inferred
+   category inventory from q. The artificial adapter derives counts from the
+   requested parameters; the molecular adapter uses fitted inventory models.
+2. **Joint node field:** a conditional Transformer generates the unordered
+   set of node embeddings. Hungarian matching aligns the generated and true
+   sets during training, without assuming a node order.
+3. **Context reconstruction:** a fixed or learned permutation-invariant reverse
+   map predicts q from the node set. Its context discrepancy augments the node
+   matching loss. At inference it can correct the jointly generated vectors.
+4. **Typed graph head:** predicts labels, degrees and undirected pair
+   probabilities from the proposed node representations and q.
+5. **Connected decoder:** realizes a discrete graph by maximizing learned
+   typed-edge scores subject to requested sizes and connectivity. Both domains
+   use one sparse MILP solver, with additional chemical feasibility constraints
+   supplied only by the molecular adapter.
+6. **Feedback and refinement:** re-embed the actual graph and score its context
+   agreement. Select from a fixed candidate budget and optionally apply a
+   distilled graph denoiser, accepting an edit only when its score improves.
 
-## Research history
+## Training objective
 
-The older stationary score-field and recurrent model interfaces remain
-available for reproducing historical notebooks and checkpoints. No new
-joint-generator algorithms should be implemented there; use the public
-pipeline and reusable stage modules. The old homogeneous binary re-encoding
-baseline is now an explicitly named historical experiment, not a production
-algorithm switch. The old score-field neural implementation, data batching and
-proposal refinement have been separated into independent modules. Encoding
-receives vectorizers, settings and fitted state rather than the whole facade.
-Archived pickle names from the old script tree are migrated only when loading
-trusted saved artifacts. No import alias or second package is installed.
+The generator learns local node fidelity and global conditioning consistency.
+Given a permutation-matched target node set, the objective combines
+graph-balanced node embedding MSE, an optional graph-head realization loss,
+and an optional differentiable reverse-context loss.
+
+The reverse map may be a known sum, a learned affine sum/count map, or a
+nonlinear permutation-invariant network. The exact sum is a special case,
+not a prerequisite for conditional generation.
+
+A teacher that performs costly graph-space search can train a fast denoiser
+on generated mistakes. The inference refiner works on the actual graph, not
+the hidden target.
+
+## Code boundaries
+
+| Component | Source module |
+|---|---|
+| Public orchestration and typed contracts | `pipeline.py` |
+| Joint node generation and exact matching | `joint_set.py`, `joint_generation.py`, `node_matching.py` |
+| Reverse context map and correction | `context_reconstruction.py`, `node_set_condition.py`, `condition_projection.py` |
+| Typed graph head and shared solver | `typed_graph_head.py`, `connected_milp.py`, `typed_reconstruction.py` |
+| Feedback and denoising | `condition_feedback.py`, `pipeline_feedback.py`, `graph_denoiser.py` |
+| Domain input and feasibility | `domains/` |
+| Experiment entry points and reporting | `experiments/` |
+
+Every stage has explicit inputs and outputs. The generation pipeline does
+not hand its mutable state to the domain adapters. All modules are installed
+from `src/conditional_node_field_graph_generator/`.
 
 ## Reproducibility
 
-```bash
-python -m pip install -r requirements/research.txt '.[dev,training,synthetic]'
-python -m conditional_node_field_graph_generator.experiments.shared_pipeline_smoke
-python -m pytest -q
-```
-
-The dependency manifest pins the same public AbstractGraph and NSPPK revisions
-used by the trained models; newer releases have changed their encoding API.
-The smoke test trains and generates small graphs in both domains without
-datasets or checkpoints. GitHub Actions runs it and the regression suite.
-Notebooks retain archived study outputs and can call the installed package.
-Large historical checkpoints stay local and are not committed.
-
-## Refactor verification
-
-Against commit `f05538b`, eight genuine artificial and eight molecular requests
-were replayed with the same trained weights and seeds. All 16 latent node
-arrays, typed edge probability arrays, and decoded typed adjacency matrices
-were bit-for-bit identical. Real-model smoke checks through the new public
-pipeline generated four connected artificial graphs (three of four exact
-parameter classes) and four valid count-correct molecular graphs.
-These are regression checks, not a new estimate of generalization quality.
-
-To reproduce the full checkpoint equivalence test on a machine with these
-local artifacts, run:
+Install the artifact-era public dependency revisions in
+`requirements/research.txt`. The artifact-free smoke and CI verify generation
+in both domains. A real-checkpoint regression against `f05538b` confirmed
+bitwise-identical embeddings, edge probabilities and typed adjacencies on
+eight artificial and eight molecular requests.
 
 ```bash
 python -m conditional_node_field_graph_generator.experiments.refactor_replay --baseline f05538b --count 8
 ```
 
-The tool runs the original Git revision and the installed implementation in
-separate interpreters. It exits nonzero if any of the 48 compared arrays differs.
-The [verified manifest](experiments/shared_pipeline_refactor/manifest.json)
-records the results and test environment.
+This optional regression uses local saved models; see its
+[verification manifest](experiments/shared_pipeline_refactor/manifest.json).
+The original stationary model remains available to support established
+experiments; the autonomous campaign and recurrent-energy branch are retired.
+Their source and reports remain in the pre-retirement
+[Git revision](https://github.com/fabriziocosta/NodeField/tree/ca8f246).
+
+See the [API](API.md) and [experiments](experiments/README.md).

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nodefield"
-version = "3.0.1"
+version = "4.0.0"
 description = "Conditional node field graph generation framework"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,6 +24,10 @@ dependencies = [
   "torch",
   "scipy",
   "pandas",
+  "joblib",
+  "cloudpickle>=3.0",
+  "threadpoolctl",
+  "psutil",
   "scikit-learn",
   "networkx",
   "pulp<4",
@@ -40,9 +44,6 @@ training = [
 notebooks = [
   "requests",
   "pyyaml"
-]
-agent = [
-  "openai"
 ]
 synthetic = [
   "toolz"

@@ -1,9 +1,9 @@
 # Graph-space re-encoding: synthetic families, steering and scaling
 
 **Companion notebook:** [05_reencoding_graphs.ipynb](../../notebooks/experiments/05_reencoding_graphs.ipynb)
-**Reconstruction API:** [GRAPH_REENCODING.md](GRAPH_REENCODING.md)  
-**Code:** [benchmark](../../conditional_node_field_graph_generator/extensions/demo/reencoding_graph_experiment.py) and [visualization helpers](../../conditional_node_field_graph_generator/extensions/demo/reencoding_graph_plots.py)  
-**Measurements:** [experiment_results/reencoding_graphs](reencoding_graphs)
+**Reconstruction API:** [GRAPH_REENCODING.md](GRAPH_REENCODING.md)
+**Code:** [benchmark](../../src/conditional_node_field_graph_generator/extensions/demo/reencoding_graph_experiment.py) and [visualization helpers](../../src/conditional_node_field_graph_generator/extensions/demo/reencoding_graph_plots.py)
+**Measurements:** [experiments/reencoding_graphs](reencoding_graphs)
 
 ## Executive result
 

@@ -111,7 +111,7 @@ one target family can score well on support and poorly on distribution.
 
 The notebook [runs these experiments or loads recorded results](../../notebooks/experiments/04_proposal_reconstruction.ipynb).
 All per-seed rows and configuration metadata are in
-[experiment_results/proposal_reconstruction](proposal_reconstruction).
+[experiments/proposal_reconstruction](proposal_reconstruction).
 The benchmark is a small controlled demonstration, not an evaluation of
 the real NSPPK vectorizer, molecular feasibility, or large graphs.
 

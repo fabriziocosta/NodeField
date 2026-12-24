@@ -114,7 +114,7 @@ def trial_sort_key(row: dict[str, Any]) -> tuple[float, float, float, float, int
         float(row.get("average_num_violations", math.inf)),
         float(row.get("average_training_embedding_cosine_distance", math.inf)),
         -float(row.get("feasible_rate", 0.0) or 0.0),
-        int(row.get("trial_id", row.get("campaign_trial_id", 0)) or 0),
+        int(row.get("trial_id", 0) or 0),
     )
 
 

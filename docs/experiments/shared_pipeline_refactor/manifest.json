@@ -63,5 +63,11 @@
     "rdkit": "2026.3.4",
     "pulp": "3.3.2"
   },
-  "dependencies": "requirements/research.txt"
+  "dependencies": "requirements/research.txt",
+  "post_retirement_tests": {
+    "passed": 625,
+    "skipped": 2,
+    "retired_tests": 90,
+    "reason": "Removed the autonomous campaign and recurrent-energy implementations and their dedicated tests; no remaining tests skipped except missing PubChem fixtures."
+  }
 }
