@@ -84,6 +84,7 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
         vs=g[g.valid]
         cycles=np.array([np.count_nonzero(np.triu(c.adjacency,1))-len(c.atoms)+1 for c in target])
         rows.loc[g.index,"target_cycle_rank"]=cycles[g.target_id.to_numpy(int)]
+        rows.loc[g.index,"target_edges"]=np.array([np.count_nonzero(np.triu(c.adjacency,1)) for c in target])[g.target_id.to_numpy(int)]
         rows.loc[vs.index,"realized_cycle_rank"]=vs.realized_edges-vs.realized_n+1
         for r in vs.itertuples():
             atoms=np.asarray(r.atoms,int);a=np.asarray(r.adjacency,np.int8)
@@ -155,6 +156,18 @@ def summarize_variants(rows):
             atom_l1=v.atom_l1.mean() if "atom_l1" in v else np.nan,bond_l1=v.bond_l1.mean() if "bond_l1" in v else np.nan,
             additive_sum_error=g.additive_sum_relative_l2.mean() if "additive_sum_relative_l2" in g else np.nan,
             surrogate_sum_error=g.surrogate_sum_relative_l2.mean() if "surrogate_sum_relative_l2" in g else np.nan,
+            root_sum_l2=g.root_sum_l2.mean() if "root_sum_l2" in g else np.nan,
+            root_initial_l2=g.root_initial_l2.mean() if "root_initial_l2" in g else np.nan,
+            handshake_violation=g.handshake_violation.mean() if "handshake_violation" in g else np.nan,
+            neighbor_inventory_l1=v.neighbor_inventory_l1.mean() if "neighbor_inventory_l1" in v else np.nan,
+            size_exact_all=(g.valid & g.realized_n.eq(g.target_n)).mean(),
+            edge_exact_all=(g.valid & g.realized_edges.eq(g.target_edges)).mean() if "target_edges" in g else np.nan,
+            both_counts_exact_all=(g.valid & g.realized_n.eq(g.target_n) & g.realized_edges.eq(g.target_edges)).mean() if "target_edges" in g else np.nan,
+            size_pearson_valid=v.realized_n.corr(v.target_n) if len(v)>1 else np.nan,
+            edge_pearson_valid=v.realized_edges.corr(v.target_edges) if len(v)>1 and "target_edges" in v else np.nan,
+            rank_pearson_valid=v.realized_cycle_rank.corr(v.target_cycle_rank) if len(v)>1 and "target_cycle_rank" in v else np.nan,
+            atom_inventory_exact_all=(g.valid & g.atom_l1.eq(0)).mean() if "atom_l1" in g else np.nan,
+            bond_inventory_exact_all=(g.valid & g.bond_l1.eq(0)).mean() if "bond_l1" in g else np.nan,
             target_cycle_rank=g.target_cycle_rank.mean() if "target_cycle_rank" in g else np.nan,
             realized_cycle_rank=v.realized_cycle_rank.mean() if "realized_cycle_rank" in v else np.nan,
             cycle_rank_mae=(v.realized_cycle_rank-v.target_cycle_rank).abs().mean() if "realized_cycle_rank" in v else np.nan,
@@ -220,7 +233,7 @@ def archive(source,dest,cohort,*,fresh=False):
     (dest/"validation.json").write_text(json.dumps(validation,indent=2)+"\n")
     metric_cols=["train_size","target_id","draw","variant","method","atom_l1","bond_l1",
                  "condition_cosine_margin","condition_l2_margin","condition_cosine_rank","condition_l2_rank",
-                 "target_cycle_rank","realized_cycle_rank"]
+                 "target_cycle_rank","realized_cycle_rank","target_edges"]
     rows[[c for c in metric_cols if c in rows]].to_csv(dest/"inventory_metrics.csv.gz",index=False,compression={"method":"gzip","mtime":0})
     stats=summarize_variants(rows)
     stats.to_csv(dest/"summary.csv.gz",index=False,compression={"method":"gzip","mtime":0})
@@ -229,10 +242,10 @@ def archive(source,dest,cohort,*,fresh=False):
     lines=["# Molecular vector-only proposal ablation","",
            "All hypotheses use only the raw NSPPK condition and training data. Chemistry validity and raw/vector similarity are independently recomputed.",
            "Fresh scaffold-heldout challenge with targets not used in the original learning curve." if fresh else "Maintained NodeField comparison on the fixed learning-curve targets.",
-           "", "| Training | Proposal | Method | Valid/all | Cosine all | Raw L2 (valid) | Valid novel | Size MAE | Atom L1 | Violations (valid) |",
-           "|---:|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+           "", "| Training | Proposal | Method | Valid/all | Cosine all | Raw L2 (valid) | Valid novel | Exact N/E | Exact rank | Atom L1 | Violations (valid) |",
+           "|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in stats.itertuples():
-        lines.append(f"| {r.train_size:,} | {VARIANT_LABELS.get(r.variant,r.variant)} | {METHOD_LABELS.get(r.method,r.method)} | {r.valid_count}/{r.requests} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.novel_all:.1%} | {r.size_mae:.2f} | {r.atom_l1:.2f} | {r.violations_valid:.2f} |")
+        lines.append(f"| {r.train_size:,} | {VARIANT_LABELS.get(r.variant,r.variant)} | {METHOD_LABELS.get(r.method,r.method)} | {r.valid_count}/{r.requests} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.novel_all:.1%} | {r.both_counts_exact_all:.1%} | {r.cycle_rank_exact_all:.1%} | {r.atom_l1:.2f} | {r.violations_valid:.2f} |")
     lines+=["","[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb)."]
     (dest/"README.md").write_text("\n".join(lines)+"\n")
     print(f"Archived and independently verified {len(rows):,} variant outcomes",flush=True)

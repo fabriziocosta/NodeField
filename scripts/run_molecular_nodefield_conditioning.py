@@ -8,6 +8,8 @@ constrained typed initializer and learned feasibility-aware raw-NSPPK search.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
@@ -152,14 +154,15 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
         joint_count_alpha=None,proposal_aware_steps=0,compare_gaussian_refiner=False,
         typed_decoder_steps=0,compare_clean_typed=False,hard_rank_only=False,
         exact_nsppk_counts=False,additive_node_dim=0,additive_projection_sweep=False,residual_proposal_steps=0,joint_decoder_sweep=False,save_proposal_packets=True,root_dictionary_proposal=False,root_prior_weight=10.,evaluate_variants=None,
-        root_surrogate_steps=0,root_surrogate_strengths=(.3,1.)):
+        root_surrogate_steps=0,root_surrogate_strengths=(.3,1.),typed_refined_training=False,reuse_components=None):
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     manifest=read_json_gz(cohort);train=executor_map(parse_case,manifest["train"][:size],workers)
     query=executor_map(parse_case,manifest["targets"][:targets],workers)
     assert len(train)==size and len(query)==targets
     assert not set(executor_map(scaffold_group,train,workers))&set(executor_map(scaffold_group,query,workers))
     if additive_node_dim:
-        if checkpoint is not None:raise ValueError("Additive representation requires its own fitted field and scalers.")
+        if checkpoint is not None and reuse_components is None:
+            raise ValueError("Additive checkpoint reuse requires its saved component schema.")
         raw=AdditiveRawFeatures(train,workers,local_dim=node_dim,root_dim=additive_node_dim,seed=seed,keep_roots=root_dictionary_proposal or bool(root_surrogate_steps))
         raw.condition_only(query)
     else:
@@ -181,12 +184,42 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     torch.manual_seed(seed);np.random.seed(seed)
     t=time.perf_counter();generator.fit(train_graphs,ckpt_path=str(checkpoint) if checkpoint else None)
     print(f"NodeField fit {size:,} graphs {time.perf_counter()-t:.1f}s",flush=True)
-    proposal,_=generator.fit_mixture_proposals(train_graphs,components=64,hidden_dim=64,layers=2,
-              heads=4,steps=proposal_steps,batch_size=64,seed=seed+3)
-    print("Maintained conditional mixture fitted",flush=True)
-    head,_,_=generator.fit_proposal_reconstruction(train_graphs,proposal,hidden_dim=64,layers=2,
-              heads=4,steps=head_steps,batch_size=64,seed=seed+4)
-    print("Maintained proposal topology/semantic head fitted",flush=True)
+    digest=hashlib.sha256("\n".join(c.smiles for c in train).encode())
+    digest.update(field._proposal_scaler_signature().numpy().tobytes())
+    if additive_node_dim:
+        for svd in (raw.node_kernel.local_svd,raw.node_kernel.root_svd):
+            digest.update(np.asarray(svd.components_,dtype="<f8").tobytes())
+    schema=dict(train_size=size,seed=seed,node_dim=node_dim,additive_node_dim=additive_node_dim,
+                graph_dim=graph_dim,field_sigma=field_sigma,normalize_node_inputs=normalize_node_inputs,digest=digest.hexdigest())
+    if reuse_components is not None:
+        from conditional_node_field_graph_generator.conditional_mixture_proposal import ConditionalMixtureProposal
+        from conditional_node_field_graph_generator.proposal_reconstruction import ProposalReconstructionHead
+        prior=Path(reuse_components)
+        if json.loads((prior/"component-schema.json").read_text())!=schema:
+            raise ValueError("Saved components have a different training/scaler representation schema.")
+        stored=torch.load(prior/"baseline-proposal.pt",map_location="cpu",weights_only=True)
+        proposal=ConditionalMixtureProposal(**stored["config"]);proposal.load_state_dict(stored["state"])
+        proposal=proposal.to(next(field.model.parameters()).device)
+        stored=torch.load(prior/"baseline-topology-head.pt",map_location="cpu",weights_only=True)
+        head=ProposalReconstructionHead(**stored["config"]);head.load_state_dict(stored["state"])
+        head=head.to(next(field.model.parameters()).device)
+        print("Verified and reused the fitted conditional mixture and topology head",flush=True)
+    else:
+        proposal,_=generator.fit_mixture_proposals(train_graphs,components=64,hidden_dim=64,layers=2,
+                  heads=4,steps=proposal_steps,batch_size=64,seed=seed+3)
+        print("Maintained conditional mixture fitted",flush=True)
+        head,_,_=generator.fit_proposal_reconstruction(train_graphs,proposal,hidden_dim=64,layers=2,
+                  heads=4,steps=head_steps,batch_size=64,seed=seed+4)
+        print("Maintained proposal topology/semantic head fitted",flush=True)
+    (output/"component-schema.json").write_text(json.dumps(schema,indent=2)+"\n")
+    # Preserve the exact fitted neural coordinate transform for later
+    # independent energy and decoder replay. The checkpoint itself stores
+    # network weights, not these fitted preprocessing scalers.
+    with (output/"field-scaler-coordinates.pkl").open("wb") as f:
+        cloudpickle.dump((field.x_scaler,field.y_scaler,field._proposal_scaler_signature()),f)
+
+    for name,model in (("baseline-proposal",proposal),("baseline-topology-head",head)):
+        torch.save(dict(config=model.get_config(),state={k:v.detach().cpu() for k,v in model.state_dict().items()}),output/f"{name}.pt")
     # Learn inventory solely from the training graph descriptors. All query
     # counts/atom quotas are predictions, not the actual target inventory.
     qraw=raw.graph_rows(query).toarray().astype(np.float32)
@@ -329,7 +362,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                     joint_modes.append(name)
         torch.save({k:v.detach().cpu() for k,v in residual.state_dict().items()},output/"residual_proposal.pt")
         del residual
-    refiner_logs={}
+    refiner_logs={};refiner_for_typed=None
     if proposal_aware_steps:
         # Both refiners have the same starting weights, absolute-coordinate
         # architecture and number of updates. Only the corruption distribution
@@ -359,18 +392,26 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                         generator=torch.Generator().manual_seed(seed+5),**additive_opts)
                     joint_modes.append(projected)
             torch.save({k:v.detach().cpu() for k,v in refiner.state_dict().items()},output/f"{name}.pt")
+            if name=="proposal_aware" and typed_refined_training:refiner_for_typed=refiner
             del refiner
     typed_outputs={};typed_logs={}
     if typed_decoder_steps:
         training,qscale=prepare_training(generator,proposal,raw,train,train_graphs,seed=seed+69)
         modes=[("typed_proposal",.75)]
         if compare_clean_typed:modes.insert(0,("typed_clean",0.))
+        if typed_refined_training:modes.append(("typed_refined",.75))
         bases=[x for x in ("mixture_fixed_head_0","proposal_aware_5","proposal_aware_20","additive_projected_0","additive_projected_20",
-                              "additive_proposal_aware_5","dictionary_projected_0","dictionary_prior_projected_5","residual_projected_5") if x in batches]
+                              "additive_proposal_aware_5","additive_proposal_aware_20","dictionary_projected_0","dictionary_prior_projected_5","residual_projected_5") if x in batches]
         if not bases:raise ValueError("Typed decoder comparison requires fixed topology head baseline.")
         for name,fraction in modes:
-            typed,loss=fit_typed_decoder(training,device=next(field.model.parameters()).device,
+            actual_training=training
+            if name=="typed_refined":
+                actual_training,_=prepare_training(generator,proposal,raw,train,train_graphs,seed=seed+69,
+                    joint_score_model=refiner_for_typed,refined_steps=(5,20),
+                    additive_indices=indices if additive_projection_sweep else None)
+            typed,loss=fit_typed_decoder(actual_training,device=next(field.model.parameters()).device,
                      steps=typed_decoder_steps,batch_size=64,seed=seed+70,proposal_fraction=fraction)
+            if name=="typed_refined":del actual_training
             typed_logs[name]=dict(first100=float(np.mean(loss[:100])),last100=float(np.mean(loss[-100:])),proposal_fraction=fraction)
             for base in bases:
                 new=f"{name}_{base}"
@@ -481,6 +522,12 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
             for done,result in enumerate(stream,1):
                 rows.extend(result)
                 if done%8==0 or done==len(tasks):print(f"field {done}/{len(tasks)} in {time.perf_counter()-now:.1f}s",flush=True)
+                if done%64==0 or done==len(tasks):
+                    # Local progress archive; never include incomplete rows in
+                    # the validated experiment summaries.
+                    write_json_gz(output/"partial-field.json.gz",dict(metadata=dict(train_size=size,
+                        targets=[q.smiles for q in query],draws=draws,variants=variant_names,methods=METHODS,
+                        expected_requests=len(tasks),complete_requests=done,budget=budget,seed=seed),rows=rows))
     finally:
         if save_proposal_packets:path.replace(output/"evaluation-model.pkl")
         else:path.unlink(missing_ok=True)
@@ -490,6 +537,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
               budget=budget,workers=workers,evaluation_workers=eval_workers,inventory_head=inventory_mode,cycle_rank_head=cycle_mode,rank_decoder_sweep=rank_decoder_sweep,joint_count_alpha=joint_count_alpha,
               refiner_training=refiner_logs,proposal_aware_steps=proposal_aware_steps,
               typed_decoder_training=typed_logs,typed_decoder_steps=typed_decoder_steps,hard_rank_only=hard_rank_only,
+              typed_refined_training=typed_refined_training,
               exact_nsppk_counts=exact_nsppk_counts,additive_node_dim=additive_node_dim,
               additive_projection_sweep=additive_projection_sweep,graph_effective_dim=graph_effective_dim,
               additive_identity_error=additive_identity_error,additive_projected_identity_error=additive_projected_identity_error,
@@ -503,6 +551,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     if "exclusion_targets" in manifest:meta["exclusion_targets"]=manifest["exclusion_targets"]
     assert len(rows)==len(tasks)*len(METHODS)
     write_json_gz(output/f"field-{size}.json.gz",dict(metadata=meta,rows=rows))
+    (output/"partial-field.json.gz").unlink(missing_ok=True)
     print(f"COMPLETE NodeField {size:,} training: {len(rows)} measured outputs",flush=True)
 
 
@@ -532,6 +581,8 @@ if __name__=="__main__":
     p.add_argument("--compare-gaussian-refiner",action="store_true")
     p.add_argument("--typed-decoder-steps",type=int,default=0)
     p.add_argument("--compare-clean-typed",action="store_true")
+    p.add_argument("--typed-refined-training",action="store_true")
+    p.add_argument("--reuse-components",type=Path,default=None)
     p.add_argument("--hard-rank-only",action="store_true")
     p.add_argument("--exact-nsppk-counts",action="store_true")
     p.add_argument("--additive-node-dim",type=int,default=0)
@@ -559,4 +610,4 @@ if __name__=="__main__":
         joint_decoder_sweep=a.joint_decoder_sweep,save_proposal_packets=not a.no_save_packets,
         root_dictionary_proposal=a.root_dictionary_proposal,root_prior_weight=a.root_prior_weight,
         evaluate_variants=a.evaluate_variants,root_surrogate_steps=a.root_surrogate_steps,
-        root_surrogate_strengths=a.root_surrogate_strengths)
+        root_surrogate_strengths=a.root_surrogate_strengths,typed_refined_training=a.typed_refined_training,reuse_components=a.reuse_components)

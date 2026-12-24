@@ -68,7 +68,8 @@ def typed_loss(model,x,q,mask,atoms,adj,*,consistency_weight=.2):
     count_agreement=F.smooth_l1_loss(p.sum((1,2))/2/mask.sum(1),(adj>0).sum((1,2))/2/mask.sum(1))
     return a+d+existence+bond+consistency_weight*(degree_agreement+count_agreement)
 
-def prepare_training(graph_generator,proposal,raw_features,cases,graphs,seed=914):
+def prepare_training(graph_generator,proposal,raw_features,cases,graphs,seed=914,
+                     joint_score_model=None,refined_steps=(),additive_indices=None):
     f=graph_generator.conditional_node_generator_model
     raw,cond=graph_generator.encode(graphs);cap=f.model.number_of_rows_per_example
     n=np.asarray(cond.node_counts,int);x=f._build_padded_node_array(raw,cap)
@@ -78,19 +79,39 @@ def prepare_training(graph_generator,proposal,raw_features,cases,graphs,seed=914
     q_scale=MaxAbsScaler().fit(q_raw)
     q=q_scale.transform(q_raw).toarray().astype(np.float32)
     device=next(f.model.parameters()).device;rng=torch.Generator().manual_seed(seed)
-    proposed=[]
+    proposed=[];refined={s:[] for s in refined_steps}
     for start in range(0,len(x),128):
         sl=slice(start,start+128)
-        z=proposal.sample(torch.as_tensor(c[sl],device=device),n[sl],capacity=cap,generator=rng)
+        cb=torch.as_tensor(c[sl],device=device)
+        z=proposal.sample(cb,n[sl],capacity=cap,generator=rng)
         proposed.append(z.embeddings.detach().cpu().numpy())
-    proposed=np.concatenate(proposed)
-    xa=np.zeros_like(x);labels=np.zeros(mask.shape,np.int64);adj=np.zeros((len(x),cap,cap),np.int64)
-    for i,count in enumerate(n):
-        cost=((proposed[i,:count,None]-x[i,None,:count])**2).mean(-1)
-        row,col=linear_sum_assignment(cost);perm=col[np.argsort(row)]
-        xa[i,:count]=x[i,perm];labels[i,:count]=cases[i].atoms[perm]
-        adj[i,:count,:count]=cases[i].adjacency[np.ix_(perm,perm)]
-    return tuple(torch.as_tensor(t) for t in (xa,proposed,q,mask,labels,adj)),q_scale
+        if refined_steps:
+            opts={}
+            if additive_indices is not None:
+                ix=np.asarray(additive_indices,int)
+                # Exact sum in training coordinates. This is the same
+                # additive condition that will be derived from the original
+                # graph descriptor at inference.
+                goal=(x[sl][:,:,ix]*mask[sl][...,None]).sum(1)
+                opts=dict(additive_feature_indices=ix,additive_sum_target=goal)
+            for steps in refined_steps:
+                generated=f.model.generate(cb,total_steps=steps,initial_embeddings=z.embeddings,
+                    initial_node_mask=z.presence_mask,refinement_step_size=.01,
+                    joint_score_model=joint_score_model,**opts)
+                refined[steps].append(generated.detach().cpu().numpy())
+    proposals=[np.concatenate(proposed)]+[np.concatenate(refined[s]) for s in refined_steps]
+    aligned=[];all_labels=[];all_adj=[]
+    for proposed in proposals:
+        xa=np.zeros_like(x);labels=np.zeros(mask.shape,np.int64);adj=np.zeros((len(x),cap,cap),np.int64)
+        for i,count in enumerate(n):
+            cost=((proposed[i,:count,None]-x[i,None,:count])**2).mean(-1)
+            row,col=linear_sum_assignment(cost);perm=col[np.argsort(row)]
+            xa[i,:count]=x[i,perm];labels[i,:count]=cases[i].atoms[perm]
+            adj[i,:count,:count]=cases[i].adjacency[np.ix_(perm,perm)]
+        aligned.append(xa);all_labels.append(labels);all_adj.append(adj)
+    k=len(proposals)
+    return tuple(torch.as_tensor(t) for t in (np.concatenate(aligned),np.concatenate(proposals),
+        np.tile(q,(k,1)),np.tile(mask,(k,1)),np.concatenate(all_labels),np.concatenate(all_adj))),q_scale
 
 def fit_typed_decoder(training,*,device,steps=1500,batch_size=64,seed=914,proposal_fraction=.0,hidden_dim=96,layers=3):
     x,z,q,p,a,adj=training

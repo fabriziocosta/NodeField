@@ -58,3 +58,9 @@ def evaluate_retrieval_baseline(*args):
     from scripts.run_molecular_retrieval_baseline import evaluate
     if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
     return evaluate(_EVAL_MODEL,*args)
+
+
+def evaluate_typed_root_replay(*args):
+    from scripts.replay_molecular_root_typed_head import evaluate
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate(_EVAL_MODEL,*args)

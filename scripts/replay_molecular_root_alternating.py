@@ -123,9 +123,11 @@ def run(source,out,variants,budget,workers,prior_weight,allow_inventory_alternat
             result.extend(x)
             if i%8==0 or i==len(tasks):print(f"Alternating {i}/{len(tasks)} in {time.perf_counter()-now:.1f}s",flush=True)
     result.sort(key=lambda r:(r["variant"],r["target_id"],r["draw"],r["method"]))
-    write_json_gz(out/"challenge.json.gz",dict(metadata=dict(train_size=d["size"],targets=d["targets"],draws=d["draws"],
+    meta=dict(train_size=d["size"],targets=d["targets"],draws=d["draws"],
         variants=variants,methods=METHODS,budget_per_search=budget,prior_weight=prior_weight,
-        allow_inventory_alternatives=allow_inventory_alternatives),rows=result))
+        allow_inventory_alternatives=allow_inventory_alternatives)
+    if "exclusion_targets" in data["metadata"]:meta["exclusion_targets"]=data["metadata"]["exclusion_targets"]
+    write_json_gz(out/"challenge.json.gz",dict(metadata=meta,rows=result))
     print(f"COMPLETE {len(result)} outcomes",flush=True)
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

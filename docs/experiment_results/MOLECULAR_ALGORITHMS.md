@@ -1,0 +1,70 @@
+# Molecular graph generation from a raw NSPPK condition
+
+Read the executed notebooks in this order:
+
+1. [12 — Molecular NSPPK conditioning](../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb): real ZINC learning curve, scaffold-disjoint baselines, inventory estimation, population/edge-count bias, and initial root-sum generation.
+2. [13 — Molecular additive conditioning](../../notebooks/experiments/13_molecular_additive_conditioning.ipynb): controlled algorithmic improvements, actual generated molecules, joint refinement and typed reconstruction, and fresh-scaffold confirmation.
+
+## Conditioning and invariants
+
+The sole input to generation is an unweighted raw structural NSPPK descriptor with the specified graph kernel. No hidden molecular graph, node embeddings, atom inventory, or independent target counts are supplied. With this NSPPK schema, reserved coordinates encode the node count and sum of degrees: q[0] = N, q[1] = 2E. A connected graph therefore has cycle rank q[1]/2 − q[0] + 1. These are exact descriptor-derived constraints, not oracle inputs. Normalizing the descriptor or changing to weighted/attribute kernels can invalidate this direct interpretation. The atom and bond type inventories remain learned predictions.
+
+The structural root contributions sum exactly to the raw graph vector when the same radius, distance, connector and hash width are used. This was checked on actual molecular graphs and independent training samples. The installed public NodeNSPPK wrapper currently has an argument-position mismatch after the edge-attribute parameter was added; the exact unweighted structural primitive is called with named arguments for the additive representation. The existing local node descriptor is retained for comparison.
+
+A common linear root/graph projection preserves the additive identity. The additive node field concatenates local node descriptors with this projected root-contribution block. Sequential residual conditioning uses the average remaining contribution; the joint field projects the active rows onto the requested sum after every update. Exact agreement in this projection is **not** sufficient for graph realizability, so all algorithms are judged by actual graph NSPPK re-embedding, chemistry validity, feasibility and novelty after decoding.
+
+## Main algorithmic variants
+
+- **Population-aware joint field:** preserve the condition-derived active-node mask so padded rows cannot participate in attention or generation. Exact descriptor-derived edge count prevents the decoder's soft sparsity preference from creating unintended trees.
+- **Proposal-aware joint field:** train a conditional energy on errors from actual sequential-proposal node sets, aligned permutation-invariantly to clean training sets, with Gaussian corruptions as a local regularizer. In the additive representation, project training corruptions and denoising directions onto the sum-preserving tangent. The original condition is supplied directly at each joint step.
+- **Typed reconstruction:** an equivariant transformer sees the entire node set and raw graph condition. It predicts atom types, degrees, edge existence and edge types; the decoder enforces valence, connectivity and exact edge count. Train on proposal-corrupted (and optionally actual joint-refined) sets rather than only clean embeddings.
+- **Empirical root-sum selection:** choose a multiset of observed training roots by coordinate exchange minimizing raw NSPPK sum error subject to an inferred atom inventory. This is a joint additive constraint rather than independent nearest-node projection. A root-set initialization can be used by the joint field, optionally regularized toward a sequential proposal.
+- **Local compatibility and joint decoding:** training root metadata supplies typed-neighbor demand; cross-label/bond stubs must balance and same-label stubs must occur in pairs. Soft neighborhood constraints aid graph reconstruction, while joint atom-label/edge ILP can resolve atom assignment and topology together.
+- **Actual graph consistency:** graph re-encoding remains the final test. Root residuals can prioritize incident-edge moves; the root-sum decoder can alternate between a coherent realized graph and a query-consistent root set. All comparisons retain invalid requests in the denominator.
+
+## Measured interim results
+
+These pilot comparisons have distinct query sets and budgets; compare within a pair, not across rows as though all designs were identical.
+
+| Pilot | Comparator | Improvement |
+|---|---|---|
+| 16k, 16 query molecules x 2 draws | soft edge count may yield trees | exact inferred count: 32/32 valid and exact rank, zero trees; cosine .831 for masked score sampler |
+| 4k, same 16 x 2 | zero-step original typed field reconstruction: 31/32, cosine .799 | proposal-aware joint field + proposal-trained typed head, 5 steps: 32/32, .832 |
+| 4k, additive representation | unprojected sequential 31/32, cosine .801 | exact projected sum, 32/32 and .827; residual-conditioned projected zero-step .829 |
+| 16k, 32 fresh query scaffolds x 2, budget128 | nearest-training seed + raw re-encoding: .867 cosine, .494 raw L2 | root-sum selection + node/graph re-encoding: **64/64 valid and novel, .896 cosine, .380 raw L2** |
+| 4k root dictionary, fixed rank | root-sum degree-profile + node/graph re-encoding: .849/.516 | same type of root set with soft typed-neighborhood demands: .860/.486 |
+| 4k exact additive root-set diagnostic | zero-step set RMSE 1.075 / realized-node re-embedding RMSE 1.123 | 20 joint steps: .850/.896, but decoded graph cosine .797 instead of .827; reconstruction remains a bottleneck |
+
+Pure stochastic edge insertion/deletion guided only by graph raw distance can increase the tree bias; an explicit invariant constraint is necessary. Larger sequential mixtures and isolated-node empirical codebooks did not outperform the smaller mixture on the fresh challenge, despite closer individual node support. Joint compatibility matters. Joint atom/edge optimization improved little in the initial matched additive pilot; it is an optional decoder rather than a default replacement.
+
+The fresh 48-scaffold confirmation and extended 30k root dictionary study evaluate larger-scale generalization. Results are added to notebook 13 when complete, and each reported archive is independently checked for chemistry, NSPPK similarity and pairing.
+
+## Reproducibility
+
+The scripts directory provides CLI help for the maintained molecular field experiment, exact additive root decomposition, empirical root selection, typed reconstruction, residual proposal, constrained graph decoding, and re-encoding/replay experiments. Large outcome archives and trained components are local experiment artifacts; the checked-in notebooks include rendered measured outputs.
+
+## Additional controlled findings
+
+- On the fresh 48-scaffold test, the 16k nearest-training baseline after 64 re-encoding evaluations had cosine .876 / raw L2 .484, but matched **both** exact node and edge counts in only 17/96 requests. Count-constrained retrieval had cosine .857 / raw L2 .518 and matched counts in 94/96; the two remaining requests had no available count-matched training seed. Raw similarity without count control is not sufficient.
+- In the 4k additive node-set diagnostic, 20 projected joint steps reduced actual held-out node-set RMSE 1.075 → .850 and realized-node re-embedding RMSE 1.123 → .896. Graph cosine nevertheless declined .827 → .797, showing that more coherent node vectors do not automatically imply the decoder realizes them.
+- Soft typed-neighborhood reconstruction improved the 4k root degree-profile proposal (.849 → .860 cosine, .516 → .486 raw L2). Strongly penalizing root handshake imbalance reduced the imbalance but did not improve the final descriptor, suggesting a soft consistency preference rather than a hard root-dictionary filter.
+- The matched joint-label/edge ILP replay gave small or no descriptor gains on the 4k additive pilot; soft inventory sacrificed some raw fidelity. Root-residual-prioritized search alone did not outperform matched uniform search, but combining it with node consistency improved cosine .839 → .843 and raw L2 .557 → .535 at the same 128-evaluation budget.
+
+### Extended training and fresh scaffold confirmation (30,000 training molecules)
+
+The original 17,600-molecule training pool was extended to 31,051 unique molecules, preserving the same held-out scaffold groups; the 30,000 training subset and 48 new held-out scaffold queries (two draws per query) are fixed for these comparisons. Each of the first three methods uses 64 graph re-embedding evaluations per candidate. The higher-budget comparison starts from the same root-dictionary candidates and compares 256 additional graph evaluations (either plain graph re-encoding or two rounds of alternating root-set projection and graph realization).
+
+| Method | Valid/all | Exact N/E | Novel/all | Mean cosine | Mean raw relative L2 |
+|---|---:|---:|---:|---:|---:|
+| Unconstrained nearest-training + raw graph search | 96/96 | 20.8% | 84.4% | .883 | .473 |
+| Count-matched nearest-training + raw graph search | 96/96 | 97.9% | 89.6% | .864 | .505 |
+| Joint root-sum dictionary + node/graph search | 96/96 | 100% | 100% | .894 | .378 |
+| Same root sets, soft typed-neighborhood realization + node/graph search | 96/96 | 100% | 100% | **.906** | **.344** |
+| Additional graph re-encoding (matched higher budget) | 96/96 | 100% | 100% | .921 | .301 |
+| Two alternating root-set / graph projection rounds (matched higher budget) | 96/96 | 100% | 100% | **.923** | **.298** |
+
+The latter improvement over additional graph search alone is small; feasibility violations declined from .50 to .35 on average, but the descriptor fidelity difference does not establish a substantial advantage. Both higher-budget methods improve on their matched starting molecules (.898 cosine, .369 relative L2). In contrast, improving local typed-neighborhood realization yields a clear improvement at unchanged search budget. More aggressive discrete root-set optimization (Frank-Wolfe relaxation/rounding, restricted MILP) was not better than coordinate-exchange with soft neighborhood decoding in the 48 first-draw comparison. The root bank's coordinate-wise coverage bounds are zero: insufficient feature coverage alone does not explain the remaining error; simultaneous compatible roots and coherent realization are the limiting problem.
+
+With two independently sampled root-sum + local-neighbor candidates per query, selecting by actual raw NSPPK distance and learned feasibility (never target identity) yields 48/48 valid novel molecules, mean cosine .9165/raw relative L2 .3116. The two-decoder portfolio with four candidates per query yields .9201/.3000, not a compute-matched improvement to a single candidate. The chemical graphs are novel relative to training, not assertions of synthesizability or uniqueness of the descriptor preimage.
+
+An exploratory midpoint test (eight pairs of held-out molecules with equal exact N/E, two draws each) yielded 16/16 valid and novel, exact cycle rank 16/16, cosine .887 and raw relative L2 .481 against the interpolated condition. Only two candidates beat both generated endpoint baselines; off-manifold queries are still difficult. The interpolation does not expose endpoint identities to the generator.

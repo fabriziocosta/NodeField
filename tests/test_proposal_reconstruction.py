@@ -212,6 +212,17 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
         generator=torch.Generator().manual_seed(11))
     np.testing.assert_array_equal(refined_batch.node_presence_mask,batch.node_presence_mask)
     assert all(np.isfinite(z).all() for z in refined_batch.node_embeddings_list)
+    from types import SimpleNamespace
+    from scipy.sparse import csr_matrix
+    from scripts.molecular_typed_graph_head import prepare_training,fit_typed_decoder
+    cases=[SimpleNamespace(atoms=np.zeros(len(h),int),adjacency=nx.to_numpy_array(h,dtype=int)) for h in graphs]
+    raw_features=SimpleNamespace(graph_rows=lambda cases:csr_matrix(np.array([[1.,len(h.atoms),h.adjacency.sum()] for h in cases])))
+    training,_=prepare_training(g,proposal,raw_features,cases,graphs,seed=39,joint_score_model=refiner,
+                                refined_steps=(2,))
+    assert len(training[0])==2*len(graphs)
+    typed,typed_history=fit_typed_decoder(training,device=next(field.model.parameters()).device,
+                        steps=2,batch_size=3,seed=41,proposal_fraction=.75,hidden_dim=16,layers=1)
+    assert np.isfinite(typed_history).all()
     # The optional consistency objective also honors graph-level features,
     # not just node/edge counts. Deliberately conflicting node and graph
     # targets make the effect of the conditional term observable.
