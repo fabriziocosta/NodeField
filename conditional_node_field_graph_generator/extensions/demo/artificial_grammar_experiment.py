@@ -175,6 +175,31 @@ def grammar_refine(gen,initial,target,checker,budget,seed,*,weight,projected,dir
     return g,rep,rep.encoder_cache_info.encoded
 
 
+def choose_grammar_initializer(raw, projected, scaffold, checker, *, allow_projected_search=True):
+    """Choose an initializer by observable grammar error, before refinement.
+
+    Return exact native/projection/scaffold graphs immediately; otherwise
+    choose the lower-error refinable initializer, preferring the degree-aware
+    projected graph on ties. No refined outcomes are considered.
+    """
+    for name,graph in (("initial",raw),("projected_initial",projected),("component_initial",scaffold)):
+        if checker.error(graph).valid:
+            return name,graph
+    choices=[("component_directed",scaffold)]
+    if allow_projected_search:choices.insert(0,("projected_directed",projected))
+    return min(choices,key=lambda item:checker(item[1]))
+
+
+def adaptive_grammar_refine(gen, raw, projected, scaffold, target, checker, budget, seed):
+    """Use the cheap exact test to avoid refinement when already in class."""
+    arm,graph=choose_grammar_initializer(raw,projected,scaffold,checker)
+    if arm.endswith("initial") or arm=="initial":
+        return graph,None,0,arm
+    result,rep,encodes=grammar_refine(gen,graph,target,checker,budget,seed,
+        weight=1.,projected=True,directed=True)
+    return result,rep,encodes,arm
+
+
 def measure(gen,g,target,checker,*,method,elapsed,physical,report):
     e=checker.error(g)
     graph_valid=g is not None and len(g)==checker.condition.node_count and g.number_of_edges()==checker.condition.edge_count and nx.is_connected(g)
@@ -238,7 +263,7 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
     # initializations in the denominator. No fallback using a template.
     batch=field.predict_with_mixture_proposals(cond,proposal,reconstruction_head=head,
         degree_probability_weight=1.,generator=torch.Generator().manual_seed(seed+500))
-    initial=[]
+    initial=[];decode_failures=[]
     from dataclasses import fields
     from ...conditional_node_field_generator import GeneratedNodeBatch
     now=time.perf_counter()
@@ -254,7 +279,8 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
             g=gen._decode_generated_nodes(single,graph_conditioning=request_batch([c]),
                 feasibility_oracle_candidates_per_attempt=0,use_ilp_decoder=True)[0]
         except RuntimeError as exc:
-            if "feasible" not in str(exc).lower():raise
+            if not any(token in str(exc).lower() for token in ("feasible","timeouterror","time budget","timed out")):raise
+            decode_failures.append({"sample":j,"error":str(exc)})
             g=None
         initial.append(g)
     init_seconds=time.perf_counter()-now
@@ -267,7 +293,7 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
          classes=[list(c.vector) for c in classes],heldout=[list(c.vector) for c in sorted(held,key=lambda x:x.vector)],
          epochs=epochs,proposal_steps=proposal_steps,head_steps=head_steps,draws=draws,budget=budget,
          fit_seconds=fit_seconds,proposal_seconds=proposal_seconds,initial_seconds=init_seconds,
-         methods=list(methods),grammar_weight=1.0,
+         methods=list(methods),grammar_weight=1.0,decode_failures=decode_failures,
          training_examples=[dict(condition=list(c.vector),nodes=[[int(v),int(d["label"])] for v,d in g.nodes(data=True)],
              edges=[[int(u),int(v),int(d["label"])] for u,v,d in g.edges(data=True)])
              for c in classes if c not in held for g in [next(z for z in train if z.graph["training_condition"]==c.vector)]])

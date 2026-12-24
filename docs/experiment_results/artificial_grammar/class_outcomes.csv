@@ -14,3 +14,118 @@ directed,True,projected_feature,off grammar,8
 directed,True,projected_grammar,off grammar,6
 directed,True,projected_grammar,requested,2
 directed,True,projected_initial,off grammar,8
+grid-directed,False,adaptive_grammar,off grammar,20
+grid-directed,False,adaptive_grammar,requested,67
+grid-directed,False,component_directed,off grammar,21
+grid-directed,False,component_directed,requested,66
+grid-directed,False,component_directed_balanced,off grammar,11
+grid-directed,False,component_directed_balanced,requested,76
+grid-directed,False,component_grammar,off grammar,71
+grid-directed,False,component_grammar,requested,16
+grid-directed,False,component_grammar_only,off grammar,16
+grid-directed,False,component_grammar_only,requested,71
+grid-directed,False,component_initial,off grammar,79
+grid-directed,False,component_initial,requested,8
+grid-directed,False,component_rule_balanced,off grammar,10
+grid-directed,False,component_rule_balanced,requested,77
+grid-directed,False,initial,off grammar,83
+grid-directed,False,initial,requested,4
+grid-directed,False,projected_initial,off grammar,80
+grid-directed,False,projected_initial,requested,7
+grid-directed,True,adaptive_grammar,off grammar,4
+grid-directed,True,adaptive_grammar,requested,5
+grid-directed,True,component_directed,off grammar,4
+grid-directed,True,component_directed,requested,5
+grid-directed,True,component_directed_balanced,off grammar,3
+grid-directed,True,component_directed_balanced,requested,6
+grid-directed,True,component_grammar,off grammar,7
+grid-directed,True,component_grammar,requested,2
+grid-directed,True,component_grammar_only,off grammar,2
+grid-directed,True,component_grammar_only,requested,7
+grid-directed,True,component_initial,off grammar,9
+grid-directed,True,component_rule_balanced,off grammar,2
+grid-directed,True,component_rule_balanced,requested,7
+grid-directed,True,initial,off grammar,9
+grid-directed,True,projected_initial,off grammar,9
+motif,False,adaptive_grammar,off grammar,1
+motif,False,adaptive_grammar,requested,39
+motif,False,component_directed,off grammar,2
+motif,False,component_directed,requested,38
+motif,False,component_feature,off grammar,40
+motif,False,component_grammar,off grammar,26
+motif,False,component_grammar,requested,14
+motif,False,component_grammar_only,requested,40
+motif,False,component_initial,off grammar,32
+motif,False,component_initial,requested,8
+motif,False,initial,off grammar,12
+motif,False,initial,requested,28
+motif,False,projected_directed,off grammar,3
+motif,False,projected_directed,requested,37
+motif,False,projected_grammar,off grammar,6
+motif,False,projected_grammar,requested,34
+motif,False,projected_initial,off grammar,7
+motif,False,projected_initial,requested,33
+motif,True,adaptive_grammar,requested,8
+motif,True,component_directed,requested,8
+motif,True,component_feature,off grammar,8
+motif,True,component_grammar,off grammar,6
+motif,True,component_grammar,requested,2
+motif,True,component_grammar_only,requested,8
+motif,True,component_initial,off grammar,8
+motif,True,initial,off grammar,2
+motif,True,initial,requested,6
+motif,True,projected_directed,requested,8
+motif,True,projected_grammar,requested,8
+motif,True,projected_initial,requested,8
+scaffold,False,adaptive_grammar,off grammar,3
+scaffold,False,adaptive_grammar,requested,37
+scaffold,False,component_directed,off grammar,3
+scaffold,False,component_directed,requested,37
+scaffold,False,component_feature,off grammar,40
+scaffold,False,component_grammar,off grammar,30
+scaffold,False,component_grammar,requested,10
+scaffold,False,component_grammar_only,off grammar,4
+scaffold,False,component_grammar_only,requested,36
+scaffold,False,component_initial,off grammar,36
+scaffold,False,component_initial,requested,4
+scaffold,False,initial,off grammar,36
+scaffold,False,initial,requested,4
+scaffold,False,projected_directed,off grammar,9
+scaffold,False,projected_directed,requested,31
+scaffold,False,projected_grammar,off grammar,27
+scaffold,False,projected_grammar,requested,13
+scaffold,False,projected_initial,off grammar,35
+scaffold,False,projected_initial,requested,5
+scaffold,True,adaptive_grammar,requested,8
+scaffold,True,component_directed,requested,8
+scaffold,True,component_feature,off grammar,8
+scaffold,True,component_grammar,off grammar,8
+scaffold,True,component_grammar_only,requested,8
+scaffold,True,component_initial,off grammar,8
+scaffold,True,initial,off grammar,8
+scaffold,True,projected_directed,requested,8
+scaffold,True,projected_grammar,off grammar,6
+scaffold,True,projected_grammar,requested,2
+scaffold,True,projected_initial,off grammar,8
+simple,False,initial,off grammar,52
+simple,False,initial,requested,28
+simple,False,projected_feature,off grammar,79
+simple,False,projected_feature,requested,1
+simple,False,projected_grammar,off grammar,32
+simple,False,projected_grammar,requested,48
+simple,False,projected_initial,off grammar,45
+simple,False,projected_initial,requested,35
+simple,False,raw_feature,off grammar,79
+simple,False,raw_feature,requested,1
+simple,False,raw_grammar,off grammar,49
+simple,False,raw_grammar,requested,31
+simple,True,initial,off grammar,10
+simple,True,initial,requested,6
+simple,True,projected_feature,off grammar,16
+simple,True,projected_grammar,off grammar,4
+simple,True,projected_grammar,requested,12
+simple,True,projected_initial,off grammar,9
+simple,True,projected_initial,requested,7
+simple,True,raw_feature,off grammar,16
+simple,True,raw_grammar,off grammar,8
+simple,True,raw_grammar,requested,8

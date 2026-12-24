@@ -120,3 +120,30 @@ def test_explicit_condition_batch_is_safe_to_parse():
     batch.edge_counts[0]+=1
     with pytest.raises(ValueError):
         ArtificialCondition.from_graph_conditioning(batch)
+
+
+def test_adaptive_gate_does_not_refine_exact_initializer():
+    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import choose_grammar_initializer
+    c=ArtificialCondition(4,2,3,1);checker=ArtificialGrammar(c)
+    exact=training_graph(c,np.random.default_rng(7));bad=exact.copy()
+    bad.remove_edge(*next(iter(bad.edges())))
+    assert choose_grammar_initializer(exact,bad,bad,checker)[0]=="initial"
+    assert choose_grammar_initializer(bad,exact,bad,checker)[0]=="projected_initial"
+    assert choose_grammar_initializer(bad,bad,exact,checker)[0]=="component_initial"
+    assert choose_grammar_initializer(bad,bad,bad,checker)[0]=="projected_directed"
+
+
+def test_equal_ray_repair_fixes_exact_topology_tie():
+    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_moves import balance_ray_lengths
+    c=ArtificialCondition(4,2,3,2);checker=ArtificialGrammar(c)
+    g=training_graph(c,np.random.default_rng(8))
+    star={v for v,d in g.nodes(data=True) if d["label"]//3==2}
+    sub=g.subgraph(star);hub=next(v for v in star if sub.degree(v)==3)
+    ends=[v for v,d in sub.degree() if d==1]
+    v,w=ends[:2];parent=next(iter(sub.neighbors(v)))
+    attrs=g.edges[parent,v].copy();g.remove_edge(parent,v);g.add_edge(w,v,**attrs)
+    e=checker.error(g)
+    assert not e.valid and e.exact_topology==1 and e.total==1
+    repaired,n=balance_ray_lengths(g,checker)
+    assert n==1 and checker(repaired)==0
+    assert nx.is_connected(repaired) and repaired.number_of_edges()==g.number_of_edges()

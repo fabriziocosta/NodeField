@@ -93,3 +93,52 @@ def repair_grammar_graph(initial, checker, graph_builder, *, budget=192, seed=0)
         neighbors_per_state=32,proposal_attempt_factor=5,seed=seed,target_loss=0.
     )).search(a)
     return graph_builder(rep.adjacency,labels),rep
+
+
+def balance_ray_lengths(graph, checker):
+    """Repair unequal linear rays in an otherwise well-formed single-unit star.
+
+    Transfer a terminal vertex from an overlong ray to an underlong ray.
+    This preserves node labels, the edge type inventory, connectivity and
+    edge count; the independent grammar checker must certify improvement.
+    It does not use generated embeddings or impose unrelated edge changes.
+    """
+    c=checker.condition
+    if (graph is None or checker.error(graph).valid or c.n_iterations!=1 or
+            c.num_cycles!=1 or c.path_length<1 or c.ray_length<1 or c.num_rays<2):
+        return graph,0
+    motif=checker.node_alphabet
+    star={v for v,d in graph.nodes(data=True) if motif.get(d.get("label"))=="star"}
+    path={v for v,d in graph.nodes(data=True) if motif.get(d.get("label"))=="path"}
+    links=[(u,v) if u in path else (v,u) for u,v in graph.edges()
+           if (u in path and v in star) or (v in path and u in star)]
+    if len(links)!=1 or len(star)!=c.component_counts[2]:return graph,0
+    hub=links[0][1]
+    sub=graph.subgraph(star)
+    if not nx.is_tree(sub) or sub.degree(hub)!=c.num_rays:return graph,0
+    branches=[]
+    for neighbor in sub.neighbors(hub):
+        branch=[neighbor];previous=hub;current=neighbor
+        while True:
+            following=[v for v in sub.neighbors(current) if v!=previous]
+            if len(following)>1:return graph,0
+            if not following:break
+            previous,current=current,following[0]
+            branch.append(current)
+        branches.append(branch)
+    if sum(map(len,branches))!=len(star)-1:return graph,0
+    h=graph.copy();moves=0
+    while True:
+        proportions=[len(b) for b in branches]
+        long=int(np.argmax(proportions));short=int(np.argmin(proportions))
+        if proportions[long]<=c.ray_length or proportions[short]>=c.ray_length:break
+        # All current branches have at least one vertex; transfer the
+        # terminal node from the longest ray to the shortest endpoint.
+        leaf=branches[long].pop()
+        previous=branches[long][-1]
+        endpoint=branches[short][-1]
+        attrs=h.edges[previous,leaf].copy()
+        h.remove_edge(previous,leaf);h.add_edge(endpoint,leaf,**attrs)
+        branches[short].append(leaf);moves+=1
+    if not moves or checker(h)>=checker(graph):return graph,0
+    return h,moves

@@ -20,6 +20,9 @@ METHOD_LABELS={
     "component_initial":"Component scaffold","component_feature":"Scaffold + embeddings",
     "component_grammar":"Scaffold + grammar","component_directed":"Scaffold + directed search",
     "component_grammar_only":"Scaffold + rule-only repair",
+    "adaptive_grammar":"Adaptive exact-check gate",
+    "component_directed_balanced":"Directed + ray balancing",
+    "component_rule_balanced":"Rule-only + ray balancing",
 }
 METHODS=list(METHOD_LABELS)
 MOTIF_COLORS=("#d95b59","#397bb9","#389a72")
@@ -265,8 +268,8 @@ def plot_generated(rows,study,*,heldout_only=False,max_classes=8,methods=None):
     classes=sorted(data.condition_key.unique())[:max_classes]
     if methods is None:
         available=set(data.method)
-        if "component_directed" in available:
-            candidates=("initial","component_initial","component_feature","component_grammar","component_directed","component_grammar_only")
+        if "component_initial" in available:
+            candidates=("initial","component_initial","component_feature","component_grammar","component_directed","adaptive_grammar","component_directed_balanced")
         elif "projected_directed" in available:
             candidates=("initial","projected_feature","projected_grammar","projected_directed")
         else:
@@ -283,23 +286,23 @@ def plot_generated(rows,study,*,heldout_only=False,max_classes=8,methods=None):
     return fig
 
 
-def matched_model_comparison(rows,metadata):
+def matched_model_comparison(rows,metadata,whole="scaffold",motif="motif"):
     """Compare whole and motif-conditioned mixture models on matched model seeds.
 
     Different models emit different proposal draws; these are matched
     experimental requests, not identical generated node sets.
     """
-    if not {"scaffold","motif"}<=set(rows.study):
+    if not {whole,motif}<=set(rows.study):
         return pd.DataFrame()
-    common=sorted(set(rows.loc[rows.study=="scaffold","seed"])&set(rows.loc[rows.study=="motif","seed"]))
+    common=sorted(set(rows.loc[rows.study==whole,"seed"])&set(rows.loc[rows.study==motif,"seed"]))
     compatible=[]
     for seed in common:
-        a=metadata[("scaffold",seed)];b=metadata[("motif",seed)]
+        a=metadata[(whole,seed)];b=metadata[(motif,seed)]
         if all(a[k]==b[k] for k in ("protocol","classes","heldout","train_count","train_per_class",
                                     "epochs","proposal_steps","head_steps","draws","budget","methods")):
             compatible.append(seed)
     if not compatible:return pd.DataFrame()
-    g=rows[rows.study.isin(("scaffold","motif"))&rows.seed.isin(compatible)]
+    g=rows[rows.study.isin((whole,motif))&rows.seed.isin(compatible)]
     return g.groupby(["study","heldout","method"]).agg(
         samples=("sample","size"),exact_class=("exact_class","mean"),
         motif_counts=("motif_counts_correct","mean"),mean_error=("error","mean"),
@@ -307,14 +310,14 @@ def matched_model_comparison(rows,metadata):
     ).reset_index()
 
 
-def plot_model_comparison(rows,metadata):
-    t=matched_model_comparison(rows,metadata)
+def plot_model_comparison(rows,metadata,whole="scaffold",motif="motif"):
+    t=matched_model_comparison(rows,metadata,whole,motif)
     if t.empty:return None
-    methods=_methods(t)
+    methods=[m for m in ("initial","projected_initial","projected_directed","component_directed","adaptive_grammar","component_directed_balanced") if m in set(t.method)]
     fig,axes=plt.subplots(1,2,figsize=(12,4.6),layout="constrained",sharey=True)
     for ax,heldout in zip(axes,(False,True)):
         x=np.arange(len(methods))
-        for i,(study,label,color) in enumerate((("scaffold","Whole-graph proposal","#547CA8"),("motif","Motif-conditioned proposal","#35A087"))):
+        for i,(study,label,color) in enumerate(((whole,"Whole-graph proposal","#547CA8"),(motif,"Motif-conditioned proposal","#35A087"))):
             g=t[(t.study==study)&(t.heldout==heldout)].set_index("method").reindex(methods)
             ax.bar(x+(-.18 if i==0 else .18),g.exact_class,.36,label=label,color=color)
             for j,v in enumerate(g.exact_class):
@@ -328,7 +331,32 @@ def plot_model_comparison(rows,metadata):
     return fig
 
 
-def write_figures(directory):
+def plot_model_examples(rows, metadata,whole="scaffold",motif="motif"):
+    table=matched_model_comparison(rows,metadata,whole,motif)
+    if table.empty:return None
+    common=sorted(set(rows.loc[rows.study==whole,"seed"])&set(rows.loc[rows.study==motif,"seed"]))
+    seed=common[0]
+    data=rows[(rows.study.isin((whole,motif)))&(rows.seed==seed)&(rows.draw==0)]
+    classes=sorted(data.condition_key.unique())
+    if len(classes)>8:
+        held=sorted(data.loc[data.heldout,"condition_key"].unique())
+        seen=sorted(data.loc[~data.heldout,"condition_key"].unique())
+        classes=seen[:max(1,8-len(held))]+held[:7]
+    methods=("initial",next(m for m in ("adaptive_grammar","component_directed","projected_initial") if m in set(data.method)))
+    fig,axes=plt.subplots(len(classes),4,figsize=(12,2.5*len(classes)),squeeze=False,layout="constrained")
+    arms=[(study,m) for m in methods for study in (whole,motif)]
+    for i,c in enumerate(classes):
+        for j,(study,m) in enumerate(arms):
+            r=data[(data.study==study)&(data.method==m)&(data.condition_key==c)].iloc[0]
+            title=("Whole" if study==whole else "Motif-conditioned")+" · "+("learned" if m=="initial" else "adaptive repair")
+            if j==0:title=f"Request {c[0]}/{c[1]}/{c[2]}×{c[3]}"+(" *" if r.heldout else "")+"\n"+title
+            title+=f"\nerror {r.error}"+(" · exact" if r.exact_class else "")
+            _draw(axes[i,j],graph_from_row(r),title,bool(r.exact_class))
+    fig.suptitle("First draws from matched whole-graph and motif-conditioned models\n(* held-out parameter class)")
+    return fig
+
+
+def write_figures(directory, studies=None):
     d=Path(directory);rows,metadata=load_results(d)
     result=validate(rows,metadata)
     (d/"validation.json").write_text(json.dumps(result,indent=2))
@@ -337,7 +365,8 @@ def write_figures(directory):
     classify_generated(rows,metadata).groupby(["study","heldout","method","classification"]).size().rename("count").reset_index().to_csv(d/"class_outcomes.csv",index=False)
     label_entropy(rows).to_csv(d/"label_entropy.csv",index=False)
     exact_graph_diversity(rows).to_csv(d/"exact_graph_diversity.csv",index=False)
-    for study in sorted(rows.study.unique()):
+    selected=sorted(rows.study.unique()) if studies is None else sorted(set(studies)&set(rows.study.unique()))
+    for study in selected:
         figs={"success":plot_success(rows,study),"errors":plot_errors(rows,study),
               "parameter_classes":plot_parameter_classes(rows,study),
               "training":plot_training(metadata,study),
@@ -347,9 +376,12 @@ def write_figures(directory):
             figs["cycle_sweep"]=plot_cycle_sweep(rows,study)
         for key,fig in figs.items():
             fig.savefig(d/f"{study}_{key}.png",dpi=112);plt.close(fig)
-    model=matched_model_comparison(rows,metadata)
-    if not model.empty:
-        model.to_csv(d/"model_comparison.csv",index=False)
-        fig=plot_model_comparison(rows,metadata)
-        fig.savefig(d/"model_comparison.png",dpi=112);plt.close(fig)
+    for whole,motif,suffix in (("scaffold","motif",""),("grid-directed","grid-motif","_grid"),("grid-whole-small","grid-motif-small","_grid_small")):
+        model=matched_model_comparison(rows,metadata,whole,motif)
+        if not model.empty:
+            model.to_csv(d/f"model_comparison{suffix}.csv",index=False)
+            fig=plot_model_comparison(rows,metadata,whole,motif)
+            fig.savefig(d/f"model_comparison{suffix}.png",dpi=112);plt.close(fig)
+            fig=plot_model_examples(rows,metadata,whole,motif)
+            fig.savefig(d/f"model_examples{suffix}.png",dpi=112);plt.close(fig)
     return rows,metadata

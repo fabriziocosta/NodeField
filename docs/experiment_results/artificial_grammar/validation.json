@@ -4,5 +4,29 @@
     "method_rows": 240,
     "exact_grammar_recomputed": true,
     "all_evaluation_caps_respected": true
+  },
+  "grid-directed-101": {
+    "requests": 96,
+    "method_rows": 864,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  },
+  "motif-41": {
+    "requests": 48,
+    "method_rows": 480,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  },
+  "scaffold-41": {
+    "requests": 48,
+    "method_rows": 480,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  },
+  "simple-41": {
+    "requests": 96,
+    "method_rows": 576,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
   }
 }
