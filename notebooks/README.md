@@ -57,6 +57,7 @@ and outputs. Review data sizes and training budgets before running training cell
 | [Real molecular NSPPK-vector-only generation](experiments/12_molecular_nsppk_conditioning.ipynb) | Local ZINC data for training; archived results for visualization | Scaffold-disjoint 1k/4k/16k learning curve, chemical validity, NSPPK agreement, novelty, and molecular renders |
 | [Molecular additive conditioning and reconstruction](experiments/13_molecular_additive_conditioning.ipynb) | Training-only fitted root and neural models; validated experiment archives | Exact graph counts, additive node vectors, joint refinement, typed compatibility, reconstruction-aware energy, and 30k held-out molecular generation |
 | [Molecular NSPPK arc interpolation](experiments/14_molecular_arc_interpolation.ipynb) | Local validated arc experiment archives | Magnitude-aware spherical and linear interpolation, fidelity to each requested vector, monotonic progress, validity, novelty, and molecular trajectories |
+| [Learning coherent molecular node sets](experiments/15_molecular_joint_set_realizability.ipynb) | Local training models and validated held-out archives | Joint parallel set generation, graph-aware matching, realization supervision, actual graph rewards, raw root allocation, and final confirmation |
 
 ## Validation
 
