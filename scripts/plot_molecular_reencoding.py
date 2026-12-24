@@ -274,6 +274,26 @@ def grid(smiles, legends, path, columns=3, size=(280,190)):
     options.setHighlightColour((.18,.65,.51,.30))
     image=Draw.MolsToGridImage(mols,molsPerRow=columns,subImgSize=size,legends=legends,
                               highlightAtomLists=highlights,drawOptions=options)
+    # RDKit skips the legend when its molecule is None. Make failed
+    # reconstructions explicit instead of leaving an unexplained blank cell.
+    if any(mol is None for mol in mols):
+        from PIL import ImageDraw, ImageFont
+        canvas = ImageDraw.Draw(image)
+        try:
+            font = ImageFont.truetype("DejaVuSans.ttf", 15)
+        except OSError:
+            font = ImageFont.load_default()
+        for i, mol in enumerate(mols):
+            if mol is not None:
+                continue
+            col, row = i % columns, i // columns
+            label = legends[i]
+            if "invalid" not in label.lower() and "failed" not in label.lower():
+                label += "\nNo valid molecule"
+            bounds = canvas.multiline_textbbox((0, 0), label, font=font, align="center")
+            x = col * size[0] + (size[0] - (bounds[2] - bounds[0])) / 2
+            y = row * size[1] + (size[1] - (bounds[3] - bounds[1])) / 2
+            canvas.multiline_text((x, y), label, fill="#667085", font=font, align="center", spacing=4)
     image.save(path)
 
 
