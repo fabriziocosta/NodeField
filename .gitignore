@@ -53,3 +53,17 @@ notebooks/configs/artificial_datasets/*.yaml
 Thumbs.db
 .idea/
 .vscode/
+
+# Images and CSV files
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.svg
+*.webp
+*.bmp
+*.tif
+*.tiff
+*.avif
+*.ico
+*.csv

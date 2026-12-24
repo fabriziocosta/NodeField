@@ -234,3 +234,9 @@ For the rendering helpers, call `write_figures(directory)` in the companion plot
 - [Additional grid experiments and independent seed](experiment_results/artificial_grammar_replication/README.md): a seed-103 repeat of directed search recovered 74/96 (7/9 held-out), versus 8/96 native. Combined with seed 101, the original directed search recovered 145/192 (12/18 held-out) versus 12/192 native. The larger earlier ordinary-grammar baseline is documented separately because its training and search budgets differ.
 
 Across the main studies and these separate archives, 4,896 method outputs are checked, with raw graphs, validation records, and fixed-sample graph renders available. The two-seed directed-search experiments support the structural intervention; the matched proposal comparisons remain single-seed pilot evidence and should be repeated.
+
+## Parameter-level control
+
+The [requested-versus-realized parameter report](experiment_results/artificial_parameter_control/README.md) measures each of the four structural parameters independently of exact graph validity, across all 4,896 archived graph outputs. It includes Pearson/Spearman correlations, conditional MAE, coverage and unconditional exact parameter match rates, plus figures in notebook section 11.
+
+In the matched four-parameter pilot, the native motif-conditioned proposal improves conditional Pearson correlation from 0.22 to 0.97 for cycle length, 0.36 to 1.00 for path length, 0.07 to 0.84 for arm count, and 0.69 to 0.93 for arm length. The corresponding measurable fractions are only 39%, 69%, 59% and 59%: the model increasingly learns length/count control, but recognizable component topology remains a bottleneck.
