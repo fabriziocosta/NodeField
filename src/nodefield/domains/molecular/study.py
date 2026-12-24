@@ -110,20 +110,27 @@ def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
 
 
 class MolecularStudy:
+    """Molecular adapter with optional root-only additive node representation."""
     n_labels = len(ELEMENTS)
     n_edge_types = 3
 
-    def __init__(self, *, workers=1, hybrid_feedback=False):
+    def __init__(self, *, workers=1, hybrid_feedback=False, root_only=False,
+                 local_from_root=False, root_fit_on_nodes=False):
         self.workers = workers
         self.hybrid_feedback = hybrid_feedback
+        self.root_only = root_only
+        self.local_from_root = local_from_root
+        self.root_fit_on_nodes = root_fit_on_nodes
 
     def fit(self, examples, config):
-        self.local_dim = min(config.embedding_dim, len(examples))
+        block_dim = min(config.embedding_dim, len(examples))
+        self.local_dim = 0 if self.root_only else block_dim
+        self.node_dim = min(2 * block_dim, len(examples)) if self.root_only else 2 * block_dim
         self.raw = AdditiveRawFeatures(examples, self.workers, local_dim=self.local_dim,
-                                       root_dim=self.local_dim, seed=config.seed)
+                                       root_dim=self.node_dim - self.local_dim, seed=config.seed,
+                                       local_from_root=self.local_from_root, root_fit_on_nodes=self.root_fit_on_nodes)
         q = self.raw.graph_rows(examples).toarray().astype(np.float32)
         self.condition_dim = q.shape[1]
-        self.node_dim = self.local_dim * 2
         rows = self.raw.node_rows(examples)
         self.scaler = StandardScaler().fit(np.vstack([r.toarray() for r in rows]))
         self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)

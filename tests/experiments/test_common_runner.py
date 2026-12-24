@@ -33,7 +33,10 @@ def test_class_disjoint_artificial_protocol(tmp_path, mode):
     assert len(loaded.generate(fit.domain.conditions(list(corpus.heldout())))) == 2
 
 
-def test_molecular_sum_and_exact_inventory(tmp_path):
+@pytest.mark.parametrize("root_only,local_from_root,root_fit_on_nodes", [
+    (False, False, False), (True, False, False), (False, True, False), (True, False, True),
+])
+def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root, root_fit_on_nodes):
     pytest.importorskip("rdkit")
     pytest.importorskip("nsppk")
     from rdkit import Chem
@@ -46,13 +49,26 @@ def test_molecular_sum_and_exact_inventory(tmp_path):
     held = [case_from_mol(Chem.MolFromSmiles("C1CCCCC1"))]
     assert all(c is not None for c in train+held)
     corpus = Corpus(lambda: iter(train), lambda: iter(held), {"source":"unit test"})
-    fit, history, _ = train_experiment(MolecularStudy(), corpus, config("molecule", "sum"))
+    fit, history, _ = train_experiment(MolecularStudy(root_only=root_only, local_from_root=local_from_root,
+                                                        root_fit_on_nodes=root_fit_on_nodes), corpus, config("molecule", "sum"))
     q = fit.domain.conditions(held)
     plan = fit.domain.plan(q)
     assert np.array_equal(plan.node_counts, [6])
     assert np.array_equal(plan.edge_counts, [6])
     assert np.array_equal(plan.inventory.sum(axis=1), plan.node_counts)
     assert np.isfinite(plan.additive_goal).all()
+    rows = fit.domain.encode(held)[0].nodes
+    np.testing.assert_allclose(rows[:, fit.domain.local_dim:].sum(0),
+                               plan.additive_goal[0], atol=1e-4, rtol=1e-5)
+    assert (fit.domain.raw.node_kernel.local_svd is None) == root_only
+    if local_from_root:
+        assert fit.domain.raw.node_kernel.local_kernel is fit.domain.raw.node_kernel.root_kernel
+    if root_only:
+        assert fit.domain.local_dim == 0
+        assert rows.shape[1] == plan.additive_goal.shape[-1]
+    proposal = fit.field.propose(q, seed=5)[0]
+    np.testing.assert_allclose(proposal.nodes[:, fit.domain.local_dim:].sum(0),
+                               plan.additive_goal[0], atol=1e-4, rtol=1e-5)
     assert len(history) == 4
     assert project_integer_counts([2.3,-.1,1.9],5).sum() == 5
     metrics, _ = fit.evaluate(held)

@@ -4,7 +4,8 @@ For the graph kernel used in these experiments, the unweighted raw graph
 NSPPK descriptor is the sum of NodeNSPPK root rows with identical radius,
 distance, connector and hashing parameters. A shared linear projection
 therefore preserves this identity. Concatenate the projected contribution
-with a separate, more local node descriptor for reconstructing edges.
+with an optional separate, more local node descriptor for reconstructing edges.
+Set local_dim=0 to skip the local encoder and use only the additive root rows.
 """
 
 from __future__ import annotations
@@ -25,6 +26,11 @@ from nodefield.representation.nsppk_features import (
 
 def _encode_roots(cases, local_kernel, root_kernel):
     graphs = [typed_graph(a, b) for a, b in cases]
+    if local_kernel is None:
+        return [None] * len(graphs), root_kernel.transform(graphs)
+    if local_kernel is root_kernel:
+        rows = root_kernel.transform(graphs)
+        return rows, rows
     if type(root_kernel) is StructuralRootKernel and supports_local_kernel(local_kernel):
         return fast_local_and_root_rows(graphs)
     return local_kernel.transform(graphs), root_kernel.transform(graphs)
@@ -62,7 +68,7 @@ class StructuralRootKernel:
 
 
 class CombinedRootNodeKernel:
-    """Fitted local and root projections; transform returns node rows."""
+    """Fitted root projection and optional local projection; returns node rows."""
 
     def __init__(self, local_kernel, root_kernel, local_svd, root_svd):
         self.local_kernel = local_kernel
@@ -74,14 +80,18 @@ class CombinedRootNodeKernel:
         return self
 
     def project(self, local, roots):
-        return csr_matrix(
-            np.c_[self.local_svd.transform(local), self.root_svd.transform(roots)].astype(
-                np.float32
-            )
-        )
+        projected = self.root_svd.transform(roots)
+        if self.local_svd is not None:
+            projected = np.c_[self.local_svd.transform(local), projected]
+        return csr_matrix(projected.astype(np.float32))
 
     def raw_local_and_root_rows(self, graphs):
         graphs = list(graphs)
+        if self.local_kernel is None:
+            return [None] * len(graphs), self.root_kernel.transform(graphs)
+        if self.local_kernel is self.root_kernel:
+            rows = self.root_kernel.transform(graphs)
+            return rows, rows
         if type(self.root_kernel) is StructuralRootKernel and supports_local_kernel(
             self.local_kernel
         ):
@@ -91,7 +101,8 @@ class CombinedRootNodeKernel:
     def reference_transform(self, graphs):
         """Explicit pre-optimization path for strict regression benchmarks."""
         graphs = list(graphs)
-        a = self.local_kernel.transform(graphs)
+        a = ([None] * len(graphs) if self.local_kernel is None
+             else self.local_kernel.transform(graphs))
         b = (
             self.root_kernel.reference_transform(graphs)
             if type(self.root_kernel) is StructuralRootKernel
@@ -115,15 +126,16 @@ class CombinedRootNodeKernel:
 
 
 class AdditiveRawFeatures:
-    def __init__(self, train, workers, local_dim=32, root_dim=64, seed=914, keep_roots=False):
+    def __init__(self, train, workers, local_dim=32, root_dim=64, seed=914, keep_roots=False,
+                 local_from_root=False, root_fit_on_nodes=False):
         self.workers = workers
         self.cache = {}
         self.local_dim = local_dim
         self.root_dim = root_dim
         first = typed_graph(train[0].atoms, train[0].adjacency)
         self.graph_kernel = NSPPK(**GRAPH_KERNEL).fit([first])
-        local = NodeNSPPK(**NODE_KERNEL).fit([first])
         root = StructuralRootKernel().fit([first])
+        local = (root if local_from_root else NodeNSPPK(**NODE_KERNEL).fit([first])) if local_dim else None
         chunks = [train[i : i + 64] for i in range(0, len(train), 64)]
         t = time.perf_counter()
         with parallel_config(backend="loky", inner_max_num_threads=1):
@@ -148,8 +160,10 @@ class AdditiveRawFeatures:
         if err > 1e-7:
             raise RuntimeError(f"Graph NSPPK is not identical to root sum (max error {err}).")
         self.identity_error = float(err)
-        local_svd = TruncatedSVD(n_components=local_dim, random_state=seed).fit(vstack(locals_))
-        root_svd = TruncatedSVD(n_components=root_dim, random_state=seed).fit(graph_rows)
+        local_svd = (TruncatedSVD(n_components=local_dim, random_state=seed).fit(vstack(locals_))
+                     if local_dim else None)
+        root_svd = TruncatedSVD(n_components=root_dim, random_state=seed).fit(
+            vstack(roots) if root_fit_on_nodes else graph_rows)
         self.node_kernel = CombinedRootNodeKernel(local, root, local_svd, root_svd)
         for i, c in enumerate(train):
             self.cache[c.smiles] = (graph_rows[i], self.node_kernel.project(locals_[i], roots[i]))

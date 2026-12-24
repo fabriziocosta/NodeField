@@ -137,6 +137,16 @@ The molecular study uses `MolecularStudy` and `molecular_corpus`, with
 fitting a learned reverse map; enable `hybrid_feedback` to add its score
 to direct molecular descriptor error. The artificial adapter requires linear
 or nonlinear reconstruction. Both have a single training path.
+
+`MolecularStudy(root_only=True)` selects a single additive rooted NSPPK
+projection, with no separate local vector. With sufficient representation
+examples it uses twice `ExperimentConfig.embedding_dim` coordinates, matching
+the total node dimension of the default local-plus-root representation.
+All coordinates then participate in the exact sum constraint.
+Set `root_fit_on_nodes=True` to fit the additive projection on node rows
+rather than graph sums; either preserves linear additivity. Alternatively,
+`local_from_root=True` shares the raw kernel between the two projections,
+while retaining a node-fitted and a graph-fitted block.
 The run directory stores a versioned manifest, model checksum, training
 history and actual decoded graphs/metrics. The in-memory option caches encoded
 training examples; streaming reads batches from a repeatable source.
