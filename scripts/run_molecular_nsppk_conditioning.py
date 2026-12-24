@@ -392,6 +392,14 @@ class VectorOnlyGenerator:
             add(chosen,np.ones(len(chosen)),0,len(chosen)-1)
         return atoms,None
 
+    def evaluation_methods(self):
+        methods=["node_reembedding","graph_conditioned"]
+        if self.feasibility is not None:methods+=["graph_plus_feasibility"]
+        return methods
+
+    def score(self,atoms,a,z,q,target,method,elapsed,evaluated,request):
+        return score_candidate(self,atoms,a,z,q,target,method,elapsed,evaluated,request)
+
     def violations(self,atoms,batch):
         if self.feasibility is None:return np.zeros(len(batch))
         return np.asarray(self.feasibility.number_of_violations([typed_graph(atoms,a) for a in batch]),float)
@@ -454,23 +462,26 @@ def evaluate_one(gen,proposal,target,request,budget,seed):
     q,c,z=proposal
     started=time.perf_counter()
     atoms,a=gen.decode(q,c,z)
-    records=[score_candidate(gen,atoms,a,z,q,target,"native",time.perf_counter()-started,0,request)]
-    methods=["node_reembedding","graph_conditioned"]
-    if gen.feasibility is not None:methods+=["graph_plus_feasibility"]
+    records=[gen.score(atoms,a,z,q,target,"native",time.perf_counter()-started,0,request)]
+    methods=gen.evaluation_methods()
     for method in methods:
         now=time.perf_counter()
         if a is None:refined,evaluated=None,0
         else:refined,evaluated=gen.refine(atoms,a,z,q,method,budget,seed)
-        records.append(score_candidate(gen,atoms,refined,z,q,target,method,time.perf_counter()-now,evaluated,request))
+        records.append(gen.score(atoms,refined,z,q,target,method,time.perf_counter()-now,evaluated,request))
     return records
 
 
-def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draws,diagnostics,device,feasibility=True,evaluation_backend="process"):
+def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draws,diagnostics,device,feasibility=True,evaluation_backend="process",conditioning_mode="direction"):
     t=time.perf_counter();raw.ensure(train+targets)
-    reps=FittedRepresentations(raw,train,seed,workers)
+    if conditioning_mode=="raw":
+        from scripts.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
+        rep_cls,gen_cls=RawAugmentedRepresentations,RawAugmentedGenerator
+    else:rep_cls,gen_cls=FittedRepresentations,VectorOnlyGenerator
+    reps=rep_cls(raw,train,seed,workers)
     print(f"train={size}: encoders fitted {time.perf_counter()-t:.1f}s",flush=True)
     t=time.perf_counter()
-    gen=VectorOnlyGenerator(train,reps,seed,workers,steps,device=device)
+    gen=gen_cls(train,reps,seed,workers,steps,device=device)
     print(f"train={size}: proposal/pair/size fitted {time.perf_counter()-t:.1f}s",flush=True)
     feasibility_status="disabled"
     if feasibility:
@@ -478,7 +489,8 @@ def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draw
         gen.fit_feasibility()
         feasibility_status="existing train-only stack"
         print(f"train={size}: feasibility fit {time.perf_counter()-now:.1f}s",flush=True)
-    qs=normalize(raw.graph_rows(targets)).toarray().astype(np.float32)
+    target_raw=raw.graph_rows(targets).toarray().astype(np.float32)
+    qs=target_raw if conditioning_mode=="raw" else normalize(target_raw)
     inputs=[q for q in qs for _ in range(draws)]
     proposals=gen.propose(inputs,seed+100)
     tasks=[]
@@ -496,8 +508,8 @@ def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draw
     # Read-only baseline: best training descriptor, not used to decode generated proposals.
     rows=[]
     for i,(target,q) in enumerate(zip(targets,qs)):
-        best=int(np.argmax(reps.q_train@q));c=train[best]
-        rows.append(score_candidate(gen,c.atoms,c.adjacency,None,q,target,"nearest_training",0,0,
+        best=int(np.argmax(reps.q_train@(q/np.linalg.norm(q))));c=train[best]
+        rows.append(gen.score(c.atoms,c.adjacency,None,q,target,"nearest_training",0,0,
                          dict(train_size=size,target_id=i,draw=0,task="retrieval",
                               target_smiles=target.smiles,target_n=len(target.atoms),predicted_n=len(c.atoms))))
     now=time.perf_counter()
@@ -550,7 +562,7 @@ def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draw
                 if done%4==0 or done==len(futures):
                     print(f"train={size}: {done}/{len(futures)} requests evaluated in {time.perf_counter()-now:.1f}s",flush=True)
     rows.sort(key=lambda x:(x["task"],x["target_id"],x["draw"],x["method"]))
-    meta=dict(train_size=size,seed=seed,graph_kernel=GRAPH_KERNEL,node_kernel=NODE_KERNEL,
+    meta=dict(train_size=size,seed=seed,conditioning_mode=conditioning_mode,methods=["native",*gen.evaluation_methods()],graph_kernel=GRAPH_KERNEL,node_kernel=NODE_KERNEL,
               targets=[c.smiles for c in targets],draws=draws,diagnostics=diagnostics,budget=budget,
               steps=steps,workers=workers,evaluation_workers=eval_workers,evaluation_backend=evaluation_backend,device=device,feasibility=feasibility_status,
               graph_weight=GRAPH_WEIGHT,feasibility_weight=FEASIBILITY_WEIGHT,
@@ -575,6 +587,7 @@ def main():
     p.add_argument("--device",choices=["mps","cpu"],default="mps" if torch.backends.mps.is_available() else "cpu")
     p.add_argument("--no-feasibility",action="store_true")
     p.add_argument("--evaluation-backend",choices=["process","thread"],default="process")
+    p.add_argument("--conditioning-mode",choices=["direction","raw"],default="direction")
     p.add_argument("--prepare-only",action="store_true")
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(a.workers)
@@ -599,7 +612,7 @@ def main():
         steps=a.steps if a.steps is not None else max(400,math.ceil(size/64)*20)
         evaluate_size(all_train[:size],targets,raw,a.output,size=size,seed=a.seed,workers=a.workers,
                       steps=steps,budget=a.budget,draws=a.draws,diagnostics=a.diagnostics,
-                      device=a.device,feasibility=not a.no_feasibility,evaluation_backend=a.evaluation_backend)
+                      device=a.device,feasibility=not a.no_feasibility,evaluation_backend=a.evaluation_backend,conditioning_mode=a.conditioning_mode)
         if a.device=="mps":torch.mps.empty_cache()
 
 

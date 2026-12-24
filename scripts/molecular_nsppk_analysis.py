@@ -22,11 +22,14 @@ from scripts.run_molecular_nsppk_conditioning import (
 )
 from scripts.molecular_nsppk_features import typed_graph
 
-METHODS=("native","node_reembedding","graph_conditioned","graph_plus_feasibility","nearest_training")
+BASE_METHODS=("native","node_reembedding","graph_conditioned","graph_plus_feasibility")
+METHODS=(*BASE_METHODS,"graph_raw_conditioned","graph_raw_plus_feasibility","graph_raw_only_feasibility","nearest_training")
 LABELS={"native":"Native learned","node_reembedding":"Node re-embedding",
         "graph_conditioned":"Node + graph NSPPK","graph_plus_feasibility":"Node + graph + feasibility",
-        "nearest_training":"Nearest training molecule"}
-COLORS=["#64748b","#e38d42","#2878b5","#26966b","#999999"]
+        "nearest_training":"Nearest training molecule",
+        "graph_raw_conditioned":"Node + raw graph", "graph_raw_plus_feasibility":"Node + raw graph + feasibility",
+        "graph_raw_only_feasibility":"Raw graph + feasibility (no node loss)"}
+COLORS=["#64748b","#e38d42","#2878b5","#26966b","#815fc0","#b65196","#34938c","#999999"]
 
 
 def load_results(root):
@@ -37,7 +40,13 @@ def load_results(root):
         assert len(records)==meta["expected_rows"]
         assert meta["targets"]==manifest["targets"]
         metadata[meta["train_size"]]=meta;rows.extend(records)
-    return pd.DataFrame(rows),metadata,manifest
+    frame=pd.DataFrame(rows)
+    derived=root/"derived_raw_metrics.csv.gz"
+    if len(frame) and derived.exists():
+        extra=pd.read_csv(derived);keys=["train_size","task","target_id","draw","method"]
+        frame=frame.drop(columns=["raw_relative_l2","raw_norm_ratio"],errors="ignore").merge(
+            extra,on=keys,how="left",validate="one_to_one")
+    return frame,metadata,manifest
 
 
 def validate_archive(rows,metadata,manifest):
@@ -49,11 +58,12 @@ def validate_archive(rows,metadata,manifest):
     assert all(x is not None for x in target_cases)
     first=parse_case(manifest["train"][0])
     kernel=NSPPK(**GRAPH_KERNEL).fit([typed_graph(first.atoms,first.adjacency)])
-    target_vectors=normalize(kernel.transform([typed_graph(c.atoms,c.adjacency) for c in target_cases])).toarray()
+    target_raw=kernel.transform([typed_graph(c.atoms,c.adjacency) for c in target_cases]).toarray()
+    target_vectors=normalize(target_raw)
     results={}
     for size,meta in sorted(metadata.items()):
         g=rows[rows.train_size==size]
-        m=METHODS[:4] if meta["feasibility"]!="disabled" else METHODS[:3]
+        m=meta.get("methods",BASE_METHODS if meta["feasibility"]!="disabled" else BASE_METHODS[:3])
         expected=len(manifest["targets"])+(len(manifest["targets"])*meta["draws"]+2*meta["diagnostics"])*len(m)
         assert len(g)==expected
         assert not g.duplicated(["task","target_id","draw","method"]).any()
@@ -83,8 +93,17 @@ def validate_archive(rows,metadata,manifest):
             assert r.target_n==len(target_cases[int(r.target_id)].atoms)
             graphs.append(typed_graph(atoms,a));qs.append(target_vectors[int(r.target_id)])
         if graphs:
-            vectors=normalize(kernel.transform(graphs)).toarray()
+            candidate_raw=kernel.transform(graphs).toarray()
+            vectors=normalize(candidate_raw)
             cos=np.sum(vectors*np.asarray(qs),axis=1)
+            qraw=target_raw[valid.target_id.to_numpy(int)]
+            target_norm=np.linalg.norm(qraw,axis=1)
+            relative=np.linalg.norm(candidate_raw-qraw,axis=1)/target_norm
+            ratio=np.linalg.norm(candidate_raw,axis=1)/target_norm
+            if "raw_relative_l2" in valid and valid.raw_relative_l2.notna().all():
+                assert np.allclose(relative,valid.raw_relative_l2,atol=1e-5)
+            rows.loc[valid.index,"raw_relative_l2"]=relative
+            rows.loc[valid.index,"raw_norm_ratio"]=ratio
             assert np.allclose(cos,valid.graph_cosine,atol=2e-5), float(np.max(np.abs(cos-valid.graph_cosine)))
             max_error=float(np.max(np.abs(cos-valid.graph_cosine)))
         else:max_error=0.
@@ -112,11 +131,13 @@ def summarize(rows):
             nsppk_cosine_all=g.graph_cosine.fillna(0).mean(),
             cosine_ge_90_rate=float((g.valid&(g.graph_cosine.fillna(0)>=.9)).mean()),
             morgan_similarity_valid=v.morgan_similarity.mean(),novel_rate_valid=v.novel.mean(),
-            novel_rate_all=float(g.novel.fillna(False).astype(bool).mean()),
-            exact_identity_rate=float(g.exact_identity.fillna(False).astype(bool).mean()),
+            novel_rate_all=float(g.novel.eq(True).mean()),
+            exact_identity_rate=float(g.exact_identity.eq(True).mean()),
             within_query_unique_valid=(float(v.groupby("target_id").smiles.nunique().sum()/len(v)) if len(v) else np.nan),
             within_query_morgan_diversity=np.mean(diversity) if diversity else np.nan,
             predicted_size_mae=size_mae,violations_valid=v.violations.mean(),
+            raw_relative_l2_valid=v.raw_relative_l2.mean() if "raw_relative_l2" in v else np.nan,
+            raw_norm_ratio_valid=v.raw_norm_ratio.mean() if "raw_norm_ratio" in v else np.nan,
             node_rmse_valid=v.node_rmse.mean(),mean_evaluated=g.evaluated.mean(),
             median_seconds=g.seconds.median()))
     return pd.DataFrame(items)
@@ -133,11 +154,13 @@ def by_target(rows):
 
 
 def plot_learning_curve(stats):
-    fig,axes=plt.subplots(2,3,figsize=(13,7.3),layout="constrained")
+    fig,axes=plt.subplots(2,4,figsize=(15,7.8),layout="constrained")
     metrics=[("nsppk_cosine_all","Mean target NSPPK cosine\n(failures = 0)"),
              ("valid_rate","Chemical/domain validity"),("cosine_ge_90_rate","Cosine ≥ 0.90 / all"),
              ("novel_rate_all","Valid and novel / all"),("violations_valid","Learned violation count\n(valid outputs)"),
-             ("predicted_size_mae","Predicted size MAE (atoms)")]
+             ("predicted_size_mae","Predicted size MAE (atoms)"),
+             ("raw_relative_l2_valid","Full raw NSPPK relative L2"),
+             ("morgan_similarity_valid","Morgan similarity (valid)")]
     query=stats[stats.task.isin(["generated","retrieval"])]
     sizes=sorted(query.train_size.unique())
     for ax,(metric,label) in zip(axes.ravel(),metrics):
@@ -163,7 +186,7 @@ def plot_oracle_gap(stats,size):
     for ax,metric,label in zip(axes,["nsppk_cosine_all","node_rmse_valid"],
                   ["Target NSPPK cosine (invalid = 0)","Node embedding RMSE (valid only)"]):
         x=np.arange(len(tasks));width=.18
-        for i,(method,color) in enumerate(zip(METHODS[:4],COLORS)):
+        for i,(method,color) in enumerate(zip(BASE_METHODS,COLORS)):
             g=d[d.method==method].set_index("task")
             values=[g.loc[t,metric] if t in g.index else np.nan for t in tasks]
             ax.bar(x+(i-1.5)*width,values,width,color=color,label=LABELS[method])
@@ -178,6 +201,8 @@ def molecule_gallery(rows,size,targets=(0,4,8,12),draw=0):
     """Fixed query and draw IDs, never select successful results post hoc."""
     allrows=rows[rows.train_size==size]
     mols=[];legends=[];methods=[m for m in METHODS if m in set(allrows.method)]
+    if "graph_raw_plus_feasibility" in methods:
+        methods=[m for m in ("native","graph_conditioned","graph_raw_plus_feasibility","graph_raw_only_feasibility","nearest_training") if m in methods]
     for i in targets:
         g=allrows[allrows.target_id==i]
         if g.empty:continue
@@ -204,6 +229,7 @@ def archive(source,dest):
     validation=validate_archive(rows,metadata,manifest)
     (dest/"validation.json").write_text(json.dumps(validation,indent=2)+"\n")
     stats=summarize(rows)
+    rows[["train_size","task","target_id","draw","method","raw_relative_l2","raw_norm_ratio"]].to_csv(dest/"derived_raw_metrics.csv.gz",index=False,compression={"method":"gzip","mtime":0})
     for name,frame in [("summary",stats),("by_target",by_target(rows))]:
         frame.to_csv(dest/f"{name}.csv.gz",index=False,compression={"method":"gzip","mtime":0})
     fig=plot_learning_curve(stats);fig.savefig(dest/"learning_curve.png",dpi=130,bbox_inches="tight");plt.close(fig)
@@ -218,7 +244,7 @@ def archive(source,dest):
            "|---:|---|---:|---:|---:|---:|---:|---:|---:|"]
     for r in stats[stats.task.isin(["generated","retrieval"])].itertuples():
         lines.append(f"| {r.train_size:,} | {LABELS[r.method]} | {r.valid_count}/{r.requests} | {r.nsppk_cosine_all:.3f} | "
-                     f"{r.nsppk_cosine_valid:.3f} | {r.cosine_ge_90_rate:.1%} | {r.novel_rate_all:.1%} | "
+                     f"{r.nsppk_cosine_valid:.3f} | {r.raw_relative_l2_valid:.3f} | {r.cosine_ge_90_rate:.1%} | {r.novel_rate_all:.1%} | "
                      f"{r.predicted_size_mae:.2f} | {r.violations_valid:.2f} |")
     lines+=["","The all-request cosine score assigns 0 to invalid outputs; validity and valid-only similarity are also reported separately. A high NSPPK cosine does not establish molecular identity. The nearest-training baseline is retrieval, not generation. Chemical validity is RDKit sanitization plus the stated domain, not a guarantee of stability, synthesis or biological utility.","",
             "## Drawings and detailed results","",
