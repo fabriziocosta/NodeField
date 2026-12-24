@@ -1,0 +1,23 @@
+{
+  "mode": "joint",
+  "name": "joint_joint_balanced",
+  "weight": 0.01,
+  "steps": 1200,
+  "initial": {
+    "node_mse": 0.008842980489134789,
+    "node_rmse": 0.09403712293097226,
+    "graph_loss": 1.385474145412445
+  },
+  "dev": {
+    "node_mse": 0.008702912523100773,
+    "node_rmse": 0.09328940198704659,
+    "graph_loss": 1.3802946209907532
+  },
+  "heldout": {
+    "node_mse": 0.008531173225492239,
+    "node_rmse": 0.09236435040367165,
+    "graph_loss": 1.3949310183525085
+  },
+  "balanced_existence": true,
+  "elapsed_seconds": 39.7095227916725
+}

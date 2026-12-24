@@ -1,0 +1,16 @@
+{
+  "steps": 600,
+  "before": {
+    "generated_graph_loss": 3.357534964879354,
+    "clean_graph_loss": 0.21108567963043848
+  },
+  "after": {
+    "generated_graph_loss": 1.3855176170667012,
+    "clean_graph_loss": 0.18582882980505624
+  },
+  "heldout": {
+    "generated_graph_loss": 1.4080585837364197,
+    "clean_graph_loss": 0.1865345686674118
+  },
+  "elapsed_seconds": 21.101383958943188
+}
