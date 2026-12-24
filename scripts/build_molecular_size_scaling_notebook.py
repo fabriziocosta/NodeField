@@ -262,7 +262,21 @@ if not M.empty:
     for ax in axs:ax.set_xscale('log');ax.set_yscale('log')
     tidy(axs[0],ylabel='96 sampled moves (ms)');tidy(axs[1],ylabel='Temporary traced memory (MiB)');plt.tight_layout();plt.show()
 ''')
-md('''## 10. Conclusions and limitations
+md('''## 10. Dataset-size scalability (actual 100k graphs) and production throughput
+
+A disk-backed packed representation stores only active node rows and typed edge triples across the dataset, reconstructing dense adjacency for the current minibatch. The vectorized batch path is bitwise identical to the original padded arrays. Whole-dataset memory is reduced without changing the learned objective, and batch padding stays cropped.
+
+The 100k ZINC training corpus keeps the 16,084 expanded graph prefix and appends canonical unique molecules, excluding current held-out scaffold groups. The one-pass timing run uses a warm start and is not a convergence/data-volume quality comparison. Inventory fitting is a one-off step distinct from the neural epochs.''')
+code('''p16=j('packed_16k_data/packed-manifest.json');p100=j('packed_100k_data/packed-manifest.json');show(pd.DataFrame([p16,p100]));show(pd.DataFrame([j('packed_batch_benchmark_v2/dense.json'),j('packed_batch_benchmark_v2/packed.json')]));print('Batch exact equivalence:',j('packed_batch_benchmark_v2/batch_equivalence.json'))
+print('Actual 100k training run:',j('packed_100k_model/training-summary.json'))
+rows=[]
+for label,path in [('Expanded checkpoint','throughput_100'),('100k one-pass continuation','throughput_100k_model')]:
+ d=gz(path+'/generation.json.gz');
+ if d:
+  r=pd.DataFrame(d['rows']);r=r[r.method=='graph_raw_plus_feasibility'];rows.append(dict(model=label,queries=len(r),valid=int(r.valid.sum()),cosine=r.graph_cosine.fillna(0).mean(),raw_L2=r.raw_relative_l2.mean(),workers=d['metadata']['workers'],adaptive_generation_wall_seconds=d['metadata']['reconstruction_wall_seconds']))
+show(pd.DataFrame(rows))
+''')
+md('''## 11. Conclusions and limitations
 
 - Training and neural generation now avoid padded rows and duplicate undirected features; this is an exact implementation improvement within the current set architecture. Feature extraction is exact. The measured acceleration enables more reconstruction evaluations for the same compute.
 - At fixed search budget, the main remaining efficiency issue switches from feature calculations to graph initialization and search exploration as molecule size grows. A valid generated graph is not necessarily a faithful reconstruction; both must be measured. Approximate candidate ranking, screened MILP, and constructive fallback are separate policies with explicit quality checks.

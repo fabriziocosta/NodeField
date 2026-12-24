@@ -30,7 +30,7 @@ The deterministic extended dataset contains **100,000 unique canonical valid mol
 | Six-worker feature encoding and streaming write | **136.25 s (2m16s)** |
 | Max projected sum absolute error | 3.90e-5 |
 
-This is actual preprocessing, not a scaled estimate. Inventory-estimator fitting is a separate one-off cost. The 100k packed training timing run measures one dataset-size-equivalent of realization-aware optimizer steps (not a quality claim at 100k). Training timing and setup will be recorded after completion.
+This is actual preprocessing, not a scaled estimate. Inventory-estimator fitting is a separate one-off cost. The 100k packed training timing run measures one dataset-size-equivalent of realization-aware optimizer steps (not a quality claim at 100k). The training timing run is now complete (below).
 
 ## Direct 100-molecule generation throughput
 
@@ -57,3 +57,22 @@ python -m scripts.molecular_size_scaling_pipeline evaluate --model-dir .artifact
 ```
 
 26 focused packed/decoder/generator tests passed. Large mmap data, checkpoints and raw timing files remain local and are ignored by Git.
+
+## Actual 100k-data realization training pass
+
+Starting from the already learned 38-slot expanded checkpoint, fit the inventory estimator on the 100k corpus, prepare the small conditioning arrays and run 1,547 realization-aware B64 optimizer updates (one 99k-training-graph epoch-equivalent; uniform marginal bucket sampling, not a literal non-repeating pass).
+
+| Stage | Actual time |
+|---|---:|
+| Packed 100k feature preparation | 136.25 s |
+| Inventory head fit | 326.70 s (5m27s) |
+| Small conditioning-array setup | 11.28 s |
+| 1,547 exact realization steps, including dev checks | **77.94 s** |
+
+The one-off inventory fit, rather than neural learning, dominates this initial run. Subsequent epochs on the same cached data/head do not repeat it. Extrapolated 20 epochs ~26 minutes and 100 epochs ~2h10m, given the observed step mix and current machine load. This run used the earlier row-wise packed minibatch reader; the current vectorized reader further reduces batch build median to .396ms.
+
+Actual generated quality after this single warm-started pass was evaluated on the same 100 current test queries and same adaptive V2 single-objective 64-evaluation budget: **100/100 valid novel exact N/E**, cosine .88643, raw L2 .46518. Previous expanded checkpoint .88544/.46378, 100/100 valid. Query-paired differences +.0010 cosine (95% CI −.0063,+.0071), +.0014 raw L2 (−.0151,+.0214). No demonstrated fidelity improvement from one extra pass over the larger corpus; this is a computational scaling demonstration, not a converged data-volume ablation. Four CPU workers gave 29.4s wall, not directly comparable to the six-worker 21s earlier.
+
+```bash
+python -m scripts.molecular_joint_set_generator --source .artifacts/molecular_nsppk_additive_fresh_16k --scaler-path .artifacts/molecular_field_energy_16k/scalers.pkl --dataset .artifacts/molecular_size_scaling/packed_100k_data --output .artifacts/molecular_size_scaling/packed_100k_model --width 256 --layers 4 --heads 8 --batch-size 64 --base-steps 0 --extra-steps 1547 --arms realizable --device mps --warm-start .artifacts/molecular_size_scaling/expanded_model/joint_set_realizable_exact_extra.pt
+```
