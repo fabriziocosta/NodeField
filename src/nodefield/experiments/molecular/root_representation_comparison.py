@@ -34,7 +34,7 @@ def compare(csv, output, *, train_count=2048, heldout_count=64, validation_count
     results = dict(config=asdict(config), dataset=corpus.provenance,
                    queries=[c.smiles for c in queries], inference_device="cpu", arms={})
     variants = {
-        "dual_32_32": {},
+        "dual_32_32": {"local_from_root": False},
         "root_64": {"root_only": True},
         "shared_32_32": {"local_from_root": True},
         "root_node_64": {"root_only": True, "root_graph_weight": 0.},

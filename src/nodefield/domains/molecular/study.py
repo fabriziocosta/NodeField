@@ -110,12 +110,12 @@ def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
 
 
 class MolecularStudy:
-    """Molecular adapter with optional root-only additive node representation."""
+    """Molecular adapter: one raw rooted kernel, two projections by default."""
     n_labels = len(ELEMENTS)
     n_edge_types = 3
 
     def __init__(self, *, workers=1, hybrid_feedback=False, root_only=False,
-                 local_from_root=False, root_graph_weight=1., root_projection_steps=0):
+                 local_from_root=True, root_graph_weight=1., root_projection_steps=0):
         self.workers = workers
         self.hybrid_feedback = hybrid_feedback
         self.root_only = root_only

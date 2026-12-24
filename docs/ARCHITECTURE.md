@@ -42,6 +42,16 @@ flowchart LR
    agreement. Select from a fixed candidate budget and optionally apply a
    distilled graph denoiser, accepting an edit only when its score improves.
 
+## Molecular node representation
+
+For molecular training, compute a single rooted NSPPK count vector per
+node. Learn one linear projection from individual node rows and another
+from their graph-level sums. Concatenate the two projected vectors. The
+first preserves variation between node environments for reconstruction; the
+second is additive and matches the projected conditioning vector exactly.
+The raw graph descriptor is unchanged, and fitted checkpoints keep their
+original encoders.
+
 ## Training objective
 
 The generator learns local node fidelity and global conditioning consistency.

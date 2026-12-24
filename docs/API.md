@@ -141,16 +141,21 @@ or nonlinear reconstruction. Both have a single training path.
 `MolecularStudy(root_only=True)` selects a single additive rooted NSPPK
 projection, with no separate local vector. With sufficient representation
 examples it uses twice `ExperimentConfig.embedding_dim` coordinates, matching
-the total node dimension of the default local-plus-root representation.
+the total node dimension of the default two-projection representation.
 All coordinates then participate in the exact sum constraint.
 Set `root_graph_weight=0` to fit the additive projection on node rows,
 `1` for graph sums, or `.5` for one joint projection balancing node- and
 graph-descriptor reconstruction. All preserve linear additivity.
 With `root_only=True`, optional `root_projection_steps=500` additionally
 refines the common linear subspace with a temporary graph decoder and tied
-node/graph descriptor reconstruction losses before fitting NodeField. Alternatively,
-`local_from_root=True` shares the raw kernel between the two projections,
-while retaining a node-fitted and a graph-fitted block.
+node/graph descriptor reconstruction losses before fitting NodeField.
+
+By default `MolecularStudy()` computes one rooted NSPPK vector per node
+and fits two independent projections of those same features: one on node
+rows and the other on graph sums. Only the latter block is constrained by
+the exact sum. For historical experiment reproduction, `local_from_root=False`
+selects the previous separate local kernel. Existing saved models retain
+their fitted representation.
 The run directory stores a versioned manifest, model checksum, training
 history and actual decoded graphs/metrics. The in-memory option caches encoded
 training examples; streaming reads batches from a repeatable source.

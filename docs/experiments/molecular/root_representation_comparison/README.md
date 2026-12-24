@@ -34,3 +34,5 @@ python -m nodefield.experiments.molecular.root_representation_comparison \
 ```
 
 The experiment saves each trained model, full per-query results and training histories locally. The checked-in [queries.csv](queries.csv) contains the paired measured outputs.
+
+**Follow-up decision (24 Dec 2026):** shared raw kernel with two projections is now the default for new molecular training. The separate-kernel ablation remains explicit and reproducible.

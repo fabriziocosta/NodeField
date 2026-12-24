@@ -81,7 +81,7 @@ def test_optimized_raw_search_preserves_exact_trajectory_without_artifacts():
     from nodefield.experiments.molecular.run_molecular_nodefield_conditioning import FieldEvaluation
     train=list(map(parse_case,["CCCCCC","CCCCC(C)C","CCOC(=O)C","CC1CCCC1","C1CCCCC1","CC(C)CC(C)C"]))
     assert all(c is not None for c in train)
-    raw=AdditiveRawFeatures(train,1,local_dim=4,root_dim=4)
+    raw=AdditiveRawFeatures(train,1,local_dim=4,root_dim=4,local_from_root=False)
     scaler=StandardScaler().fit(vstack(raw.node_rows(train)).toarray())
     ev=FieldEvaluation(raw,None,scaler,None,set())
     target=train[4];initial=train[3]

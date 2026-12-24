@@ -34,7 +34,8 @@ def test_class_disjoint_artificial_protocol(tmp_path, mode):
 
 
 @pytest.mark.parametrize("root_only,local_from_root,root_graph_weight,root_projection_steps", [
-    (False, False, 1., 0), (True, False, 1., 0), (False, True, 1., 0), (True, False, 0., 0),
+    (False, None, 1., 0), (False, False, 1., 0), (True, False, 1., 0),
+    (False, True, 1., 0), (True, False, 0., 0),
     (True, False, .5, 0), (True, False, .5, 2),
 ])
 def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root, root_graph_weight, root_projection_steps):
@@ -50,9 +51,10 @@ def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root,
     held = [case_from_mol(Chem.MolFromSmiles("C1CCCCC1"))]
     assert all(c is not None for c in train+held)
     corpus = Corpus(lambda: iter(train), lambda: iter(held), {"source":"unit test"})
-    fit, history, _ = train_experiment(MolecularStudy(root_only=root_only, local_from_root=local_from_root,
-                                                        root_graph_weight=root_graph_weight,
-                                                        root_projection_steps=root_projection_steps), corpus, config("molecule", "sum"))
+    kernel_options = {} if local_from_root is None else {"local_from_root": local_from_root}
+    study = MolecularStudy(root_only=root_only, root_graph_weight=root_graph_weight,
+                           root_projection_steps=root_projection_steps, **kernel_options)
+    fit, history, _ = train_experiment(study, corpus, config("molecule", "sum"))
     q = fit.domain.conditions(held)
     plan = fit.domain.plan(q)
     assert np.array_equal(plan.node_counts, [6])
@@ -63,8 +65,10 @@ def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root,
     np.testing.assert_allclose(rows[:, fit.domain.local_dim:].sum(0),
                                plan.additive_goal[0], atol=1e-4, rtol=1e-5)
     assert (fit.domain.raw.node_kernel.local_svd is None) == root_only
-    if local_from_root:
-        assert fit.domain.raw.node_kernel.local_kernel is fit.domain.raw.node_kernel.root_kernel
+    if not root_only:
+        shared = fit.domain.raw.node_kernel.local_kernel is fit.domain.raw.node_kernel.root_kernel
+        assert shared == (local_from_root is not False)
+        assert fit.domain.raw.node_kernel.local_svd is not fit.domain.raw.node_kernel.root_svd
     if root_only:
         assert fit.domain.local_dim == 0
         assert rows.shape[1] == plan.additive_goal.shape[-1]

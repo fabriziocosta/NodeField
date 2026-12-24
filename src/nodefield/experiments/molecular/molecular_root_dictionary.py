@@ -208,7 +208,7 @@ def run(cohort,out,size,workers,targets,draws,budget,seed,challenge,compatibilit
     train=executor_map(parse_case,m["train"][:size],workers)
     query=executor_map(parse_case,m["targets"][:targets] if challenge is None else read_json_gz(challenge)["metadata"]["targets"][:targets],workers)
     assert not set(executor_map(scaffold_group,train,workers))&set(executor_map(scaffold_group,query,workers))
-    raw=AdditiveRawFeatures(train,workers,keep_roots=True,root_dim=64,seed=seed);raw.condition_only(query)
+    raw=AdditiveRawFeatures(train,workers,keep_roots=True,root_dim=64,seed=seed,local_from_root=False);raw.condition_only(query)
     qtrain=raw.graph_rows(train);qtest=raw.graph_rows(query).toarray()
     n,e,rank=exact_graph_counts(qtest)
     count_head=CountHead(.01 if size<=4000 else 1.).fit(qtrain,np.stack([np.r_[inventory(c),cycle_rank(c)] for c in train]))

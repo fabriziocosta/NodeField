@@ -4,8 +4,9 @@ For the graph kernel used in these experiments, the unweighted raw graph
 NSPPK descriptor is the sum of NodeNSPPK root rows with identical radius,
 distance, connector and hashing parameters. A shared linear projection
 therefore preserves this identity. Concatenate the projected contribution
-with an optional separate, more local node descriptor for reconstructing edges.
-Set local_dim=0 to skip the local encoder and use only the additive root rows.
+with a node-fitted projection of the same raw rooted rows for reconstructing
+edges. Set local_dim=0 to use only the additive projection; historical
+experiments can explicitly request a separate local kernel.
 """
 
 from __future__ import annotations
@@ -128,7 +129,7 @@ class CombinedRootNodeKernel:
 
 class AdditiveRawFeatures:
     def __init__(self, train, workers, local_dim=32, root_dim=64, seed=914, keep_roots=False,
-                 local_from_root=False, root_graph_weight=1.):
+                 local_from_root=True, root_graph_weight=1.):
         self.workers = workers
         self.cache = {}
         self.local_dim = local_dim
@@ -178,8 +179,10 @@ class AdditiveRawFeatures:
         )
         target = root_svd.transform(graph_rows[: len(projected_sum)])
         self.projected_identity_error = float(np.max(np.abs(projected_sum - target)))
+        mode = ("shared kernel, two projections" if local is root else
+                "single projection" if local is None else "separate kernels, two projections")
         print(
-            f"Additive representation fit {len(train):,} graphs in {time.perf_counter() - t:.1f}s; raw identity error {err:.3g}; projected {self.projected_identity_error:.3g}",
+            f"Additive representation fit {len(train):,} graphs in {time.perf_counter() - t:.1f}s; {mode}; raw identity error {err:.3g}; projected {self.projected_identity_error:.3g}",
             flush=True,
         )
 

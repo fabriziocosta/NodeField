@@ -225,7 +225,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     if additive_node_dim:
         if checkpoint is not None and reuse_components is None:
             raise ValueError("Additive checkpoint reuse requires its saved component schema.")
-        raw=AdditiveRawFeatures(train,workers,local_dim=node_dim,root_dim=additive_node_dim,seed=seed,keep_roots=root_dictionary_proposal or bool(root_surrogate_steps))
+        raw=AdditiveRawFeatures(train,workers,local_dim=node_dim,root_dim=additive_node_dim,seed=seed,keep_roots=root_dictionary_proposal or bool(root_surrogate_steps),local_from_root=False)
         raw.condition_only(query)
     else:
         raw=RawFeatures(train[0],workers);raw.ensure(train+query)
