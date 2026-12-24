@@ -1,0 +1,16 @@
+{
+  "seeds": [
+    401,
+    409,
+    419
+  ],
+  "source_inputs": 918,
+  "method_rows": 9828,
+  "all_valid": true,
+  "modular_rows": 5238,
+  "nonworsening_objectives": true,
+  "counterfactual_rows": 216,
+  "initializer_rows": 2592,
+  "oracle_rows": 576,
+  "scaling_rows": 126
+}

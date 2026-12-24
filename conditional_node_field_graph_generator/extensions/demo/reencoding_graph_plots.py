@@ -392,6 +392,40 @@ def plot_counterfactual_examples(examples):
         return fig
 
 
+def plot_condition_weights(frame):
+    """Paired feature-only and condition-weight sensitivity at one budget."""
+    budget = int(frame.loc[frame.budget > 0, "budget"].min())
+    data = frame[(frame.split == "proposal") & (frame.budget == budget)
+                 & frame.method.isin(("modular", "modular_conditioned",
+                                      "modular_condition_weight4"))]
+    sizes = sorted(data.n.unique())
+    fig, axes = plt.subplots(1, len(sizes), figsize=(5 * len(sizes), 4.1),
+                             layout="constrained", sharey=True, squeeze=False)
+    for n, ax in zip(sizes, axes[0]):
+        subset = data[data.n == n]
+        rates = subset.groupby("condition_weight")[["family_match", "condition_exact"]].mean()
+        x = np.arange(len(rates))
+        for j, (metric, label, color) in enumerate((
+            ("family_match", "Requested family", "#547CA8"),
+            ("condition_exact", "Exact descriptors", "#35A087"),
+        )):
+            shift = -.18 if j == 0 else .18
+            ax.bar(x + shift, rates[metric], .36, color=color, label=label)
+            for i, value in enumerate(rates[metric]):
+                ax.text(i + shift, value + .018, f"{value:.0%}", ha="center", fontsize=9)
+        ax.set_xticks(x, [str(int(v)) for v in rates.index])
+        ax.set_ylim(0, 1.13)
+        ax.set_title(f"{n} nodes" + (" (seen size)" if subset.seen_size.all() else " (unseen size)"))
+        ax.set_xlabel("Condition weight")
+        ax.grid(axis="y", alpha=.18)
+        ax.set_axisbelow(True)
+    axes[0, 0].set_ylabel("Fraction of generated draws")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=2, frameon=False)
+    fig.suptitle(f"Graph-space steering at a fixed {budget}-evaluation budget", fontsize=13)
+    return fig
+
+
 def write_figures(directory):
     d = Path(directory)
     frame, fits, examples, scaling, _, cf, cf_examples = load_measurements(d)
@@ -402,6 +436,7 @@ def write_figures(directory):
         "generation_unseen": plot_graph_examples(examples, sizes[-1]),
         "clean_unseen": plot_graph_examples(examples, sizes[-1], split="clean"),
         "conditioning_sweep": plot_condition_sweep(frame),
+        "condition_weight_sensitivity": plot_condition_weights(frame),
         "quality_efficiency": plot_quality_efficiency(frame),
         "scaling": plot_scaling(scaling),
         "counterfactual": plot_counterfactual(cf),

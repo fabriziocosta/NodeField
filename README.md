@@ -14,6 +14,8 @@ Training is supplemented by auxiliary objectives, including node-degree predicti
 
 Experimental [proposal reconstruction](docs/PROPOSAL_RECONSTRUCTION.md) separates topology prediction from score-field training. See the [decoder comparison](docs/PROPOSAL_RECONSTRUCTION_EXPERIMENT.md) and [reproducible notebook](notebooks/experiments/proposal_reconstruction.ipynb).
 
+[Modular graph-space re-encoding](docs/GRAPH_REENCODING.md) adds bounded discrete refinement, typed-edge and domain constraints, an explicit conditioning loss, and optional exact isomorphism encoder caching. The independent graph, molecular and NSPPK experiments are linked from the guide.
+
 The main technical documentation lives under [`docs/`](docs/). The documents are split by responsibility so that the modeling details, orchestration layer, decoder logic, and API surface can each be read independently.
 
 For the automatic experiment controller, start with
