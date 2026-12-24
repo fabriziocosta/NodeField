@@ -30,8 +30,9 @@ Set `SMOKE_TEST = False` for the full training schedule. The executed notebook
 outputs are smoke checks, not full-scale quality estimates.
 
 Training notebooks reserve a separate validation partition and expose
-`PATIENCE`, `VALIDATION_INTERVAL` and `RESTORE_BEST`. The final held-out
-partition is not used for weight selection.
+`PATIENCE`, `VALIDATION_INTERVAL` and `RESTORE_BEST`. The molecular workflow
+uses roughly one validation check per training epoch (eight checks of patience
+for full training). The final held-out partition is not used for weight selection.
 
 
 ## Train and generate artificial graphs

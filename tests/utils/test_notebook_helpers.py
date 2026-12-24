@@ -128,3 +128,22 @@ def test_shared_molecule_summary_handles_empty_and_labeled_graphs(capsys):
     assert "2/2/2" in capsys.readouterr().out
     summarize_graphs([], prefix="empty")
     assert "empty: 0 graphs" in capsys.readouterr().out
+
+
+def test_primary_molecular_training_keeps_validation_and_best_restoration():
+    notebook = json.loads((NOTEBOOK_ROOT / "molecular/02_train_zinc.ipynb").read_text())
+    source = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"]=="code")
+    tree = ast.parse(source)
+    def names(call_name):
+        return [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                and (isinstance(node.func, ast.Name) and node.func.id == call_name
+                     or isinstance(node.func, ast.Attribute) and node.func.attr == call_name)]
+    def keys(call):
+        return {kw.arg for kw in call.keywords}
+    assert any({"validation_count", "validation_fraction"} <= keys(call)
+               for call in names("molecular_corpus"))
+    assert any({"patience", "validation_interval", "restore_best"} <= keys(call)
+               for call in names("TrainingSettings"))
+    assert any("validation_batches" in keys(call) for call in names("fit"))
+    assert names("prepare_validation_batches")
+    assert len(names("save")) == 1
