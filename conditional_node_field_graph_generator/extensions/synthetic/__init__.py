@@ -15,6 +15,7 @@ from .datasets import (
     make_graphs_classification_dataset,
     make_two_types_graphs_classification_dataset,
 )
+from .grammar import ArtificialCondition, ArtificialGrammar, GrammarError
 from .primitives import (
     RandomGraphConstructor,
     make_graph_generator,
@@ -27,6 +28,9 @@ from .primitives import (
 )
 
 __all__ = [
+    "ArtificialCondition",
+    "ArtificialGrammar",
+    "GrammarError",
     "ArtificialGraphConstructor",
     "ArtificialGraphDatasetConstructor",
     "AttributeGenerator",
