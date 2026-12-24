@@ -225,9 +225,13 @@ def generate_from_reference(fit, reference, *, samples=4, seed=None):
     if seed is None:
         seed = int(np.random.default_rng().integers(0, 2**31 - 1))
     metrics, candidates = fit.evaluate_conditions(np.repeat(q, samples, axis=0), seed=seed)
+    return q[0], reference_metrics(reference, metrics, seed), candidates
+
+
+def reference_metrics(reference, metrics, seed):
     metrics["reference_smiles"] = reference.smiles
     metrics["reference_nodes"] = len(reference.atoms)
     metrics["seed"] = int(seed)
     for row in metrics["rows"]:
         row["exact_smiles"] = row["valid"] and row["smiles"] == reference.smiles
-    return q[0], metrics, candidates
+    return metrics

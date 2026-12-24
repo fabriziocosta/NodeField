@@ -16,7 +16,6 @@ import json
 import time
 import uuid
 
-import cloudpickle
 import networkx as nx
 import numpy as np
 import torch
@@ -185,19 +184,28 @@ class FittedExperiment:
         start=time.perf_counter()
         candidates=self.generate(q, seed=seed)
         elapsed=time.perf_counter()-start
-        rows=[]
-        for i,(condition,candidate) in enumerate(zip(q,candidates)):
-            row=dict(query=i,condition=condition.tolist(),decoded=candidate is not None,
-                     **self.domain.evaluate(condition,candidate))
-            if candidate is not None:
-                row["nodes"]=[[int(u),dict(d)] for u,d in candidate.graph.nodes(data=True)]
-                row["edges"]=[[int(u),int(v),dict(d)] for u,v,d in candidate.graph.edges(data=True)]
-            rows.append(row)
-        return {"rows":rows,"requests":len(rows),"decoded":sum(r["decoded"] for r in rows),
-                "generation_seconds":elapsed},candidates
+        return evaluate_candidates(self.domain, q, candidates, elapsed),candidates
 
 
-def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
+def evaluate_candidates(domain, q, candidates, elapsed):
+    """Report on already generated candidates without generating again."""
+    q=np.atleast_2d(np.asarray(q,dtype=np.float32))
+    if len(q)!=len(candidates):
+        raise ValueError("Conditions and candidates must align")
+    rows=[]
+    for i,(condition,candidate) in enumerate(zip(q,candidates)):
+        row=dict(query=i,condition=condition.tolist(),decoded=candidate is not None,
+                 **domain.evaluate(condition,candidate))
+        if candidate is not None:
+            row["nodes"]=[[int(u),dict(d)] for u,d in candidate.graph.nodes(data=True)]
+            row["edges"]=[[int(u),int(v),dict(d)] for u,v,d in candidate.graph.edges(data=True)]
+        rows.append(row)
+    return {"rows":rows,"requests":len(rows),"decoded":sum(r["decoded"] for r in rows),
+            "generation_seconds":elapsed}
+
+
+def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig):
+    """Build the actual NodeField and a repeatable encoded batch factory."""
     torch.manual_seed(config.seed)
     warmup=list(islice(corpus.train(),config.representation_examples))
     if len(warmup)<2:raise ValueError("Need at least two training graphs")
@@ -215,7 +223,8 @@ def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
     scorer=domain.scorer(context)
     field=NodeField(backbone,head,planner=domain.plan,decoder=domain.decoder,
         settings=PipelineSettings(training=config.training,generation=config.generation),
-        context=context,scorer=scorer,condition_scale=domain.q_scale,device=config.device)
+        context=context,scorer=scorer,condition_scale=domain.q_scale,device=config.device,
+        domain_adapter=domain)
     encoded = None
     if config.cache_encoded:
         encoded = [domain.encode(examples) for examples in _chunks(corpus.train(), config.batch_size)]
@@ -226,25 +235,44 @@ def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
         else:
             for examples in _chunks(corpus.train(),config.batch_size):
                 yield _batch(domain,examples,config)
+    return field,batches
+
+
+def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
+    field,batches=prepare_experiment(domain,corpus,config)
     start=time.perf_counter()
     history=field.fit(batches)
     seconds=time.perf_counter()-start
-    return FittedExperiment(config,domain,field,history,dict(corpus.provenance),seconds),history,seconds
+    return FittedExperiment(config,domain,field,history,json.loads(json.dumps(corpus.provenance)),seconds),history,seconds
 
 
 def save_run(root,fit: FittedExperiment,history,metrics,provenance,training_seconds):
-    root=Path(root)
-    run=root/fit.config.name/(time.strftime("%Y%m%dT%H%M%S")+"-"+uuid.uuid4().hex[:6])
+    run=create_run_directory(root,fit.config.name)
+    fit.field.domain_adapter=fit.domain
+    fit.field.save(run/"model.pkl")
+    write_run_metadata(run,fit.config,history,provenance,training_seconds,metrics=metrics)
+    return run
+
+
+def create_run_directory(root, name):
+    run=Path(root)/name/(time.strftime("%Y%m%dT%H%M%S")+"-"+uuid.uuid4().hex[:6])
     run.mkdir(parents=True,exist_ok=False)
+    return run
+
+
+def write_run_metadata(run,config,history,provenance,training_seconds,*,metrics=None):
+    """Register an already-saved NodeField with its experiment metadata."""
+    run=Path(run)
     model=run/"model.pkl"
-    with model.open("wb") as stream:cloudpickle.dump(fit,stream)
-    manifest={"schema":1,"config":asdict(fit.config),"dataset":provenance,
+    if metrics is None:
+        metrics={"rows":[],"requests":0,"decoded":0,"generation_seconds":0.}
+    manifest={"schema":1,"config":asdict(config),"dataset":provenance,
         "model_sha256":hashlib.sha256(model.read_bytes()).hexdigest(),
         "training_seconds":training_seconds,"requests":metrics["requests"],
         "decoded":metrics["decoded"],"generation_seconds":metrics["generation_seconds"]}
     for name,value in (("manifest.json",manifest),("training.json",history),("evaluation.json",metrics)):
         (run/name).write_text(json.dumps(value,indent=2,allow_nan=False)+"\n")
-    latest=root/fit.config.name/"latest.json"
+    latest=run.parent/"latest.json"
     pending=latest.with_name(f".{run.name}.json")
     pending.write_text(json.dumps({"run":run.name})+"\n")
     pending.replace(latest)
@@ -259,6 +287,11 @@ def load_run(path):
     if hashlib.sha256(model.read_bytes()).hexdigest()!=manifest["model_sha256"]:
         raise ValueError("Saved experiment checksum does not match")
     with model.open("rb") as stream:fit=load_trusted_artifact(stream)
+    if isinstance(fit, NodeField):
+        cfg=dict(manifest["config"])
+        cfg["training"]=TrainingSettings(**cfg["training"])
+        cfg["generation"]=GenerationSettings(**cfg["generation"])
+        fit=FittedExperiment(ExperimentConfig(**cfg),fit.domain_adapter,fit)
     if not getattr(fit, "training_history", None):
         fit.training_history=json.loads((p/"training.json").read_text())
     if not getattr(fit, "provenance", None):

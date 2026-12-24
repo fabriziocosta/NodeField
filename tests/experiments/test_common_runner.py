@@ -202,3 +202,29 @@ def test_explicit_class_fit_save_load_without_generation(tmp_path):
     queries = list(corpus.heldout())
     metrics, _ = loaded.evaluate(queries)
     assert metrics["requests"] == len(queries)
+
+
+def test_direct_nodefield_fit_save_load_and_progress(tmp_path, capsys):
+    pytest.importorskip("nsppk")
+    from nodefield import NodeField
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.experiments.runner import prepare_experiment, create_run_directory, write_run_metadata
+    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
+    cfg = config("direct", "linear")
+    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
+    assert isinstance(model, NodeField)
+    history = model.fit(batches, verbose=1)
+    output = capsys.readouterr().err
+    assert "Train head" in output and "Train node" in output
+    assert "loss=" in output
+    run = create_run_directory(tmp_path, cfg.name)
+    model.save(run / "model.pkl")
+    write_run_metadata(run, cfg, history, corpus.provenance, 0.)
+    loaded = NodeField.load(run)
+    assert isinstance(loaded, NodeField)
+    assert type(loaded.domain_adapter) is ArtificialStudy
+    q = loaded.domain_adapter.conditions(list(corpus.heldout()))
+    assert len(loaded.generate(q)) == len(q)
+    assert read_evaluation(run)["requests"] == 0
+    # Existing experiment notebooks can also read new direct-model archives.
+    assert load_run(run).config == cfg

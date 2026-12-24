@@ -10,6 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from collections.abc import Callable, Iterable, Sequence
 from typing import Protocol
+from pathlib import Path
+import hashlib
+import json
+import uuid
 import numpy as np
 import torch
 import networkx as nx
@@ -248,6 +252,7 @@ class NodeField:
         condition_scale=None,
         head_transform: Callable | None = None,
         device: str = "cpu",
+        domain_adapter=None,
     ):
         self.settings = settings or PipelineSettings()
         self.device = torch.device(device)
@@ -270,17 +275,59 @@ class NodeField:
         self.refiner = refiner
         self.condition_scale = condition_scale
         self.head_transform = head_transform
+        self.domain_adapter = domain_adapter
 
-    def fit(self, batches: Callable[[], Iterable[EncodedBatch]]) -> list[dict]:
+    def save(self, path):
+        """Save this complete fitted model, including its domain adapter."""
+        import cloudpickle
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pending = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        try:
+            with pending.open("wb") as stream:
+                cloudpickle.dump(self, stream)
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
+        return path
+
+    @classmethod
+    def load(cls, path):
+        """Load a trusted model file or run directory and check its manifest."""
+        from nodefield.utils.artifact_io import load_trusted_artifact
+        path = Path(path)
+        if path.is_dir():
+            if (path / "latest.json").exists():
+                path = path / json.loads((path / "latest.json").read_text())["run"]
+            path = path / "model.pkl"
+        manifest = path.parent / "manifest.json"
+        if manifest.exists():
+            expected = json.loads(manifest.read_text())["model_sha256"]
+            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError("Saved model checksum does not match")
+        with path.open("rb") as stream:
+            model = load_trusted_artifact(stream)
+        if isinstance(model, cls):
+            return model
+        # Existing trusted research archives stored the NodeField alongside
+        # its fitted domain in the old experiment container.
+        legacy = getattr(model, "field", None)
+        if isinstance(legacy, cls):
+            legacy.domain_adapter = model.domain
+            return legacy
+        raise TypeError("Archive does not contain a NodeField model")
+
+    def fit(self, batches: Callable[[], Iterable[EncodedBatch]], *, verbose: int = 0) -> list[dict]:
         """Train on a re-iterable batch factory; no domain-specific loss code."""
         flags = [p.requires_grad for p in self.head.parameters()]
         try:
-            return self._fit_batches(batches)
+            return self._fit_batches(batches, verbose=verbose)
         finally:
             for parameter, flag in zip(self.head.parameters(), flags):
                 parameter.requires_grad_(flag)
 
-    def _fit_batches(self, batches):
+    def _fit_batches(self, batches, *, verbose=0):
+        from tqdm.auto import tqdm
         settings = self.settings.training
         torch.manual_seed(settings.seed)
         history = []
@@ -298,35 +345,38 @@ class NodeField:
                 self.head.requires_grad_(False)
             optimizer = torch.optim.AdamW(model.parameters(), lr=settings.learning_rate)
             stream = iter(batches())
-            for step in range(steps):
-                try:
-                    b = next(stream)
-                except StopIteration:
-                    stream = iter(batches())
+            with tqdm(range(steps), desc=f"Train {stage}", unit="step", disable=not verbose) as progress:
+                for step in progress:
                     try:
                         b = next(stream)
-                    except StopIteration as exc:
-                        raise ValueError("Training batch factory is empty") from exc
-                optimizer.zero_grad(set_to_none=True)
-                if stage == "head":
-                    nodes = b.nodes if self.head_transform is None else self.head_transform(b.nodes)
-                    total = typed_loss(self.head, nodes, b.q, b.mask, b.labels, b.adjacency)
-                else:
-                    losses = joint_training_loss(
-                        self.backbone,
-                        self.head,
-                        b,
-                        settings=settings,
-                        context=self.context,
-                        head_transform=self.head_transform,
+                    except StopIteration:
+                        stream = iter(batches())
+                        try:
+                            b = next(stream)
+                        except StopIteration as exc:
+                            raise ValueError("Training batch factory is empty") from exc
+                    optimizer.zero_grad(set_to_none=True)
+                    if stage == "head":
+                        nodes = b.nodes if self.head_transform is None else self.head_transform(b.nodes)
+                        total = typed_loss(self.head, nodes, b.q, b.mask, b.labels, b.adjacency)
+                    else:
+                        losses = joint_training_loss(
+                            self.backbone,
+                            self.head,
+                            b,
+                            settings=settings,
+                            context=self.context,
+                            head_transform=self.head_transform,
+                        )
+                        total = losses.total
+                    total.backward()
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), settings.gradient_clip)
+                    optimizer.step()
+                    history.append(
+                        {"stage": stage, "step": step + 1, "loss": float(total.detach().cpu())}
                     )
-                    total = losses.total
-                total.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), settings.gradient_clip)
-                optimizer.step()
-                history.append(
-                    {"stage": stage, "step": step + 1, "loss": float(total.detach().cpu())}
-                )
+                    if verbose and (verbose > 1 or step % max(1, steps // 100) == 0 or step + 1 == steps):
+                        progress.set_postfix(loss=f"{history[-1]['loss']:.5f}")
         self.backbone.eval()
         self.head.eval()
         return history

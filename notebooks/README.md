@@ -19,9 +19,9 @@ and outputs live under `.artifacts/`. See [experiment reports](../docs/experimen
 ## Train and generate from ZINC
 
 1. [02 – Train ZINC](molecular/02_train_zinc.ipynb): set inclusive
-   `MIN_NODES`, `MAX_NODES`, training count and budget. The fitted joint-set
+   `MIN_NODES`, `MAX_NODES`, training count, budget and `VERBOSE` (0 silent, 1 progress bar, 2 per-step loss). The notebook calls `NodeField.fit()` and `NodeField.save()` directly. The fitted joint-set
    model and provenance are saved to a timestamped run.
-2. [04 – Generate](molecular/04_generate.ipynb): select the saved run, randomly
+2. [04 – Generate](molecular/04_generate.ipynb): load the saved `NodeField`, randomly
    sample one molecule from its original held-out size range, embed that
    reference once and generate multiple molecules from the NSPPK vector.
    The notebook renders the reference, generated molecules and fidelity metrics.
