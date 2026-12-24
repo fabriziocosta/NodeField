@@ -4,6 +4,7 @@ Read the executed notebooks in this order:
 
 1. [12 — Molecular NSPPK conditioning](../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb): real ZINC learning curve, scaffold-disjoint baselines, inventory estimation, population/edge-count bias, and initial root-sum generation.
 2. [13 — Molecular additive conditioning](../../notebooks/experiments/13_molecular_additive_conditioning.ipynb): controlled algorithmic improvements, actual generated molecules, joint refinement and typed reconstruction, and fresh-scaffold confirmation.
+3. [14 — Molecular NSPPK arc interpolation](../../notebooks/experiments/14_molecular_arc_interpolation.ipynb): reconstruction error along the magnitude-aware spherical interpolation path and linear control, continuity and actual molecular renderings.
 
 ## Conditioning and invariants
 
@@ -68,3 +69,43 @@ The latter improvement over additional graph search alone is small; feasibility 
 With two independently sampled root-sum + local-neighbor candidates per query, selecting by actual raw NSPPK distance and learned feasibility (never target identity) yields 48/48 valid novel molecules, mean cosine .9165/raw relative L2 .3116. The two-decoder portfolio with four candidates per query yields .9201/.3000, not a compute-matched improvement to a single candidate. The chemical graphs are novel relative to training, not assertions of synthesizability or uniqueness of the descriptor preimage.
 
 An exploratory midpoint test (eight pairs of held-out molecules with equal exact N/E, two draws each) yielded 16/16 valid and novel, exact cycle rank 16/16, cosine .887 and raw relative L2 .481 against the interpolated condition. Only two candidates beat both generated endpoint baselines; off-manifold queries are still difficult. The interpolation does not expose endpoint identities to the generator.
+
+### Full raw-root surrogate (4,000 training molecules)
+
+A learned differentiable surrogate estimates raw root contributions from the compressed node vector, preserving the exact projected sum while guiding joint updates using the remaining raw-vector residual. Train-development graph-level relative error was .318 for the linear baseline and .324 for the nonlinear model (root-level .769 and .719 respectively). Thus the nonlinearity did not improve aggregate calibration despite improving individual root reconstruction. The 16 fixed query molecules, two draws, same 64 graph-edit evaluations:
+
+- Zero-step projected sequential mixture: 32/32 valid, mean cosine .836, target node-set RMSE 1.076.
+- Five ordinary projected joint steps: 30/32 valid, mean cosine .773, node-set RMSE .875.
+- Five surrogate-guided steps (strength 0.3): 31/32 valid, mean cosine .799, node-set RMSE .856.
+- Twenty surrogate-guided steps (strength 0.3): 32/32 valid, mean cosine .819, node-set RMSE .828.
+
+Full-root guidance improves over the five-step unguided arm but did not exceed the zero-step baseline after reconstruction. The gap between reconstructed node quality and full graph descriptor accuracy persists. The actual field quality must be assessed alongside a reconstruction-aware decoder, not just the latent constraint.
+
+
+### Does the learned field guide reconstruction?
+
+The original proposal-aware field was evaluated directly on 207 distinct valid actual reconstructions of 36 fresh conditioning vectors (deduplicated candidate pools from the 30k root alternating experiment). Its exact training MinMax scalers were recovered and verified against the model's saved SHA-256 signature before energy evaluation. Within a fixed query, lower conditional energy correlates with lower raw relative NSPPK error (mean within-query Spearman .517). Lowest-energy selection improves mean relative L2 from .4531 for the average candidate to .3993; exact raw descriptor selection achieves .3008.
+
+A separate reconstruction-aware copy of the field was trained on pairs of actual training molecule node sets (6,000 training molecules; nearest and random same-N/E negatives, ranked by their known raw descriptor distance). Training-development pair-order accuracy improved .775 to .799; on the same fresh candidate pool, lowest-energy selection improved further to .3657 (cosine .9045 versus .8952 original field), although overall within-query Spearman declined to .370. Thus the reconstruction-aware energy helps top candidate selection but does not consistently improve the full ordering; it is an experimental critic, not evidence of a better generative field or a replacement for exact re-embedding.
+
+The *oracle-node diagnostic*, deliberately supplying true held-out target node embeddings to the same 16k typed decoder while retaining inferred inventory, gave 48/48 valid novel and exact-count molecules, cosine .935 before re-encoding and .964 after node/graph re-encoding (raw relative L2 .163). This is not a vector-only generative score. It shows that the decoder can use accurate node vectors; the gap to this oracle ceiling includes errors in generated embeddings as well as decoder shifts.
+
+### Fresh 16,000-training neural comparison (completed, 3,456 checked results)
+
+Twelve proposal variants, 48 new scaffold-held-out conditions, two draws, three matched reconstruction methods. The raw-only + feasibility arm at 64 evaluations per candidate:
+
+| Proposal / reconstruction | Valid and novel | Raw NSPPK cosine | Raw relative L2 | True node-set RMSE (diagnostic only) |
+|---|---:|---:|---:|---:|
+| Sequential mixture, original topology head | 96/96 | .838 | .565 | 1.130 |
+| Sequential mixture, proposal-trained typed head | 95/96 | .835 | .544 | 1.130 |
+| Five proposal-aware joint steps, same typed head | 96/96 | .846 | .544 | .911 |
+| Raw empirical root dictionary + typed head | 96/96 | .882 | .437 | .650 |
+| Masked score field from noise | 96/96 | .847 | .537 | 10.468 |
+
+The fixed-head comparison is the appropriate test of the learned joint field itself. The paired mean cosine gain is +.0104 (query-level bootstrap 95% CI −.0011 to +.0293), but raw relative L2 is essentially unchanged (+.00016). Node-set RMSE clearly improves 1.130 → .911, and re-embedded node RMSE 1.129 → .968. This is a promising but not definitive improvement in final graph fidelity. The empirical dictionary produces much better node sets; the huge masked-noise RMSE despite a reasonable graph cosine shows that decoder constraints alone can carry much of the apparent conditioning performance.
+
+At 4k, training the typed decoder on actual five-/twenty-step refined proposals rather than sequential perturbations marginally improves the 20-step graph cosine (.832 → .836, both 32/32 valid novel) and mean feasibility violations (3.34 → 3.03); the 5-step cosine remains .832. Under the identical fixed topology head, proposal-aware joint refinement itself improves .798 → .837 (32/32 vs 31/32 valid). These are pilots, not a substitute for larger fresh validation.
+
+Matched 30k root replay is clearer: adding local typed-neighborhood compatibility changes mean cosine by +.0118 (bootstrap query-level 95% CI +.0042 to +.0212) and raw L2 by −.0337 (CI −.0654 to −.0071). Two alternating projection rounds versus matched extra graph search change cosine by +.0020 (CI −.0062 to +.0102). Thus local compatibility is the better-supported algorithmic improvement, while alternating refinement needs stronger evidence.
+
+A separate 30k typed transformer head trained on empirical root-set corruptions replayed the identical root proposals on the fresh 48 targets. All 96/96 draws were valid, novel and exact N/E. With soft typed-neighbor information, the learned decoder reaches cosine .905/raw L2 .363 using node+graph re-encoding; the existing tree-based decoder with the same local compatibility gave .906/.344. The new head has fewer learned feasibility violations (.91 vs 1.34), but does not improve raw descriptor fidelity. Architecture alone is not a substitute for compatible root inputs and reliable local graph realization.

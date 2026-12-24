@@ -24,7 +24,8 @@ METHOD_LABELS={"initial":"Initial","graph_raw_plus_feasibility":"Node + raw NSPP
                "graph_raw_only_feasibility":"Raw NSPPK + feasibility only",
                "root_uniform":"Uniform root objective","root_targeted":"Root residual targeted",
                "root_targeted_sqrt":"Root residual + sqrt counts","root_targeted_node":"Root residual + node consistency",
-               "more_reencoding":"More graph re-encoding","alternating_1":"Alternating projection 1","alternating_2":"Alternating projection 2"}
+               "more_reencoding":"More graph re-encoding","alternating_1":"Alternating projection 1","alternating_2":"Alternating projection 2",
+               "feedback_search":"Matched field-guided graph re-encoding"}
 VARIANT_LABELS={
     "raw_baseline":"Raw mixture","learned_inventory":"Learned atom/bond inventory",
     "local_support":"Local node support","inventory_support":"Inventory + support",

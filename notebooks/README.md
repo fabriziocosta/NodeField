@@ -55,6 +55,8 @@ and outputs. Review data sizes and training budgets before running training cell
 | [Experiment with guidance cycles](experiments/10_guidance_cycles.ipynb) | NSPPK, RDKit, ZINC data, and a saved model or training budget | Guidance cycle summaries and sample comparisons |
 | [Optimize graph similarity](experiments/11_target_similarity.ipynb) | NSPPK, RDKit, and access to the selected dataset | Saved model and similarity-guidance comparisons |
 | [Real molecular NSPPK-vector-only generation](experiments/12_molecular_nsppk_conditioning.ipynb) | Local ZINC data for training; archived results for visualization | Scaffold-disjoint 1k/4k/16k learning curve, chemical validity, NSPPK agreement, novelty, and molecular renders |
+| [Molecular additive conditioning and reconstruction](experiments/13_molecular_additive_conditioning.ipynb) | Training-only fitted root and neural models; validated experiment archives | Exact graph counts, additive node vectors, joint refinement, typed compatibility, reconstruction-aware energy, and 30k held-out molecular generation |
+| [Molecular NSPPK arc interpolation](experiments/14_molecular_arc_interpolation.ipynb) | Local validated arc experiment archives | Magnitude-aware spherical and linear interpolation, fidelity to each requested vector, monotonic progress, validity, novelty, and molecular trajectories |
 
 ## Validation
 
