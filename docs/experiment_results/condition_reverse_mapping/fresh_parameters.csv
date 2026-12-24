@@ -1,0 +1,85 @@
+scope,method,parameter,coverage,exact_rate,mae,pearson
+strict whole,Whole baseline (matched continuation),cycle_length,0.8333333333333334,0.7708333333333334,0.075,0.970667862227377
+strict whole,Whole baseline (matched continuation),path_length,0.9583333333333334,0.8333333333333334,0.13043478260869565,0.9333503347181769
+strict whole,Whole baseline (matched continuation),num_rays,0.875,0.5416666666666666,0.6190476190476191,0.8559455433720692
+strict whole,Whole baseline (matched continuation),ray_length,0.875,0.4375,0.3950396825396825,0.897752046685664
+strict whole,Whole reverse auxiliary,cycle_length,0.7291666666666666,0.7291666666666666,0.0,1.0
+strict whole,Whole reverse auxiliary,path_length,1.0,0.9583333333333334,0.041666666666666664,0.9729897673119161
+strict whole,Whole reverse auxiliary,num_rays,0.8958333333333334,0.6041666666666666,0.3953488372093023,0.922898406096624
+strict whole,Whole reverse auxiliary,ray_length,0.8958333333333334,0.5416666666666666,0.27707641196013283,0.9434679361696411
+strict whole,Whole projected auxiliary,cycle_length,0.8958333333333334,0.8958333333333334,0.0,1.0
+strict whole,Whole projected auxiliary,path_length,1.0,0.9583333333333334,0.041666666666666664,0.9729897673119161
+strict whole,Whole projected auxiliary,num_rays,0.8958333333333334,0.625,0.3488372093023256,0.9350657087628903
+strict whole,Whole projected auxiliary,ray_length,0.8958333333333334,0.5416666666666666,0.29064230343300107,0.9538154792575697
+strict whole,Whole gradient node-only,cycle_length,0.6875,0.6875,0.0,1.0
+strict whole,Whole gradient node-only,path_length,1.0,0.9583333333333334,0.041666666666666664,0.9729897673119161
+strict whole,Whole gradient node-only,num_rays,0.9166666666666666,0.875,0.06818181818181818,0.9689371073438684
+strict whole,Whole gradient node-only,ray_length,0.9166666666666666,0.5833333333333334,0.3364718614718614,0.9827154025110357
+strict whole,Whole gradient refinement,cycle_length,0.875,0.875,0.0,0.9999999999999998
+strict whole,Whole gradient refinement,path_length,1.0,0.9583333333333334,0.041666666666666664,0.9729897673119161
+strict whole,Whole gradient refinement,num_rays,0.9375,0.8541666666666666,0.13333333333333333,0.9431940973635177
+strict whole,Whole gradient refinement,ray_length,0.9375,0.5625,0.39185185185185184,0.9693596167527946
+strict whole,Whole gradient DeepSets,cycle_length,0.7708333333333334,0.7708333333333334,0.0,1.0
+strict whole,Whole gradient DeepSets,path_length,1.0,0.9583333333333334,0.041666666666666664,0.9729897673119161
+strict whole,Whole gradient DeepSets,num_rays,0.8541666666666666,0.8333333333333334,0.024390243902439025,0.9916945376325784
+strict whole,Whole gradient DeepSets,ray_length,0.8541666666666666,0.625,0.2682926829268293,0.9984717377343626
+strict whole,Whole native (teacher start),cycle_length,0.8541666666666666,0.7708333333333334,0.0975609756097561,0.9647313409411334
+strict whole,Whole native (teacher start),path_length,0.9583333333333334,0.875,0.08695652173913043,0.955389264793111
+strict whole,Whole native (teacher start),num_rays,0.7916666666666666,0.5416666666666666,0.39473684210526316,0.8685229512664161
+strict whole,Whole native (teacher start),ray_length,0.7916666666666666,0.4583333333333333,0.2995614035087719,0.893881650892254
+strict whole,Whole distilled denoiser,cycle_length,0.875,0.7916666666666666,0.09523809523809523,0.964700033091195
+strict whole,Whole distilled denoiser,path_length,0.9583333333333334,0.875,0.08695652173913043,0.955389264793111
+strict whole,Whole distilled denoiser,num_rays,0.7916666666666666,0.6458333333333334,0.18421052631578946,0.950634849472545
+strict whole,Whole distilled denoiser,ray_length,0.7916666666666666,0.4791666666666667,0.3083333333333333,0.9517176116717184
+strict whole,Whole teacher search,cycle_length,0.8541666666666666,0.7916666666666666,0.07317073170731707,0.9704236783287062
+strict whole,Whole teacher search,path_length,0.875,0.875,0.0,1.0
+strict whole,Whole teacher search,num_rays,0.8541666666666666,0.7916666666666666,0.07317073170731707,0.9805603019145014
+strict whole,Whole teacher search,ray_length,0.8541666666666666,0.4791666666666667,0.38130081300813007,0.9873539614000703
+strict whole,Whole noisy first,cycle_length,0.75,0.75,0.0,0.9999999999999998
+strict whole,Whole noisy first,path_length,0.9791666666666666,0.9583333333333334,0.02127659574468085,0.9861072193091951
+strict whole,Whole noisy first,num_rays,0.8125,0.625,0.358974358974359,0.8936013633588854
+strict whole,Whole noisy first,ray_length,0.8125,0.5416666666666666,0.25039682539682534,0.9297577432082614
+strict whole,Whole noisy portfolio,cycle_length,0.875,0.875,0.0,1.0
+strict whole,Whole noisy portfolio,path_length,0.9791666666666666,0.9583333333333334,0.02127659574468085,0.9861072193091951
+strict whole,Whole noisy portfolio,num_rays,0.8541666666666666,0.7291666666666666,0.14634146341463414,0.9691420402527899
+strict whole,Whole noisy portfolio,ray_length,0.8541666666666666,0.625,0.21138211382113825,0.9807468167547073
+strict whole,Whole noisy 03 first,cycle_length,0.75,0.75,0.0,0.9999999999999998
+strict whole,Whole noisy 03 first,path_length,1.0,0.9791666666666666,0.020833333333333332,0.986240613846347
+strict whole,Whole noisy 03 first,num_rays,0.75,0.6666666666666666,0.16666666666666666,0.9233613557932713
+strict whole,Whole noisy 03 first,ray_length,0.75,0.4791666666666667,0.32060185185185186,0.966382750623692
+strict whole,Whole noisy node-only portfolio,cycle_length,0.7916666666666666,0.7916666666666666,0.0,0.9999999999999998
+strict whole,Whole noisy node-only portfolio,path_length,1.0,0.9583333333333334,0.041666666666666664,0.9729897673119161
+strict whole,Whole noisy node-only portfolio,num_rays,0.8958333333333334,0.8125,0.16279069767441862,0.9330609956303562
+strict whole,Whole noisy node-only portfolio,ray_length,0.8958333333333334,0.5625,0.3925802879291251,0.9647780969604073
+learned inventory,Learned-slot native,cycle_length,0.8958333333333334,0.8958333333333334,0.0,1.0
+learned inventory,Learned-slot native,path_length,0.9791666666666666,0.9791666666666666,0.0,1.0
+learned inventory,Learned-slot native,num_rays,0.875,0.5416666666666666,0.5238095238095238,0.9134892832159331
+learned inventory,Learned-slot native,ray_length,0.875,0.4791666666666667,0.3424036281179138,0.9259958028698682
+learned inventory,Learned-slot distilled,cycle_length,0.8958333333333334,0.8958333333333334,0.0,1.0
+learned inventory,Learned-slot distilled,path_length,0.9791666666666666,0.9791666666666666,0.0,1.0
+learned inventory,Learned-slot distilled,num_rays,0.9166666666666666,0.625,0.5,0.8937180749075874
+learned inventory,Learned-slot distilled,ray_length,0.9166666666666666,0.5,0.45894660894660894,0.9108281035619665
+learned inventory,Learned inventory initial,cycle_length,0.8958333333333334,0.8958333333333334,0.0,1.0
+learned inventory,Learned inventory initial,path_length,1.0,1.0,0.0,1.0
+learned inventory,Learned inventory initial,num_rays,0.9791666666666666,0.5416666666666666,0.723404255319149,0.8943481033901164
+learned inventory,Learned inventory initial,ray_length,0.9791666666666666,0.4791666666666667,0.4457953394123607,0.9083037946897171
+learned inventory,Learned inventory projection,cycle_length,0.9375,0.9375,0.0,1.0
+learned inventory,Learned inventory projection,path_length,1.0,1.0,0.0,1.0
+learned inventory,Learned inventory projection,num_rays,0.9791666666666666,0.6041666666666666,0.6382978723404256,0.9157022235596033
+learned inventory,Learned inventory projection,ray_length,0.9791666666666666,0.5416666666666666,0.3869300911854103,0.9180499563572697
+learned inventory,Learned inventory refinement,cycle_length,0.8958333333333334,0.8958333333333334,0.0,1.0
+learned inventory,Learned inventory refinement,path_length,1.0,1.0,0.0,1.0
+learned inventory,Learned inventory refinement,num_rays,1.0,0.9375,0.0625,0.9817000045240315
+learned inventory,Learned inventory refinement,ray_length,1.0,0.5416666666666666,0.501388888888889,0.9873099112755345
+learned inventory,Learned inventory portfolio first,cycle_length,0.75,0.75,0.0,0.9999999999999998
+learned inventory,Learned inventory portfolio first,path_length,1.0,1.0,0.0,1.0
+learned inventory,Learned inventory portfolio first,num_rays,0.7708333333333334,0.6666666666666666,0.1891891891891892,0.9275397561797175
+learned inventory,Learned inventory portfolio first,ray_length,0.7708333333333334,0.4791666666666667,0.3524774774774775,0.9651491659738735
+learned inventory,Learned inventory portfolio,cycle_length,0.8333333333333334,0.8333333333333334,0.0,1.0
+learned inventory,Learned inventory portfolio,path_length,1.0,1.0,0.0,1.0
+learned inventory,Learned inventory portfolio,num_rays,0.9166666666666666,0.8333333333333334,0.09090909090909091,0.9768961259996898
+learned inventory,Learned inventory portfolio,ray_length,0.9166666666666666,0.5833333333333334,0.3515151515151515,0.9861239345523886
+strict whole,Whole portfolio distilled,cycle_length,0.875,0.875,0.0,1.0
+strict whole,Whole portfolio distilled,path_length,0.9791666666666666,0.9583333333333334,0.02127659574468085,0.9861072193091951
+strict whole,Whole portfolio distilled,num_rays,0.8958333333333334,0.7916666666666666,0.13953488372093023,0.9521987493454696
+strict whole,Whole portfolio distilled,ray_length,0.8958333333333334,0.6458333333333334,0.24651162790697673,0.9673346421891301

@@ -1,0 +1,11 @@
+base,method,requests,same_adjacency,same_smiles
+high_learned_projected,initial,100,99,99
+learned,initial,100,97,98
+learned_projected,initial,100,98,98
+learned_projected_raw,initial,100,99,99
+unprojected,initial,100,95,95
+high_learned_projected,graph_raw_plus_feasibility,100,95,96
+learned,graph_raw_plus_feasibility,100,93,97
+learned_projected,graph_raw_plus_feasibility,100,91,91
+learned_projected_raw,graph_raw_plus_feasibility,100,95,97
+unprojected,graph_raw_plus_feasibility,100,92,92

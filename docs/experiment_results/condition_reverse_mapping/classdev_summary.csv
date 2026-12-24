@@ -1,0 +1,338 @@
+experiment,method,draws,valid,exact,mean_error,seconds,inventory_enforced
+factorial_reverse/reverse_classdev,adam_projection_node_reverse,48,1.0,15.0,12.833333333333334,0.2640125413890928,0.0
+factorial_reverse/reverse_classdev,adam_projection_only,48,1.0,17.0,11.0,0.0474490830674767,0.0
+factorial_reverse/reverse_classdev,graph_reverse_03,48,1.0,13.0,9.645833333333334,0.9968108965549618,0.0
+factorial_reverse/reverse_classdev,hybrid_reverse_03,48,1.0,13.0,9.770833333333334,1.02293224981986,0.0
+factorial_reverse/reverse_classdev,initial,48,1.0,15.0,10.0625,0.0457009375095367,0.0
+factorial_reverse/reverse_classdev,learned_inventory_initial,48,1.0,15.0,9.729166666666666,0.0459803955163806,0.0
+factorial_reverse/reverse_classdev,learned_inventory_node,48,1.0,13.0,10.395833333333334,0.2657341046724468,0.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_adam,48,1.0,11.0,3.8125,0.2423529585357755,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_graph03,48,1.0,9.0,6.75,0.7815838330425322,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_hybrid,48,1.0,10.0,3.1458333333333335,0.7609723953064531,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_initial,48,1.0,14.0,4.0625,0.0152606461197137,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_node01,48,1.0,8.0,3.625,0.227389729116112,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_node03,48,1.0,10.0,3.2916666666666665,0.2237536250613629,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_node10,48,1.0,11.0,3.125,0.2321614790707826,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_prior,48,1.0,7.0,8.833333333333334,0.2116518961265683,1.0
+factorial_reverse/reverse_classdev,learned_inventory_pairs_project,48,1.0,9.0,3.4375,0.2298002918250858,1.0
+factorial_reverse/reverse_classdev,node_embedding_prior,48,1.0,13.0,10.020833333333334,0.2965781046077609,0.0
+factorial_reverse/reverse_classdev,node_reverse_01,48,1.0,13.0,9.979166666666666,0.3489816249348223,0.0
+factorial_reverse/reverse_classdev,node_reverse_03,48,1.0,13.0,11.8125,0.3565985832829028,0.0
+factorial_reverse/reverse_classdev,node_reverse_10,48,1.0,13.0,12.270833333333334,0.3568232704419642,0.0
+factorial_reverse/reverse_classdev,project_node_reverse,48,1.0,15.0,10.979166666666666,0.2720731040462851,0.0
+factorial_reverse/reverse_classdev,project_only,48,1.0,19.0,8.3125,0.0608559583779424,0.0
+factorial_reverse/reverse_classdev_archive,archive_hybrid_exact,48,1.0,8.0,6.0625,1.7228694583754989,0.0
+factorial_reverse/reverse_classdev_archive,archive_node_exact,48,1.0,3.0,7.229166666666667,1.564802770735696,0.0
+factorial_reverse/reverse_classdev_archive,archive_project_hybrid,48,1.0,7.0,6.041666666666667,1.563250819221139,0.0
+factorial_reverse/reverse_classdev_archive,pairs_archive_hybrid,48,1.0,16.0,1.8333333333333333,0.8625163754913956,1.0
+factorial_reverse/reverse_classdev_archive,pairs_archive_hybrid256,48,1.0,13.0,2.4791666666666665,1.9671595206018535,1.0
+factorial_reverse/reverse_classdev_archive,pairs_archive_node,48,1.0,13.0,2.5,0.7942731459625065,1.0
+factorial_reverse/reverse_classdev_archive,pairs_project_archive_hybrid,48,1.0,13.0,2.0416666666666665,1.1201261945534495,1.0
+factorial_reverse/reverse_classdev_aux_support,initial,48,1.0,14.0,9.208333333333334,0.0455365208908915,0.0
+factorial_reverse/reverse_classdev_aux_support,learned_inventory_pairs_initial,48,1.0,16.0,4.416666666666667,0.0182967085856944,1.0
+factorial_reverse/reverse_classdev_aux_support,node_reverse_local_support,48,1.0,14.0,11.0,0.1572952505666762,0.0
+factorial_reverse/reverse_classdev_aux_support,node_reverse_local_support_grad,48,1.0,13.0,4.9375,0.9291605204343796,0.0
+factorial_reverse/reverse_classdev_aux_support,node_reverse_local_support_grad10,48,1.0,16.0,5.541666666666667,0.9850791664794089,0.0
+factorial_reverse/reverse_classdev_aux_support,node_reverse_soft_field,48,1.0,13.0,5.0,1.0559275834821165,0.0
+factorial_reverse/reverse_classdev_aux_support,pairs_reverse_local_support,48,1.0,10.0,3.4375,0.102571354014799,1.0
+factorial_reverse/reverse_classdev_aux_support,pairs_reverse_local_support_grad,48,1.0,16.0,2.2708333333333335,0.6773368329741061,1.0
+factorial_reverse/reverse_classdev_aux_support,pairs_reverse_local_support_grad10,48,1.0,16.0,2.0625,0.6616862290538847,1.0
+factorial_reverse/reverse_classdev_aux_support,pairs_reverse_soft_field,48,1.0,16.0,1.9791666666666667,0.6494028747547418,1.0
+factorial_reverse/reverse_classdev_aux_support,project_only,48,1.0,16.0,8.229166666666666,0.0451458543539047,0.0
+factorial_reverse/reverse_classdev_aux_support,project_reverse_local_support_grad,48,1.0,15.0,3.9166666666666665,0.9117601877078414,0.0
+factorial_reverse/reverse_classdev_deepsets,node_reverse_03,48,1.0,14.0,10.104166666666666,0.1409540625754743,0.0
+factorial_reverse/reverse_classdev_deepsets,node_reverse_soft_field,48,1.0,16.0,4.916666666666667,1.0731913119088858,0.0
+factorial_reverse/reverse_classdev_deepsets,pairs_reverse_soft_field,48,1.0,16.0,1.5833333333333333,0.7161549583543092,1.0
+factorial_reverse/reverse_classdev_deepsets,project_reverse_grad,48,1.0,13.0,3.9166666666666665,1.1215469449913749,0.0
+factorial_reverse/reverse_classdev_flow,flow_conditioned,48,1.0,12.0,9.229166666666666,0.0999689475866034,0.0
+factorial_reverse/reverse_classdev_flow,flow_conditioned_cool,48,1.0,12.0,6.5,0.0978423401635761,0.0
+factorial_reverse/reverse_classdev_flow,flow_conditioned_pair_search,48,1.0,15.0,3.2291666666666665,0.7524470931384712,1.0
+factorial_reverse/reverse_classdev_flow,flow_conditioned_pairs,48,1.0,12.0,6.708333333333333,0.0784793331986293,1.0
+factorial_reverse/reverse_classdev_flow,flow_pairs,48,1.0,12.0,6.020833333333333,0.0295384998898953,1.0
+factorial_reverse/reverse_classdev_flow,flow_sample,48,1.0,14.0,9.791666666666666,0.0663006391841918,0.0
+factorial_reverse/reverse_classdev_flow,flow_support,48,1.0,15.0,9.541666666666666,0.1593012434119979,0.0
+factorial_reverse/reverse_classdev_gradient,initial,48,1.0,15.0,10.0625,0.0448712913785129,0.0
+factorial_reverse/reverse_classdev_gradient,node_embedding_prior,48,1.0,13.0,10.020833333333334,0.0905419373884797,0.0
+factorial_reverse/reverse_classdev_gradient,node_reverse_03,48,1.0,13.0,11.729166666666666,0.1290189374703914,0.0
+factorial_reverse/reverse_classdev_gradient,node_reverse_grad,48,1.0,15.0,10.520833333333334,0.2168577499687671,0.0
+factorial_reverse/reverse_classdev_gradient,node_reverse_grad_screen,48,1.0,11.0,6.4375,0.7405499790329486,0.0
+factorial_reverse/reverse_classdev_gradient,node_reverse_grad_support,48,1.0,14.0,6.875,1.1621562705840915,0.0
+factorial_reverse/reverse_classdev_gradient,node_reverse_soft_field,48,1.0,15.0,5.291666666666667,0.7480695000849664,0.0
+factorial_reverse/reverse_classdev_gradient,node_reverse_support,48,1.0,12.0,11.458333333333334,0.6786211461294442,0.0
+factorial_reverse/reverse_classdev_gradient,pairs_reverse_grad,48,1.0,11.0,3.1041666666666665,0.1258657914586365,1.0
+factorial_reverse/reverse_classdev_gradient,pairs_reverse_grad_screen,48,1.0,11.0,2.9583333333333335,0.6822721667122096,1.0
+factorial_reverse/reverse_classdev_gradient,pairs_reverse_grad_support,48,1.0,14.0,2.3333333333333335,1.0500898745376617,1.0
+factorial_reverse/reverse_classdev_gradient,pairs_reverse_soft_field,48,1.0,13.0,2.0416666666666665,0.4910350001882761,1.0
+factorial_reverse/reverse_classdev_gradient,pairs_reverse_support,48,1.0,10.0,3.5,0.3795628962107003,1.0
+factorial_reverse/reverse_classdev_gradient,project_reverse_grad,48,1.0,14.0,5.25,0.7244088540319353,0.0
+factorial_reverse/reverse_classdev_latent_manifold,codebook_reverse,48,1.0,10.0,14.333333333333334,0.0125961462035775,0.0
+factorial_reverse/reverse_classdev_latent_manifold,codebook_snap,48,1.0,10.0,16.770833333333332,0.0136084586847573,0.0
+factorial_reverse/reverse_classdev_latent_manifold,codebook_support,48,1.0,9.0,17.104166666666668,0.010213291272521,0.0
+factorial_reverse/reverse_classdev_latent_manifold,initial,48,1.0,14.0,8.5,0.0555594791658222,0.0
+factorial_reverse/reverse_classdev_latent_manifold,noise_project_015,48,1.0,17.0,9.125,0.0489656461868435,0.0
+factorial_reverse/reverse_classdev_latent_manifold,noise_project_03,48,1.0,17.0,9.708333333333334,0.0407771035097539,0.0
+factorial_reverse/reverse_classdev_latent_manifold,noise_project_06,48,1.0,5.0,18.270833333333332,0.0166840211022645,0.0
+factorial_reverse/reverse_classdev_latent_manifold,noise_support_03,48,1.0,13.0,9.916666666666666,0.0175620415247976,0.0
+factorial_reverse/reverse_classdev_latent_manifold,pairs_codebook_reverse,48,1.0,12.0,10.375,0.006599333602935,1.0
+factorial_reverse/reverse_classdev_latent_manifold,pairs_noise_project_03,48,1.0,17.0,5.1875,0.0108788544312119,1.0
+factorial_reverse/reverse_classdev_latent_manifold,pairs_support_projection,48,1.0,16.0,4.979166666666667,0.0114876658190041,1.0
+factorial_reverse/reverse_classdev_latent_manifold,project_only,48,1.0,16.0,8.229166666666666,0.0494279370177537,0.0
+factorial_reverse/reverse_classdev_latent_manifold,support_projection,48,1.0,16.0,7.0625,0.0247622709721326,0.0
+factorial_reverse/reverse_classdev_learned_slots,initial,48,1.0,18.0,7.666666666666667,0.0814191044773906,0.0
+factorial_reverse/reverse_classdev_learned_slots,learned_inventory_pairs_initial,48,1.0,18.0,5.375,0.0318760415539145,0.9583333333333334
+factorial_reverse/reverse_classdev_learned_slots,node_reverse_local_support_grad,48,1.0,18.0,2.6666666666666665,0.9571954372804612,0.0
+factorial_reverse/reverse_classdev_learned_slots,node_reverse_soft_field,48,1.0,18.0,2.4583333333333335,0.9225366250611842,0.0
+factorial_reverse/reverse_classdev_learned_slots,pairs_reverse_local_support_grad,48,1.0,16.0,2.0625,0.7572434789035469,0.9583333333333334
+factorial_reverse/reverse_classdev_learned_slots,pairs_reverse_soft_field,48,1.0,17.0,1.5208333333333333,0.6994177710730582,0.9583333333333334
+factorial_reverse/reverse_classdev_learned_slots,project_only,48,1.0,20.0,7.8125,0.07259481260553,0.0
+factorial_reverse/reverse_classdev_learned_slots_aux,initial,48,1.0,17.0,8.145833333333334,0.0794970004353672,0.0
+factorial_reverse/reverse_classdev_learned_slots_aux,learned_inventory_pairs_initial,48,1.0,17.0,4.895833333333333,0.0257044793106615,1.0
+factorial_reverse/reverse_classdev_learned_slots_aux,node_reverse_local_support_grad,48,1.0,16.0,4.541666666666667,0.954946625046432,0.0
+factorial_reverse/reverse_classdev_learned_slots_aux,node_reverse_soft_field,48,1.0,16.0,3.8541666666666665,1.010207062587142,0.0
+factorial_reverse/reverse_classdev_learned_slots_aux,pairs_reverse_local_support_grad,48,1.0,17.0,2.0625,0.4696891875937581,1.0
+factorial_reverse/reverse_classdev_learned_slots_aux,pairs_reverse_soft_field,48,1.0,16.0,1.25,0.4901966454926878,1.0
+factorial_reverse/reverse_classdev_learned_slots_aux,project_only,48,1.0,21.0,7.0625,0.0550375829916447,0.0
+factorial_reverse/reverse_classdev_learned_types,learned_pairs_types_initial,48,1.0,17.0,4.895833333333333,0.0276795835234224,1.0
+factorial_reverse/reverse_classdev_learned_types,learned_pairs_types_project,48,1.0,21.0,4.166666666666667,0.0938041982008144,1.0
+factorial_reverse/reverse_classdev_learned_types,learned_pairs_types_reverse,48,1.0,16.0,1.25,0.5873617080505937,1.0
+factorial_reverse/reverse_classdev_learned_types,learned_pairs_types_reverse256,48,1.0,16.0,1.25,1.3423560841474682,1.0
+factorial_reverse/reverse_classdev_learned_types,learned_pairs_types_reverse_support,48,1.0,17.0,1.9791666666666667,0.4950510626658797,1.0
+factorial_multiscale/reverse_classdev,initial,48,1.0,9.0,15.083333333333334,0.1184086664579808,0.0
+factorial_multiscale/reverse_classdev,learned_inventory_pairs_initial,48,1.0,14.0,9.3125,0.0443787083495408,1.0
+factorial_multiscale/reverse_classdev,learned_pairs_types_initial,48,1.0,14.0,8.708333333333334,0.038985229562968,1.0
+factorial_multiscale/reverse_classdev,learned_pairs_types_reverse,48,1.0,16.0,4.9375,2.829600437777117,1.0
+factorial_multiscale/reverse_classdev,node_reverse_03,48,1.0,9.0,18.145833333333332,0.6530928539577872,0.0
+factorial_multiscale/reverse_classdev,node_reverse_soft_field,48,1.0,11.0,13.291666666666666,9.96576864621602,0.0
+factorial_multiscale/reverse_classdev,pairs_reverse_soft_field,48,1.0,16.0,4.958333333333333,5.91734620789066,1.0
+factorial_multiscale/reverse_classdev,project_only,48,1.0,15.0,13.854166666666666,0.0908306729979813,0.0
+multistart_classdev_selection_all,aux/initial | all_graph,48,1.0,15.0,5.604166666666667,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | first,48,1.0,13.0,7.916666666666667,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | graph,48,1.0,15.0,5.958333333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | graph_support,48,1.0,16.0,6.895833333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | hybrid,48,1.0,15.0,5.520833333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | hybrid_node_support,48,1.0,15.0,5.520833333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | node,48,1.0,16.0,5.583333333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | node_condition_support,48,1.0,16.0,5.583333333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | node_graph_support,48,1.0,16.0,5.583333333333333,0.4474429995752871,
+multistart_classdev_selection_all,aux/initial | node_support,48,1.0,14.0,5.666666666666667,0.4474429995752871,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | all_graph,48,1.0,18.0,3.1458333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | first,48,1.0,15.0,4.5,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | graph,48,1.0,17.0,3.3333333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | graph_support,48,1.0,16.0,4.104166666666667,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | hybrid,48,1.0,18.0,3.1458333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | hybrid_node_support,48,1.0,18.0,3.1458333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | node,48,1.0,16.0,3.7083333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | node_condition_support,48,1.0,16.0,3.7083333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | node_graph_support,48,1.0,16.0,3.7708333333333335,0.1840377296321094,
+multistart_classdev_selection_all,aux/learned_inventory_pairs_initial | node_support,48,1.0,15.0,3.875,0.1840377296321094,
+multistart_classdev_selection_all,base/initial | all_graph,48,1.0,21.0,6.729166666666667,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | first,48,1.0,14.0,10.25,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | graph,48,1.0,19.0,7.0,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | graph_support,48,1.0,17.0,8.145833333333334,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | hybrid,48,1.0,19.0,6.770833333333333,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | hybrid_node_support,48,1.0,19.0,6.770833333333333,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | node,48,1.0,18.0,6.958333333333333,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | node_condition_support,48,1.0,19.0,6.854166666666667,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | node_graph_support,48,1.0,19.0,7.291666666666667,0.6516707292757928,
+multistart_classdev_selection_all,base/initial | node_support,48,1.0,18.0,6.729166666666667,0.6516707292757928,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | all_graph,48,1.0,20.0,3.1666666666666665,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | first,48,1.0,13.0,4.6875,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | graph,48,1.0,17.0,3.4583333333333335,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | graph_support,48,1.0,17.0,4.229166666666667,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | hybrid,48,1.0,17.0,3.2291666666666665,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | hybrid_node_support,48,1.0,17.0,3.2291666666666665,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | node,48,1.0,18.0,2.9166666666666665,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | node_condition_support,48,1.0,19.0,2.8958333333333335,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | node_graph_support,48,1.0,19.0,3.4791666666666665,0.1471626474522054,
+multistart_classdev_selection_all,base/learned_inventory_pairs_initial | node_support,48,1.0,17.0,3.1041666666666665,0.1471626474522054,
+multistart_classdev_selection_all,base/project_only | all_graph,48,1.0,20.0,6.208333333333333,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | first,48,1.0,17.0,8.520833333333334,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | graph,48,1.0,21.0,7.6875,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | graph_support,48,1.0,17.0,8.291666666666666,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | hybrid,48,1.0,18.0,6.25,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | hybrid_node_support,48,1.0,18.0,6.25,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | node,48,1.0,19.0,6.75,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | node_condition_support,48,1.0,19.0,6.3125,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | node_graph_support,48,1.0,17.0,6.645833333333333,0.4465085004922002,
+multistart_classdev_selection_all,base/project_only | node_support,48,1.0,18.0,6.166666666666667,0.4465085004922002,
+multistart_classdev_selection_base,base/initial | all_graph,48,1.0,21.0,6.729166666666667,0.6516707292757928,
+multistart_classdev_selection_base,base/initial | first,48,1.0,14.0,10.25,0.6516707292757928,
+multistart_classdev_selection_base,base/initial | graph,48,1.0,19.0,7.0,0.6516707292757928,
+multistart_classdev_selection_base,base/initial | graph_support,48,1.0,17.0,8.145833333333334,0.6516707292757928,
+multistart_classdev_selection_base,base/initial | hybrid,48,1.0,19.0,6.770833333333333,0.6516707292757928,
+multistart_classdev_selection_base,base/initial | node,48,1.0,18.0,6.958333333333333,0.6516707292757928,
+multistart_classdev_selection_base,base/initial | node_graph_support,48,1.0,19.0,7.291666666666667,0.6516707292757928,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | all_graph,48,1.0,20.0,3.1666666666666665,0.1471626474522054,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | first,48,1.0,13.0,4.6875,0.1471626474522054,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | graph,48,1.0,17.0,3.4583333333333335,0.1471626474522054,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | graph_support,48,1.0,17.0,4.229166666666667,0.1471626474522054,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | hybrid,48,1.0,17.0,3.2291666666666665,0.1471626474522054,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | node,48,1.0,18.0,2.9166666666666665,0.1471626474522054,
+multistart_classdev_selection_base,base/learned_inventory_pairs_initial | node_graph_support,48,1.0,19.0,3.4791666666666665,0.1471626474522054,
+multistart_classdev_selection_base,base/project_only | all_graph,48,1.0,20.0,6.208333333333333,0.4465085004922002,
+multistart_classdev_selection_base,base/project_only | first,48,1.0,17.0,8.520833333333334,0.4465085004922002,
+multistart_classdev_selection_base,base/project_only | graph,48,1.0,21.0,7.6875,0.4465085004922002,
+multistart_classdev_selection_base,base/project_only | graph_support,48,1.0,17.0,8.291666666666666,0.4465085004922002,
+multistart_classdev_selection_base,base/project_only | hybrid,48,1.0,18.0,6.25,0.4465085004922002,
+multistart_classdev_selection_base,base/project_only | node,48,1.0,19.0,6.75,0.4465085004922002,
+multistart_classdev_selection_base,base/project_only | node_graph_support,48,1.0,17.0,6.645833333333333,0.4465085004922002,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | all_graph,48,1.0,24.0,2.9583333333333335,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | first,48,1.0,12.0,9.645833333333334,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | graph,48,1.0,21.0,4.75,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | graph_support,48,1.0,20.0,4.979166666666667,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | hybrid,48,1.0,23.0,2.9791666666666665,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | hybrid_node_support,48,1.0,23.0,2.9791666666666665,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | node,48,1.0,17.0,3.7708333333333335,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | node_condition_support,48,1.0,17.0,3.4791666666666665,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | node_graph_support,48,1.0,22.0,3.2916666666666665,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_015 | node_support,48,1.0,19.0,3.5208333333333335,1.0223024889128285,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | all_graph,48,1.0,18.0,2.5625,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | first,48,1.0,14.0,10.229166666666666,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | graph,48,1.0,15.0,3.5625,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | graph_support,48,1.0,15.0,4.208333333333333,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | hybrid,48,1.0,17.0,2.5833333333333335,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | hybrid_node_support,48,1.0,17.0,2.5833333333333335,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | node,48,1.0,22.0,2.625,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | node_condition_support,48,1.0,21.0,2.6458333333333335,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | node_graph_support,48,1.0,22.0,2.6458333333333335,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/noise_project_03 | node_support,48,1.0,18.0,2.8541666666666665,1.0984572171000764,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | all_graph,48,1.0,19.0,1.0416666666666667,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | first,48,1.0,14.0,5.625,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | graph,48,1.0,15.0,2.8541666666666665,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | graph_support,48,1.0,15.0,3.6041666666666665,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | hybrid,48,1.0,18.0,1.0625,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | hybrid_node_support,48,1.0,18.0,1.0625,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | node,48,1.0,21.0,1.1458333333333333,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | node_condition_support,48,1.0,20.0,1.1666666666666667,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | node_graph_support,48,1.0,21.0,1.2916666666666667,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/pairs_noise_project_03 | node_support,48,1.0,19.0,1.4791666666666667,0.6963773963507265,
+multistart_classdev_selection_diverse,diverse/support_projection | all_graph,48,1.0,20.0,3.9375,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | first,48,1.0,15.0,7.25,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | graph,48,1.0,21.0,4.5,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | graph_support,48,1.0,20.0,5.479166666666667,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | hybrid,48,1.0,20.0,3.9375,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | hybrid_node_support,48,1.0,20.0,3.9375,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | node,48,1.0,15.0,4.6875,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | node_condition_support,48,1.0,16.0,4.520833333333333,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | node_graph_support,48,1.0,20.0,4.0,1.2692547271338603,
+multistart_classdev_selection_diverse,diverse/support_projection | node_support,48,1.0,18.0,4.041666666666667,1.2692547271338603,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | all_graph,48,1.0,17.0,2.4375,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | first,48,1.0,12.0,9.958333333333334,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | graph,48,1.0,17.0,3.0416666666666665,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | graph_support,48,1.0,15.0,4.916666666666667,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | hybrid,48,1.0,19.0,2.6875,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | hybrid_node_support,48,1.0,18.0,2.7083333333333335,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | node,48,1.0,14.0,3.1666666666666665,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | node_condition_support,48,1.0,14.0,2.875,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | node_graph_support,48,1.0,17.0,2.4375,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_cool | node_support,48,1.0,17.0,2.8125,0.9693443979291868,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | all_graph,48,1.0,18.0,3.0208333333333335,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | first,48,1.0,11.0,7.854166666666667,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | graph,48,1.0,14.0,3.9166666666666665,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | graph_support,48,1.0,18.0,3.9166666666666665,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | hybrid,48,1.0,18.0,3.0208333333333335,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | hybrid_node_support,48,1.0,17.0,3.0416666666666665,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | node,48,1.0,14.0,3.6875,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | node_condition_support,48,1.0,15.0,3.375,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | node_graph_support,48,1.0,19.0,3.0,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_conditioned_pairs | node_support,48,1.0,15.0,3.3541666666666665,0.7758705141022801,
+multistart_classdev_selection_diverse,flow/flow_sample | all_graph,48,1.0,19.0,3.3541666666666665,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | first,48,1.0,11.0,11.8125,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | graph,48,1.0,17.0,5.270833333333333,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | graph_support,48,1.0,17.0,6.125,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | hybrid,48,1.0,18.0,3.375,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | hybrid_node_support,48,1.0,18.0,3.375,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | node,48,1.0,18.0,3.5208333333333335,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | node_condition_support,48,1.0,19.0,3.5,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | node_graph_support,48,1.0,20.0,3.1875,0.7410384390968829,
+multistart_classdev_selection_diverse,flow/flow_sample | node_support,48,1.0,17.0,3.5416666666666665,0.7410384390968829,
+multistart_classdev_selection_slots,slots/initial | all_graph,48,1.0,21.0,5.208333333333333,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | first,48,1.0,19.0,8.416666666666666,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | graph,48,1.0,20.0,5.6875,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | graph_support,48,1.0,19.0,6.208333333333333,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | hybrid,48,1.0,22.0,5.1875,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | hybrid_node_support,48,1.0,22.0,5.1875,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | node,48,1.0,20.0,4.916666666666667,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | node_condition_support,48,1.0,19.0,4.9375,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | node_graph_support,48,1.0,20.0,5.25,0.6163301458582282,
+multistart_classdev_selection_slots,slots/initial | node_support,48,1.0,21.0,5.0625,0.6163301458582282,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | all_graph,48,1.0,22.0,3.1458333333333335,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | first,48,1.0,19.0,4.8125,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | graph,48,1.0,21.0,3.6666666666666665,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | graph_support,48,1.0,19.0,3.8333333333333335,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | hybrid,48,1.0,22.0,3.1458333333333335,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | hybrid_node_support,48,1.0,22.0,3.1458333333333335,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | node,48,1.0,20.0,2.875,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | node_condition_support,48,1.0,20.0,2.875,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | node_graph_support,48,1.0,20.0,3.2083333333333335,0.2831556443125009,
+multistart_classdev_selection_slots,slots/learned_inventory_pairs_initial | node_support,48,1.0,21.0,2.9791666666666665,0.2831556443125009,
+multistart_classdev_selection_slots,slots/project_only | all_graph,48,1.0,22.0,4.0,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | first,48,1.0,21.0,7.333333333333333,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | graph,48,1.0,22.0,4.625,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | graph_support,48,1.0,18.0,5.666666666666667,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | hybrid,48,1.0,22.0,4.0,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | hybrid_node_support,48,1.0,22.0,4.0,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | node,48,1.0,22.0,3.8541666666666665,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | node_condition_support,48,1.0,23.0,3.8333333333333335,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | node_graph_support,48,1.0,21.0,4.041666666666667,0.8627171857903402,
+multistart_classdev_selection_slots,slots/project_only | node_support,48,1.0,19.0,4.520833333333333,0.8627171857903402,
+denoising/classdev_corruption,corruption_anchor0_round1,48,1.0,15.0,8.0,0.0786982493009418,
+denoising/classdev_corruption,corruption_anchor0_round2,48,1.0,15.0,8.0,0.0887231242377311,
+denoising/classdev_corruption,corruption_anchor0_round4,48,1.0,15.0,8.0,0.1101357077714055,
+denoising/classdev_corruption,corruption_anchor4_round1,48,1.0,15.0,8.0,0.0787573328707367,
+denoising/classdev_corruption,corruption_anchor4_round2,48,1.0,15.0,8.0,0.0879038125276565,
+denoising/classdev_corruption,corruption_anchor4_round4,48,1.0,15.0,8.0,0.1079125823453068,
+denoising/classdev_corruption,corruption_raw_first_diagnostic,48,1.0,15.0,8.0,,
+denoising/classdev_corruption,initial,48,1.0,15.0,10.1875,0.0696516453754156,
+denoising/classdev_distilled,distilled_anchor0_round1,48,1.0,15.0,6.625,0.2259370414540171,
+denoising/classdev_distilled,distilled_anchor0_round2,48,1.0,15.0,6.145833333333333,0.2301174586173147,
+denoising/classdev_distilled,distilled_anchor0_round4,48,1.0,15.0,6.145833333333333,0.2301174586173147,
+denoising/classdev_distilled,distilled_anchor4_round1,48,1.0,15.0,6.625,0.2252470413222909,
+denoising/classdev_distilled,distilled_anchor4_round2,48,1.0,15.0,6.145833333333333,0.2290807913523167,
+denoising/classdev_distilled,distilled_anchor4_round4,48,1.0,15.0,6.145833333333333,0.2290807913523167,
+denoising/classdev_distilled,distilled_raw_first_diagnostic,48,1.0,13.0,7.354166666666667,,
+denoising/classdev_distilled,distilled_step400_anchor0_round1,48,1.0,16.0,6.458333333333333,0.2232077913358807,
+denoising/classdev_distilled,distilled_step400_anchor0_round2,48,1.0,16.0,6.291666666666667,0.2275741451885551,
+denoising/classdev_distilled,distilled_step400_anchor0_round4,48,1.0,16.0,6.145833333333333,0.2275741451885551,
+denoising/classdev_distilled,distilled_step400_anchor4_round1,48,1.0,14.0,6.9375,0.2235168542247265,
+denoising/classdev_distilled,distilled_step400_anchor4_round2,48,1.0,14.0,6.625,0.2280701871495694,
+denoising/classdev_distilled,distilled_step400_anchor4_round4,48,1.0,14.0,6.479166666666667,0.2280701871495694,
+denoising/classdev_distilled,distilled_step400_raw_first_diagnostic,48,1.0,13.0,7.020833333333333,,
+denoising/classdev_distilled,distilled_step800_anchor0_round1,48,1.0,16.0,6.1875,0.2234173123724758,
+denoising/classdev_distilled,distilled_step800_anchor0_round2,48,1.0,16.0,5.083333333333333,0.229224145412445,
+denoising/classdev_distilled,distilled_step800_anchor0_round4,48,1.0,16.0,5.083333333333333,0.229224145412445,
+denoising/classdev_distilled,distilled_step800_anchor4_round1,48,1.0,16.0,6.333333333333333,0.2234223959967494,
+denoising/classdev_distilled,distilled_step800_anchor4_round2,48,1.0,16.0,5.229166666666667,0.2294917914550751,
+denoising/classdev_distilled,distilled_step800_anchor4_round4,48,1.0,16.0,5.229166666666667,0.2294917914550751,
+denoising/classdev_distilled,distilled_step800_raw_first_diagnostic,48,1.0,14.0,7.375,,
+denoising/classdev_distilled,initial,48,1.0,15.0,10.1875,0.2140941873658448,
+denoising/classdev_learnedslots_corruption,corruption_anchor0_round1,48,1.0,17.0,6.979166666666667,0.0893341659102588,
+denoising/classdev_learnedslots_corruption,corruption_anchor0_round2,48,1.0,17.0,6.979166666666667,0.0893341659102588,
+denoising/classdev_learnedslots_corruption,corruption_anchor0_round4,48,1.0,17.0,6.979166666666667,0.0893341659102588,
+denoising/classdev_learnedslots_corruption,corruption_anchor4_round1,48,1.0,17.0,6.979166666666667,0.0893041044473648,
+denoising/classdev_learnedslots_corruption,corruption_anchor4_round2,48,1.0,17.0,6.979166666666667,0.0893041044473648,
+denoising/classdev_learnedslots_corruption,corruption_anchor4_round4,48,1.0,17.0,6.979166666666667,0.0893041044473648,
+denoising/classdev_learnedslots_corruption,corruption_raw_first_diagnostic,48,1.0,17.0,6.979166666666667,,
+denoising/classdev_learnedslots_corruption,initial,48,1.0,17.0,8.145833333333334,0.0802713332232087,
+denoising/classdev_learnedslots_distilled,distilled_step800_anchor0_round1,48,1.0,18.0,6.666666666666667,0.0695153123233467,
+denoising/classdev_learnedslots_distilled,distilled_step800_anchor0_round2,48,1.0,18.0,6.208333333333333,0.0703184788580983,
+denoising/classdev_learnedslots_distilled,distilled_step800_raw_first_diagnostic,48,1.0,17.0,7.1875,,
+denoising/classdev_learnedslots_distilled,initial,48,1.0,17.0,8.666666666666666,0.0629704999737441,
+denoising/classdev_mixed,corruption_anchor0_round1,48,1.0,15.0,8.0,0.0799850418698042,
+denoising/classdev_mixed,corruption_anchor0_round2,48,1.0,15.0,8.0,0.0799850418698042,
+denoising/classdev_mixed,corruption_anchor0_round4,48,1.0,15.0,8.0,0.0799850418698042,
+denoising/classdev_mixed,corruption_anchor4_round1,48,1.0,15.0,8.0,0.0795835419557988,
+denoising/classdev_mixed,corruption_anchor4_round2,48,1.0,15.0,8.0,0.0795835419557988,
+denoising/classdev_mixed,corruption_anchor4_round4,48,1.0,15.0,8.0,0.0795835419557988,
+denoising/classdev_mixed,corruption_raw_first_diagnostic,48,1.0,15.0,8.0,,
+denoising/classdev_mixed,initial,48,1.0,15.0,10.1875,0.0695656461175531,
+denoising/classdev_mixed,onpolicy_anchor0_round1,48,1.0,16.0,10.125,0.1363035838585347,
+denoising/classdev_mixed,onpolicy_anchor0_round2,48,1.0,17.0,8.520833333333334,0.1881285416893661,
+denoising/classdev_mixed,onpolicy_anchor0_round4,48,1.0,17.0,8.520833333333334,0.1973498126026243,
+denoising/classdev_mixed,onpolicy_anchor4_round1,48,1.0,16.0,10.125,0.1360608960967511,
+denoising/classdev_mixed,onpolicy_anchor4_round2,48,1.0,17.0,8.770833333333334,0.1894730625208467,
+denoising/classdev_mixed,onpolicy_anchor4_round4,48,1.0,17.0,8.479166666666666,0.1983958333730697,
+denoising/classdev_mixed,onpolicy_raw_first_diagnostic,48,1.0,10.0,15.520833333333334,,
+denoising/classdev_portfolio,distilled_step800_anchor0_round2,48,1.0,24.0,2.6875,0.0110492922831326,
+denoising/classdev_portfolio,distilled_step800_raw_first_diagnostic,48,1.0,22.0,3.4166666666666665,,
+denoising/classdev_portfolio,initial,48,1.0,24.0,2.9583333333333335,0.0045584165491163,

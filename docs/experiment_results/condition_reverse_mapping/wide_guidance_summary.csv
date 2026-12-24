@@ -1,0 +1,4 @@
+method,draws,exact,error,valid,actual_reencoded_cond_mae
+baseline_initial,32,0.0,42.0625,1.0,0.9656941434368491
+guided_anchor0.25_initial,32,0.0,37.625,1.0,0.8886159742251039
+guided_anchor2_initial,32,0.0,38.09375,1.0,0.8953349962830544
