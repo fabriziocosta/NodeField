@@ -16,6 +16,7 @@ from sklearn.decomposition import TruncatedSVD
 from joblib import Parallel, delayed, parallel_config
 from nsppk import NSPPK, NodeNSPPK, get_structural_node_vectors
 from nodefield.domains.molecular.features import GRAPH_KERNEL, NODE_KERNEL, typed_graph
+from nodefield.representation.joint_projection import LinearProjection, fit_joint_projection
 from nodefield.representation.nsppk_features import (
     fast_local_and_root_rows,
     fast_root_rows,
@@ -127,7 +128,7 @@ class CombinedRootNodeKernel:
 
 class AdditiveRawFeatures:
     def __init__(self, train, workers, local_dim=32, root_dim=64, seed=914, keep_roots=False,
-                 local_from_root=False, root_fit_on_nodes=False):
+                 local_from_root=False, root_graph_weight=1.):
         self.workers = workers
         self.cache = {}
         self.local_dim = local_dim
@@ -162,8 +163,9 @@ class AdditiveRawFeatures:
         self.identity_error = float(err)
         local_svd = (TruncatedSVD(n_components=local_dim, random_state=seed).fit(vstack(locals_))
                      if local_dim else None)
-        root_svd = TruncatedSVD(n_components=root_dim, random_state=seed).fit(
-            vstack(roots) if root_fit_on_nodes else graph_rows)
+        root_svd = (TruncatedSVD(n_components=root_dim, random_state=seed).fit(graph_rows)
+                    if root_graph_weight == 1 else fit_joint_projection(
+                        vstack(roots), graph_rows, root_dim, graph_weight=root_graph_weight, seed=seed))
         self.node_kernel = CombinedRootNodeKernel(local, root, local_svd, root_svd)
         for i, c in enumerate(train):
             self.cache[c.smiles] = (graph_rows[i], self.node_kernel.project(locals_[i], roots[i]))
@@ -180,6 +182,28 @@ class AdditiveRawFeatures:
             f"Additive representation fit {len(train):,} graphs in {time.perf_counter() - t:.1f}s; raw identity error {err:.3g}; projected {self.projected_identity_error:.3g}",
             flush=True,
         )
+
+    def reproject_root_only(self, cases, basis):
+        """Install a task-refined linear basis and refresh cached training embeddings."""
+        if self.local_dim or self.root_bank is None:
+            raise ValueError('Require retained root rows and a root-only representation')
+        svd = self.node_kernel.root_svd
+        if basis.shape != svd.components_.shape:
+            raise ValueError('Basis shape must match fitted projection')
+        projection = LinearProjection(np.asarray(basis))
+        self.node_kernel.root_svd = projection
+        offset = 0
+        error = 0.
+        for case in cases:
+            roots = self.root_bank[offset:offset+len(case.atoms)]
+            offset += len(case.atoms)
+            q = self.cache[case.smiles][0]
+            projected = self.node_kernel.project(None, roots)
+            self.cache[case.smiles] = (q, projected)
+            error = max(error, float(np.max(np.abs(
+                np.asarray(projected.sum(axis=0)) - projection.transform(q)))))
+        self.projected_identity_error = error
+        self.root_bank = None
 
     def condition_only(self, cases):
         pending = [c for c in cases if c.smiles not in self.cache]

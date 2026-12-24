@@ -37,7 +37,9 @@ def compare(csv, output, *, train_count=2048, heldout_count=64, validation_count
         "dual_32_32": {},
         "root_64": {"root_only": True},
         "shared_32_32": {"local_from_root": True},
-        "root_node_64": {"root_only": True, "root_fit_on_nodes": True},
+        "root_node_64": {"root_only": True, "root_graph_weight": 0.},
+        "root_joint_64": {"root_only": True, "root_graph_weight": .5},
+        "root_task_64": {"root_only": True, "root_graph_weight": .5, "root_projection_steps": 500},
     }
     for name in (arms or variants):
         print(name, flush=True)
@@ -93,5 +95,5 @@ if __name__ == "__main__":
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--device", default="mps")
     parser.add_argument("--seed", type=int, default=914)
-    parser.add_argument("--arms", nargs="+", choices=["dual_32_32", "root_64", "shared_32_32", "root_node_64"])
+    parser.add_argument("--arms", nargs="+", choices=["dual_32_32", "root_64", "shared_32_32", "root_node_64", "root_joint_64", "root_task_64"])
     compare(**vars(parser.parse_args()))

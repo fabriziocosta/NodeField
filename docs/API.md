@@ -143,8 +143,12 @@ projection, with no separate local vector. With sufficient representation
 examples it uses twice `ExperimentConfig.embedding_dim` coordinates, matching
 the total node dimension of the default local-plus-root representation.
 All coordinates then participate in the exact sum constraint.
-Set `root_fit_on_nodes=True` to fit the additive projection on node rows
-rather than graph sums; either preserves linear additivity. Alternatively,
+Set `root_graph_weight=0` to fit the additive projection on node rows,
+`1` for graph sums, or `.5` for one joint projection balancing node- and
+graph-descriptor reconstruction. All preserve linear additivity.
+With `root_only=True`, optional `root_projection_steps=500` additionally
+refines the common linear subspace with a temporary graph decoder and tied
+node/graph descriptor reconstruction losses before fitting NodeField. Alternatively,
 `local_from_root=True` shares the raw kernel between the two projections,
 while retaining a node-fitted and a graph-fitted block.
 The run directory stores a versioned manifest, model checksum, training

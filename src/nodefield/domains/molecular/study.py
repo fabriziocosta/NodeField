@@ -115,12 +115,17 @@ class MolecularStudy:
     n_edge_types = 3
 
     def __init__(self, *, workers=1, hybrid_feedback=False, root_only=False,
-                 local_from_root=False, root_fit_on_nodes=False):
+                 local_from_root=False, root_graph_weight=1., root_projection_steps=0):
         self.workers = workers
         self.hybrid_feedback = hybrid_feedback
         self.root_only = root_only
         self.local_from_root = local_from_root
-        self.root_fit_on_nodes = root_fit_on_nodes
+        if not 0 <= root_graph_weight <= 1:
+            raise ValueError('root_graph_weight must lie in [0, 1]')
+        self.root_graph_weight = root_graph_weight
+        if root_projection_steps < 0 or (root_projection_steps and not root_only):
+            raise ValueError("Task-aware projection requires root_only and nonnegative steps")
+        self.root_projection_steps = root_projection_steps
 
     def fit(self, examples, config):
         block_dim = min(config.embedding_dim, len(examples))
@@ -128,7 +133,18 @@ class MolecularStudy:
         self.node_dim = min(2 * block_dim, len(examples)) if self.root_only else 2 * block_dim
         self.raw = AdditiveRawFeatures(examples, self.workers, local_dim=self.local_dim,
                                        root_dim=self.node_dim - self.local_dim, seed=config.seed,
-                                       local_from_root=self.local_from_root, root_fit_on_nodes=self.root_fit_on_nodes)
+                                       local_from_root=self.local_from_root, root_graph_weight=self.root_graph_weight,
+                                       keep_roots=bool(self.root_projection_steps))
+        if self.root_projection_steps:
+            import torch
+            from nodefield.representation.task_aware_projection import refine_joint_projection
+            # Keep backbone initialization independent of projection pretraining.
+            with torch.random.fork_rng(devices=[]):
+                basis = refine_joint_projection(self.raw.root_bank, examples,
+                    self.raw.node_kernel.root_svd.components_, config, n_labels=self.n_labels,
+                    n_edge_types=self.n_edge_types, graph_weight=self.root_graph_weight,
+                    steps=self.root_projection_steps)
+            self.raw.reproject_root_only(examples, basis)
         q = self.raw.graph_rows(examples).toarray().astype(np.float32)
         self.condition_dim = q.shape[1]
         rows = self.raw.node_rows(examples)

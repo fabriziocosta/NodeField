@@ -33,10 +33,11 @@ def test_class_disjoint_artificial_protocol(tmp_path, mode):
     assert len(loaded.generate(fit.domain.conditions(list(corpus.heldout())))) == 2
 
 
-@pytest.mark.parametrize("root_only,local_from_root,root_fit_on_nodes", [
-    (False, False, False), (True, False, False), (False, True, False), (True, False, True),
+@pytest.mark.parametrize("root_only,local_from_root,root_graph_weight,root_projection_steps", [
+    (False, False, 1., 0), (True, False, 1., 0), (False, True, 1., 0), (True, False, 0., 0),
+    (True, False, .5, 0), (True, False, .5, 2),
 ])
-def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root, root_fit_on_nodes):
+def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root, root_graph_weight, root_projection_steps):
     pytest.importorskip("rdkit")
     pytest.importorskip("nsppk")
     from rdkit import Chem
@@ -50,7 +51,8 @@ def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root,
     assert all(c is not None for c in train+held)
     corpus = Corpus(lambda: iter(train), lambda: iter(held), {"source":"unit test"})
     fit, history, _ = train_experiment(MolecularStudy(root_only=root_only, local_from_root=local_from_root,
-                                                        root_fit_on_nodes=root_fit_on_nodes), corpus, config("molecule", "sum"))
+                                                        root_graph_weight=root_graph_weight,
+                                                        root_projection_steps=root_projection_steps), corpus, config("molecule", "sum"))
     q = fit.domain.conditions(held)
     plan = fit.domain.plan(q)
     assert np.array_equal(plan.node_counts, [6])
@@ -69,6 +71,10 @@ def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root,
     proposal = fit.field.propose(q, seed=5)[0]
     np.testing.assert_allclose(proposal.nodes[:, fit.domain.local_dim:].sum(0),
                                plan.additive_goal[0], atol=1e-4, rtol=1e-5)
+    if root_projection_steps:
+        basis = fit.domain.raw.node_kernel.root_svd.components_
+        np.testing.assert_allclose(basis @ basis.T, np.eye(len(basis)), atol=1e-5)
+        assert fit.domain.raw.root_bank is None
     assert len(history) == 4
     assert project_integer_counts([2.3,-.1,1.9],5).sum() == 5
     metrics, _ = fit.evaluate(held)
