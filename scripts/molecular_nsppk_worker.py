@@ -40,3 +40,21 @@ def evaluate_root_dictionary(proposal,target,request,budget,seed):
     from scripts.molecular_root_dictionary import eval_root_dictionary
     if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
     return eval_root_dictionary(_EVAL_MODEL,proposal,target,request,budget,seed)
+
+
+def evaluate_root_search_packet(*args):
+    from scripts.replay_molecular_root_search import evaluate_root_search
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate_root_search(_EVAL_MODEL,*args)
+
+
+def evaluate_root_alternating(*args):
+    from scripts.replay_molecular_root_alternating import evaluate
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate(_EVAL_MODEL,*args)
+
+
+def evaluate_retrieval_baseline(*args):
+    from scripts.run_molecular_retrieval_baseline import evaluate
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate(_EVAL_MODEL,*args)

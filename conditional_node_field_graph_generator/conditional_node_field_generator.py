@@ -1632,9 +1632,10 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         joint_score_model=None,
         additive_feature_indices=None,
         additive_sum_target: Optional[torch.Tensor] = None,
+        joint_guidance=None,
     ) -> torch.Tensor:
         if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None or initial_node_mask is not None or joint_score_model is not None or additive_sum_target is not None or additive_feature_indices is not None:
+            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None or initial_node_mask is not None or joint_score_model is not None or additive_sum_target is not None or additive_feature_indices is not None or joint_guidance is not None:
                 raise ValueError("Explicit initial embeddings/refinement overrides require baseline node-field mode.")
             return self.generate_recurrent(
                 global_condition, total_steps=total_steps, desired_target=desired_target,
@@ -1764,6 +1765,10 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                     score = score_cond
                 if use_classifier_guidance:
                     score = score + classifier_scale * classifier_guidance_fn(x)
+                if joint_guidance is not None:
+                    score=joint_guidance(x,global_condition,node_mask,score)
+                    if score.shape!=x.shape or not torch.isfinite(score).all():
+                        raise ValueError("Joint guidance must return a finite score with the node embedding shape.")
             x = (x + eta * score).detach()
             if noise_scale > 0:
                 x = x + np.sqrt(2.0 * eta) * noise_scale * torch.randn_like(x)
@@ -3530,7 +3535,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         refinement_steps=0, proposal_noise=0.0, generator=None,
         refinement_step_size=None, refinement_noise_scale=None, reconstruction_head=None,
         degree_probability_weight=None, preserve_proposal_mask=False, joint_score_model=None,
-        additive_feature_indices=None, additive_sum_target=None,
+        additive_feature_indices=None, additive_sum_target=None, joint_guidance=None,
     ) -> GeneratedNodeBatch:
         """Warm-start the existing stationary score field with sequential proposals.
 
@@ -3550,8 +3555,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self._require_proposal_compatible()
         if (additive_feature_indices is None)!=(additive_sum_target is None):
             raise ValueError("Additive feature indices and a sum target must be provided together.")
-        if additive_sum_target is not None and not preserve_proposal_mask:
-            raise ValueError("An additive sum constraint requires preserve_proposal_mask=True.")
+        if (additive_sum_target is not None or joint_guidance is not None) and not preserve_proposal_mask:
+            raise ValueError("Additive sum constraints and joint guidance require preserve_proposal_mask=True.")
         if joint_score_model is not None:
             if not preserve_proposal_mask:
                 raise ValueError("A proposal-aware joint score model requires preserve_proposal_mask=True.")
@@ -3579,6 +3584,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             "joint_score_model": joint_score_model,
             "additive_feature_indices": additive_feature_indices,
             "additive_sum_target": additive_sum_target,
+            "joint_guidance": joint_guidance,
         })
 
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
@@ -3664,6 +3670,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             if proposal_options.get("additive_sum_target") is not None:
                 options["additive_feature_indices"]=proposal_options["additive_feature_indices"]
                 options["additive_sum_target"]=proposal_options["additive_sum_target"]
+            if proposal_options.get("joint_guidance") is not None:
+                options["joint_guidance"]=proposal_options["joint_guidance"]
             steps = proposal_options["steps"]
             options["refinement_step_size"] = proposal_options["step_size"]
             options["refinement_noise_scale"] = proposal_options["noise_scale"]

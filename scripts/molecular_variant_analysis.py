@@ -21,7 +21,10 @@ from scripts.molecular_nsppk_features import typed_graph,ELEMENTS
 
 METHODS=("initial","graph_raw_plus_feasibility","graph_raw_only_feasibility")
 METHOD_LABELS={"initial":"Initial","graph_raw_plus_feasibility":"Node + raw NSPPK + feasibility",
-               "graph_raw_only_feasibility":"Raw NSPPK + feasibility only"}
+               "graph_raw_only_feasibility":"Raw NSPPK + feasibility only",
+               "root_uniform":"Uniform root objective","root_targeted":"Root residual targeted",
+               "root_targeted_sqrt":"Root residual + sqrt counts","root_targeted_node":"Root residual + node consistency",
+               "more_reencoding":"More graph re-encoding","alternating_1":"Alternating projection 1","alternating_2":"Alternating projection 2"}
 VARIANT_LABELS={
     "raw_baseline":"Raw mixture","learned_inventory":"Learned atom/bond inventory",
     "local_support":"Local node support","inventory_support":"Inventory + support",
@@ -62,7 +65,7 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
         assert not g.duplicated(["target_id","draw","variant","method"]).any()
         assert set(g.target_smiles)==set(meta["targets"])<=set(manifest["heldout"])
         if "additive_sum_relative_l2" in g:
-            projected=g[g.variant.str.startswith(("additive_projected_","additive_proposal_aware_","residual_projected_","dictionary_projected_","dictionary_prior_projected_"))]
+            projected=g[g.variant.str.startswith(("additive_projected_","additive_proposal_aware_","residual_projected_","dictionary_projected_","dictionary_prior_projected_","surrogate_"))]
             if len(projected):assert projected.additive_sum_relative_l2.max()<1e-4
         if fresh:
             assert not set(meta["targets"])&set(manifest["targets"])
@@ -121,7 +124,10 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
             assert set(group.method)==set(methods)
             firstrow=group[group.method=="initial"].iloc[0]
             if firstrow.valid:
-                assert all(a==firstrow.atoms for a in group[group.valid].atoms)
+                if not meta.get("allow_inventory_alternatives",False):
+                    assert all(a==firstrow.atoms for a in group[group.valid].atoms)
+                else:
+                    assert group[group.valid].realized_n.nunique()==1
                 assert group[group.valid].realized_edges.nunique()==1
                 if "predicted_atom_inventory" in firstrow and isinstance(firstrow.predicted_atom_inventory,list):
                     assert np.bincount(np.asarray(firstrow.atoms,int),minlength=len(ELEMENTS)).tolist()==firstrow.predicted_atom_inventory
@@ -148,6 +154,7 @@ def summarize_variants(rows):
             size_mae=(g.predicted_n-g.target_n).abs().mean(),realized_size_mae=(v.realized_n-v.target_n).abs().mean(),
             atom_l1=v.atom_l1.mean() if "atom_l1" in v else np.nan,bond_l1=v.bond_l1.mean() if "bond_l1" in v else np.nan,
             additive_sum_error=g.additive_sum_relative_l2.mean() if "additive_sum_relative_l2" in g else np.nan,
+            surrogate_sum_error=g.surrogate_sum_relative_l2.mean() if "surrogate_sum_relative_l2" in g else np.nan,
             target_cycle_rank=g.target_cycle_rank.mean() if "target_cycle_rank" in g else np.nan,
             realized_cycle_rank=v.realized_cycle_rank.mean() if "realized_cycle_rank" in v else np.nan,
             cycle_rank_mae=(v.realized_cycle_rank-v.target_cycle_rank).abs().mean() if "realized_cycle_rank" in v else np.nan,
@@ -171,11 +178,13 @@ def plot_variants(stats,size):
     metrics=[("cosine_all","NSPPK cosine, all"),("relative_l2_valid","Raw relative L2, valid"),
              ("violations_valid","Learned violations, valid"),("novel_all","Valid and novel"),
              ("atom_l1","Atom inventory L1, valid"),("size_mae","Size MAE")]
-    width=.25;idx=np.arange(len(variants))
+    methods=[m for m in METHOD_LABELS if m in set(g.method)]
+    width=.8/len(methods);idx=np.arange(len(variants))
+    colors=["#78909c","#2578b8","#29986c","#c8842d","#9058a5","#ba4b5d"]
     for ax,(metric,name) in zip(axs.ravel(),metrics):
-        for j,m in enumerate(METHODS):
+        for j,m in enumerate(methods):
             h=g[g.method==m].set_index("variant").reindex(variants)
-            ax.bar(idx+(j-1)*width,h[metric],width,label=METHOD_LABELS[m],color=["#78909c","#2578b8","#29986c"][j])
+            ax.bar(idx+(j-(len(methods)-1)/2)*width,h[metric],width,label=METHOD_LABELS.get(m,m),color=colors[j%len(colors)])
         ax.set_xticks(idx,[VARIANT_LABELS.get(v,v) for v in variants],rotation=25,ha="right",fontsize=8)
         ax.set_ylabel(name);ax.grid(axis="y",alpha=.2)
     axs[0,0].legend(fontsize=8)
@@ -187,12 +196,14 @@ def variant_gallery(rows,size,targets=(0,8,16,24)):
     g=rows[rows.train_size==size]
     variants=list(g.variant.unique())
     mols=[];leg=[]
+    available=set(g.method)
+    preferred="graph_raw_only_feasibility" if "graph_raw_only_feasibility" in available else "alternating_2" if "alternating_2" in available else next(iter(available))
     for i in targets:
         x=g[g.target_id==i]
         if x.empty:continue
         mols.append(Chem.MolFromSmiles(x.target_smiles.iloc[0]));leg.append(f"Query {i}: target")
         for v in variants:
-            r=x[(x.variant==v)&(x.method=="graph_raw_only_feasibility")&(x.draw==0)].iloc[0]
+            r=x[(x.variant==v)&(x.method==preferred)&(x.draw==0)].iloc[0]
             mols.append(Chem.MolFromSmiles(r.smiles) if r.valid else Chem.MolFromSmiles(""))
             leg.append(f"{VARIANT_LABELS.get(v,v)}\ncos {r.graph_cosine:.3f}; {'novel' if r.novel else 'known'}" if r.valid else f"{VARIANT_LABELS.get(v,v)}\ninvalid")
     return Draw.MolsToGridImage(mols,molsPerRow=len(variants)+1,subImgSize=(225,185),legends=leg,useSVG=False)
@@ -221,7 +232,7 @@ def archive(source,dest,cohort,*,fresh=False):
            "", "| Training | Proposal | Method | Valid/all | Cosine all | Raw L2 (valid) | Valid novel | Size MAE | Atom L1 | Violations (valid) |",
            "|---:|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for r in stats.itertuples():
-        lines.append(f"| {r.train_size:,} | {VARIANT_LABELS.get(r.variant,r.variant)} | {METHOD_LABELS[r.method]} | {r.valid_count}/{r.requests} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.novel_all:.1%} | {r.size_mae:.2f} | {r.atom_l1:.2f} | {r.violations_valid:.2f} |")
+        lines.append(f"| {r.train_size:,} | {VARIANT_LABELS.get(r.variant,r.variant)} | {METHOD_LABELS.get(r.method,r.method)} | {r.valid_count}/{r.requests} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.novel_all:.1%} | {r.size_mae:.2f} | {r.atom_l1:.2f} | {r.violations_valid:.2f} |")
     lines+=["","[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb)."]
     (dest/"README.md").write_text("\n".join(lines)+"\n")
     print(f"Archived and independently verified {len(rows):,} variant outcomes",flush=True)

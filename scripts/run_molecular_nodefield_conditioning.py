@@ -33,6 +33,7 @@ from scripts.molecular_additive_nsppk import AdditiveRawFeatures,exact_graph_cou
 from scripts.molecular_residual_proposal import fit_residual_proposal
 from scripts.molecular_joint_decoder import solve_joint_typed_graph
 from scripts.molecular_root_dictionary import field_root_proposal
+from scripts.molecular_root_surrogate import fit_root_surrogate,RootSumGuidance
 from scripts.molecular_proposal_refinement import fit_proposal_aware_joint_field
 from scripts.molecular_typed_graph_head import prepare_training,fit_typed_decoder,predict_typed
 from scripts.molecular_nsppk_raw_condition import RawAugmentedGenerator
@@ -150,7 +151,8 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
         inventory_mode="raw_ridge",cycle_mode=None,rank_decoder_sweep=False,
         joint_count_alpha=None,proposal_aware_steps=0,compare_gaussian_refiner=False,
         typed_decoder_steps=0,compare_clean_typed=False,hard_rank_only=False,
-        exact_nsppk_counts=False,additive_node_dim=0,additive_projection_sweep=False,residual_proposal_steps=0,joint_decoder_sweep=False,save_proposal_packets=True,root_dictionary_proposal=False,root_prior_weight=10.,evaluate_variants=None):
+        exact_nsppk_counts=False,additive_node_dim=0,additive_projection_sweep=False,residual_proposal_steps=0,joint_decoder_sweep=False,save_proposal_packets=True,root_dictionary_proposal=False,root_prior_weight=10.,evaluate_variants=None,
+        root_surrogate_steps=0,root_surrogate_strengths=(.3,1.)):
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     manifest=read_json_gz(cohort);train=executor_map(parse_case,manifest["train"][:size],workers)
     query=executor_map(parse_case,manifest["targets"][:targets],workers)
@@ -158,7 +160,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     assert not set(executor_map(scaffold_group,train,workers))&set(executor_map(scaffold_group,query,workers))
     if additive_node_dim:
         if checkpoint is not None:raise ValueError("Additive representation requires its own fitted field and scalers.")
-        raw=AdditiveRawFeatures(train,workers,local_dim=node_dim,root_dim=additive_node_dim,seed=seed,keep_roots=root_dictionary_proposal)
+        raw=AdditiveRawFeatures(train,workers,local_dim=node_dim,root_dim=additive_node_dim,seed=seed,keep_roots=root_dictionary_proposal or bool(root_surrogate_steps))
         raw.condition_only(query)
     else:
         raw=RawFeatures(train[0],workers);raw.ensure(train+query)
@@ -265,6 +267,22 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                 reconstruction_head=head,generator=torch.Generator().manual_seed(seed+5),**additive_opts)
             joint_modes.append(name)
             print(f"Additive projected joint {step} steps",flush=True)
+    surrogate=None;surrogate_logs={}
+    if root_surrogate_steps:
+        if not additive_node_dim or not additive_projection_sweep:
+            raise ValueError("Root surrogate guidance requires additive representation and projection.")
+        surrogate,surrogate_logs=fit_root_surrogate(generator,raw,train,steps=root_surrogate_steps,seed=seed+99)
+        for strength in root_surrogate_strengths:
+            guidance=RootSumGuidance(surrogate,q_repeat,strength)
+            for step in (5,20):
+                name=f"surrogate_mixture_{step}_g{strength:g}"
+                batches[name]=field.predict_with_mixture_proposals(conditions,proposal,
+                    refinement_steps=step,refinement_step_size=.01,preserve_proposal_mask=True,
+                    reconstruction_head=head,joint_guidance=guidance,
+                    generator=torch.Generator().manual_seed(seed+5),**additive_opts)
+                joint_modes.append(name)
+                print(f"Full raw root guidance {name}",flush=True)
+        torch.save({k:v.detach().cpu() for k,v in surrogate.state_dict().items()},output/"root_surrogate.pt")
     dictionary_logs={}
     if root_dictionary_proposal:
         if not additive_node_dim or not additive_projection_sweep:
@@ -299,6 +317,16 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                 reconstruction_head=head,generator=torch.Generator().manual_seed(seed+5),**additive_opts)
             joint_modes.append(name)
             print(f"Residual proposal, projected joint {step} steps",flush=True)
+        if surrogate is not None:
+            for strength in root_surrogate_strengths:
+                guidance=RootSumGuidance(surrogate,q_repeat,strength)
+                for step in (5,20):
+                    name=f"surrogate_residual_{step}_g{strength:g}"
+                    batches[name]=field.predict_with_mixture_proposals(conditions,residual,
+                        refinement_steps=step,refinement_step_size=.01,preserve_proposal_mask=True,
+                        reconstruction_head=head,joint_guidance=guidance,
+                        generator=torch.Generator().manual_seed(seed+5),**additive_opts)
+                    joint_modes.append(name)
         torch.save({k:v.detach().cpu() for k,v in residual.state_dict().items()},output/"residual_proposal.pt")
         del residual
     refiner_logs={}
@@ -337,7 +365,8 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
         training,qscale=prepare_training(generator,proposal,raw,train,train_graphs,seed=seed+69)
         modes=[("typed_proposal",.75)]
         if compare_clean_typed:modes.insert(0,("typed_clean",0.))
-        bases=[x for x in ("mixture_fixed_head_0","proposal_aware_5","proposal_aware_20","additive_projected_0","additive_projected_20") if x in batches]
+        bases=[x for x in ("mixture_fixed_head_0","proposal_aware_5","proposal_aware_20","additive_projected_0","additive_projected_20",
+                              "additive_proposal_aware_5","dictionary_projected_0","dictionary_prior_projected_5","residual_projected_5") if x in batches]
         if not bases:raise ValueError("Typed decoder comparison requires fixed topology head baseline.")
         for name,fraction in modes:
             typed,loss=fit_typed_decoder(training,device=next(field.model.parameters()).device,
@@ -359,6 +388,17 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     if "mixture_fixed_head_0" in batches:
         fixed_head_baseline=[standardizer.transform(z) for z in batches["mixture_fixed_head_0"].node_embeddings_list]
     tasks=[]
+    surrogate_diagnostics={}
+    if surrogate is not None:
+        device=next(surrogate.parameters()).device
+        with torch.no_grad():
+            for name,batch in batches.items():
+                err=[]
+                for k,z in enumerate(batch.node_embeddings_list):
+                    x=torch.as_tensor(field.x_scaler.transform(np.asarray(z)),device=device,dtype=torch.float32)
+                    v=surrogate(x).sum(0).cpu().numpy()
+                    err.append(float(np.linalg.norm(v-q_repeat[k])/max(np.linalg.norm(q_repeat[k]),1e-12)))
+                surrogate_diagnostics[name]=err
     variant_names=[]
     if evaluate_variants is not None:
         if not set(evaluate_variants)<=set(batches):
@@ -366,7 +406,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
         eval_batches={v:batches[v] for v in evaluate_variants}
     else:eval_batches=batches
     for variant,batch in eval_batches.items():
-        hard_rank=rank_decoder_sweep and (variant.startswith(("mixture_fixed_head","proposal_aware","gaussian_refiner","typed_","additive_","residual_","dictionary_")) or variant=="score_field_masked")
+        hard_rank=rank_decoder_sweep and (variant.startswith(("mixture_fixed_head","proposal_aware","gaussian_refiner","typed_","additive_","residual_","dictionary_","surrogate_")) or variant=="score_field_masked")
         if not hard_rank_only or not hard_rank:variant_names.append(variant)
         if hard_rank:variant_names.append(variant+"_exact_rank")
         joint_modes_here=[]
@@ -381,7 +421,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
             packed=package_prediction(batch,field,k,q_repeat[k],inv_repeat[k],standardizer,
                                       None if ranks is None else ranks[i],typed_override=typed_outputs.get(variant))
             displacement=None
-            reference=(fixed_head_baseline if variant.startswith(("mixture_fixed_head","proposal_aware","gaussian_refiner","additive_","residual_","dictionary_"))
+            reference=(fixed_head_baseline if variant.startswith(("mixture_fixed_head","proposal_aware","gaussian_refiner","additive_","residual_","dictionary_","surrogate_"))
                        else masked_baseline_z if variant.startswith("mixture_masked") else baseline_z)
             if reference is not None and variant in joint_modes and len(packed["z"])==len(reference[k]) and len(packed["z"]):
                 cost=((packed["z"][:,None]-reference[k][None,:])**2).mean(-1)
@@ -392,6 +432,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                 additive_error=float(np.linalg.norm(predicted_sum-additive_orig[k])/max(np.linalg.norm(additive_orig[k]),1e-12))
             req=dict(train_size=size,target_id=i,draw=k%draws,variant=variant,task="nodefield_vector_only",
                 additive_sum_relative_l2=additive_error,
+                surrogate_sum_relative_l2=None if variant not in surrogate_diagnostics else surrogate_diagnostics[variant][k],
                 target_smiles=query[i].smiles,target_n=len(query[i].atoms),predicted_n=int(ns[k]),
                 predicted_edges=int(es[k]),active_n=int(packed["active_n"]),warm_displacement_mse=displacement,
                 predicted_cycle_rank=None if ranks is None else int(ranks[i]))
@@ -454,6 +495,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
               additive_identity_error=additive_identity_error,additive_projected_identity_error=additive_projected_identity_error,
               residual_proposal_training=residual_logs,residual_proposal_steps=residual_proposal_steps,
               joint_decoder_sweep=joint_decoder_sweep,root_dictionary_proposal=root_dictionary_proposal,root_prior_weight=root_prior_weight,
+              root_surrogate_training=surrogate_logs,root_surrogate_steps=root_surrogate_steps,
               fixed_head_sweep=fixed_head_sweep,fixed_head_only=fixed_head_only,graph_dim=graph_dim,node_dim=node_dim,field_sigma=field_sigma,
               checkpoint_name=Path(checkpoint).name if checkpoint else None,paired_decoder_seed=True,
               normalize_node_inputs=normalize_node_inputs,
@@ -500,6 +542,8 @@ if __name__=="__main__":
     p.add_argument("--root-dictionary-proposal",action="store_true")
     p.add_argument("--root-prior-weight",type=float,default=10.)
     p.add_argument("--evaluate-variants",nargs="+",default=None)
+    p.add_argument("--root-surrogate-steps",type=int,default=0)
+    p.add_argument("--root-surrogate-strengths",type=float,nargs="+",default=[.3,1.])
     a=p.parse_args();torch.set_num_threads(a.workers)
     run(a.cohort,a.output,size=a.size,targets=a.targets,draws=a.draws,budget=a.budget,epochs=a.epochs,
         proposal_steps=a.proposal_steps,head_steps=a.head_steps,sampling_steps=a.sampling_steps,workers=a.workers,seed=a.seed,warm_steps=a.warm_steps,mask_sweep=a.mask_sweep,
@@ -514,4 +558,5 @@ if __name__=="__main__":
         additive_projection_sweep=a.additive_projection_sweep,residual_proposal_steps=a.residual_proposal_steps,
         joint_decoder_sweep=a.joint_decoder_sweep,save_proposal_packets=not a.no_save_packets,
         root_dictionary_proposal=a.root_dictionary_proposal,root_prior_weight=a.root_prior_weight,
-        evaluate_variants=a.evaluate_variants)
+        evaluate_variants=a.evaluate_variants,root_surrogate_steps=a.root_surrogate_steps,
+        root_surrogate_strengths=a.root_surrogate_strengths)

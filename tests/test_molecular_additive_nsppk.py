@@ -47,3 +47,16 @@ def test_tangent_projection_keeps_nonadditive_coordinates_unchanged():
     torch.testing.assert_close(p[:,:,[2,4]].sum(1),torch.zeros(2,2),atol=1e-6,rtol=0)
     torch.testing.assert_close(p[:,:,[0,1,3]][m],x[:,:,[0,1,3]][m])
     assert torch.count_nonzero(p[~m])==0
+
+
+def test_typed_root_stubs_have_exact_handshake_balance():
+    from scripts.molecular_root_dictionary import root_handshake_metadata,handshake_violation
+    from scripts.run_molecular_nsppk_conditioning import parse_case
+    from scripts.molecular_inventory_prediction import inventory
+    from scripts.molecular_nsppk_features import ELEMENTS
+    c=parse_case("CC1=CC=CC=C1O")
+    neighbors,balance,same,stubs=root_handshake_metadata([c])
+    assert np.count_nonzero(balance.sum(0))==0
+    assert np.count_nonzero(same.sum(0)%2)==0
+    bonds=inventory(c)[1+len(ELEMENTS):]
+    assert handshake_violation(balance.sum(0),same.sum(0),stubs.sum(0),bonds)==0

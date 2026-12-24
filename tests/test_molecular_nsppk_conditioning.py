@@ -103,3 +103,17 @@ def test_typed_decoder_can_enforce_inferred_cycle_rank():
     _,a=solve_typed_graph(atoms,p,np.full(n,2),n-1,required_edge_count=n,time_limit=5.)
     assert a is not None and np.count_nonzero(np.triu(a,1))==n
     assert molecule(atoms,a) is not None
+
+
+def test_typed_decoder_respects_possible_hard_neighbor_degree_profile():
+    from scripts.run_molecular_nsppk_conditioning import solve_typed_graph,parse_case,molecule
+    from scripts.molecular_root_dictionary import node_neighbor_inventory
+    case=parse_case("CC1CCCCC1")
+    n=len(case.atoms);edges=np.count_nonzero(np.triu(case.adjacency,1))
+    deg=(case.adjacency>0).sum(1);neighbors=node_neighbor_inventory(case)
+    p=np.tile([.70,.29,.009,.001],(n*(n-1)//2,1))
+    atoms,a=solve_typed_graph(case.atoms,p,deg,edges,required_edge_count=edges,
+        required_degrees=deg,neighbor_inventory=neighbors,time_limit=6.)
+    assert a is not None and molecule(atoms,a) is not None
+    np.testing.assert_array_equal((a>0).sum(1),deg)
+    assert np.count_nonzero(np.triu(a,1))==edges

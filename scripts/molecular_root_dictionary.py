@@ -46,8 +46,33 @@ def select_degree_profile(labels,bank,bank_labels,desired_degree_sum,rng):
         d=prev[i,s];out.append(d);s-=d
     return np.asarray(out[::-1],int)
 
+def node_neighbor_inventory(case):
+    a=case.adjacency;labels=case.atoms
+    result=np.zeros((len(labels),len(ELEMENTS),3),np.int16)
+    i,j=np.where(a>0)
+    np.add.at(result,(i,labels[j],a[i,j]-1),1)
+    return result
+
+def root_handshake_metadata(cases):
+    neighbors=np.concatenate([node_neighbor_inventory(c) for c in cases])
+    labels=np.concatenate([c.atoms for c in cases]);A=len(ELEMENTS)
+    pairs={(a,b):i for i,(a,b) in enumerate((a,b) for a in range(A) for b in range(a+1,A))}
+    balance=np.zeros((len(labels),len(pairs)*3),np.int16)
+    same=np.zeros((len(labels),A*3),np.int16)
+    for label in range(A):
+        rows=np.flatnonzero(labels==label)
+        same[rows,3*label:3*label+3]=neighbors[rows,label]
+        for other in range(A):
+            if other==label:continue
+            j=pairs[tuple(sorted((label,other)))]
+            balance[rows,3*j:3*j+3]=neighbors[rows,other]*(1 if label<other else -1)
+    return neighbors,balance,same,neighbors.sum(1)
+
+def handshake_violation(balance,same,bond_stubs,bond_prior):
+    return (balance.astype(float)**2).sum(-1)+(same%2).sum(-1)+.25*((bond_stubs-2*np.asarray(bond_prior))**2).sum(-1)
+
 def match_root_sum(q,bank,bank_labels,atom_counts,seed,*,passes=12,exact_degree_sum=None,start=None,
-                   bank_embeddings=None,prior_embeddings=None,prior_weight=0.):
+                   bank_embeddings=None,prior_embeddings=None,prior_weight=0.,compatibility=None,bond_prior=None,compat_weight=.3):
     """Optimize the actual raw root sum by bounded coordinate exchanges."""
     q=np.asarray(q,float).ravel();bank=csr_matrix(bank,dtype=np.float64)
     labels=np.repeat(np.arange(len(atom_counts)),np.asarray(atom_counts,int))
@@ -72,9 +97,16 @@ def match_root_sum(q,bank,bank_labels,atom_counts,seed,*,passes=12,exact_degree_
         for i,ix in enumerate(choices):
             accepted=np.intersect1d(ix,start)
             if len(accepted):selected[i]=rng.choice(accepted)
+    if compatibility is not None:
+        balances,selfs,stubs=compatibility
+        if bond_prior is None:raise ValueError("Handshake compatibility requires inferred bond inventory.")
+        factor=float(compat_weight)*float(q@q)/max(1.,2*sum(bond_prior))
+        btotal=balances[selected].sum(0);stotal=selfs[selected].sum(0);dtotal=stubs[selected].sum(0)
+        handshake_cost=lambda b,s,d:factor*handshake_violation(b,s,d,bond_prior)
     total=np.asarray(bank[selected].sum(0)).ravel()
     initial=float(np.linalg.norm(total-q)/np.linalg.norm(q))
     init_obj=float(np.sum((total-q)**2))+(float(prior_cost[np.arange(len(labels)),selected].sum()) if prior_cost is not None else 0.)
+    if compatibility is not None:init_obj+=float(handshake_cost(btotal,stotal,dtotal))
     for _ in range(passes):
         changed=False
         for i in rng.permutation(len(labels)):
@@ -82,15 +114,21 @@ def match_root_sum(q,bank,bank_labels,atom_counts,seed,*,passes=12,exact_degree_
             costs=norms[ix]-2*np.asarray(bank[ix]@residual).ravel()
             j=int(ix[np.argmin(costs)])
             if prior_cost is not None:costs=costs+prior_cost[i,ix]
+            if compatibility is not None:
+                costs=costs+handshake_cost(btotal-balances[old]+balances[ix],stotal-selfs[old]+selfs[ix],dtotal-stubs[old]+stubs[ix])
             j=int(ix[np.argmin(costs)])
             oldcost=norms[old]-2*float(np.asarray(bank[old]@residual).item())
             if prior_cost is not None:oldcost+=prior_cost[i,old]
+            if compatibility is not None:oldcost+=float(handshake_cost(btotal,stotal,dtotal))
             if costs.min()<oldcost-1e-8:
                 total += (bank[j]-bank[old]).toarray().ravel()
+                if compatibility is not None:
+                    btotal+=balances[j]-balances[old];stotal+=selfs[j]-selfs[old];dtotal+=stubs[j]-stubs[old]
                 selected[i]=j;changed=True
         if not changed:break
     final=float(np.linalg.norm(total-q)/np.linalg.norm(q))
     end_obj=float(np.sum((total-q)**2))+(float(prior_cost[np.arange(len(labels)),selected].sum()) if prior_cost is not None else 0.)
+    if compatibility is not None:end_obj+=float(handshake_cost(btotal,stotal,dtotal))
     assert end_obj<=init_obj+1e-6*max(1.,init_obj)
     return selected,labels,initial,final,profile is not None
 
@@ -124,26 +162,36 @@ class RootDictionaryDecoder:
             q=self.raw.graph_kernel.transform(gs).toarray();q=q/np.maximum(np.linalg.norm(q,axis=1,keepdims=True),1e-12)
         else:q=None
         return z,q
-    def decode(self,atoms,z,q,degree,bond_prior,edges):
+    def decode(self,atoms,z,q,degree,bond_prior,edges,neighbors=None,hard_degree=False):
         cond=self.q_scale.transform(self.root_svd.transform(q[None]))[0].astype(np.float32)
         i,j=np.triu_indices(len(atoms),1)
         pred=self.pair.predict_proba(pair_features(z,i,j,cond))
         p=np.full((len(i),4),1e-6);p[:,self.pair.classes_.astype(int)]=pred
-        return solve_typed_graph(atoms,p,degree,edges,bond_count_prior=bond_prior,required_edge_count=edges,time_limit=5.)
+        return solve_typed_graph(atoms,p,degree,edges,bond_count_prior=bond_prior,required_edge_count=edges,
+                                 required_degrees=degree if hard_degree else None,
+                                 neighbor_inventory=neighbors,neighbor_inventory_weight=.8,time_limit=6.)
 
 def eval_root_dictionary(gen,proposal,target,req,budget,seed):
-    q,atoms,z,deg,bonds,edges,a0=proposal
+    q,atoms,z,deg,bonds,edges,a0,*extras=proposal
+    neighbors,hard_degree=extras if extras else (None,False)
     t=time.perf_counter()
-    if a0 is None:atoms,a=gen.decode(atoms,z,q,deg,bonds,edges)
+    if a0 is None:atoms,a=gen.decode(atoms,z,q,deg,bonds,edges,neighbors,hard_degree)
     else:a=a0
     result=[gen.score(atoms,a,z,q,target,"initial",time.perf_counter()-t,0,req)]
     for method in ("graph_raw_plus_feasibility","graph_raw_only_feasibility"):
         t=time.perf_counter()
         b,e=(None,0) if a is None else gen.refine(atoms,a,z,q,method,budget,seed)
         result.append(gen.score(atoms,b,z,q,target,method,time.perf_counter()-t,e,req))
+    if neighbors is not None:
+        from types import SimpleNamespace
+        for row in result:
+            if row["valid"]:
+                c=SimpleNamespace(atoms=np.asarray(row["atoms"]),adjacency=np.asarray(row["adjacency"]))
+                row["neighbor_inventory_l1"]=float(np.abs(node_neighbor_inventory(c)-neighbors).sum()/len(atoms))
+            else:row["neighbor_inventory_l1"]=None
     return result
 
-def run(cohort,out,size,workers,targets,draws,budget,seed,challenge):
+def run(cohort,out,size,workers,targets,draws,budget,seed,challenge,compatibility=False,variant_filter=None,save_banks=False):
     out=Path(out);out.mkdir(parents=True,exist_ok=True);m=read_json_gz(cohort)
     train=executor_map(parse_case,m["train"][:size],workers)
     query=executor_map(parse_case,m["targets"][:targets] if challenge is None else read_json_gz(challenge)["metadata"]["targets"][:targets],workers)
@@ -159,9 +207,11 @@ def run(cohort,out,size,workers,targets,draws,budget,seed,challenge):
     offsets=np.r_[0,np.cumsum([len(c.atoms) for c in train])]
     norms=np.asarray(qtrain.multiply(qtrain).sum(1)).ravel()
     train_n=np.array([len(c.atoms) for c in train]);train_rank=np.array([cycle_rank(c) for c in train])
-    tasks=[]
+    tasks=[];query_banks={}
     variants=("retrieval_seed","retrieval_count_seed","retrieval_inventory_seed","root_sum","root_sum_degree")
     train_inv=np.stack([inventory(c) for c in train])
+    meta_neighbors,meta_balance,meta_same,meta_stubs=root_handshake_metadata(train) if compatibility else (None,None,None,None)
+    if compatibility:variants=variants+("root_sum_degree_neighbor","root_sum_compat","root_sum_compat_hard_degree")
     for i,q in enumerate(qtest):
         a_counts=project_integer_counts(inv[i,1:1+len(ELEMENTS)],n[i]);b_counts=project_integer_counts(inv[i,1+len(ELEMENTS):-1],e[i])
         dist=norms+q@q-2*np.asarray(qtrain@q).ravel()
@@ -177,6 +227,13 @@ def run(cohort,out,size,workers,targets,draws,budget,seed,challenge):
                     if (train[j].atoms==atom_type).any():
                         global_idx=np.unique(np.r_[global_idx,np.arange(offsets[j],offsets[j+1])]);break
         bank=raw.root_bank[global_idx];bank_labels=labels[global_idx]
+        if save_banks:
+            query_banks[i]=dict(bank=bank,labels=bank_labels,embeddings=emb[global_idx],
+                atom_counts=a_counts,bond_counts=b_counts,n=int(n[i]),edges=int(e[i]),q=q,
+                neighbors=meta_neighbors[global_idx] if compatibility else None,
+                balance=meta_balance[global_idx] if compatibility else None,
+                same=meta_same[global_idx] if compatibility else None,
+                stubs=meta_stubs[global_idx] if compatibility else None)
         if not set(np.flatnonzero(a_counts))<=set(bank_labels):raise ValueError("Predicted atom type absent from training set.")
         for draw in range(draws):
             near=int(nearest[draw]);c=train[near];zz=decoder.train_embeddings[near]
@@ -207,14 +264,41 @@ def run(cohort,out,size,workers,targets,draws,budget,seed,challenge):
                     predicted_cycle_rank=int(rank[i]),root_initial_l2=initial,root_sum_l2=final,
                     degree_profile_exact=degree_exact,predicted_atom_inventory=a_counts.tolist())
                 tasks.append(((q,atoms,zz,degree,b_counts,int(e[i]),None),query[i],req))
+                if compatibility and variant=="root_sum_degree":
+                    neigh=meta_neighbors[gi]
+                    bal=meta_balance[gi].sum(0);ss=meta_same[gi].sum(0);bs=meta_stubs[gi].sum(0)
+                    violation=float(handshake_violation(bal,ss,bs,b_counts))
+                    extra=dict(req,variant="root_sum_degree_neighbor",handshake_violation=violation)
+                    tasks.append(((q,atoms,zz,degree,b_counts,int(e[i]),None,neigh,False),query[i],extra))
+            if compatibility:
+                comp=(meta_balance[global_idx],meta_same[global_idx],meta_stubs[global_idx])
+                select,atoms,initial,final,degree_exact=match_root_sum(q,bank,bank_labels,a_counts,seed+i*100+draw,
+                    exact_degree_sum=2*int(e[i]),start=start,compatibility=comp,bond_prior=b_counts,compat_weight=.3)
+                gi=global_idx[select];zz=emb[gi];degree=np.asarray(raw.root_bank[gi,1].toarray()).ravel()
+                neigh=meta_neighbors[gi]
+                violation=float(handshake_violation(meta_balance[gi].sum(0),meta_same[gi].sum(0),meta_stubs[gi].sum(0),b_counts))
+                for name,hard in (("root_sum_compat",False),("root_sum_compat_hard_degree",bool(degree_exact))):
+                    req=dict(train_size=size,target_id=i,draw=draw,variant=name,task="root_dictionary",
+                        target_smiles=query[i].smiles,target_n=len(query[i].atoms),predicted_n=int(n[i]),
+                        predicted_cycle_rank=int(rank[i]),root_initial_l2=initial,root_sum_l2=final,
+                        degree_profile_exact=degree_exact,predicted_atom_inventory=a_counts.tolist(),
+                        handshake_violation=violation)
+                    tasks.append(((q,atoms,zz,degree,b_counts,int(e[i]),None,neigh,hard),query[i],req))
         print(f"Root set matching query {i+1}/{len(query)}",flush=True)
+    if variant_filter is not None:
+        if not set(variant_filter)<=set(variants):raise ValueError("Unknown root dictionary variants.")
+        variants=tuple(variant_filter);tasks=[x for x in tasks if x[2]["variant"] in variants]
     # Workers need only fitted node/graph encoders, not the root dictionary.
     from types import SimpleNamespace
     decoder.raw=SimpleNamespace(graph_kernel=raw.graph_kernel,node_kernel=raw.node_kernel)
     decoder.train=None;decoder.train_embeddings=None;decoder.q_train=None;decoder.pair.n_jobs=1
     path=out/".root_eval.pkl"
     with path.open("wb") as f:cloudpickle.dump(decoder,f)
-    del raw,train,emb,labels,qtrain
+    if save_banks:
+        with (out/"root-banks.pkl").open("wb") as f:
+            cloudpickle.dump(dict(banks=query_banks,tasks=tasks,size=size,targets=[c.smiles for c in query],
+                draws=draws,seed=seed,variants=variants,budget=budget),f)
+    del query_banks,raw,train,emb,labels,qtrain
     import gc,psutil;gc.collect()
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(450*1024**2+2*path.stat().st_size))))
     from scripts.molecular_nsppk_worker import evaluate_root_dictionary
@@ -228,10 +312,14 @@ def run(cohort,out,size,workers,targets,draws,budget,seed,challenge):
             for i,x in enumerate(stream,1):
                 rows.extend(x)
                 if i%8==0 or i==len(tasks):print(f"Root decode {i}/{len(tasks)} in {time.perf_counter()-now:.1f}s",flush=True)
-    finally:path.unlink(missing_ok=True)
+    finally:
+        if save_banks:path.replace(out/"evaluation-model.pkl")
+        else:path.unlink(missing_ok=True)
     rows.sort(key=lambda r:(r["variant"],r["target_id"],r["draw"],r["method"]))
-    write_json_gz(out/"challenge.json.gz",dict(metadata=dict(train_size=size,targets=[c.smiles for c in query],draws=draws,
-        variants=variants,methods=("initial","graph_raw_plus_feasibility","graph_raw_only_feasibility"),budget=budget,seed=seed),rows=rows))
+    metadata=dict(train_size=size,targets=[c.smiles for c in query],draws=draws,
+        variants=variants,methods=("initial","graph_raw_plus_feasibility","graph_raw_only_feasibility"),budget=budget,seed=seed)
+    if "exclusion_targets" in m:metadata["exclusion_targets"]=m["exclusion_targets"]
+    write_json_gz(out/"challenge.json.gz",dict(metadata=metadata,rows=rows))
     print(f"COMPLETE root dictionary: {len(rows)} outcomes",flush=True)
 
 if __name__=="__main__":
@@ -242,7 +330,10 @@ if __name__=="__main__":
     p.add_argument("--draws",type=int,default=2);p.add_argument("--budget",type=int,default=64)
     p.add_argument("--workers",type=int,default=8);p.add_argument("--seed",type=int,default=914)
     p.add_argument("--challenge",type=Path,default=None)
-    a=p.parse_args();run(a.cohort,a.output,a.size,a.workers,a.targets,a.draws,a.budget,a.seed,a.challenge)
+    p.add_argument("--compatibility",action="store_true")
+    p.add_argument("--variants",nargs="+",default=None)
+    p.add_argument("--save-banks",action="store_true")
+    a=p.parse_args();run(a.cohort,a.output,a.size,a.workers,a.targets,a.draws,a.budget,a.seed,a.challenge,a.compatibility,a.variants,a.save_banks)
 
 
 def field_root_proposal(raw,train,field,conditioning,query_raw,predicted_counts,draws,seed,

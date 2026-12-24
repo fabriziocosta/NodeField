@@ -270,7 +270,8 @@ def pair_features(z,i,j,c):
     return np.concatenate((x+y,np.abs(x-y),x*y,np.broadcast_to(c,(len(i),len(c)))),axis=1).astype(np.float32)
 
 
-def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_count_prior=None,required_edge_count=None):
+def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_count_prior=None,
+                      required_edge_count=None,required_degrees=None,neighbor_inventory=None,neighbor_inventory_weight=.5):
     """Typed chemically constrained graph from learned pair probabilities.
 
     No target graph information; edge and optional bond inventory priors are soft
@@ -292,9 +293,28 @@ def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_
         if bond_count_prior.shape!=(3,) or np.any(bond_count_prior<0):
             raise ValueError("Expected three nonnegative predicted bond counts")
         edge_target=.5*edge_target+.5*float(bond_count_prior.sum())
-    cost=np.r_[-odds.ravel(),np.full(n,.75),2.,np.full(extra,.75)]
+    stub_specs=[]
+    if neighbor_inventory is not None:
+        demands=np.asarray(neighbor_inventory,float)
+        if demands.shape!=(n,len(ELEMENTS),3) or not np.isfinite(demands).all() or np.any(demands<0):
+            raise ValueError("Expected nonnegative typed neighbor-inventory predictions.")
+        if not np.isfinite(neighbor_inventory_weight) or neighbor_inventory_weight<0:
+            raise ValueError("Neighbor inventory weight must be finite and nonnegative.")
+        for node in range(n):
+            for t in np.unique(atoms):
+                use=((i==node)&(atoms[j]==t))|((j==node)&(atoms[i]==t))
+                if use.any():
+                    for b in range(3):stub_specs.append((ids[use,b],demands[node,t,b]))
+    if required_degrees is not None:
+        required_degrees=np.asarray(required_degrees)
+        if (required_degrees.shape!=(n,) or not np.isfinite(required_degrees).all()
+                or not np.equal(required_degrees,np.rint(required_degrees)).all()
+                or np.any(required_degrees<1) or np.any(required_degrees>MAX_VALENCE[atoms])
+                or (required_edge_count is not None and required_degrees.sum()!=2*required_edge_count)):
+            raise ValueError("Required degrees must be valid integer degrees consistent with exact edge count.")
+    cost=np.r_[-odds.ravel(),np.full(n,.75),2.,np.full(extra,.75),np.full(len(stub_specs),neighbor_inventory_weight)]
     edge_slack=m*3+n
-    size=edge_slack+1+extra; constraints=[]
+    size=edge_slack+1+extra+len(stub_specs); constraints=[]
     def add(indices,values,lo,hi):constraints.append((np.asarray(indices,int),np.asarray(values,float),lo,hi))
     for pair in ids:add(pair,[1,1,1],0,1)
     for node in range(n):
@@ -302,6 +322,8 @@ def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_
         add(incident,np.tile([1,2,3],len(incident)//3),1,MAX_VALENCE[atoms[node]])
         add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),-1.],-np.inf,d[node])
         add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),1.],d[node],np.inf)
+        if required_degrees is not None:
+            add(incident,np.ones(len(incident)),required_degrees[node],required_degrees[node])
     add(np.r_[ids.ravel(),edge_slack],np.r_[np.ones(m*3),-1.],-np.inf,edge_target)
     add(np.r_[ids.ravel(),edge_slack],np.r_[np.ones(m*3),1.],edge_target,np.inf)
     if required_edge_count is not None:
@@ -314,6 +336,10 @@ def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_
             slack=edge_slack+1+k
             add(np.r_[ids[:,k],slack],np.r_[np.ones(m),-1.],-np.inf,bond_count_prior[k])
             add(np.r_[ids[:,k],slack],np.r_[np.ones(m),1.],bond_count_prior[k],np.inf)
+    for k,(neighbor_ids,target) in enumerate(stub_specs):
+        slack=edge_slack+1+extra+k
+        add(np.r_[neighbor_ids,slack],np.r_[np.ones(len(neighbor_ids)),-1.],-np.inf,target)
+        add(np.r_[neighbor_ids,slack],np.r_[np.ones(len(neighbor_ids)),1.],target,np.inf)
     start=time.perf_counter()
     for _ in range(15):
         remaining=time_limit-(time.perf_counter()-start)
@@ -324,8 +350,8 @@ def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_
         mat=coo_matrix((vv,(rr,cc)),shape=(len(constraints),size)).tocsr()
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore",message="Unrecognized options detected*")
-            result=milp(cost,integrality=np.r_[np.ones(m*3),np.zeros(n+1+extra)],
-                bounds=Bounds(np.zeros(size),np.r_[np.ones(m*3),np.full(n+1+extra,max(n*n,25))]),
+            result=milp(cost,integrality=np.r_[np.ones(m*3),np.zeros(n+1+extra+len(stub_specs))],
+                bounds=Bounds(np.zeros(size),np.r_[np.ones(m*3),np.full(n+1+extra+len(stub_specs),max(n*n,25))]),
                 constraints=LinearConstraint(mat,lo,hi),
                 options={"time_limit":remaining,"mip_rel_gap":.025,"threads":1})
         if result.x is None:break
