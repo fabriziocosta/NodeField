@@ -595,3 +595,26 @@ def test_random_typed_search_reports_exactly_reencodable_valid_best(seed):
     assert exact_score.loss == pytest.approx(r.final_loss, abs=1e-11)
     for component, value in r.final_components.items():
         assert exact_score.components[component] == pytest.approx(value, abs=1e-11)
+
+
+def test_opt_in_edge_count_changes_can_recover_cycle():
+    """Default search cannot add a missing cycle; opt-in can."""
+    from conditional_node_field_graph_generator.reencoding import reencode_adjacency,GraphConstraints
+    initial=np.zeros((4,4),dtype=int)
+    for u,v in ((0,1),(1,2),(2,3)):initial[u,v]=initial[v,u]=1
+    desired=initial.copy();desired[0,3]=desired[3,0]=1
+    def encode(batch):
+        node=np.zeros((len(batch),4,1))
+        return node,np.asarray([np.triu(a,1).ravel() for a in batch],float)
+    kwargs=dict(condition_target=np.triu(desired,1).ravel(),condition_weight=10.,
+                preserve_edge_labels=False,edge_label_values=[1],max_evaluations=128,seed=17)
+    fixed=reencode_adjacency(initial,np.zeros((4,1)),encode,**kwargs)
+    flexible=reencode_adjacency(initial,np.zeros((4,1)),encode,preserve_edge_count=False,
+                               edge_count_bounds=(3,4),**kwargs)
+    assert np.count_nonzero(np.triu(fixed.adjacency,1))==3
+    assert np.array_equal(flexible.adjacency,desired)
+    assert flexible.final_loss < fixed.final_loss
+    c=GraphConstraints(initial,preserve_edge_count=False,preserve_edge_labels=False,edge_count_bounds=(3,4))
+    assert c.rejection_reason(desired) is None
+    full=np.ones((4,4),dtype=int)-np.eye(4,dtype=int)
+    assert c.rejection_reason(full)=="edge count"

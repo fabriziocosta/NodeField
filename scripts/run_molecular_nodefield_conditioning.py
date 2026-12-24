@@ -26,7 +26,8 @@ from scripts.run_molecular_nsppk_conditioning import (
     RawFeatures,VectorOnlyGenerator,read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
     solve_typed_graph,typed_graph,ELEMENTS,GRAPH_KERNEL,score_candidate,
 )
-from scripts.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
+from scripts.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory,round_count_distribution
+from scripts.molecular_cycle_rank import CycleRankHead,cycle_rank
 from scripts.molecular_nsppk_raw_condition import RawAugmentedGenerator
 from conditional_node_field_graph_generator.conditional_node_field_generator import (
     ConditionalNodeFieldGenerator,GraphConditioningBatch,
@@ -80,7 +81,7 @@ class FieldEvaluation:
     refine=RawAugmentedGenerator.refine
 
 
-def package_prediction(batch,field,k,q,prediction,node_standardizer):
+def package_prediction(batch,field,k,q,prediction,node_standardizer,rank_target=None):
     """Activate predicted slots and assign *learned* inventory to label scores."""
     mask=np.asarray(batch.node_presence_mask[k],bool);active=np.flatnonzero(mask)
     n=len(active)
@@ -90,6 +91,8 @@ def package_prediction(batch,field,k,q,prediction,node_standardizer):
     z=node_standardizer.transform(np.asarray(batch.node_embeddings_list[k])).astype(np.float32)
     if len(z)!=n:raise ValueError("NodeField embedding/mask alignment")
     _,counts,bonds=discrete_inventory(prediction,n)
+    if rank_target is not None:
+        bonds=round_count_distribution(prediction[1+len(ELEMENTS):],min(n*(n-1)//2,n-1+int(rank_target)))
     p=np.full((n,len(ELEMENTS)),1e-8)
     classes=list(field.node_label_classes_)
     for i,name in enumerate(classes):
@@ -113,7 +116,7 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
     atoms,z,q=proposal["atoms"],proposal["z"],proposal["q"]
     started=time.perf_counter()
     atoms,a=solve_typed_graph(atoms,proposal["prob"],proposal["degree"],proposal["edge_target"],
-                            bond_count_prior=proposal["bonds"],time_limit=4.)
+                            bond_count_prior=proposal["bonds"],required_edge_count=proposal.get("required_edges"),time_limit=4.)
     records=[ev.score(atoms,a,z,q,target,"initial",time.perf_counter()-started,0,request)]
     for method in METHODS[1:]:
         now=time.perf_counter()
@@ -123,7 +126,8 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
     return records
 
 
-def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_steps,sampling_steps,workers,seed,warm_steps=(20,),mask_sweep=False,fixed_head_sweep=False,graph_dim=64,node_dim=32,field_sigma=.2,checkpoint=None,fixed_head_only=False,normalize_node_inputs=True):
+def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_steps,sampling_steps,workers,seed,warm_steps=(20,),mask_sweep=False,fixed_head_sweep=False,graph_dim=64,node_dim=32,field_sigma=.2,checkpoint=None,fixed_head_only=False,normalize_node_inputs=True,
+        inventory_mode="raw_ridge",cycle_mode=None,rank_decoder_sweep=False):
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     manifest=read_json_gz(cohort);train=executor_map(parse_case,manifest["train"][:size],workers)
     query=executor_map(parse_case,manifest["targets"][:targets],workers)
@@ -156,9 +160,16 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     # Learn inventory solely from the training graph descriptors. All query
     # counts/atom quotas are predictions, not the actual target inventory.
     qraw=raw.graph_rows(query).toarray().astype(np.float32)
-    inv_head=InventoryHead("raw_ridge",workers,seed).fit(raw.graph_rows(train),np.stack([inventory(c) for c in train]))
+    inv_head=InventoryHead(inventory_mode,workers,seed).fit(raw.graph_rows(train),np.stack([inventory(c) for c in train]))
     predictions=inv_head.predict(qraw)
     pred_counts=[discrete_inventory(p) for p in predictions]
+    ranks=None
+    if cycle_mode is not None:
+        ranks=CycleRankHead(cycle_mode,seed,workers).fit(raw.graph_rows(train),np.array([cycle_rank(c) for c in train])).predict(qraw)
+        pred_counts=[(n,atoms,round_count_distribution(p[1+len(ELEMENTS):],min(n*(n-1)//2,n-1+int(rank))))
+                     for (n,atoms,bonds),p,rank in zip(pred_counts,predictions,ranks)]
+    if rank_decoder_sweep and ranks is None:
+        raise ValueError("Rank decoder sweep requires an independently learned cycle rank.")
     q_repeat=np.repeat(qraw,draws,axis=0);inv_repeat=np.repeat(predictions,draws,axis=0)
     ns=np.repeat([x[0] for x in pred_counts],draws)
     es=np.repeat([int(x[2].sum()) for x in pred_counts],draws)
@@ -208,10 +219,15 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     if "mixture_fixed_head_0" in batches:
         fixed_head_baseline=[standardizer.transform(z) for z in batches["mixture_fixed_head_0"].node_embeddings_list]
     tasks=[]
+    variant_names=[]
     for variant,batch in batches.items():
+        variant_names.append(variant)
+        hard_rank=rank_decoder_sweep and (variant.startswith("mixture_fixed_head") or variant=="score_field_masked")
+        if hard_rank:variant_names.append(variant+"_exact_rank")
         for k in range(len(q_repeat)):
             i=k//draws
-            packed=package_prediction(batch,field,k,q_repeat[k],inv_repeat[k],standardizer)
+            packed=package_prediction(batch,field,k,q_repeat[k],inv_repeat[k],standardizer,
+                                      None if ranks is None else ranks[i])
             displacement=None
             reference=(fixed_head_baseline if variant.startswith("mixture_fixed_head")
                        else masked_baseline_z if variant.startswith("mixture_masked") else baseline_z)
@@ -220,8 +236,12 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                 a,b=linear_sum_assignment(cost);displacement=float(cost[a,b].mean())
             req=dict(train_size=size,target_id=i,draw=k%draws,variant=variant,task="nodefield_vector_only",
                 target_smiles=query[i].smiles,target_n=len(query[i].atoms),predicted_n=int(ns[k]),
-                predicted_edges=int(es[k]),active_n=int(packed["active_n"]),warm_displacement_mse=displacement)
+                predicted_edges=int(es[k]),active_n=int(packed["active_n"]),warm_displacement_mse=displacement,
+                predicted_cycle_rank=None if ranks is None else int(ranks[i]))
             tasks.append((packed,query[i],req))
+            if hard_rank:
+                exact=dict(packed,required_edges=packed["edge_target"])
+                tasks.append((exact,query[i],dict(req,variant=variant+"_exact_rank")))
     # Same fitted feasibility stack as in the direct-proposal benchmark.
     from conditional_node_field_graph_generator.extensions.demo.pipeline import build_graph_generator
     fe=build_graph_generator(maximum_epochs=1,feasibility_parallel=True,
@@ -233,7 +253,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
         if hasattr(estimator,"n_jobs"):estimator.n_jobs=1
         if hasattr(estimator,"backend"):estimator.backend="threading"
     ev=FieldEvaluation(raw,generator.node_embedding_svd_,standardizer,fe,{c.smiles for c in train})
-    variant_names=tuple(batches)
+    variant_names=tuple(variant_names)
     del batches,field,generator,head,proposal,raw,train_node,train_graphs,train
     import gc;gc.collect()
     if torch.backends.mps.is_available():torch.mps.empty_cache()
@@ -256,7 +276,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     rows.sort(key=lambda r:(r["target_id"],r["draw"],r["variant"],r["method"]))
     meta=dict(train_size=size,epochs=epochs,proposal_steps=proposal_steps,head_steps=head_steps,sampling_steps=sampling_steps,
               targets=[x.smiles for x in query],draws=draws,variants=variant_names,methods=METHODS,seed=seed,warm_steps=list(warm_steps),mask_sweep=mask_sweep,
-              budget=budget,workers=workers,evaluation_workers=eval_workers,inventory_head="raw_ridge",
+              budget=budget,workers=workers,evaluation_workers=eval_workers,inventory_head=inventory_mode,cycle_rank_head=cycle_mode,rank_decoder_sweep=rank_decoder_sweep,
               fixed_head_sweep=fixed_head_sweep,fixed_head_only=fixed_head_only,graph_dim=graph_dim,node_dim=node_dim,field_sigma=field_sigma,
               checkpoint_name=Path(checkpoint).name if checkpoint else None,paired_decoder_seed=True,
               normalize_node_inputs=normalize_node_inputs,
@@ -284,9 +304,13 @@ if __name__=="__main__":
     p.add_argument("--node-dim",type=int,default=32)
     p.add_argument("--field-sigma",type=float,default=.2)
     p.add_argument("--no-node-input-normalization",action="store_true")
+    p.add_argument("--inventory-mode",choices=["raw_ridge","absolute_ridge"],default="raw_ridge")
+    p.add_argument("--cycle-mode",choices=["direction_ridge","raw_ridge","raw_logistic","raw_forest"],default=None)
+    p.add_argument("--rank-decoder-sweep",action="store_true")
     a=p.parse_args();torch.set_num_threads(a.workers)
     run(a.cohort,a.output,size=a.size,targets=a.targets,draws=a.draws,budget=a.budget,epochs=a.epochs,
         proposal_steps=a.proposal_steps,head_steps=a.head_steps,sampling_steps=a.sampling_steps,workers=a.workers,seed=a.seed,warm_steps=a.warm_steps,mask_sweep=a.mask_sweep,
         fixed_head_sweep=a.fixed_head_sweep or a.fixed_head_only,graph_dim=a.graph_dim,node_dim=a.node_dim,field_sigma=a.field_sigma,
         checkpoint=a.checkpoint,fixed_head_only=a.fixed_head_only,
-        normalize_node_inputs=not a.no_node_input_normalization)
+        normalize_node_inputs=not a.no_node_input_normalization,inventory_mode=a.inventory_mode,
+        cycle_mode=a.cycle_mode,rank_decoder_sweep=a.rank_decoder_sweep)

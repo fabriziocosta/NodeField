@@ -270,10 +270,11 @@ def pair_features(z,i,j,c):
     return np.concatenate((x+y,np.abs(x-y),x*y,np.broadcast_to(c,(len(i),len(c)))),axis=1).astype(np.float32)
 
 
-def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_count_prior=None):
+def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_count_prior=None,required_edge_count=None):
     """Typed chemically constrained graph from learned pair probabilities.
 
-    No target graph information; edge and optional bond inventory priors are soft.
+    No target graph information; edge and optional bond inventory priors are soft
+    unless explicitly constrained by a separately inferred edge count.
     """
     from scipy.sparse import coo_matrix
     atoms=np.asarray(atoms,int);n=len(atoms)
@@ -303,6 +304,11 @@ def solve_typed_graph(atoms,prob,degree_target,edge_target,*,time_limit=3.,bond_
         add(np.r_[incident,m*3+node],np.r_[np.ones(len(incident)),1.],d[node],np.inf)
     add(np.r_[ids.ravel(),edge_slack],np.r_[np.ones(m*3),-1.],-np.inf,edge_target)
     add(np.r_[ids.ravel(),edge_slack],np.r_[np.ones(m*3),1.],edge_target,np.inf)
+    if required_edge_count is not None:
+        if (not np.isfinite(required_edge_count) or int(required_edge_count)!=required_edge_count
+                or not n-1<=required_edge_count<=m):
+            raise ValueError("Required edge count must be an integer compatible with connectivity and graph size.")
+        add(ids.ravel(),np.ones(m*3),int(required_edge_count),int(required_edge_count))
     if extra:
         for k in range(3):
             slack=edge_slack+1+k

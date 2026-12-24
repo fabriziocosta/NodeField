@@ -400,9 +400,9 @@ def _connected(a, powers=None):
 class GraphConstraints:
     """Hard constraints bound to an initial matrix.
 
-    Edge count is always preserved. By default so is the multiset of positive
-    edge labels; disabling that option permits changing their identities, not
-    the number of edges. Connectivity is optional. fixed_pairs fixes indicated
+    Edge count is preserved by default, along with the multiset of positive
+    edge labels. To permit insertion/deletion, explicitly disable both
+    preservation options and optionally set edge_count_bounds. Connectivity is optional. fixed_pairs fixes indicated
     matrix entries (e.g. atom bonds in a supplied scaffold); validity screens
     additional domain constraints. An invalid initial matrix is an error, not
     silently repaired. The callback receives a read-only matrix view and must
@@ -417,6 +417,8 @@ class GraphConstraints:
         enforce_connectivity=True,
         validity: Validity | None = None,
         fixed_pairs=None,
+        preserve_edge_count=True,
+        edge_count_bounds=None,
     ):
         self.initial = _readonly(_matrix(adjacency))
         self.n = len(self.initial)
@@ -430,6 +432,16 @@ class GraphConstraints:
             if self.n <= 64 else None
         )
         self.preserve_edge_labels = bool(preserve_edge_labels)
+        self.preserve_edge_count = bool(preserve_edge_count)
+        if not self.preserve_edge_count and self.preserve_edge_labels:
+            raise ValueError("Variable edge count requires preserve_edge_labels=False.")
+        if edge_count_bounds is None:
+            self.edge_count_bounds = (0, len(self.ii))
+        else:
+            if (len(edge_count_bounds)!=2 or any(isinstance(v,bool) or not isinstance(v,(int,np.integer)) for v in edge_count_bounds)
+                    or not 0<=edge_count_bounds[0]<=edge_count_bounds[1]<=len(self.ii)):
+                raise ValueError("edge_count_bounds must be ordered integer limits within matrix capacity.")
+            self.edge_count_bounds = tuple(edge_count_bounds)
         self.enforce_connectivity = bool(enforce_connectivity)
         self.validity = validity
         self.fixed_pairs = None
@@ -468,7 +480,8 @@ class GraphConstraints:
     def _valid_topology_reason(self, a):
         # Internal fast path: caller already verified matrix structure.
         upper = a[self.ii, self.jj]
-        if np.count_nonzero(upper) != self.edge_count:
+        count = np.count_nonzero(upper)
+        if (self.preserve_edge_count and count != self.edge_count) or not self.edge_count_bounds[0]<=count<=self.edge_count_bounds[1]:
             return "edge count"
         if self.preserve_edge_labels:
             # With one type, count preservation and a simple category check
@@ -585,6 +598,8 @@ class RewireMoves:
         include_swaps=True,
         include_label_swaps=True,
         relabel_values=(),
+        include_additions=False,
+        include_deletions=False,
     ):
         if not 0 <= exploration_fraction <= 1 or not math.isfinite(exploration_fraction):
             raise ValueError("exploration_fraction must be in [0,1].")
@@ -602,6 +617,8 @@ class RewireMoves:
         self.include_swaps = bool(include_swaps)
         self.include_label_swaps = bool(include_label_swaps)
         self.relabel_values = tuple(dict.fromkeys(relabel_values))
+        self.include_additions = bool(include_additions)
+        self.include_deletions = bool(include_deletions)
 
     def __call__(self, adjacency, context):
         a = adjacency
@@ -620,7 +637,7 @@ class RewireMoves:
             missing = list(zip(ii[~present], jj[~present]))
             q = len(missing)
         m = len(edges)
-        if not m or not limit:
+        if not limit or (not m and not self.include_additions):
             return
         pool = max(16, limit * self.pool_multiplier)
         errors = np.asarray(context.node_errors, dtype=float)
@@ -675,7 +692,7 @@ class RewireMoves:
             return merged()
 
         families = []
-        if self.include_relocations and q:
+        if self.include_relocations and m and q:
             ids = _sample_indices(rng, m * q, pool)
             # In large neighborhoods, add error-targeted samples before ranking.
             if self.targeting and m * q > pool and errors.any():
@@ -724,6 +741,16 @@ class RewireMoves:
                 if a[u, v] != label:
                     relabel.append(EdgeMove(((u, v),), ((u, v, label),)))
             families.append(rank(relabel))
+        if self.include_additions and q:
+            labels=self.relabel_values or tuple(np.unique(a[a>0])) or (1,)
+            additions=[]
+            for idx in _sample_indices(rng,q*len(labels),pool):
+                pos=int(idx)//len(labels);label=int(labels[int(idx)%len(labels)])
+                u,v=((missing_i[pos],missing_j[pos]) if missing is None else missing[pos])
+                additions.append(EdgeMove((),((u,v,label),)))
+            families.append(rank(additions))
+        if self.include_deletions and m:
+            families.append(rank([EdgeMove((edges[int(i)],),()) for i in _sample_indices(rng,m,pool)]))
         # Round-robin move categories; a large relocation family cannot starve
         # all degree-preserving or bond-type moves at a small budget.
         streams = [iter(family) for family in families if family]
@@ -852,7 +879,9 @@ class GraphReencoder:
         ii, jj = np.triu_indices(n, 1)
         known_constraints = type(constraints) is GraphConstraints
         known_objective = type(self.objective) is EmbeddingObjective
-        known_moves = type(self.moves) is RewireMoves
+        known_moves = (type(self.moves) is RewireMoves
+                       and not getattr(self.moves,"include_additions",False)
+                       and not getattr(self.moves,"include_deletions",False))
         preserves_inventory = (
             known_moves
             and (not constraints.preserve_edge_labels or not self.moves.relabel_values)
@@ -1123,6 +1152,8 @@ def reencode_adjacency(
     target_loss=0.0,
     seed=0,
     moves=None,
+    preserve_edge_count=True,
+    edge_count_bounds=None,
 ):
     """Convenience API for bounded embedding/condition consistency reconstruction.
 
@@ -1130,7 +1161,9 @@ def reencode_adjacency(
     independently reusable components. Matrices may carry integer edge-type
     categories. By default edge count, edge-label inventory, and connectivity
     are hard constraints; graph conditions are a soft objective unless enforced
-    through a validity callback. Node attributes are immutable and external to
+    through a validity callback. Set preserve_edge_count=False and
+    preserve_edge_labels=False to admit edge insertion and deletion.
+    Node attributes are immutable and external to
     the matrix. Explicit grouped reassignment is safe only for interchangeable
     nodes and the appropriate encoder symmetry. No global optimality is claimed.
     """
@@ -1148,6 +1181,8 @@ def reencode_adjacency(
         enforce_connectivity=enforce_connectivity,
         validity=validity,
         fixed_pairs=fixed_pairs,
+        preserve_edge_count=preserve_edge_count,
+        edge_count_bounds=edge_count_bounds,
     )
     objective = EmbeddingObjective(
         target, encode_adjacencies,
@@ -1165,6 +1200,8 @@ def reencode_adjacency(
     generator = moves if moves is not None else RewireMoves(
         targeting=targeting, exploration_fraction=exploration_fraction,
         relabel_values=edge_label_values,
+        include_additions=not preserve_edge_count,
+        include_deletions=not preserve_edge_count,
     )
     return GraphReencoder(objective, moves=generator, config=config).search(
         a, constraints=constraints

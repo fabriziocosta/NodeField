@@ -28,3 +28,9 @@ def evaluate_full_field(proposal,target,request,budget,seed):
     from scripts.run_molecular_nodefield_conditioning import evaluate_field_request
     if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
     return evaluate_field_request(_EVAL_MODEL,proposal,target,request,budget,seed)
+
+
+def evaluate_cycle_repair(*args):
+    from scripts.run_molecular_cycle_repair import evaluate
+    if _EVAL_MODEL is None:raise RuntimeError("Evaluation worker not initialized")
+    return evaluate(_EVAL_MODEL,*args)

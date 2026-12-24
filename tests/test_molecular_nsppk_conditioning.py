@@ -92,3 +92,14 @@ def test_pair_features_are_symmetric():
     z=np.arange(12,dtype=float).reshape(3,4)
     c=np.ones(2)
     assert np.allclose(pair_features(z,[0],[2],c),pair_features(z,[2],[0],c))
+
+
+def test_typed_decoder_can_enforce_inferred_cycle_rank():
+    from scripts.run_molecular_nsppk_conditioning import solve_typed_graph,molecule
+    n=6;atoms=np.zeros(n,dtype=int)
+    # Pair scores prefer a tree, but the inferred rank requires one cycle.
+    i,j=np.triu_indices(n,1);p=np.tile([.94,.05,.009,.001],(len(i),1))
+    p[j==i+1]=[.1,.88,.019,.001]
+    _,a=solve_typed_graph(atoms,p,np.full(n,2),n-1,required_edge_count=n,time_limit=5.)
+    assert a is not None and np.count_nonzero(np.triu(a,1))==n
+    assert molecule(atoms,a) is not None

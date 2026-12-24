@@ -8,7 +8,7 @@ import os
 import numpy as np
 import pandas as pd
 from scipy.sparse import vstack,hstack,csr_matrix
-from sklearn.preprocessing import normalize,StandardScaler
+from sklearn.preprocessing import normalize,StandardScaler,MaxAbsScaler
 from sklearn.decomposition import TruncatedSVD
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.linear_model import Ridge
@@ -23,7 +23,7 @@ from scripts.molecular_nsppk_raw_condition import raw_vector_statistics
 from scripts.molecular_nsppk_features import ELEMENTS,typed_graph,encode_graph_chunk
 
 TARGETS=("size",*ELEMENTS,"single","double","triple")
-MODES=("direction_forest","raw_forest","raw_ridge","raw_neighbor")
+MODES=("direction_forest","raw_forest","raw_ridge","raw_neighbor","absolute_ridge")
 
 
 def inventory(case):
@@ -69,8 +69,12 @@ class InventoryHead:
             if self.mode=="raw_forest":x=np.c_[x,self.stats.transform(raw_vector_statistics(q))]
             self.est=ExtraTreesRegressor(n_estimators=64,min_samples_leaf=3,max_depth=20,max_features=.8,
                     n_jobs=self.workers,random_state=self.seed).fit(x,self.y)
-        elif self.mode=="raw_ridge":
-            x=hstack([direction,csr_matrix(self.stats.transform(raw_vector_statistics(q)))],format="csr")
+        elif self.mode in ("raw_ridge","absolute_ridge"):
+            if self.mode=="absolute_ridge":
+                self.raw_scale=MaxAbsScaler().fit(q)
+                base=self.raw_scale.transform(q)
+            else:base=direction
+            x=hstack([base,csr_matrix(self.stats.transform(raw_vector_statistics(q)))],format="csr")
             self.est=Ridge(alpha=1.,solver="lsqr").fit(x,self.y)
         elif self.mode=="raw_neighbor":
             self.bank=q
@@ -83,8 +87,9 @@ class InventoryHead:
             x=self.scaler.transform(self.svd.transform(direction))
             if self.mode=="raw_forest":x=np.c_[x,self.stats.transform(raw_vector_statistics(q))]
             return self.est.predict(x)
-        if self.mode=="raw_ridge":
-            x=hstack([direction,csr_matrix(self.stats.transform(raw_vector_statistics(q)))],format="csr")
+        if self.mode in ("raw_ridge","absolute_ridge"):
+            base=self.raw_scale.transform(q) if self.mode=="absolute_ridge" else direction
+            x=hstack([base,csr_matrix(self.stats.transform(raw_vector_statistics(q)))],format="csr")
             return self.est.predict(x)
         result=[];k=min(32,len(self.y))
         for begin in range(0,q.shape[0],32):
@@ -114,7 +119,7 @@ def metrics(pred,y):
                 bond_l1=float(error[:,1+len(ELEMENTS):].sum(1).mean()))
 
 
-def run(manifest_path,output,sizes,workers,seed):
+def run(manifest_path,output,sizes,workers,seed,modes=MODES):
     m=read_json_gz(manifest_path)
     train_smiles=m["train"][:max(sizes)]
     rng=np.random.default_rng(seed+17)
@@ -143,7 +148,7 @@ def run(manifest_path,output,sizes,workers,seed):
         it,iv=next(GroupShuffleSplit(n_splits=1,test_size=.2,random_state=seed).split(X,Y,g))
         if len(iv)>512:iv=rng.choice(iv,512,replace=False)
         choices=[]
-        for mode in MODES:
+        for mode in modes:
             now=time.perf_counter()
             head=InventoryHead(mode,workers,seed).fit(X[it],Y[it])
             v=metrics(head.predict(X[iv]),Y[iv])
@@ -152,7 +157,7 @@ def run(manifest_path,output,sizes,workers,seed):
             rows.append(dict(train_size=size,method=mode,split="development",n=len(iv),**v,risk=risk))
             print(f"size={size} {mode} dev {v} in {time.perf_counter()-now:.1f}s",flush=True)
         selected[size]=min(choices)[1]
-        for mode in MODES:
+        for mode in modes:
             head=InventoryHead(mode,workers,seed).fit(X,Y)
             prediction=head.predict(hold)
             for split,indices in (("fixed_queries",np.arange(len(m["targets"]))),
@@ -175,4 +180,5 @@ if __name__=="__main__":
     p.add_argument("--sizes",type=int,nargs="+",default=[1000,4000,16000])
     p.add_argument("--workers",type=int,default=os.cpu_count() or 1)
     p.add_argument("--seed",type=int,default=914)
-    args=p.parse_args();run(args.cohort,args.output,args.sizes,args.workers,args.seed)
+    p.add_argument("--modes",nargs="+",choices=MODES,default=list(MODES))
+    args=p.parse_args();run(args.cohort,args.output,args.sizes,args.workers,args.seed,args.modes)

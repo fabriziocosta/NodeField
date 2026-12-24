@@ -126,7 +126,7 @@ def test_wrapper_scales_proposals_and_reuses_existing_heads():
         ConditionalNodeFieldGenerator, GraphConditioningBatch, NodeGenerationBatch,
     )
     g = ConditionalNodeFieldGenerator(latent_embedding_dimension=8, number_of_transformer_layers=1,
-                                      transformer_attention_head_count=2, verbose=False)
+                                      transformer_attention_head_count=2, sampling_steps=2, verbose=False)
     x = [np.array([[10., 2.], [20., 4.]]), np.array([[30., 6.], [40., 8.], [50., 10.]])]
     p = np.array([[1, 1, 0], [1, 1, 1]], dtype=bool)
     nodes = NodeGenerationBatch(node_embeddings_list=x, node_presence_mask=p,
@@ -267,7 +267,7 @@ def test_absolute_node_coordinates_can_affect_field_energy():
     from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
     torch.manual_seed(23)
     kwargs=dict(number_of_rows_per_example=3,input_feature_dimension=5,condition_feature_dimension=2,
-                latent_embedding_dimension=8,number_of_transformer_layers=1,transformer_attention_head_count=2)
+                latent_embedding_dimension=8,number_of_transformer_layers=1,transformer_attention_head_count=2,max_degree=3)
     x=torch.randn(2,3,5);c=torch.randn(2,2);mask=torch.tensor([[1,1,0],[1,1,1]],dtype=torch.bool)
     shift=torch.tensor([.8,-.5,.4])[None,:,None]
     legacy=ConditionalNodeFieldModule(**kwargs).eval()

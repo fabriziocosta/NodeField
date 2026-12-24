@@ -33,6 +33,8 @@ VARIANT_LABELS={
     **{f"mixture_masked_{s}":f"Mask-fixed joint {s} steps" for s in (0,5,20,50)},
     **{f"mixture_masked_{s}_eta001":f"Mask-fixed gentle {s} steps" for s in (20,50)},
     **{f"mixture_fixed_head_{s}":f"Same topology head, joint {s} steps" for s in (0,1,5,20,50)},
+    **{f"mixture_fixed_head_{s}_exact_rank":f"Exact predicted rank, joint {s} steps" for s in (0,1,5,20,50)},
+    "score_field_masked_exact_rank":"Fixed-population score sampler, exact predicted rank",
     "mixture_64":"Mixture 64","mixture_256":"Mixture 256",
     "empirical_codebook":"Empirical codebook","conditional_codebook":"Condition-local codebook",
 }
@@ -70,12 +72,17 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
         qraw=kernel.transform([typed_graph(c.atoms,c.adjacency) for c in target]).toarray()
         qnorm=np.linalg.norm(qraw,axis=1);graphs=[]
         vs=g[g.valid]
+        cycles=np.array([np.count_nonzero(np.triu(c.adjacency,1))-len(c.atoms)+1 for c in target])
+        rows.loc[g.index,"target_cycle_rank"]=cycles[g.target_id.to_numpy(int)]
+        rows.loc[vs.index,"realized_cycle_rank"]=vs.realized_edges-vs.realized_n+1
         for r in vs.itertuples():
             atoms=np.asarray(r.atoms,int);a=np.asarray(r.adjacency,np.int8)
             mol=molecule(atoms,a);assert mol is not None
             assert Chem.MolToSmiles(mol,isomericSmiles=False)==r.smiles
             assert bool(r.novel)==(r.smiles not in train)
             assert r.target_smiles==meta["targets"][int(r.target_id)]
+            if str(r.variant).endswith("_exact_rank"):
+                assert r.realized_edges-r.realized_n+1==r.predicted_cycle_rank
             actual=inventory(target[int(r.target_id)])
             candidate=np.r_[len(atoms),np.bincount(atoms,minlength=len(ELEMENTS)),
                             np.bincount(a[np.triu_indices(len(atoms),1)],minlength=4)[1:]]
@@ -133,6 +140,12 @@ def summarize_variants(rows):
             novel_valid=v.novel.mean(),valid_novel_cos90=(g.valid&g.novel.eq(True)&(g.graph_cosine.fillna(0)>=.9)).mean(),
             size_mae=(g.predicted_n-g.target_n).abs().mean(),realized_size_mae=(v.realized_n-v.target_n).abs().mean(),
             atom_l1=v.atom_l1.mean() if "atom_l1" in v else np.nan,bond_l1=v.bond_l1.mean() if "bond_l1" in v else np.nan,
+            target_cycle_rank=g.target_cycle_rank.mean() if "target_cycle_rank" in g else np.nan,
+            realized_cycle_rank=v.realized_cycle_rank.mean() if "realized_cycle_rank" in v else np.nan,
+            cycle_rank_mae=(v.realized_cycle_rank-v.target_cycle_rank).abs().mean() if "realized_cycle_rank" in v else np.nan,
+            cycle_rank_exact_all=(g.valid & g.realized_cycle_rank.eq(g.target_cycle_rank)).mean() if "realized_cycle_rank" in g else np.nan,
+            tree_all=(g.valid & g.realized_cycle_rank.eq(0)).mean() if "realized_cycle_rank" in g else np.nan,
+            cyclic_recall_all=(g[g.target_cycle_rank>0].valid & g[g.target_cycle_rank>0].realized_cycle_rank.gt(0)).mean() if "realized_cycle_rank" in g else np.nan,
             condition_cosine_margin=v.condition_cosine_margin.mean() if "condition_cosine_margin" in v else np.nan,
             condition_l2_margin=v.condition_l2_margin.mean() if "condition_l2_margin" in v else np.nan,
             condition_top1_all=(g.valid & g.condition_cosine_rank.eq(1)).mean() if "condition_cosine_rank" in g else np.nan,
@@ -187,7 +200,8 @@ def archive(source,dest,cohort,*,fresh=False):
     validation=validate_variants(rows,meta,m,fresh=fresh)
     (dest/"validation.json").write_text(json.dumps(validation,indent=2)+"\n")
     metric_cols=["train_size","target_id","draw","variant","method","atom_l1","bond_l1",
-                 "condition_cosine_margin","condition_l2_margin","condition_cosine_rank","condition_l2_rank"]
+                 "condition_cosine_margin","condition_l2_margin","condition_cosine_rank","condition_l2_rank",
+                 "target_cycle_rank","realized_cycle_rank"]
     rows[[c for c in metric_cols if c in rows]].to_csv(dest/"inventory_metrics.csv.gz",index=False,compression={"method":"gzip","mtime":0})
     stats=summarize_variants(rows)
     stats.to_csv(dest/"summary.csv.gz",index=False,compression={"method":"gzip","mtime":0})

@@ -634,7 +634,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         num_edge_label_classes: int = 0,
         use_edge_label_head: bool = False,
         node_field_sigma: float = 0.2,
-        normalize_node_inputs: bool = True,
         sparse_supervision_mask_ratio: float = 0.0,
         sampling_step_size: float = 0.05,
         sampling_steps: int = 100,
@@ -666,6 +665,7 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         lambda_embedding_mixture_importance: float = 0.0,
         embedding_mixture_components: int = 32,
         embedding_mixture_concentration: float = 16.0,
+        normalize_node_inputs: bool = True,
     ):
         super().__init__()
         self.save_hyperparameters(ignore=["verbose"])
@@ -1875,7 +1875,6 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         lambda_edge_label_importance: float = 1.0,
         pool_condition_tokens: bool = False,
         node_field_sigma: float = 0.2,
-        normalize_node_inputs: bool = True,
         sparse_supervision_mask_ratio: float = 0.0,
         sampling_step_size: float = 0.05,
         sampling_steps: Optional[int] = None,
@@ -1900,6 +1899,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         lambda_embedding_mixture_importance: float = 0.0,
         embedding_mixture_components: int = 32,
         embedding_mixture_concentration: float = 16.0,
+        normalize_node_inputs: bool = True,
     ):
         self.latent_embedding_dimension = latent_embedding_dimension
         self.number_of_transformer_layers = number_of_transformer_layers
