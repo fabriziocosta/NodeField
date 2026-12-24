@@ -115,13 +115,8 @@ def get_arms():
     return {x.name:x for x in a}
 
 def load_node_estimators(paths):
-    import torch
-    from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator
-    models=[]
-    for p in paths:
-        ck=torch.load(p,map_location='cpu',weights_only=True)
-        model=NodeSetConditionEstimator(**ck['config']).eval();model.load_state_dict(ck['state']);model.requires_grad_(False);models.append(model)
-    return models
+    from conditional_node_field_graph_generator.context_reconstruction import load_context_estimator
+    return [load_context_estimator(p) for p in paths]
 
 def mean_node_map(models):
     import torch
@@ -140,7 +135,8 @@ def project_packet(packet,q,head,q_scale,models,mode,radius,noise=0.,seed=914,no
         g=torch.Generator().manual_seed(int(seed));perturb=torch.randn(z.shape,generator=g)*noise
         z=z+perturb
     if mode in ('gn','noise_gn'):
-        r=project_set_condition(f,z,m,qt,scale=scale,steps=6,damping=.01,max_rmse=radius);new=r.nodes
+        from conditional_node_field_graph_generator.context_reconstruction import ContextReconstruction,ContextReconstructionSettings,estimator_mode
+        new=ContextReconstruction(ContextReconstructionSettings(estimator_mode(models[0]),steps=6,damping=.01,max_rmse=radius),models).correct(z,m,qt)
     elif mode in ('support_adam','noise_support'):
         new=refine_node_conditions(models,z,m,qt,steps=30,anchor=2.,radius=.5,
               support_loss=node_support.nonnegative_error,support_weight=.2)
@@ -183,7 +179,8 @@ def project_draw(packets,q,head,q_scale,models,mode,radius,noise=0.,seed=914,nod
             elif mode=='flow_support':
                 new=refine_node_conditions(models,new,m,qt,steps=30,anchor=2.,radius=.5,support_loss=node_support.nonnegative_error,support_weight=.2)
         elif mode in ('gn','noise_gn'):
-            new=project_set_condition(f,z,m,qt,scale=scale,steps=6,damping=.01,max_rmse=radius).nodes
+            from conditional_node_field_graph_generator.context_reconstruction import ContextReconstruction,ContextReconstructionSettings,estimator_mode
+            new=ContextReconstruction(ContextReconstructionSettings(estimator_mode(models[0]),steps=6,damping=.01,max_rmse=radius),models).correct(z,m,qt)
         elif mode in ('support_adam','noise_support'):
             new=refine_node_conditions(models,z,m,qt,steps=30,anchor=2.,radius=.5,
                 support_loss=node_support.nonnegative_error,support_weight=.2)
@@ -330,7 +327,7 @@ def worker(spec,paths):
     if models:
         f=mean_node_map(models)
         from conditional_node_field_graph_generator.deepsets_cache import CachedDeepSetsInference
-        cached_maps=[CachedDeepSetsInference(model) if model.context is None and paths.get("cached_deepsets",False) else model for model in models]
+        cached_maps=[CachedDeepSetsInference(model) if hasattr(model,"context") and model.context is None and paths.get("cached_deepsets",False) else model for model in models]
         @torch.no_grad()
         def node_prediction(b):
             x=torch.as_tensor(b.extras['node_embeddings'],dtype=torch.float32)
@@ -434,7 +431,7 @@ def worker(spec,paths):
     row['initial']=record(initial,'initial')
     return row
 
-def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,support_path=None,cached_node=True,node_support_path=None,flow_path=None,cached_deepsets=False):
+def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,support_path=None,cached_node=True,node_support_path=None,flow_path=None,cached_deepsets=False,context_reconstruction=None):
     import torch
     from scripts.artificial_joint_set_generator import load_models
     from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
@@ -450,6 +447,11 @@ def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,s
     conditions=[ArtificialCondition.from_vector(row) for row in q]
     ns=[c.node_count for c in conditions];es=[c.edge_count for c in conditions]
     torch.set_num_threads(2);models=load_node_estimators(node_paths) if any(a.projection!='none' for a in arms) else []
+    if context_reconstruction is not None and node_paths:
+        from conditional_node_field_graph_generator.context_reconstruction import estimator_mode
+        check=models if models else load_node_estimators(node_paths)
+        if any(estimator_mode(m)!=context_reconstruction for m in check):
+            raise ValueError('Reverse estimator does not match context_reconstruction setting')
     latent_support=None;codebook=None;flow=None
     if any(a.projection.startswith('flow') for a in arms):
         from scripts.train_artificial_node_set_flow import load_flow
@@ -501,8 +503,8 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--data',type=Path,required=True);p.add_argument('--models',type=Path);p.add_argument('--out',type=Path,required=True)
     p.add_argument('--split',choices=('dev','classdev','heldout','fresh','seen'),default='classdev');p.add_argument('--draws',type=int,default=2);p.add_argument('--workers',type=int,default=5)
     p.add_argument('--arms',nargs='+',default=['initial','node_embedding_prior','node_reverse_03']);p.add_argument('--node-paths',nargs='+',type=Path);p.add_argument('--graph-path',type=Path);p.add_argument('--support-path',type=Path)
-    p.add_argument('--cache-deepsets',action='store_true');p.add_argument('--flow-path',type=Path);p.add_argument('--reference-node',action='store_true');p.add_argument('--node-support-path',type=Path);p.add_argument('--budget',type=int);p.add_argument('--variant');p.add_argument('--head-variant')
+    p.add_argument('--context-reconstruction',choices=['linear','nonlinear'],default='nonlinear');p.add_argument('--cache-deepsets',action='store_true');p.add_argument('--flow-path',type=Path);p.add_argument('--reference-node',action='store_true');p.add_argument('--node-support-path',type=Path);p.add_argument('--budget',type=int);p.add_argument('--variant');p.add_argument('--head-variant')
     a=p.parse_args();available=get_arms();arms=[available[x] for x in a.arms]
     from dataclasses import replace
     arms=[replace(x,**({'budget':a.budget} if a.budget is not None and x.budget else {}),**({'variant':a.variant} if a.variant else {}),**({'head_variant':a.head_variant} if a.head_variant else {})) for x in arms]
-    run(a.data,a.models or a.data/'models_whole',a.out,arms,a.split,a.draws,a.workers,a.node_paths or sorted((a.data/'node_set_condition').glob('estimator_*.pt')),a.graph_path,a.support_path,cached_node=not a.reference_node,node_support_path=a.node_support_path or a.data/'node_set_support'/'support.pt',flow_path=a.flow_path or a.data/'node_set_flow'/'flow.pt',cached_deepsets=a.cache_deepsets)
+    run(a.data,a.models or a.data/'models_whole',a.out,arms,a.split,a.draws,a.workers,a.node_paths or sorted((a.data/('node_set_condition_linear_map' if a.context_reconstruction=='linear' else 'node_set_condition')).glob('estimator_*.pt')),a.graph_path,a.support_path,cached_node=not a.reference_node,node_support_path=a.node_support_path or a.data/'node_set_support'/'support.pt',flow_path=a.flow_path or a.data/'node_set_flow'/'flow.pt',cached_deepsets=a.cache_deepsets,context_reconstruction=a.context_reconstruction)

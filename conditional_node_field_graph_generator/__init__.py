@@ -41,6 +41,10 @@ __all__ = [
     "ScalarErrorFeedback",
     "PredictedConditionFeedback",
     "NodeSetConditionEstimator",
+    "ContextReconstruction",
+    "ContextReconstructionSettings",
+    "LinearContextEstimator",
+    "load_context_estimator",
     "PooledReverseEstimator",
     "GraphConditionPredictor",
     "ReverseCompatibilitySupport",
@@ -104,6 +108,9 @@ def __getattr__(name: str):
     if name == "CachedDeepSetsInference":
         from .deepsets_cache import CachedDeepSetsInference
         return CachedDeepSetsInference
+    if name in {"ContextReconstruction","ContextReconstructionSettings","LinearContextEstimator","load_context_estimator"}:
+        from . import context_reconstruction
+        return getattr(context_reconstruction,name)
     if name == "ConditionalJointSet":
         from .joint_set import ConditionalJointSet
         return ConditionalJointSet

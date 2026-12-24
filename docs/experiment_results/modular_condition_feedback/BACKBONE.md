@@ -5,7 +5,7 @@ The shared implementation now lives in `conditional_node_field_graph_generator/j
 Three distinct mechanisms must not be conflated:
 
 1. **Condition encoding**: the domain adapter decides what `q` means. Molecular `q` is the supplied NSPPK descriptor; artificial `q` is the four supplied structural parameters. The generic backbone does not compute either.
-2. **Optional node-coordinate sum constraint**: for a model with `local_dim < node_dim`, the adapter explicitly supplies a compatible additive-coordinate sum goal. The affine projection enforces it without changing ordinary local coordinates. Default `local_dim=None` declares no additive coordinates and the model accepts `goal=None` (or an empty goal tensor). The artificial model uses this no-projection configuration. A previously sum-conditioned checkpoint still expects its trained goal coordinates as a contextual feature; do not remove those coordinates from the weight matrix or silently substitute zeros. An explicit `project_additive=False` forward ablation bypasses the hard projection only, while leaving goal conditioning and the learned weights unchanged. This is not the same as a separately trained non-additive backbone.
+2. **Optional node-coordinate sum constraint**: for a model with `local_dim < node_dim`, the adapter explicitly supplies a compatible additive-coordinate sum goal. The affine projection enforces it without changing ordinary local coordinates. Default `local_dim=None` declares no additive coordinates and the model accepts `goal=None` (or an empty goal tensor). The artificial model uses this no-projection configuration. A previously sum-conditioned checkpoint still expects its trained goal coordinates as a contextual feature; do not remove those coordinates from the weight matrix or silently substitute zeros. An explicit `context_reconstruction="none"` forward ablation bypasses the hard projection only, while leaving goal conditioning and the learned weights unchanged. This is not the same as a separately trained non-additive backbone.
 3. **Graph realization and conditioning feedback**: node prediction/typed graph supervision, graph reconstruction and feedback on the realized graph are separate computations. A conditioning critic can score a graph against its supplied condition even when node vectors have no additive identity. Conversely, an exactly satisfied node-sum constraint is not evidence that a realizable graph has the same condition. Changing a graph-feedback mode must not silently alter the node-sum projection setting.
 
 For example:
@@ -22,7 +22,7 @@ node_probs, expected_degree, pair_probs = head.predict(z, q, active_mask)
 
 # A sum-trained checkpoint can be used in a controlled ablation:
 projected, mask = trained_set_model(q, goal, n, e, counts, slots)
-raw, mask = trained_set_model(q, goal, n, e, counts, slots, project_additive=False)
+raw, mask = trained_set_model(q, goal, n, e, counts, slots, context_reconstruction="none")
 ```
 
 Molecular wrappers retain historical defaults, constructor argument order, module aliases and state-dict keys (`scripts.molecular_joint_set_generator.ConditionalJointSet`, `scripts.molecular_typed_graph_head.TypedGraphHead`). Artificial models now import the common implementation directly; existing no-projection artificial checkpoint configs and learned tensors remain unchanged. Generic graph-head edge category count defaults to three for compatibility, and may be explicitly changed for a new model. Chemistry and grammar-specific logic remains in domain adapters, not the shared head.

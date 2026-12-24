@@ -29,8 +29,8 @@ from conditional_node_field_graph_generator.joint_set import (
 class ConditionalJointSet(_ConditionalJointSet):
     """Legacy molecular defaults; all backbone logic lives in the common module."""
     def __init__(self,q_dim=2048,node_dim=96,local_dim=32,capacity=20,width=128,
-                 layers=3,heads=4,dropout=.08,n_types=len(ELEMENTS)):
-        super().__init__(q_dim,node_dim,local_dim,capacity,width,layers,heads,dropout,n_types)
+                 layers=3,heads=4,dropout=.08,n_types=len(ELEMENTS),context_reconstruction=None):
+        super().__init__(q_dim,node_dim,local_dim,capacity,width,layers,heads,dropout,n_types,context_reconstruction)
 
 def assignment(pred,x,labels,adj,slots,n,type_cost=.10,*,batched_cost=True):
     """Align unordered true rows to predicted slots (no adjacency signal in matching)."""

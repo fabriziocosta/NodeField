@@ -13,7 +13,8 @@ from scripts.artificial_joint_set_reconstruction import evaluate_packet,encode_f
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import PARAMETERS
 
 def load_est(path):
- ck=torch.load(path,map_location='cpu',weights_only=True);m=NodeSetConditionEstimator(**ck['config']);m.load_state_dict(ck['state']);return m.eval().requires_grad_(False)
+ from conditional_node_field_graph_generator.context_reconstruction import load_context_estimator
+ return load_context_estimator(path)
 def evaluate(task,data,budget,estimator_paths):
  packet,q,method,seed,draw,i,local=task
  rep=cloudpickle.load(open(Path(data)/'representation.pkl','rb'));enc=lambda gs:encode_from_representation(rep,gs)

@@ -125,7 +125,7 @@ def train_ridge_reverse(ctx,out,seed=914):
     target=np.asarray(ctx.data.q[ctx.train],np.float32)/np.asarray(ctx.data.n[ctx.train])[:,None]
     dev_target=np.asarray(ctx.data.q[ctx.dev],np.float32)/np.asarray(ctx.data.n[ctx.dev])[:,None]
     w=1./np.maximum(np.sum(target*target,axis=1),1e-8);w/=w.mean()
-    for moments,k in ((False,0),(True,0),(True,512),(True,1024)):
+    for moments,k in ((True,0),(True,512),(True,1024)):
         net=PooledReverseEstimator(moments=moments,random_features=k).to(ctx.device)
         fit_reverse_normalizers(net,ctx)
         def collect(indices,which):
@@ -206,12 +206,7 @@ def train_projected_reverse(ctx,out,seed=914):
     print("LEARNED PROJECTED COMPLETE",report,flush=True)
 
 
-def load_reverse(path,device="cpu"):
-    ck=torch.load(path,map_location="cpu",weights_only=True)
-    cfg=dict(ck["config"]);kind=cfg.pop("kind",None)
-    net=(PooledReverseEstimator(**cfg) if kind=="pooled_ridge" else NodeSetConditionEstimator(**cfg)).to(device)
-    net.load_state_dict(ck["state"],strict=True);net.eval().requires_grad_(False)
-    return net
+from conditional_node_field_graph_generator.context_reconstruction import load_context_estimator as load_reverse
 
 
 ARMS=("exact","unprojected","learned","exact_learned")
@@ -227,8 +222,8 @@ def train_generators(ctx,reverse,out,steps=1200,batch_size=64,seed=914,reverse_w
     base=checkpoint["state"]
     summary_path=out/"generator_continuation_summary.json"
     summaries=json.loads(summary_path.read_text()) if summary_path.exists() else {}
-    def loss(b,projection,learned_weight,pw):
-        z,m=model(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],project_additive=projection)
+    def loss(b,reconstruction,learned_weight,pw):
+        z,m=model(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],context_reconstruction=reconstruction)
         x,l,a=assignment(z,b["x"],b["labels"],b["adj"],b["slots"],b["n"])
         node=graph_balanced_mse(z,x,m)
         gl=typed_loss(ctx.decoder,z*ctx.scale+ctx.bias,b["q"],m,l,a)
@@ -236,10 +231,10 @@ def train_generators(ctx,reverse,out,steps=1200,batch_size=64,seed=914,reverse_w
         projected_loss=(projected_reverse(z,m)-b["goal"]/b["n"][:,None]).square().mean() if pw else node.new_zeros(())
         return node+.20*gl+learned_weight*rev+pw*projected_loss,(z,m,node,gl)
     @torch.no_grad()
-    def measure(projection,indices):
+    def measure(reconstruction,indices):
         model.eval();rows=[]
         for i in range(0,len(indices),batch_size):
-            b=ctx.batch(indices[i:i+batch_size]);z,m=model(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],project_additive=projection)
+            b=ctx.batch(indices[i:i+batch_size]);z,m=model(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],context_reconstruction=reconstruction)
             x,l,a=assignment(z,b["x"],b["labels"],b["adj"],b["slots"],b["n"])
             node=((z-x).square().mean(-1)*m).sum(1)/m.sum(1)
             gl=typed_loss(ctx.decoder,z*ctx.scale+ctx.bias,b["q"],m,l,a)
@@ -250,7 +245,7 @@ def train_generators(ctx,reverse,out,steps=1200,batch_size=64,seed=914,reverse_w
         return dict(node_rmse=float(x[0]),typed_decoder_loss=float(x[1]),learned_reverse_raw_relative_l2=float(x[2]),exact_projected_sum_relative_l2=float(x[3]))
     for arm in arms:
         if arm not in ARMS+PROJECTED_ARMS:raise ValueError(arm)
-        projection=arm in ("exact","exact_learned")
+        reconstruction=("sum" if arm in ("exact","exact_learned") else "linear" if arm in PROJECTED_ARMS else "nonlinear" if arm=="learned" else "none")
         rw=reverse_weight if arm in ("learned","exact_learned","learned_projected_raw") else 0.
         pw=projected_weight if arm in PROJECTED_ARMS else 0.
         if pw and projected_reverse is None:raise ValueError("Need trained projected reverse map")
@@ -258,21 +253,21 @@ def train_generators(ctx,reverse,out,steps=1200,batch_size=64,seed=914,reverse_w
         rng=np.random.default_rng(seed+7);torch.manual_seed(seed+7)
         opt=torch.optim.AdamW(model.parameters(),lr=.0003,weight_decay=.001)
         sched=torch.optim.lr_scheduler.CosineAnnealingLR(opt,steps,eta_min=.00006)
-        before=measure(projection,ctx.dev[:256]);start=time.perf_counter();history=[]
+        before=measure(reconstruction,ctx.dev[:256]);start=time.perf_counter();history=[]
         print("Continuation",arm,"initial",before,flush=True)
         for step in range(1,steps+1):
             b=ctx.batch(ctx.sample(rng,batch_size));model.train()
-            value,_=loss(b,projection,rw,pw)
+            value,_=loss(b,reconstruction,rw,pw)
             opt.zero_grad(set_to_none=True);value.backward();torch.nn.utils.clip_grad_norm_(model.parameters(),2.);opt.step();sched.step()
             history.append(float(value.detach().cpu()))
             if step%200==0 or step==steps:
-                stats=measure(projection,ctx.dev[:256]);print(arm,step,round(np.mean(history[-100:]),5),stats,"seconds",round(time.perf_counter()-start,1),flush=True)
-                torch.save(dict(config=model.config,state={k:v.detach().cpu() for k,v in model.state_dict().items()},
-                                arm=arm,project_additive=projection,reverse_weight=rw,projected_reverse_weight=pw,steps=step,
+                stats=measure(reconstruction,ctx.dev[:256]);print(arm,step,round(np.mean(history[-100:]),5),stats,"seconds",round(time.perf_counter()-start,1),flush=True)
+                torch.save(dict(config=dict(model.config,context_reconstruction=reconstruction),state={k:v.detach().cpu() for k,v in model.state_dict().items()},
+                                arm=arm,context_reconstruction=reconstruction,reverse_weight=rw,projected_reverse_weight=pw,steps=step,
                                 warm=str(ctx.warm/"joint_set_realizable.pt"),training_signature=ctx.data.signature),
                            out/f"{arm}.pt")
-        after=measure(projection,ctx.dev)
-        summaries[arm]=dict(initial=before,final=after,steps=steps,projection=projection,reverse_weight=rw,projected_reverse_weight=pw,elapsed_seconds=time.perf_counter()-start)
+        after=measure(reconstruction,ctx.dev)
+        summaries[arm]=dict(initial=before,final=after,steps=steps,context_reconstruction=reconstruction,reverse_weight=rw,projected_reverse_weight=pw,elapsed_seconds=time.perf_counter()-start)
         (out/"generator_continuation_summary.json").write_text(json.dumps(summaries,indent=2)+"\n")
         np.save(out/f"{arm}_history.npy",np.asarray(history))
     return summaries
@@ -285,12 +280,27 @@ def main():
     ap.add_argument("--reverse-steps",type=int,default=3000);ap.add_argument("--continuation-steps",type=int,default=1200)
     ap.add_argument("--seed",type=int,default=914);ap.add_argument("--batch-size",type=int,default=64)
     ap.add_argument("--reverse-weight",type=float,default=.5);ap.add_argument("--noise",type=float,default=0.)
-    ap.add_argument("--reverse",type=Path);ap.add_argument("--reverse-only",action="store_true");ap.add_argument("--ridge-only",action="store_true");ap.add_argument("--projected-only",action="store_true");ap.add_argument("--projected-reverse",type=Path);ap.add_argument("--projected-weight",type=float,default=5.);ap.add_argument("--arms",nargs="+",default=list(ARMS))
+    ap.add_argument("--context-reconstruction",choices=("sum","linear","nonlinear"),default="sum");ap.add_argument("--nonlinear-estimator",choices=("pooled","attention"),default="pooled");ap.add_argument("--fit-only",action="store_true");ap.add_argument("--reverse",type=Path);ap.add_argument("--projected-reverse",type=Path);ap.add_argument("--projected-weight",type=float,default=5.);ap.add_argument("--arms",nargs="+",help="Explicit research ablation suite; normal execution uses context_reconstruction")
     a=ap.parse_args();torch.set_num_threads(a.threads)
+    if a.fit_only and a.context_reconstruction=="sum":
+        print("Exact sum has no learned estimator");return
     ctx=TrainingContext(a.data,a.warm,a.device)
-    if a.ridge_only:train_ridge_reverse(ctx,a.output,a.seed);return
-    if a.projected_only:train_projected_reverse(ctx,a.output,a.seed);return
-    if a.reverse is None:reverse=train_reverse(ctx,a.output,a.reverse_steps,a.batch_size,seed=a.seed,noise=a.noise)
-    else:reverse=load_reverse(a.reverse,a.device)
-    if not a.reverse_only:train_generators(ctx,reverse,a.output,a.continuation_steps,a.batch_size,seed=a.seed,reverse_weight=a.reverse_weight,arms=a.arms,projected_reverse=load_reverse(a.projected_reverse,a.device) if a.projected_reverse else None,projected_weight=a.projected_weight)
+    if a.fit_only:
+        if a.context_reconstruction=="linear":train_projected_reverse(ctx,a.output,a.seed);return
+        if a.nonlinear_estimator=="pooled":train_ridge_reverse(ctx,a.output,a.seed)
+        else:train_reverse(ctx,a.output,a.reverse_steps,a.batch_size,seed=a.seed,noise=a.noise)
+        return
+    if a.reverse is not None:reverse=load_reverse(a.reverse,a.device)
+    elif a.nonlinear_estimator=="pooled" and (a.output/"reverse_ridge.pt").exists():reverse=load_reverse(a.output/"reverse_ridge.pt",a.device)
+    elif a.nonlinear_estimator=="attention" and (a.output/f"reverse_{a.seed}.pt").exists():reverse=load_reverse(a.output/f"reverse_{a.seed}.pt",a.device)
+    elif a.nonlinear_estimator=="pooled":reverse=train_ridge_reverse(ctx,a.output,a.seed)
+    else:reverse=train_reverse(ctx,a.output,a.reverse_steps,a.batch_size,seed=a.seed,noise=a.noise)
+    arms=a.arms or {"sum":["exact"],"linear":["learned_projected"],"nonlinear":["learned"]}[a.context_reconstruction]
+    projected=None
+    if a.projected_reverse:projected=load_reverse(a.projected_reverse,a.device)
+    elif any(arm in PROJECTED_ARMS for arm in arms):
+        path=a.output/"reverse_projected.pt"
+        if not path.exists():train_projected_reverse(ctx,a.output,a.seed)
+        projected=load_reverse(path,a.device)
+    train_generators(ctx,reverse,a.output,a.continuation_steps,a.batch_size,seed=a.seed,reverse_weight=a.reverse_weight,arms=arms,projected_reverse=projected,projected_weight=a.projected_weight)
 if __name__=="__main__":main()

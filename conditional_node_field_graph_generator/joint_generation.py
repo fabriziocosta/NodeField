@@ -6,7 +6,7 @@ from .joint_set import slot_labels
 
 @torch.no_grad()
 def predict_joint_packets(backbone,head,condition,node_counts,edge_counts,*,condition_scale=None,
-                          inventory_counts=None,additive_goal=None,device='cpu',draw_seed=None):
+                          inventory_counts=None,additive_goal=None,context_reconstruction=None,context_target=None,device='cpu',draw_seed=None):
     """Generate packets from arbitrary q and an external graph-count adapter.
 
     Optional type counts are learned/provided by the caller. Omitting them
@@ -14,6 +14,7 @@ def predict_joint_packets(backbone,head,condition,node_counts,edge_counts,*,cond
     necessary for a backbone configured with an explicit additive subspace.
     The method does not know any graph family, label meaning or kernel.
     """
+    from .context_reconstruction import ContextReconstruction,context_mode
     q=np.asarray(condition,np.float32);n=np.asarray(node_counts,int);e=np.asarray(edge_counts,int)
     if q.ndim!=2 or n.shape!=(len(q),) or e.shape!=n.shape or n.min()<1 or n.max()>backbone.capacity:
         raise ValueError("Condition requests and sizes must be aligned within capacity")
@@ -27,6 +28,10 @@ def predict_joint_packets(backbone,head,condition,node_counts,edge_counts,*,cond
     if draw_seed is not None:torch.manual_seed(draw_seed);backbone.train()
     scale=torch.ones(q.shape[-1],device=d) if condition_scale is None else torch.as_tensor(condition_scale,device=d)
     output=[None]*len(q)
+    selected=context_mode(backbone.context_reconstruction if context_reconstruction is None else context_reconstruction,backbone.node_dim-backbone.local_dim)
+    if selected in ('linear','nonlinear') and not isinstance(context_reconstruction,ContextReconstruction):
+        raise ValueError('Select a fitted ContextReconstruction object for learned inference')
+    if context_target is not None and len(context_target)!=len(q):raise ValueError('Context targets must align with queries')
     for size in np.unique(n):
         ix=np.flatnonzero(n==size)
         qt=torch.as_tensor(q[ix],device=d)/scale
@@ -34,7 +39,11 @@ def predict_joint_packets(backbone,head,condition,node_counts,edge_counts,*,cond
         ct=torch.as_tensor(counts[ix],device=d,dtype=torch.float32)
         st=torch.as_tensor(slot_labels(counts[ix],int(size)),device=d)
         goal=None if additive_goal is None else torch.as_tensor(np.asarray(additive_goal)[ix],device=d,dtype=qt.dtype)
-        z,m=backbone(qt,goal,nt,et,ct,st);a,degree,p=head.predict(z,qt,m)
+        z,m=backbone(qt,goal,nt,et,ct,st,context_reconstruction=selected)
+        if selected in ('linear','nonlinear'):
+            target=torch.as_tensor(np.asarray(q if context_target is None else context_target)[ix],device=d,dtype=z.dtype)
+            z=context_reconstruction.correct(z,m,target)
+        a,degree,p=head.predict(z,qt,m)
         for j,k in enumerate(ix):
             output[k]=dict(z=z[j,:size].cpu().numpy(),atom_prob=a[j,:size].cpu().numpy(),degree=degree[j,:size].cpu().numpy(),
                            prob=p[j,:size,:size].cpu().numpy(),n=int(size),e=int(e[k]),q=q[k].copy(),counts=counts[k].copy())

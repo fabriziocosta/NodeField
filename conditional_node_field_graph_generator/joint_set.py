@@ -38,13 +38,15 @@ class ConditionalJointSet(nn.Module):
     The legacy state-dict name `atom` is a generic slot-type embedding.
     """
     def __init__(self,q_dim,node_dim,local_dim=None,capacity=20,width=128,
-                 layers=3,heads=4,dropout=.08,n_types=1):
+                 layers=3,heads=4,dropout=.08,n_types=1,context_reconstruction=None):
         super().__init__()
         local_dim=node_dim if local_dim is None else local_dim
         if not 0<=local_dim<=node_dim:raise ValueError("local_dim must be within node dimensions")
+        from .context_reconstruction import context_mode
+        self.context_reconstruction=context_mode(context_reconstruction,node_dim-local_dim)
         self.node_dim=node_dim
         self.config=dict(q_dim=q_dim,node_dim=node_dim,local_dim=local_dim,capacity=capacity,width=width,
-            layers=layers,heads=heads,dropout=dropout,n_types=n_types)
+            layers=layers,heads=heads,dropout=dropout,n_types=n_types,context_reconstruction=self.context_reconstruction)
         self.local_dim=local_dim;self.capacity=capacity;self.n_types=n_types
         self.condition=nn.Sequential(nn.Linear(q_dim+node_dim-local_dim+n_types+2,width*2),
                                      nn.LayerNorm(width*2),nn.GELU(),nn.Linear(width*2,width))
@@ -57,7 +59,7 @@ class ConditionalJointSet(nn.Module):
         self.output=nn.Sequential(nn.LayerNorm(width),nn.Linear(width,width*2),nn.GELU(),nn.Linear(width*2,node_dim))
         nn.init.normal_(self.output[-1].weight,std=.02);nn.init.zeros_(self.output[-1].bias)
 
-    def forward(self,q,goal,n,e,counts,slots,*,project_additive=True):
+    def forward(self,q,goal,n,e,counts,slots,*,context_reconstruction=None):
         # Callers may supply only the active batch width. The learned slot
         # coordinates and condition normalization remain those of the model's
         # capacity, so cropping masks is exact in deterministic inference.
@@ -74,10 +76,14 @@ class ConditionalJointSet(nn.Module):
         h=self.context_norm(self.slot[None,:active_width]+self.atom(slots)+self.condition(c)[:,None])
         h=self.self_attention(h,src_key_padding_mask=~mask)
         z=self.output(h)
-        # Only a domain explicitly providing a compatible additive goal projects.
-        # A diagnostic ablation can bypass projection while retaining the
-        # same goal as a contextual input to an already trained checkpoint.
-        return project_root_sum(z,mask,goal if project_additive else None,self.local_dim),mask
+        from .context_reconstruction import context_mode
+        mode=context_mode(self.context_reconstruction if context_reconstruction is None else context_reconstruction,additive_dim)
+        if mode=='sum' and not additive_dim:
+            raise ValueError('Exact sum requires an additive coordinate subspace')
+        # Learned reverse modes use the ordinary differentiable node output
+        # plus their auxiliary training loss; correction is performed at
+        # inference by the selected ContextReconstruction object.
+        return project_root_sum(z,mask,goal if mode=='sum' else None,self.local_dim),mask
 
 def graph_balanced_mse(x,y,mask):
     return (((x-y).square().mean(-1)*mask).sum(1)/mask.sum(1)).mean()

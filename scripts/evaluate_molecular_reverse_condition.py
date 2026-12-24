@@ -20,6 +20,7 @@ from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS
 from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels
 from scripts.molecular_packed_training_data import PackedMolecularDataset
 from conditional_node_field_graph_generator.joint_set import project_root_sum
+from conditional_node_field_graph_generator.context_reconstruction import checkpoint_context_mode
 from conditional_node_field_graph_generator.node_set_condition import refine_node_conditions
 from conditional_node_field_graph_generator.condition_projection import project_set_condition
 from scripts.molecular_nsppk_features import ELEMENTS,typed_graph
@@ -103,7 +104,7 @@ def run_latent(args):
     for name in args.arms:
         ck=warm if name=="warm_exact" else torch.load(args.models/f"{name}.pt",map_location="cpu",weights_only=True)
         net=ConditionalJointSet(**ck["config"]).to(dev).eval();net.load_state_dict(ck["state"])
-        models[name]=(net,bool(ck.get("project_additive",True)))
+        models[name]=(net,checkpoint_context_mode(ck,net.node_dim-net.local_dim))
     # Reference-only oracle diagnostic. It is evaluated after model loading;
     # true nodes are never used in generation, projection or packet inference.
     true_nodes=[ev.encode_batch(t.atoms,[t.adjacency],graph=False)[0][0] for _,t,_ in specs]
@@ -122,7 +123,7 @@ def run_latent(args):
         out_z={};time_z={}
         for name,(net,projection) in models.items():
             t=time.perf_counter()
-            with torch.no_grad():z,_=net(qscl,goal,nt,et,ct,slots,project_additive=projection)
+            with torch.no_grad():z,_=net(qscl,goal,nt,et,ct,slots,context_reconstruction=projection)
             if dev.type=="mps":torch.mps.synchronize()
             out_z[name]=z;time_z[name]=(time.perf_counter()-t)/len(ix)
         for base_name in args.interventions:
@@ -140,7 +141,7 @@ def run_latent(args):
                 for j,k in enumerate(ix):projection_records.append(dict(target_id=int(specs[k][2]["target_id"]),variant=key,before=float(projected.before[j]),after=float(projected.after[j]),displacement=float(projected.displacement_rmse[j])))
             if args.refine_steps:
                 t=time.perf_counter()
-                preserve=models[base_name][1]
+                preserve=models[base_name][1]=="sum"
                 wrapper=FixedScaleMap(reverse,scalar,goal if preserve else None)
                 key=base_name+"_learned_refine_raw"
                 rz=refine_node_conditions(wrapper,z,mask,target,steps=args.refine_steps,lr=.02,anchor=2.,radius=.25,agreement=0.)

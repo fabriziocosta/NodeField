@@ -25,7 +25,7 @@ def test_legacy_checkpoint_layout_and_optional_projection_ablation():
     a,m=old(q,goal,n,e,c,s);b,mm=new(q,goal,n,e,c,s)
     assert old.config==new.config and torch.equal(a,b) and torch.equal(m,mm)
     torch.testing.assert_close(a[...,4:].sum(1),goal,atol=1e-6,rtol=1e-6)
-    unprojected,_=new(q,goal,n,e,c,s,project_additive=False)
+    unprojected,_=new(q,goal,n,e,c,s,context_reconstruction="none")
     assert not torch.allclose(unprojected[...,4:].sum(1),goal)
     torch.testing.assert_close(project_root_sum(unprojected,m,goal,4),a,atol=0,rtol=0)
     with pytest.raises(ValueError):new(q,None,n,e,c,s)

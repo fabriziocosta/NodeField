@@ -117,10 +117,10 @@ export PYTHONPATH=/tmp/nodefield-py312-deps:$PYTHONPATH
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 O=.artifacts/molecular_reverse_condition
-python -m scripts.molecular_reverse_condition --reverse-only
-python -m scripts.molecular_reverse_condition --ridge-only
-python -m scripts.molecular_reverse_condition --projected-only
-python -m scripts.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt"
+python -m scripts.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator attention --fit-only
+python -m scripts.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator pooled --fit-only
+python -m scripts.molecular_reverse_condition --context-reconstruction linear --fit-only
+python -m scripts.molecular_reverse_condition --device mps --context-reconstruction sum --reverse "$O/reverse_ridge.pt" --arms exact unprojected learned exact_learned
 python -m scripts.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
   --arms learned_projected learned_projected_raw --projected-reverse "$O/reverse_projected.pt"
 python -m scripts.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \

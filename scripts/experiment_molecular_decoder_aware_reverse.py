@@ -56,7 +56,7 @@ def generate(a):
                 inventory=ctx.inventory.predict(q)
                 bonds=np.stack([project_integer_counts(v[1+len(ELEMENTS):-1],int(k)) for v,k in zip(inventory,e)])
                 with torch.no_grad():
-                    z,_=net(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],project_additive=True)
+                    z,_=net(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],context_reconstruction="sum")
                     noise=torch.as_tensor(rng.normal(0,.08,size=z.shape),dtype=z.dtype)
                     pert=project_root_sum(z+noise,mask,b["goal"],32)
                     for variant,u in (("native",z),("perturbed",pert)):

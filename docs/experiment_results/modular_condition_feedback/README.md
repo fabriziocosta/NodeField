@@ -4,7 +4,7 @@
 
 ## Architecture
 
-`conditional_node_field_graph_generator/joint_set.py` and `typed_graph_head.py` now contain the shared conditional set generator and generic typed graph head. The existing molecular and artificial adapters retain their own data and condition semantics. The molecular checkpoint supplies an additive root-sum goal; the artificial model has ordinary non-additive output coordinates. An explicit `project_additive=False` diagnostic bypasses the projection while retaining the same checkpoint conditioning features. That is a controlled ablation, not a model trained without the constraint.
+`conditional_node_field_graph_generator/joint_set.py` and `typed_graph_head.py` now contain the shared conditional set generator and generic typed graph head. The existing molecular and artificial adapters retain their own data and condition semantics. The molecular checkpoint supplies an additive root-sum goal; the artificial model has ordinary non-additive output coordinates. An explicit `context_reconstruction="none"` diagnostic bypasses the projection while retaining the same checkpoint conditioning features. That is a controlled ablation, not a model trained without the constraint.
 
 `conditional_node_field_graph_generator/condition_feedback.py` composes independently defined feedback terms over a candidate batch:
 
