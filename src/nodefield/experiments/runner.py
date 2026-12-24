@@ -1,0 +1,244 @@
+"""One repeatable experiment protocol for any graph domain.
+
+Train/held-out factories are separate. Representation fitting, inventory and
+reverse-map calibration receive training data only. The generation pipeline
+receives only the requested condition vectors.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import asdict, dataclass, field
+from itertools import islice
+from pathlib import Path
+from typing import Any, Protocol
+import hashlib
+import json
+import time
+import uuid
+
+import cloudpickle
+import networkx as nx
+import numpy as np
+import torch
+
+from nodefield.context.context_reconstruction import ContextReconstruction, ContextReconstructionSettings, LinearContextEstimator
+from nodefield.context.node_set_condition import NodeSetConditionEstimator
+from nodefield.generation.joint_set import ConditionalJointSet, slot_labels
+from nodefield.pipeline import NodeField, PipelineSettings, EncodedBatch, GraphCandidate, TrainingSettings, GenerationSettings
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead
+from nodefield.utils.artifact_io import load_trusted_artifact
+
+
+@dataclass(frozen=True)
+class ExperimentConfig:
+    """Model and resource settings; not a domain-specific program."""
+    name: str
+    capacity: int = 40
+    embedding_dim: int = 32
+    width: int = 96
+    layers: int = 3
+    heads: int = 4
+    batch_size: int = 64
+    representation_examples: int = 2048
+    reverse_steps: int = 400
+    context_mode: str = "nonlinear"
+    seed: int = 914
+    device: str = "cpu"
+    cache_encoded: bool = False
+    training: TrainingSettings = field(default_factory=TrainingSettings)
+    generation: GenerationSettings = field(default_factory=GenerationSettings)
+
+    def __post_init__(self):
+        if min(self.capacity,self.embedding_dim,self.batch_size,self.representation_examples)<1:
+            raise ValueError("Invalid experiment capacity or batch size")
+        if self.context_mode not in ("sum","linear","nonlinear"):
+            raise ValueError("Choose sum, linear, or nonlinear context reconstruction")
+
+
+@dataclass(frozen=True)
+class Corpus:
+    """Repeatable train and held-out factories, with provenance."""
+    train: Callable[[], Iterable[Any]]
+    heldout: Callable[[], Iterable[Any]]
+    provenance: dict
+
+
+@dataclass(frozen=True)
+class EncodedGraph:
+    condition: np.ndarray
+    nodes: np.ndarray
+    labels: np.ndarray
+    adjacency: np.ndarray
+
+
+class Domain(Protocol):
+    """Only the domain sees graph semantics and fitted representations."""
+    node_dim: int
+    condition_dim: int
+    local_dim: int
+    n_labels: int
+    n_edge_types: int
+    q_scale: np.ndarray
+    def fit(self, examples: Sequence[Any], config: ExperimentConfig) -> Any: ...
+    def encode(self, examples: Sequence[Any]) -> list[EncodedGraph]: ...
+    def conditions(self, examples: Sequence[Any]) -> np.ndarray: ...
+    def plan(self, q: np.ndarray): ...
+    def decoder(self, proposal): ...
+    def evaluate(self, q: np.ndarray, candidate: GraphCandidate | None) -> dict: ...
+    def embeddings(self, graphs: Sequence[nx.Graph]) -> np.ndarray: ...
+    def scorer(self, context: ContextReconstruction): ...
+
+
+def _chunks(values, size):
+    iterator=iter(values)
+    while batch:=list(islice(iterator,size)):
+        yield batch
+
+
+def _batch(domain: Domain, examples, config: ExperimentConfig, *, raw=None):
+    records=domain.encode(examples) if raw is None else raw
+    q=np.stack([r.condition for r in records]).astype(np.float32)
+    plan=domain.plan(q)
+    n=np.asarray(plan.node_counts,int);e=np.asarray(plan.edge_counts,int)
+    if n.max()>config.capacity:
+        raise ValueError("Training graph exceeds configured capacity")
+    counts=np.asarray(plan.inventory if plan.inventory is not None else n[:,None],int)
+    width=int(n.max())
+    x=np.zeros((len(q),width,domain.node_dim),np.float32)
+    labels=np.zeros((len(q),width),np.int64)
+    adj=np.zeros((len(q),width,width),np.int64)
+    for i,(r,k) in enumerate(zip(records,n)):
+        if not np.isfinite(r.nodes).all() or not np.isfinite(r.condition).all():
+            raise ValueError("Encoded graph contains non-finite coordinates")
+        if len(r.nodes)!=k or np.count_nonzero(np.triu(r.adjacency,1))!=e[i]:
+            raise ValueError("Condition inventory disagrees with the encoded training graph")
+        x[i,:k]=r.nodes;labels[i,:k]=r.labels;adj[i,:k,:k]=r.adjacency
+    def tensor(v,dtype=None):
+        return torch.as_tensor(v,device=config.device,dtype=dtype)
+    return EncodedBatch(tensor(q/domain.q_scale),tensor(x),tensor(labels),tensor(adj),
+        tensor(n,torch.long),tensor(e,torch.float32),tensor(counts,torch.float32),
+        tensor(slot_labels(counts,width),torch.long),
+        goal=None if plan.additive_goal is None else tensor(plan.additive_goal,torch.float32),
+        reverse_target=tensor(plan.additive_goal if config.context_mode=="sum" else q))
+
+
+def _fit_context(domain, warmup_batch, config):
+    settings=ContextReconstructionSettings(config.context_mode)
+    if config.context_mode=="sum":
+        if warmup_batch.goal is None:
+            raise ValueError("The sum map needs explicit additive coordinates")
+        return ContextReconstruction(settings,local_dim=domain.local_dim)
+    q=warmup_batch.reverse_target;x=warmup_batch.nodes;mask=warmup_batch.mask
+    if config.context_mode=="linear":
+        model=LinearContextEstimator(domain.node_dim,domain.condition_dim).to(config.device)
+        model.fit(x,mask,q,alpha=1.)
+    else:
+        model=NodeSetConditionEstimator(domain.node_dim,domain.condition_dim,
+            width=config.width,layers=1,heads=config.heads).to(config.device)
+        model.fit_normalizers(x,mask,q)
+        optimizer=torch.optim.AdamW(model.parameters(),lr=1e-3)
+        generator=np.random.default_rng(config.seed)
+        for _ in range(config.reverse_steps):
+            idx=generator.choice(len(q),min(config.batch_size,len(q)),replace=False)
+            ix=torch.as_tensor(idx,device=config.device)
+            loss=((model(x[ix],mask[ix])-q[ix])/model.q_std).square().mean()
+            optimizer.zero_grad(set_to_none=True);loss.backward();optimizer.step()
+    return ContextReconstruction(settings,model)
+
+
+@dataclass
+class FittedExperiment:
+    config: ExperimentConfig
+    domain: Domain
+    field: NodeField
+
+    def generate(self,conditions):
+        return self.field.generate(conditions)
+
+    def evaluate(self, examples):
+        q=self.domain.conditions(examples)
+        start=time.perf_counter()
+        candidates=self.generate(q)
+        elapsed=time.perf_counter()-start
+        rows=[]
+        for i,(condition,candidate) in enumerate(zip(q,candidates)):
+            row=dict(query=i,condition=condition.tolist(),decoded=candidate is not None,
+                     **self.domain.evaluate(condition,candidate))
+            if candidate is not None:
+                row["nodes"]=[[int(u),dict(d)] for u,d in candidate.graph.nodes(data=True)]
+                row["edges"]=[[int(u),int(v),dict(d)] for u,v,d in candidate.graph.edges(data=True)]
+            rows.append(row)
+        return {"rows":rows,"requests":len(rows),"decoded":sum(r["decoded"] for r in rows),
+                "generation_seconds":elapsed},candidates
+
+
+def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
+    torch.manual_seed(config.seed)
+    warmup=list(islice(corpus.train(),config.representation_examples))
+    if len(warmup)<2:raise ValueError("Need at least two training graphs")
+    domain.fit(warmup,config)
+    warm_batch=_batch(domain,warmup,config)
+    context=_fit_context(domain,warm_batch,config)
+    n_types=warm_batch.inventory.shape[-1]
+    backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,
+        local_dim=domain.local_dim,capacity=config.capacity,width=config.width,
+        layers=config.layers,heads=config.heads,n_types=n_types,
+        context_reconstruction=config.context_mode)
+    head=TypedGraphHead(domain.node_dim,domain.condition_dim,hidden_dim=config.width,
+        layers=max(1,config.layers-1),heads=config.heads,n_labels=domain.n_labels,
+        n_edge_types=domain.n_edge_types,max_degree=min(config.capacity-1,12))
+    scorer=domain.scorer(context)
+    field=NodeField(backbone,head,planner=domain.plan,decoder=domain.decoder,
+        settings=PipelineSettings(training=config.training,generation=config.generation),
+        context=context,scorer=scorer,condition_scale=domain.q_scale,device=config.device)
+    encoded = None
+    if config.cache_encoded:
+        encoded = [domain.encode(examples) for examples in _chunks(corpus.train(), config.batch_size)]
+    def batches():
+        if encoded is not None:
+            for records in encoded:
+                yield _batch(domain, None, config, raw=records)
+        else:
+            for examples in _chunks(corpus.train(),config.batch_size):
+                yield _batch(domain,examples,config)
+    start=time.perf_counter()
+    history=field.fit(batches)
+    return FittedExperiment(config,domain,field),history,time.perf_counter()-start
+
+
+def save_run(root,fit: FittedExperiment,history,metrics,provenance,training_seconds):
+    root=Path(root)
+    run=root/fit.config.name/(time.strftime("%Y%m%dT%H%M%S")+"-"+uuid.uuid4().hex[:6])
+    run.mkdir(parents=True,exist_ok=False)
+    model=run/"model.pkl"
+    with model.open("wb") as stream:cloudpickle.dump(fit,stream)
+    manifest={"schema":1,"config":asdict(fit.config),"dataset":provenance,
+        "model_sha256":hashlib.sha256(model.read_bytes()).hexdigest(),
+        "training_seconds":training_seconds,"requests":metrics["requests"],
+        "decoded":metrics["decoded"],"generation_seconds":metrics["generation_seconds"]}
+    for name,value in (("manifest.json",manifest),("training.json",history),("evaluation.json",metrics)):
+        (run/name).write_text(json.dumps(value,indent=2,allow_nan=False)+"\n")
+    latest=root/fit.config.name/"latest.json"
+    pending=latest.with_name(f".{run.name}.json")
+    pending.write_text(json.dumps({"run":run.name})+"\n")
+    pending.replace(latest)
+    return run
+
+
+def load_run(path):
+    p=Path(path)
+    if (p/"latest.json").exists():p=p/json.loads((p/"latest.json").read_text())["run"]
+    manifest=json.loads((p/"manifest.json").read_text())
+    model=p/"model.pkl"
+    if hashlib.sha256(model.read_bytes()).hexdigest()!=manifest["model_sha256"]:
+        raise ValueError("Saved experiment checksum does not match")
+    with model.open("rb") as stream:return load_trusted_artifact(stream)
+
+
+def run_experiment(domain,corpus,config,root):
+    fit,history,seconds=train_experiment(domain,corpus,config)
+    queries=list(corpus.heldout())
+    if not queries:raise ValueError("No held-out queries")
+    metrics,candidates=fit.evaluate(queries)
+    path=save_run(root,fit,history,metrics,corpus.provenance,seconds)
+    return fit,metrics,candidates,path

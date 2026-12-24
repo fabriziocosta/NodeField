@@ -1,0 +1,79 @@
+"""Artificial graph adapter for the common train/generate/evaluate protocol."""
+from functools import partial
+import numpy as np
+from scipy.sparse import vstack
+from sklearn.decomposition import TruncatedSVD
+from sklearn.preprocessing import MinMaxScaler
+from nsppk import NodeNSPPK
+from nodefield.context.condition_feedback import ConditionFeedback
+from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
+from nodefield.experiments.runner import Corpus, EncodedGraph
+from .adapter import ArtificialRequestPlanner, GenericTypedDecoder
+from .corpus import conditions, training_graph
+from .grammar import ArtificialGrammar, ArtificialCondition
+
+
+def _examples(classes, per_class, seed):
+    rng = np.random.default_rng(seed)
+    for _ in range(per_class):
+        for i in rng.permutation(len(classes)):
+            yield training_graph(classes[i], rng)
+
+
+def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, seed=211):
+    classes, held = conditions(protocol)
+    train = [c for c in classes if c not in held]
+    test = [c for c in classes if c in held]
+    return Corpus(partial(_examples, train, train_per_class, seed),
+                  partial(_examples, test, heldout_per_class, seed + 1),
+                  dict(domain="artificial", split="condition-disjoint", seed=seed,
+                       protocol=protocol, train_classes=[c.vector[:4] for c in train],
+                       heldout_classes=[c.vector[:4] for c in test],
+                       train_count=len(train)*train_per_class,
+                       heldout_count=len(test)*heldout_per_class))
+
+
+class ArtificialStudy:
+    condition_dim = 4
+    n_labels = 9
+    n_edge_types = 3
+
+    def __init__(self, *, motif_inventory=False):
+        self.plan = ArtificialRequestPlanner(motif_inventory)
+        self.decoder = GenericTypedDecoder()
+
+    def fit(self, examples, config):
+        self.kernel = NodeNSPPK(radius=1, distance=2, connector=0, nbits=10,
+                                dense=False, parallel=False).fit(examples[:1])
+        rows = self.kernel.transform(examples)
+        self.svd = TruncatedSVD(n_components=config.embedding_dim, random_state=config.seed).fit(vstack(rows))
+        self.scaler = MinMaxScaler().fit(np.vstack([self.svd.transform(r) for r in rows]
+                                                    + [np.zeros((1, config.embedding_dim))]))
+        self.node_dim = self.local_dim = config.embedding_dim
+        self.q_scale = np.maximum(1, np.max(np.abs(self.conditions(examples)), axis=0)).astype(np.float32)
+        return self
+
+    def conditions(self, examples):
+        return np.asarray([g.graph["training_condition"][:4] for g in examples], dtype=np.float32)
+
+    def embeddings(self, graphs):
+        return [self.scaler.transform(self.svd.transform(r)).astype(np.float32)
+                for r in self.kernel.transform(list(graphs))]
+
+    def encode(self, examples):
+        out = []
+        for g, q, rows in zip(examples, self.conditions(examples), self.embeddings(examples)):
+            a = np.zeros((len(g), len(g)), dtype=np.int64)
+            for u, v, d in g.edges(data=True):
+                a[u, v] = a[v, u] = 1 + d["label"]
+            out.append(EncodedGraph(q, rows, np.array([d["label"] for _, d in g.nodes(data=True)]), a))
+        return out
+
+    def scorer(self, context):
+        return ReembeddingScorer(lambda q, n: ConditionFeedback([context.feedback_term(q)]),
+                                 embeddings=self.embeddings)
+
+    def evaluate(self, q, candidate):
+        error = ArtificialGrammar(ArtificialCondition.from_vector(q)).error(
+            None if candidate is None else candidate.graph)
+        return dict(exact=error.valid, structural_error=error.total, error_vector=list(error.vector))

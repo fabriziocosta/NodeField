@@ -48,6 +48,10 @@ unified API and rendered artificial/molecular graphs. [Notebook 02](notebooks/02
 and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
 give the detailed general-conditioning experiments.
 
+For new training, use [molecular 02/03](notebooks/molecular/) or
+[artificial 01](notebooks/artificial/01_train.ipynb). Both call the same
+`run_experiment` protocol and produce a common run archive.
+
 ## Verify
 
 ```bash

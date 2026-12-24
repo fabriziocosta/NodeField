@@ -20,8 +20,8 @@ Each domain folder contains the original detailed study reports, numerical
 tables and validation records. Each study records its own data split, budget
 and metrics; do not compare incompatible protocols as matched experiments.
 
-The [molecular notebooks](../../notebooks/molecular/) contain working data,
-training and generation workflows. The [artificial notebooks](../../notebooks/artificial/)
+The [molecular notebooks](../../notebooks/molecular/) contain data preparation, shared joint-set training (in-memory/streaming),
+generation and evaluation workflows. The [artificial notebooks](../../notebooks/artificial/)
 cover their equivalents. Earlier experimental notebooks are grouped under
 [notebooks/experiments](../../notebooks/experiments/).
 
@@ -30,3 +30,11 @@ The recurrent-energy and autonomous campaign systems are retired; their earlier
 source and reports remain in Git history.
 
 For new development: [architecture](../ARCHITECTURE.md) and [API](../API.md).
+
+The previous stationary-score-field training notebooks remain reproducible at
+Git revision `7103f5c`. Current workflows use the joint-set API; historical
+experimental implementation is retained until its archived trained-model
+replay dependencies have been migrated.
+
+See [retired command-line experiments](retired_drivers.md) for the historical
+source snapshot and the list of removed standalone study drivers.

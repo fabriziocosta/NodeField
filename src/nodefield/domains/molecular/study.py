@@ -1,0 +1,176 @@
+"""Scaffold-held-out molecular data, NSPPK representation and domain adapter."""
+from functools import partial
+from pathlib import Path
+import csv
+import hashlib
+import numpy as np
+import networkx as nx
+from rdkit import Chem, rdBase
+from rdkit.Chem.Scaffolds import MurckoScaffold
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import StandardScaler
+from nodefield.context.condition_feedback import ConditionFeedback, DirectDescriptorFeedback
+from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
+from nodefield.experiments.runner import Corpus, EncodedGraph
+from nodefield.pipeline import RequestPlan
+from nodefield.representation.nsppk_features import fast_graph_transform
+from .adapter import case_from_mol, molecule, MolecularDecoder
+from .features import typed_graph, ELEMENTS, BONDS
+from .representation import AdditiveRawFeatures, exact_graph_counts
+
+
+def project_integer_counts(values, total):
+    """Nearest nonnegative integer count vector with a prescribed sum."""
+    v = np.asarray(values, dtype=float)
+    if total < 0 or not len(v) or not np.isfinite(v).all():
+        raise ValueError("Invalid count projection")
+    counts = np.zeros(len(v), dtype=int)
+    for _ in range(int(total)):
+        counts[np.argmax(v - counts)] += 1
+    return counts
+
+
+def _cases(path, count, heldout, seed, min_size, max_size):
+    seen = set()
+    accepted = 0
+    with Path(path).open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            with rdBase.BlockLogs():
+                mol = Chem.MolFromSmiles(row["smiles"].strip())
+                case = case_from_mol(mol, min_size, max_size)
+            if case is None or case.smiles in seen:
+                continue
+            scaffold = MurckoScaffold.MurckoScaffoldSmiles(mol=mol)
+            if not scaffold:
+                scaffold = nx.weisfeiler_lehman_graph_hash(typed_graph(case.atoms, case.adjacency), node_attr=None, edge_attr=None)
+            key = hashlib.blake2b(f"{seed}:{scaffold}".encode(), digest_size=8).digest()
+            if (int.from_bytes(key, "little") % 5 == 0) != heldout:
+                continue
+            seen.add(case.smiles)
+            yield case
+            accepted += 1
+            if accepted == count:
+                return
+    raise ValueError(f"Only {accepted} of {count} requested molecules available")
+
+
+def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
+                     min_size=6, max_size=20, streaming=True):
+    args = dict(path=Path(path).resolve(), seed=seed, min_size=min_size, max_size=max_size)
+    train = partial(_cases, count=train_count, heldout=False, **args)
+    heldout = partial(_cases, count=heldout_count, heldout=True, **args)
+    if not streaming:
+        train = partial(iter, list(train()))
+        heldout = partial(iter, list(heldout()))
+    return Corpus(train, heldout, dict(domain="molecular", path=str(args["path"]),
+                   split="scaffold-disjoint; unlabeled connectivity hash for acyclic molecules",
+                   seed=seed, train_count=train_count, heldout_count=heldout_count,
+                   min_size=min_size, max_size=max_size, streaming=streaming))
+
+
+class MolecularStudy:
+    n_labels = len(ELEMENTS)
+    n_edge_types = 3
+
+    def __init__(self, *, workers=1, hybrid_feedback=False):
+        self.workers = workers
+        self.hybrid_feedback = hybrid_feedback
+
+    def fit(self, examples, config):
+        self.local_dim = min(config.embedding_dim, len(examples))
+        self.raw = AdditiveRawFeatures(examples, self.workers, local_dim=self.local_dim,
+                                       root_dim=self.local_dim, seed=config.seed)
+        q = self.raw.graph_rows(examples).toarray().astype(np.float32)
+        self.condition_dim = q.shape[1]
+        self.node_dim = self.local_dim * 2
+        rows = self.raw.node_rows(examples)
+        self.scaler = StandardScaler().fit(np.vstack([r.toarray() for r in rows]))
+        self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
+        inventory = np.stack([np.r_[np.bincount(c.atoms, minlength=self.n_labels),
+                    np.bincount(c.adjacency[np.triu_indices(len(c.atoms), 1)], minlength=4)[1:]]
+                    for c in examples])
+        self.inventory = Ridge(alpha=1.).fit(q/self.q_scale, inventory)
+        self.decoder = MolecularDecoder(bond_inventory=self.bond_inventory)
+        self.raw.cache.clear()
+        return self
+
+    def descriptor(self, graphs):
+        return fast_graph_transform(list(graphs), self.raw.graph_kernel).toarray().astype(np.float32)
+
+    def embeddings(self, graphs):
+        return [self.scaler.transform(r.toarray()).astype(np.float32)
+                for r in self.raw.node_kernel.transform(list(graphs))]
+
+    def conditions(self, examples):
+        return self.descriptor([typed_graph(c.atoms, c.adjacency) for c in examples])
+
+    def encode(self, examples):
+        graphs = [typed_graph(c.atoms, c.adjacency) for c in examples]
+        rows, raw = self.raw.node_kernel.transform_with_graph(graphs)
+        return [EncodedGraph(q, self.scaler.transform(r.toarray()).astype(np.float32),
+                             c.atoms, c.adjacency) for c, r, q in zip(examples, rows, raw.toarray())]
+
+    def plan(self, q):
+        q = np.atleast_2d(q)
+        n, e, _ = exact_graph_counts(q)
+        y = self.inventory.predict(q/self.q_scale)
+        inventory = np.stack([project_integer_counts(v[:self.n_labels], k) for v,k in zip(y,n)])
+        goal = (self.raw.root_projection(q) - n[:,None]*self.scaler.mean_[self.local_dim:]) / self.scaler.scale_[self.local_dim:]
+        return RequestPlan(n, e, inventory, goal.astype(np.float32), q)
+
+    def bond_inventory(self, q):
+        q = np.atleast_2d(q)
+        _, e, _ = exact_graph_counts(q)
+        y = self.inventory.predict(q/self.q_scale)[0, self.n_labels:]
+        return project_integer_counts(y, e[0])
+
+    def scorer(self, context):
+        def feedback(q, n):
+            terms = [DirectDescriptorFeedback(q)]
+            if self.hybrid_feedback and context.mode != "sum":
+                terms.append(context.feedback_term(q))
+            return ConditionFeedback(terms)
+        return ReembeddingScorer(feedback, descriptor=self.descriptor,
+                                 embeddings=self.embeddings if self.hybrid_feedback else None)
+
+    def evaluate(self, q, candidate):
+        if candidate is None:
+            return dict(valid=False, relative_l2=None, cosine=None, smiles=None)
+        graph = candidate.graph
+        actual = self.descriptor([graph])[0]
+        atoms = np.array([ELEMENTS.index(d["label"]) for _, d in graph.nodes(data=True)])
+        types = {v:k for k,v in BONDS.items()}
+        a = nx.to_numpy_array(graph, weight=None, dtype=int)
+        for u,v,d in graph.edges(data=True):
+            a[u,v] = a[v,u] = types[d["label"]]
+        mol = molecule(atoms,a)
+        return dict(valid=mol is not None, relative_l2=float(np.linalg.norm(actual-q)/np.linalg.norm(q)),
+                    cosine=float(actual@q/(np.linalg.norm(q)*np.linalg.norm(actual))),
+                    smiles=None if mol is None else Chem.MolToSmiles(mol, isomericSmiles=False))
+
+
+def prepare_zinc(csv_path, output_dir, *, maximum_size=20, max_rows=None):
+    """Write size-filtered CSVs and return the actual size distribution."""
+    import pandas as pd
+    path = Path(csv_path)
+    output = Path(output_dir)
+    frame = pd.read_csv(path, nrows=max_rows)
+    choices = ("smiles", "SMILES", "canonical_smiles", "mol", "molecule")
+    column = next((c for c in choices if c in frame), None)
+    if column is None:
+        raise ValueError(f"Missing SMILES column in {path.name}")
+    def node_count(smiles):
+        with rdBase.BlockLogs():
+            mol = Chem.MolFromSmiles(str(smiles))
+        return -1 if mol is None else mol.GetNumAtoms()
+    frame["graph_node_count"] = frame[column].map(node_count)
+    valid = frame[frame.graph_node_count >= 0]
+    subsets = {"max": valid[valid.graph_node_count <= maximum_size],
+               "exact": valid[valid.graph_node_count == maximum_size]}
+    output.mkdir(parents=True, exist_ok=True)
+    for name, subset in subsets.items():
+        target = output / f"{path.stem}-{name}-nodes-{maximum_size}.csv"
+        subset.to_csv(target, index=False)
+        print(f"{len(subset):,} rows → {target}")
+    print(f"{len(valid):,} valid / {len(frame):,} input rows")
+    return valid.graph_node_count.value_counts().sort_index().rename("rows").to_frame()

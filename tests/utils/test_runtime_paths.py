@@ -19,7 +19,7 @@ def test_runtime_paths_resolve_repo_and_artifact_roots_from_nested_start():
     repo_root = resolve_repo_root(start)
     artifact_root = resolve_artifact_root(repo_root=repo_root)
 
-    assert repo_root.name == "NodeField"
+    assert repo_root == Path(__file__).resolve().parents[2]
     assert artifact_root == repo_root / ".artifacts"
     assert resolve_data_root(repo_root=repo_root) == repo_root / ".artifacts" / "datasets"
     assert resolve_checkpoint_root(repo_root=repo_root) == artifact_root / "checkpoints" / "node_field"

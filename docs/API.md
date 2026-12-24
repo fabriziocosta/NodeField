@@ -111,3 +111,32 @@ Keep notebooks as clients of the installable package. Reusable Python code
 belongs in `src/`; notebooks should contain settings, calls, plots and
 explanations. Preserve rendered results for measured studies, and never
 present stale outputs as a newly executed configuration.
+
+
+## Repeatable studies
+
+`nodefield.experiments.runner` provides the shared high-level training protocol.
+A `Corpus` supplies separate train and held-out factories, a domain adapter
+supplies the representation, planner, decoder and evaluation, and
+`ExperimentConfig` selects the architecture and training budget.
+
+```python
+from nodefield.experiments.runner import ExperimentConfig, run_experiment, load_run
+from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+
+fit, metrics, candidates, run = run_experiment(
+    ArtificialStudy(), artificial_corpus(), ExperimentConfig("artificial"),
+    ".artifacts/runs",
+)
+fit = load_run(run)  # only load locally trusted model archives
+graphs = fit.generate([[5, 3, 3, 2]])
+```
+
+The molecular study uses `MolecularStudy` and `molecular_corpus`, with
+`context_mode="sum"` for exact additive NSPPK. Select linear/nonlinear when
+fitting a learned reverse map; enable `hybrid_feedback` to add its score
+to direct molecular descriptor error. The artificial adapter requires linear
+or nonlinear reconstruction. Both have a single training path.
+The run directory stores a versioned manifest, model checksum, training
+history and actual decoded graphs/metrics. The in-memory option caches encoded
+training examples; streaming reads batches from a repeatable source.

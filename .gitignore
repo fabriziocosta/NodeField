@@ -67,3 +67,6 @@ Thumbs.db
 
 # Gzip archives
 *.gz
+
+# Local artifact root, including symlinked development worktrees
+/.artifacts
