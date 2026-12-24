@@ -13,9 +13,11 @@ import pandas as pd
 import networkx as nx
 from scipy.stats import spearmanr
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
-from scripts.graph_condition_predictor import load_predictor
-from scripts.artificial_joint_metrics import score_graph
+from conditional_node_field_graph_generator.nsppk_graph_embedding import load_predictor
+from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import PARAMETERS
 
 
@@ -50,7 +52,7 @@ def run(reverse,archives,out=None,support=True,workers=2):
     start=time.perf_counter();reverse=Path(reverse);out=Path(out or reverse/'generated_diagnostics');out.mkdir(parents=True,exist_ok=True)
     model=load_predictor(reverse/'model.pkl');smodel=None
     if support and (reverse/'support.pkl').exists():
-        with (reverse/'support.pkl').open('rb') as f:smodel=cloudpickle.load(f)
+        with (reverse/'support.pkl').open('rb') as f:smodel=load_trusted_artifact(f)
     entries=load_archives(archives);print('actual unique heldout generated graphs',len(entries),flush=True)
     rows=[]
     with threadpool_limits(limits=workers):

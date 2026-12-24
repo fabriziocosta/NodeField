@@ -7,7 +7,7 @@ this representation does not itself impose a sum or any graph condition.
 from __future__ import annotations
 import numpy as np
 from scipy.sparse import vstack
-from scripts.molecular_fast_nsppk import fast_local_and_root_rows,fast_root_rows
+from conditional_node_field_graph_generator.nsppk_features import fast_local_and_root_rows,fast_root_rows
 
 def discrete_string_graph(g):
     if all(isinstance(d['label'],str) for _,d in g.nodes(data=True)) and all(isinstance(d['label'],str) for _,_,d in g.edges(data=True)):return g

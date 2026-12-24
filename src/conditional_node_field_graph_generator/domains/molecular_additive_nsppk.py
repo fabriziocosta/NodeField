@@ -14,8 +14,8 @@ from scipy.sparse import csr_matrix,vstack
 from sklearn.decomposition import TruncatedSVD
 from joblib import Parallel,delayed,parallel_config
 from nsppk import NSPPK,NodeNSPPK,get_structural_node_vectors
-from scripts.run_molecular_nsppk_conditioning import GRAPH_KERNEL,NODE_KERNEL,typed_graph
-from scripts.molecular_fast_nsppk import (fast_local_and_root_rows, fast_root_rows,
+from .molecular_features import GRAPH_KERNEL,NODE_KERNEL,typed_graph
+from conditional_node_field_graph_generator.nsppk_features import (fast_local_and_root_rows, fast_root_rows,
     fast_graph_transform, supports_local_kernel)
 
 def _encode_roots(cases,local_kernel,root_kernel):

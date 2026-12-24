@@ -15,8 +15,8 @@ from joblib import load
 from conditional_node_field_graph_generator.inventory_joint_set import InventoryConditionalJointSet
 from conditional_node_field_graph_generator.joint_set import graph_balanced_mse,slot_labels
 from conditional_node_field_graph_generator.typed_graph_head import typed_loss
-from scripts.artificial_joint_set_generator import load_data,batch,make_head
-from scripts.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_data,batch,make_head
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
 
 def align_groups(z,x,labels,adj,slots,n,label_group,group_penalty=.08):
     p=z.detach().cpu().numpy();truth=x.detach().cpu().numpy();labs=labels.detach().cpu().numpy();s=slots.detach().cpu().numpy();sizes=n.cpu().numpy()

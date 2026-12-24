@@ -11,9 +11,9 @@ from __future__ import annotations
 import numpy as np
 from conditional_node_field_graph_generator.reencoding import (
     GraphConstraints,GraphReencoder,RewireMoves,SearchConfig,ScoredState,ObjectiveEvaluation)
-from scripts.molecular_additive_nsppk import StructuralRootKernel
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.run_molecular_nsppk_conditioning import molecule,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
+from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import StructuralRootKernel
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
 
 class RootResidualObjective:
     def __init__(self,atoms,q,gen,*,sqrt_weight=0.,targeting=True,node_prior=None,node_weight=0.):

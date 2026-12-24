@@ -23,7 +23,7 @@ import json, gzip
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import display
-ROOT=next(x for x in [Path.cwd(),*Path.cwd().parents] if (x/'.artifacts').exists() and (x/'scripts').exists())
+ROOT=next(x for x in [Path.cwd(),*Path.cwd().parents] if (x/'.artifacts').exists() and (x/'src'/'conditional_node_field_graph_generator'/'experiments').exists())
 A=ROOT/'.artifacts/molecular_reverse_condition'
 F=A/'final_summary'
 pd.set_option('display.max_rows',100)

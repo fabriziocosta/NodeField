@@ -13,15 +13,17 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels,project_root_sum
-from scripts.molecular_absolute_count_curve import project_integer_counts
-from scripts.molecular_nsppk_features import ELEMENTS
-from scripts.run_molecular_nsppk_conditioning import solve_typed_graph,typed_graph,molecule
-from scripts.molecular_nsppk_worker import initialize_model
-from scripts.evaluate_molecular_joint_set import packet
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels,project_root_sum
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,typed_graph,molecule
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.experiments.evaluate_molecular_joint_set import packet
 
 def evaluate(i,k,p,capacity,limit):
-    from scripts.molecular_nsppk_worker import _EVAL_MODEL as ev
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL as ev
     atoms,z,q=p['atoms'],p['z'],p['q'];n=len(atoms)
     a,b=solve_typed_graph(atoms,p['prob'],p['degree'],p['edge_target'],
                bond_count_prior=p['bonds'],required_edge_count=p['required_edges'],time_limit=limit)
@@ -39,8 +41,8 @@ def evaluate(i,k,p,capacity,limit):
 def collect(source,scalers,model_dir,training,out,model_name,count,draws,workers,seed,limit):
     source,model_dir,training,out=map(Path,(source,model_dir,training,out));out.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(2)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:head,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:head,sig=load_trusted_artifact(f)
     decoder,xs,ys,scale,bias=load_frozen(source,scalers,ev,torch.device('cpu'))
     chk=torch.load(model_dir/f'{model_name}.pt',map_location='cpu',weights_only=True)
     if chk['training_signature']!=sig:raise ValueError("Model signature mismatch")

@@ -12,12 +12,14 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from scipy.sparse import csr_matrix,eye,hstack,vstack
 from scipy.optimize import milp,Bounds,LinearConstraint
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from scripts.replay_molecular_root_neighbors import find_bank_rows
-from scripts.molecular_root_dictionary import eval_root_dictionary
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_root_dictionary
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.replay_molecular_root_neighbors import find_bank_rows
+from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import eval_root_dictionary
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_root_dictionary
 
 def raw_residual(B,sel,q):
     return np.asarray(B[sel].sum(0)).ravel()-q
@@ -157,7 +159,7 @@ def optimize(B,q,bank_labels,labels,initial,seed,*,rounds=8,use_milp=False):
 
 def run(source,out,variants,budget,workers,rounds,draws,neighbors=False,use_milp=False):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (source/"root-banks.pkl").open("rb") as f:d=cloudpickle.load(f)
+    with (source/"root-banks.pkl").open("rb") as f:d=load_trusted_artifact(f)
     path=source/"evaluation-model.pkl"
     jobs=[]
     for p,t,r in d["tasks"]:
@@ -194,7 +196,7 @@ def run(source,out,variants,budget,workers,rounds,draws,neighbors=False,use_milp
     rows=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):
         if w==1:
-            with path.open("rb") as f:gen=cloudpickle.load(f)
+            with path.open("rb") as f:gen=load_trusted_artifact(f)
             stream=(eval_root_dictionary(gen,p,t,r,budget,914+r["target_id"]*draws+r["draw"]) for p,t,r in tasks)
         else:stream=Parallel(n_jobs=w,initializer=initialize_model,initargs=(str(path.resolve()),),batch_size=1,return_as="generator_unordered")(
             delayed(evaluate_root_dictionary)(p,t,r,budget,914+r["target_id"]*draws+r["draw"]) for p,t,r in tasks)

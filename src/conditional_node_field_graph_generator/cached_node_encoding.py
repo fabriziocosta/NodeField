@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import Counter,defaultdict,OrderedDict
 import numpy as np
 from scipy.sparse import csr_matrix
-from scripts.molecular_fast_nsppk import (
+from conditional_node_field_graph_generator.nsppk_features import (
     _prepare,_edge_signature,_pair_signature,_local_sigma_mode,
     supports_local_kernel,_LOCAL_DIM)
 

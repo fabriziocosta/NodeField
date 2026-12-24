@@ -110,12 +110,12 @@ The executed generation results, independent re-scoring and sample renderings ar
 Primary examples:
 
 ```shell
-python -m scripts.artificial_joint_set_reconstruction --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 4 --project-counts
-python -m scripts.artificial_joint_set_reconstruction --models .artifacts/artificial_joint_set/wide/models_whole --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 3 --output .artifacts/artificial_joint_set/wide/reconstruction_whole
-python -m scripts.artificial_joint_set_reconstruction --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 4 --endpoint-types --learned-priors .005 .02 --output .artifacts/artificial_joint_set/wide/reconstruction_regularized
-python -m scripts.artificial_joint_set_reconstruction --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 4 --critic-path .artifacts/artificial_joint_set/wide/critic.pkl --critic-weights .01 .03 --output .artifacts/artificial_joint_set/wide/reconstruction_critic
-python -m scripts.artificial_joint_set_reconstruction --variants joint_matched --head-variant generic_head_matched_adapted --draws 2 --budget 96 --workers 4 --critic-path known_checker --critic-weights .1 --output .artifacts/artificial_joint_set/wide/reconstruction_known_checker96
-python -m scripts.summarize_artificial_joint_reconstruction
+python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 4 --project-counts
+python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction --models .artifacts/artificial_joint_set/wide/models_whole --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 3 --output .artifacts/artificial_joint_set/wide/reconstruction_whole
+python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 4 --endpoint-types --learned-priors .005 .02 --output .artifacts/artificial_joint_set/wide/reconstruction_regularized
+python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction --variants joint_matched joint_realizable --draws 2 --budget 96 --workers 4 --critic-path .artifacts/artificial_joint_set/wide/critic.pkl --critic-weights .01 .03 --output .artifacts/artificial_joint_set/wide/reconstruction_critic
+python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction --variants joint_matched --head-variant generic_head_matched_adapted --draws 2 --budget 96 --workers 4 --critic-path known_checker --critic-weights .1 --output .artifacts/artificial_joint_set/wide/reconstruction_known_checker96
+python -m conditional_node_field_graph_generator.experiments.summarize_artificial_joint_reconstruction
 ```
 
 All reconstruction searches retain exact N/E, connectivity, immutable predicted node labels (permutation within equivalent labels allowed), no fabricated topology, and actual candidate-evaluation budgets. The known-checker oracle is explicitly opt-in and never part of the learned-primary method.
@@ -164,4 +164,4 @@ Select initial vs already-generated 96-evaluation candidate using only lowest **
 
 Postselection with the learned critic does not improve the discrete exact results over the selected standalone method; lower predicted continuous condition error can still sacrifice exact membership. The useful gain comes from the **joint learned plausibility + on-policy condition feedback + larger generic move candidate pool**, not a posthoc use of the true error checker.
 
-Final run paths: `reconstruction_onpolicy`, `reconstruction_onpolicy_screen`, `reconstruction_onpolicy_combined_screen`, and `reconstruction_postselection` under the same artifact root. Run `scripts/postselect_artificial_joint_reconstruction.py` to reproduce the cheap selection from frozen outputs. All output graphs independently rescored with the exact checker; all hard counts/connectivity and candidate budget caps checked. The two focused generic decoder and critic screening tests pass.
+Final run paths: `reconstruction_onpolicy`, `reconstruction_onpolicy_screen`, `reconstruction_onpolicy_combined_screen`, and `reconstruction_postselection` under the same artifact root. Run `src/conditional_node_field_graph_generator/experiments/postselect_artificial_joint_reconstruction.py` to reproduce the cheap selection from frozen outputs. All output graphs independently rescored with the exact checker; all hard counts/connectivity and candidate budget caps checked. The two focused generic decoder and critic screening tests pass.

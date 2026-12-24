@@ -117,28 +117,28 @@ export PYTHONPATH=/tmp/nodefield-py312-deps:$PYTHONPATH
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 O=.artifacts/molecular_reverse_condition
-python -m scripts.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator attention --fit-only
-python -m scripts.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator pooled --fit-only
-python -m scripts.molecular_reverse_condition --context-reconstruction linear --fit-only
-python -m scripts.molecular_reverse_condition --device mps --context-reconstruction sum --reverse "$O/reverse_ridge.pt" --arms exact unprojected learned exact_learned
-python -m scripts.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator attention --fit-only
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator pooled --fit-only
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --context-reconstruction linear --fit-only
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --device mps --context-reconstruction sum --reverse "$O/reverse_ridge.pt" --arms exact unprojected learned exact_learned
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
   --arms learned_projected learned_projected_raw --projected-reverse "$O/reverse_projected.pt"
-python -m scripts.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
   --arms learned_projected --projected-reverse "$O/reverse_projected.pt" --projected-weight 50 --output "$O/projected_high"
-python -m scripts.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
+python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --device mps --reverse "$O/reverse_ridge.pt" \
   --arms learned exact_learned --reverse-weight 5 --output "$O/raw_high"
-python -m scripts.benchmark_molecular_learned_projection
-python -m scripts.evaluate_molecular_reverse_condition --learned-sum-interventions unprojected learned --output "$O/evaluation_primary"
-python -m scripts.evaluate_molecular_reverse_condition --arms learned_projected learned_projected_raw --interventions \
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_learned_projection
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition --learned-sum-interventions unprojected learned --output "$O/evaluation_primary"
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition --arms learned_projected learned_projected_raw --interventions \
   --learned-sum-interventions learned_projected learned_projected_raw --output "$O/evaluation_projected"
-python -m scripts.evaluate_molecular_reverse_condition --models "$O/projected_high" --arms learned_projected --interventions \
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition --models "$O/projected_high" --arms learned_projected --interventions \
   --learned-sum-interventions learned_projected --output "$O/evaluation_projected_high"
-python -m scripts.evaluate_molecular_reverse_condition --models "$O/raw_high" --arms learned exact_learned --interventions \
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition --models "$O/raw_high" --arms learned exact_learned --interventions \
   --output "$O/evaluation_raw_high"
-python -m scripts.evaluate_molecular_reverse_feedback
-python -m scripts.summarize_molecular_reverse_condition
-python scripts/build_molecular_reverse_conditioning_notebook.py
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_feedback
+python -m conditional_node_field_graph_generator.experiments.summarize_molecular_reverse_condition
+python src/conditional_node_field_graph_generator/experiments/build_molecular_reverse_conditioning_notebook.py
 ```
 All results (raw rows, models, histories, exact conditions, generated adjacencies, timing and independent validation) are under ignored local artifacts `.artifacts/molecular_reverse_condition/`. Compact tables are archived in `molecular_results/`, and the rendered Notebook 20 presents evaluations and actual molecule drawings. Training depends on existing NodeField packed 16k and 100k training artifacts; see molecular size scaling experimental notes for their creation.
 
-The generic projector and reverse interfaces are in `conditional_node_field_graph_generator/condition_projection.py` and `node_set_condition.py`. The molecular experiment is isolated in the scripts named above, without changing the production exact decoder's defaults.
+The generic projector and reverse interfaces are in `src/conditional_node_field_graph_generator/condition_projection.py` and `node_set_condition.py`. The molecular experiment is isolated in the scripts named above, without changing the production exact decoder's defaults.

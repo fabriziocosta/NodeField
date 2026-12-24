@@ -12,8 +12,10 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_reverse_condition import OUT,load_reverse
-from scripts.evaluate_molecular_reverse_condition import QUERY
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,load_reverse
+from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import QUERY
 from conditional_node_field_graph_generator.condition_projection import project_set_condition
 from conditional_node_field_graph_generator.joint_set import project_root_sum
 
@@ -24,7 +26,7 @@ def main():
     p.add_argument("--threads",type=int,default=2);p.add_argument("--seed",type=int,default=815)
     p.add_argument("--perturbation",type=float,default=.1);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(a.threads);torch.manual_seed(a.seed)
-    d=cloudpickle.load(open(a.query/"proposal-packets.pkl","rb"));ev=cloudpickle.load(open(a.query/"evaluation-model.pkl","rb"))
+    d=load_trusted_artifact(open(a.query/"proposal-packets.pkl","rb"));ev=load_trusted_artifact(open(a.query/"evaluation-model.pkl","rb"))
     model=load_reverse(a.map);specs=d["tasks"];n=np.asarray([len(x[0]["atoms"]) for x in specs])
     q=np.stack([x[0]["q"] for x in specs]);goal=(ev.raw.node_kernel.graph_projection(q)-n[:,None]*ev.node_scaler.mean_[32:])/ev.node_scaler.scale_[32:]
     rows=[]

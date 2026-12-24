@@ -65,6 +65,8 @@ and outputs. Review data sizes and training budgets before running training cell
 | [General reverse conditioning: artificial graphs](experiments/19_general_reverse_conditioning_artificial.ipynb) | Portable measured tables and rendered outputs; local artifacts for rerun | Differentiable reverse map, projection, candidate diversity, real graph scores and distilled reconstruction |
 | [General reverse conditioning: molecules](experiments/20_general_reverse_conditioning_molecular.ipynb) | Portable measured results and rendered outputs; local artifacts for rerun | Learned affine sum law, nonlinear feedback, matched molecular generation and chemistry metrics |
 
+| [Unified NodeField pipeline](experiments/21_shared_pipeline.ipynb) | Install-only smoke plus local trained checkpoints for replay | Shared public fit/generate API; rendered artificial and molecular outputs |
+
 ## Validation
 
 | Task | Before you start | Results |

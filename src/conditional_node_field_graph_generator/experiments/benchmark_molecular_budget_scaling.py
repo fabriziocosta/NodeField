@@ -11,14 +11,16 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import read_json_gz
-from scripts.molecular_nsppk_raw_condition import raw_search_result
-from scripts.molecular_fast_nsppk import fast_graph_transform
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
+from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 
 def run_task(packet,request,initial,budgets,baseline):
-    from scripts import molecular_nsppk_worker as worker
+    from conditional_node_field_graph_generator.experiments import molecular_nsppk_worker as worker
     ev=worker._EVAL_MODEL
     if ev is None:raise RuntimeError('Evaluation worker not initialized')
     a=np.asarray(initial['adjacency'],int);atoms=packet['atoms'];z=packet['z'];q=packet['q'];seed=914+request['target_id'];rows=[];results={}
@@ -45,7 +47,7 @@ def run_task(packet,request,initial,budgets,baseline):
 def benchmark(source,out,per_bin,baseline_per_bin,budgets,workers):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
     gen=read_json_gz(source/'generation.json.gz');inits={r['target_id']:r for r in gen['rows'] if r['method']=='initial' and r['valid']}
-    with (source/'proposal-packets.pkl').open('rb') as f:pack=cloudpickle.load(f)
+    with (source/'proposal-packets.pkl').open('rb') as f:pack=load_trusted_artifact(f)
     selected=[];counts=collections.Counter()
     for p,t,r in pack['tasks']:
         k=r['target_bin'];i=r['target_id']

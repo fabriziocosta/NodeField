@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 import numpy as np
-from scripts.molecular_packed_training_data import PackedTrainingWriter,PackedMolecularDataset,verify_dense
-from scripts.molecular_joint_set_generator import fitted_inputs,crop_training_batch
-from scripts.molecular_nsppk_features import ELEMENTS
+from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedTrainingWriter,PackedMolecularDataset,verify_dense
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import fitted_inputs,crop_training_batch
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
 import torch
 
 class Project:
@@ -41,7 +41,7 @@ def test_packed_incomplete_manifest_not_readable(tmp_path):
 
 
 def test_single_objective_generation_mode(monkeypatch):
-    from scripts import run_molecular_nodefield_conditioning as m
+    from conditional_node_field_graph_generator.experiments import run_molecular_nodefield_conditioning as m
     import pytest
     atoms=np.array([0,0]);a=np.array([[0,1],[1,0]])
     monkeypatch.setattr(m,'solve_typed_graph',lambda *args,**kw:(atoms,a))

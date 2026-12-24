@@ -5,11 +5,13 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from scipy.sparse.csgraph import connected_components
 from scipy.optimize import linear_sum_assignment
-from scripts.artificial_joint_data import encode_graphs
-from scripts.artificial_joint_set_reconstruction import graph_from_typed,solve_generic
-from scripts.artificial_joint_set_generator import load_models,predict_conditions
+from conditional_node_field_graph_generator.experiments.artificial_joint_data import encode_graphs
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
 from conditional_node_field_graph_generator.graph_denoiser import ConditionalGraphDenoiser,denoising_loss
 
 def corrupt(labels,a,rng,rate):
@@ -26,7 +28,7 @@ def corrupt(labels,a,rng,rate):
 
 def corruption_chunk(rows,rep_path,seed):
     from threadpoolctl import threadpool_limits
-    threadpool_limits(1);rep=cloudpickle.load(open(rep_path,'rb'));rng=np.random.default_rng(seed);out=[];graphs=[]
+    threadpool_limits(1);rep=load_trusted_artifact(open(rep_path,'rb'));rng=np.random.default_rng(seed);out=[];graphs=[]
     for q,l,a,n in rows:
         rate=float(rng.choice([0.,.08,.18,.35,.6,.85],p=[.1,.15,.2,.2,.2,.15]));c,b=corrupt(l[:n],a[:n,:n],rng,rate);graphs.append(graph_from_typed(b,c));out.append((q,c,b,l[:n],a[:n,:n],rate))
     xs=encode_graphs(rep,graphs);return [(x,*t) for x,t in zip(xs,out)]
@@ -50,7 +52,7 @@ def prepare(args):
 
 def onpolicy_worker(spec,rep_path):
     from threadpoolctl import threadpool_limits
-    threadpool_limits(1);packet,q,x,l,a=spec;labels=packet['atom_prob'].argmax(-1);adj,_=solve_generic(packet['prob'],packet['degree'],packet['e']);rep=cloudpickle.load(open(rep_path,'rb'));z=encode_graphs(rep,[graph_from_typed(adj,labels)])[0]
+    threadpool_limits(1);packet,q,x,l,a=spec;labels=packet['atom_prob'].argmax(-1);adj,_=solve_generic(packet['prob'],packet['degree'],packet['e']);rep=load_trusted_artifact(open(rep_path,'rb'));z=encode_graphs(rep,[graph_from_typed(adj,labels)])[0]
     # Generic feature/label alignment to a clean same-condition training graph.
     # No motif roles, target ordering, or structural error is used.
     cost=((z[:,None,:]-x[None,:,:])**2).mean(-1)+.03*(labels[:,None]!=l[None,:]);i,j=linear_sum_assignment(cost);order=j[np.argsort(i)];return z,q,labels,adj,l[order],a[np.ix_(order,order)],1.

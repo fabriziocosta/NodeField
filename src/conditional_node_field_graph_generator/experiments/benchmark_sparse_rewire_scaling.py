@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from conditional_node_field_graph_generator.reencoding import RewireMoves,MoveContext
-from scripts.molecular_size_cohort import parse_large
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
 
 def sparse_case(n):
     rng=np.random.default_rng(914+n);a=np.zeros((n,n),np.int8)

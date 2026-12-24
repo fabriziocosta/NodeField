@@ -1,6 +1,6 @@
 import torch
-from scripts.molecular_typed_graph_head import TypedGraphHead,typed_loss
-from scripts.molecular_sampled_realization import sampled_pairs,typed_loss_sampled
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_sampled_realization import sampled_pairs,typed_loss_sampled
 
 
 def inputs(n=11,batch=3):

@@ -5,12 +5,14 @@ from pathlib import Path
 import numpy as np
 from scipy.sparse import vstack
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from rdkit import Chem
 from rdkit.Chem import Draw
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,molecule,parse_case,typed_graph
-from scripts.molecular_absolute_count_curve import project_integer_counts
-from scripts.molecular_root_dictionary import match_root_sum
-from scripts.molecular_additive_nsppk import exact_graph_counts
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,molecule,parse_case,typed_graph
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
+from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum
+from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import exact_graph_counts
 
 def relative(v,q):return float(np.linalg.norm(v-q)/np.linalg.norm(q))
 def cosine(v,q):return float(v@q/(np.linalg.norm(v)*np.linalg.norm(q)))
@@ -33,8 +35,8 @@ def choose_pairs(banks,k):
 
 def run(source,out,pairs,draws,budget):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (source/"root-banks.pkl").open("rb") as f:d=cloudpickle.load(f)
-    with (source/"evaluation-model.pkl").open("rb") as f:gen=cloudpickle.load(f)
+    with (source/"root-banks.pkl").open("rb") as f:d=load_trusted_artifact(f)
+    with (source/"evaluation-model.pkl").open("rb") as f:gen=load_trusted_artifact(f)
     data=read_json_gz(source/"challenge.json.gz")
     bs=d["banks"];selected=choose_pairs(bs,pairs)
     previous={}

@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 from IPython.display import display, Markdown, Image
 from rdkit import Chem
 from rdkit.Chem import Draw
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'conditional_node_field_graph_generator').is_dir())
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir())
 A=ROOT/'.artifacts/molecular_size_scaling'
 D=ROOT/'docs/experiment_results/molecular_size_scaling'
 plt.style.use('seaborn-v0_8-whitegrid')
@@ -174,7 +174,7 @@ if mols:display(Draw.MolsToGridImage(mols,molsPerRow=2,subImgSize=(350,230),lege
 md('''### Independent confirmation: new scaffold groups, same trained weights
 
 A separate 42-query cohort excludes all training scaffolds and previous query scaffold groups. There were no eligible new 37–38-atom scaffold groups remaining, so this confirmation spans actual sizes 10–34 only. Compare the exact and sampled realization continuations and the adaptive decoder on the same new conditioning vectors.''')
-code('''from scripts.molecular_paired_summary import paired_difference
+code('''from conditional_node_field_graph_generator.experiments.molecular_paired_summary import paired_difference
 print('Cohort validation:',j('cohort-validation.json'))
 CC={label:pd.DataFrame(gz(path+'/generation.json.gz').get('rows',[])) for label,path in {'Exact continuation':'confirmation_exact_extra','Sampled continuation':'confirmation_sampled_extra','Exact + adaptive':'confirmation_adaptive'}.items() if (A/path/'generation.json.gz').exists()}
 if CC:

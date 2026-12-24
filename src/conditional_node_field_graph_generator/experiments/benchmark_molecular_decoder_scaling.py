@@ -13,6 +13,8 @@ disables early target attainment to actually measure the fixed evaluation work. 
 screened MILP is an approximate top-k candidate ablation, compared separately.
 """
 from __future__ import annotations
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 import argparse
 import ast
 import csv
@@ -43,14 +45,14 @@ def init():
     import torch
     from joblib.externals import cloudpickle
     from threadpoolctl import threadpool_limits
-    from scripts.molecular_typed_graph_head import TypedGraphHead
-    from scripts import run_molecular_nsppk_conditioning as molecular
+    from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead
+    from conditional_node_field_graph_generator.experiments import run_molecular_nsppk_conditioning as molecular
     threadpool_limits(limits=1)
     torch.set_num_threads(1)
     with (SOURCE/"evaluation-model.pkl").open("rb") as f:
-        _EV=cloudpickle.load(f)
+        _EV=load_trusted_artifact(f)
     with SCALERS.open("rb") as f:
-        _XS, ys, signature = cloudpickle.load(f)
+        _XS, ys, signature = load_trusted_artifact(f)
     st=torch.load(SOURCE/"proposal_aware.pt",map_location="cpu",weights_only=True)
     assert bytes(st["proposal_scaler_signature"])==bytes(signature)
     sd=torch.load(SOURCE/"typed_proposal.pt",map_location="cpu",weights_only=True)
@@ -72,8 +74,8 @@ def timed(fun,*args,**kwargs):
 
 def model_packet(case):
     import torch
-    from scripts.molecular_nsppk_features import typed_graph, ELEMENTS
-    from scripts.molecular_fast_nsppk import fast_graph_transform
+    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph, ELEMENTS
+    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
     g=typed_graph(case.atoms,case.adjacency);n=len(case.atoms)
     rows,qm=_EV.raw.node_kernel.transform_with_graph([g])
     xraw=rows[0].toarray().astype(float)
@@ -109,7 +111,7 @@ def solver_cost(p,a):
     """Actual MILP objective (excluding hard constraints); None if invalid."""
     if a is None:
         return None
-    from scripts.molecular_nsppk_features import MAX_VALENCE
+    from conditional_node_field_graph_generator.domains.molecular_features import MAX_VALENCE
     n=len(p["atoms"]);i,j=np.triu_indices(n,1)
     prob=p["prob"];odds=np.log(np.maximum(prob[:,1:],1e-6))-np.log(np.maximum(prob[:,:1],1e-6))
     bond=np.asarray(a[i,j],int);chosen=np.flatnonzero(bond)
@@ -120,10 +122,10 @@ def solver_cost(p,a):
 
 
 def decode(p,time_limit,screened):
-    from scripts.run_molecular_nsppk_conditioning import solve_typed_graph
-    from scripts.molecular_nsppk_features import typed_graph
-    from scripts.molecular_fast_nsppk import fast_graph_transform
-    from scripts.run_molecular_nsppk_conditioning import molecule, _screen_typed_pairs
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph
+    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule, _screen_typed_pairs
     args=(p["atoms"],p["prob"],p["degree"],p["edge_target"])
     kw=dict(bond_count_prior=p["bonds"],required_edge_count=p.get("required_edges"),time_limit=time_limit)
     outs={};rows=[]
@@ -155,7 +157,7 @@ def decode(p,time_limit,screened):
 
 def perturbed(case,seed):
     """Fallback timing start only, never an alleged vector-only generation."""
-    from scripts.run_molecular_nsppk_conditioning import molecule
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
     from conditional_node_field_graph_generator.reencoding import RewireMoves, MoveContext, _connected
     a=case.adjacency.copy()
     context=MoveContext(np.ones(len(a)),np.random.default_rng(seed),256)
@@ -168,11 +170,11 @@ def perturbed(case,seed):
 
 def run_task(spec,budget,time_limit,screened,skip_search):
     init()
-    from scripts.molecular_size_cohort import parse_large, size_bin
-    from scripts.molecular_nsppk_raw_condition import raw_search_result,encode_raw_search_batch
-    from scripts.molecular_fast_nsppk import fast_graph_transform
-    from scripts.molecular_nsppk_features import typed_graph
-    from scripts.run_molecular_nsppk_conditioning import molecule
+    from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large, size_bin
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result,encode_raw_search_batch
+    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
     p,case,source,request=spec
     if p is None:
         case=parse_large(case)
@@ -231,8 +233,8 @@ def run_task(spec,budget,time_limit,screened,skip_search):
 
 
 def task_specs(per_bin,learned_per_bin):
-    from scripts.run_molecular_nsppk_conditioning import read_json_gz
-    from scripts.molecular_size_cohort import size_bin
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+    from conditional_node_field_graph_generator.experiments.molecular_size_cohort import size_bin
     from joblib.externals import cloudpickle
     counts=Counter();specs=[]
     data=read_json_gz(COHORT)
@@ -243,7 +245,7 @@ def task_specs(per_bin,learned_per_bin):
         specs.append((None,t["smiles"],"oracle_nodes_and_atom_inventory",k))
     if learned_per_bin:
         counts=Counter()
-        with PACKETS.open("rb") as f:data=cloudpickle.load(f)
+        with PACKETS.open("rb") as f:data=load_trusted_artifact(f)
         for p,t,r in data["tasks"]:
             if r["variant"]!="joint_set_realizable_30k" or r["draw"]!=0:
                 continue

@@ -6,10 +6,12 @@ import numpy as np
 from scipy.sparse import vstack
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import MinMaxScaler
-from scripts.artificial_joint_set_reconstruction import graph_from_typed
-from scripts.multiscale_node_representation import MultiscaleNodeRepresentation,discrete_string_graph,fast_root_rows
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
+from conditional_node_field_graph_generator.experiments.multiscale_node_representation import MultiscaleNodeRepresentation,discrete_string_graph,fast_root_rows
 
 def block(labels,edge_types,ns):
     gs=[discrete_string_graph(graph_from_typed(a[:n,:n],l[:n])) for a,l,n in zip(edge_types,labels,ns)]
@@ -17,7 +19,7 @@ def block(labels,edge_types,ns):
 
 def build(data,out,workers=3,root_dim=64):
     data,out=Path(data),Path(out);out.mkdir(parents=True,exist_ok=True);start=time.perf_counter()
-    local=cloudpickle.load(open(data/'representation.pkl','rb'));root_svd=None;root_scaler=None
+    local=load_trusted_artifact(open(data/'representation.pkl','rb'));root_svd=None;root_scaler=None
     for split in ('training','dev','seen','classdev','heldout','fresh'):
         d=dict(np.load(data/f'{split}.npz'));n=len(d['n'])
         with parallel_config(backend='loky',inner_max_num_threads=1):

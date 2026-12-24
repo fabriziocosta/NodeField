@@ -3,8 +3,8 @@ import torch
 import pytest
 from conditional_node_field_graph_generator.joint_set import ConditionalJointSet,slot_labels,project_root_sum
 from conditional_node_field_graph_generator.typed_graph_head import TypedGraphHead,typed_loss
-from scripts.molecular_joint_set_generator import ConditionalJointSet as MolecularJointSet
-from scripts.molecular_typed_graph_head import TypedGraphHead as MolecularTypedHead
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet as MolecularJointSet
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead as MolecularTypedHead
 
 
 def inputs():

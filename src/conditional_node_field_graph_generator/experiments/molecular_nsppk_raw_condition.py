@@ -14,8 +14,8 @@ from sklearn.preprocessing import StandardScaler
 from conditional_node_field_graph_generator.reencoding import reencode_adjacency
 from conditional_node_field_graph_generator.condition_feedback import (CandidateFeedbackBatch,
     ConditionFeedback,DirectDescriptorFeedback,ScalarErrorFeedback)
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.run_molecular_nsppk_conditioning import (
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     FittedRepresentations,VectorOnlyGenerator,score_candidate,molecule,
     GRAPH_WEIGHT,FEASIBILITY_WEIGHT,
 )
@@ -53,9 +53,9 @@ def encode_raw_search_batch(generator, atoms, batch, z_dim, norm, *, graph_only,
                 violations = (np.zeros(len(graphs)) if generator.feasibility is None else
                               generator.feasibility.number_of_violations(graphs))
     else:
-        from scripts.molecular_fast_nsppk import fast_graph_transform, supports_graph_kernel
-        from scripts.molecular_fast_feasibility import molecular_violations
-        from scripts.molecular_additive_nsppk import CombinedRootNodeKernel, StructuralRootKernel
+        from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform, supports_graph_kernel
+        from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
+        from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel, StructuralRootKernel
         if graph_only:
             node_z = np.zeros((len(batch), len(atoms), z_dim), np.float32)
             raw_graph = fast_graph_transform(graphs, rep.raw.graph_kernel, pair_batch=pair_batch, aggregate_graph=aggregate_graph)
@@ -92,7 +92,7 @@ def encode_raw_search_batch(generator, atoms, batch, z_dim, norm, *, graph_only,
 @lru_cache(maxsize=4)
 def load_feedback_critic(path):
     """Worker-local cache: only a path is carried with proposal packets."""
-    from scripts.molecular_condition_critic import load_critic
+    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import load_critic
     return load_critic(Path(path))
 
 

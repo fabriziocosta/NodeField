@@ -7,7 +7,7 @@ Use the abstractgraph ecosystem directly:
 ```python
 from abstractgraph_graphicalizer.chem import (
     PubChemAssayLoader,
-    SupervisedDataSetLoader,
+    SupervisedDatasetLoader,
     ZINCLoader,
     build_zinc_graph_corpus,
     download_zinc_dataset,

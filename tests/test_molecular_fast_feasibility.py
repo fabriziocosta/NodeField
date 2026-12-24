@@ -1,9 +1,9 @@
 """Direct scalar forbidden-count reduction is the same as full sparse vectors."""
 import numpy as np
 import pytest
-from scripts.molecular_fast_feasibility import forbidden_count_direct, molecular_violations
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.run_molecular_nsppk_conditioning import parse_case
+from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import forbidden_count_direct, molecular_violations
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case
 
 @pytest.mark.parametrize("nbits", [4, 10])
 def test_direct_forbidden_counts_match_matrix_including_reserved_columns(nbits):
@@ -36,7 +36,7 @@ def test_specialized_demo_operators_match_full_sparse_counts_on_nontrivial_graph
     import networkx as nx
     from abstractgraph import operators as op
     from abstractgraph_ml.feasibility import FeasibilityEstimatorFeatureCannotExist
-    from scripts.molecular_fast_feasibility import forbidden_count_specialized, _induced_fast_label
+    from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import forbidden_count_specialized, _induced_fast_label
     from abstractgraph.hashing import hash_graph
     graphs=[typed_graph(c.atoms,c.adjacency) for c in map(parse_case,[
         "CCOC(=O)C","CCCCCC","c1ccc2ccccc2c1","C1CCC2CCCCC2C1","C1CCC2(CC1)CCCC2","C1CC2CCC1C2"
@@ -73,7 +73,7 @@ def test_specialized_demo_operators_match_full_sparse_counts_on_nontrivial_graph
 def test_specialized_feasibility_refuses_non_unit_attributes_and_aromatic_shortcut():
     from abstractgraph import operators as op
     from abstractgraph_ml.feasibility import FeasibilityEstimatorFeatureCannotExist
-    from scripts.molecular_fast_feasibility import forbidden_count_specialized
+    from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import forbidden_count_specialized
     c=parse_case("Cc1ccccc1");g=typed_graph(c.atoms,c.adjacency)
     est=FeasibilityEstimatorFeatureCannotExist(decomposition_function=op.neighborhood(radius=1),nbits=8)
     est.cannot_exist_features_vec=np.ones(2**8,bool)

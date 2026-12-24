@@ -6,10 +6,13 @@ import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,refine_node_conditions
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
-from scripts.artificial_joint_set_generator import load_models,predict_conditions
-from scripts.artificial_joint_set_reconstruction import evaluate_packet,encode_from_representation,graph_from_typed
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import evaluate_packet, encode_from_representation
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import PARAMETERS
 
 def load_est(path):
@@ -17,7 +20,7 @@ def load_est(path):
  return load_context_estimator(path)
 def evaluate(task,data,budget,estimator_paths):
  packet,q,method,seed,draw,i,local=task
- rep=cloudpickle.load(open(Path(data)/'representation.pkl','rb'));enc=lambda gs:encode_from_representation(rep,gs)
+ rep=load_trusted_artifact(open(Path(data)/'representation.pkl','rb'));enc=lambda gs:encode_from_representation(rep,gs)
  rows=evaluate_packet(packet,ArtificialCondition.from_vector(q),budget,seed,enc,method_prefix=method)
  models=[load_est(p) for p in estimator_paths]
  for row in rows:

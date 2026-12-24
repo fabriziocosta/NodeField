@@ -200,8 +200,7 @@ cannot finish, but does not enforce predicted degrees or chemical validity.
 Use its output as a simple-graph starting point for the re-encoder; it does
 not silently replace the ordinary ILP decoder.
 
-The previous re-encoding procedure is retained under
-`algorithm="legacy"` for reproducibility. Its original objective and
+The earlier binary procedure is isolated in `experiments.historical_binary_refinement` for reproducible historical comparisons. Its original objective and
 default 12 iterations remain unchanged. The new method uses the
 independently normalized objective and defaults to 30 iterations when
 not otherwise specified. These are not automatically equivalent for

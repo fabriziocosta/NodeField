@@ -1,7 +1,7 @@
 import numpy as np
 import networkx as nx
 from nsppk import NSPPK
-from scripts.graph_condition_predictor import GraphConditionPredictor,NSPPKGraphEmbedding
+from conditional_node_field_graph_generator.nsppk_graph_embedding import GraphConditionPredictor,NSPPKGraphEmbedding
 from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback
 
 class ArbitraryEmbedding:

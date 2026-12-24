@@ -2,7 +2,7 @@
 
 ## Method
 
-Use the fixed, 16k-trained NSPPK projection and node standardizer, so the only changed quantity is the implementation of feature extraction. Benchmarks on the Mac in `py312`, CPU, native BLAS threadpool limited to 1, using the deterministic scaffold-disjoint size-stratified ZINC cohort from `scripts/molecular_size_cohort.py`. Held-out timings are paired on 96 actual molecules (12 in each of 8 size bins, 6–38 heavy atoms), two repeated timings collapsed per molecule before bin aggregation. Training-style feature preparation is paired on 512 distinct training molecules (64 per bin), separate from the held-out molecules. Reference and optimized calls are randomly interleaved on the same molecule; both include construction of the typed NetworkX graph. The stream benchmark resets memoization at the beginning of a pass over a randomized molecule order; cold resets it before every molecule. There is no cache of entire molecules and no training/reconstruction quality extrapolation to larger sizes.
+Use the fixed, 16k-trained NSPPK projection and node standardizer, so the only changed quantity is the implementation of feature extraction. Benchmarks on the Mac in `py312`, CPU, native BLAS threadpool limited to 1, using the deterministic scaffold-disjoint size-stratified ZINC cohort from `src/conditional_node_field_graph_generator/experiments/molecular_size_cohort.py`. Held-out timings are paired on 96 actual molecules (12 in each of 8 size bins, 6–38 heavy atoms), two repeated timings collapsed per molecule before bin aggregation. Training-style feature preparation is paired on 512 distinct training molecules (64 per bin), separate from the held-out molecules. Reference and optimized calls are randomly interleaved on the same molecule; both include construction of the typed NetworkX graph. The stream benchmark resets memoization at the beginning of a pass over a randomized molecule order; cold resets it before every molecule. There is no cache of entire molecules and no training/reconstruction quality extrapolation to larger sizes.
 
 - **Graph-only:** original `NSPPK.transform` vs exact fast raw graph descriptor.
 - **Graph and nodes:** original separate graph and fitted-node transforms vs a shared exact local/root extraction yielding both the raw graph descriptor and standardized 96-dimensional node embeddings. This measures the work repeatedly done for candidate graph re-embedding during generation.
@@ -44,7 +44,7 @@ Thus feature extraction is now approximately linear in heavy-atom count across t
 All 1,280 paired calls returned exactly equal feature arrays (maximum absolute difference **0**, including the actual saved projected node rows), on old fitted 16k evaluation-model pickle. Unit checks cover cycles, branches, multiple equally short paths, nonconsecutive/relabelled nodes, disconnected/tiny graphs, fallback kernels, and fitted projection equivalence. Eight initial focused tests pass. The original `NSPPK.transform` is retained, and `CombinedRootNodeKernel.reference_transform` / `StructuralRootKernel.reference_transform` expose the explicit previous pipeline so future benchmarks cannot accidentally compare two optimized paths.
 
 ```sh
-python -m scripts.benchmark_molecular_feature_scaling \
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_feature_scaling \
   --cohort .artifacts/molecular_size_scaling/cohort.json.gz \
   --repeats 2 --train-per-bin 64
 python -m pytest -q tests/test_molecular_fast_nsppk.py tests/test_molecular_additive_nsppk.py
@@ -83,7 +83,7 @@ This negative control matters: merely making an update theoretically local does 
 Reproduce both the larger-molecule and incremental stress checks with:
 
 ```sh
-python -m scripts.benchmark_molecular_incremental_scaling
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_incremental_scaling
 python -m pytest -q tests/test_molecular_fast_nsppk.py tests/test_molecular_incremental_nsppk.py tests/test_molecular_additive_nsppk.py
 ```
 
@@ -112,7 +112,7 @@ At 122 heavy atoms specifically (one NCI anchor with 16 valid edits), graph-only
 **Interpretation:** graph-only aggregate counts provide a consistent additional gain even for independent/cold graphs at the current size. The larger tuple cache is most useful in repeated local search, particularly large graphs; adding it to independent small-molecule node feature preparation gives no meaningful benefit. Keep the ablation options separate to avoid needlessly expanding cache memory and to maintain reproducible comparisons with the first optimization.
 
 ```sh
-python -m scripts.benchmark_molecular_pair_batch_scaling
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_pair_batch_scaling
 ```
 
 Artifacts `pair_batch_timings.csv`, `pair_batch_summary.csv`, `pair_batch_total.csv`, `pair_batch_memory.csv`, and `pair_batch_metadata.json` are in `.artifacts/molecular_size_scaling/features/`. Twelve focused feature tests pass, including the new optional modes.
@@ -124,6 +124,6 @@ After the original paired end-to-end decoder/budget experiments completed, activ
 A direct independent-graph v2 rerun against original NSPPK on the same 96 held-out ZINC cases is in `features/v2/` and `features/v2_repeat3/`. The first two-pass run had an isolated 108-ms scheduling spike in one small optimized case, so repeat three passes and take the per-molecule median before size-bin aggregation. The three-pass v2 comparison gives 5.18× overall stream speedup and 5.33× cold speedup, with zero feature difference over 384 paired calls. Mean stream graph latency by size is 11.29 → 2.92 ms at 6–12 atoms and 57.73 → 10.08 ms at 37–38 atoms; optimized observed size slope 0.97 versus original 1.27. Because this was measured in a later process alongside other experiments, use the paired v2/v1 ablation rather than dividing latency across runs when attributing the additional improvement.
 
 ```sh
-python -m scripts.benchmark_molecular_feature_scaling --graph-version v2 --graph-only \
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_feature_scaling --graph-version v2 --graph-only \
   --repeats 3 --out .artifacts/molecular_size_scaling/features/v2_repeat3
 ```

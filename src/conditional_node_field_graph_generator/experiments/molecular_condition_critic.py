@@ -13,12 +13,14 @@ from scipy.stats import spearmanr
 from sklearn.metrics import mean_absolute_error
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
-from scripts.molecular_nsppk_features import typed_graph,MAX_VALENCE
-from scripts.molecular_fast_nsppk import fast_graph_transform
-from scripts.run_molecular_nsppk_conditioning import molecule,read_json_gz
-from scripts.molecular_packed_training_data import PackedMolecularDataset
-from scripts.learned_condition_critic import fit_critic
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,MAX_VALENCE
+from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule,read_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
+from conditional_node_field_graph_generator.experiments.learned_condition_critic import fit_critic
 
 ROOT=Path('.artifacts/molecular_size_scaling')
 SOURCE=Path('.artifacts/molecular_nsppk_additive_fresh_16k')
@@ -77,7 +79,7 @@ class MolecularFeatures:
 
 
 def load_critic(path):
-    with open(path,'rb') as f:return cloudpickle.load(f)
+    with open(path,'rb') as f:return load_trusted_artifact(f)
 
 
 def local_edit(l,a,rng,tries=48):
@@ -159,11 +161,11 @@ def diagnostics(model,data):
 
 def train(out,packed=ROOT/'packed_100k_data',workers=4,train_molecules=4000,dev_molecules=800,seed=914):
     out=Path(out);out.mkdir(parents=True,exist_ok=True);start=time.perf_counter();ds=PackedMolecularDataset(packed)
-    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     adapter=MolecularFeatures(ev.raw.graph_kernel,ev.raw.node_kernel.root_svd.components_)
     # Only appended training pool, excludes inherited old-heldout conflicts.
     rng=np.random.default_rng(seed);idx=rng.choice(np.arange(16084,len(ds)),train_molecules+dev_molecules,replace=False)
-    from scripts.molecular_size_cohort import case_group
+    from conditional_node_field_graph_generator.experiments.molecular_size_cohort import case_group
     manifest=read_json_gz(ROOT/'packed_100k_cohort.json.gz');heldout=[]
     for name in ('cohort.json.gz','confirmation_cohort.json.gz','throughput_100_cohort.json.gz'):
         heldout.extend(read_json_gz(ROOT/name)['targets'])

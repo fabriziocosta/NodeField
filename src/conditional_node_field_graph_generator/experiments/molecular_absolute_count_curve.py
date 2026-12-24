@@ -15,11 +15,11 @@ from sklearn.preprocessing import MaxAbsScaler,StandardScaler
 from sklearn.model_selection import GroupShuffleSplit
 from joblib import Parallel,delayed,parallel_config
 from nsppk import NSPPK
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,GRAPH_KERNEL
-from scripts.molecular_nsppk_features import typed_graph,encode_graph_chunk,ELEMENTS
-from scripts.molecular_inventory_prediction import inventory
-from scripts.molecular_cycle_rank import cycle_rank
-from scripts.molecular_nsppk_raw_condition import raw_vector_statistics
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,GRAPH_KERNEL
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,encode_graph_chunk,ELEMENTS
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory
+from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import cycle_rank
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_vector_statistics
 
 def project_integer_counts(values,total):
     """Nearest nonnegative integer vector with given sum in squared distance."""

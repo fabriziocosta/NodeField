@@ -12,9 +12,11 @@ from collections import Counter
 import numpy as np
 from joblib import Parallel, delayed, parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
 from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import conditions,training_graph
-from scripts.artificial_joint_data import pack
+from conditional_node_field_graph_generator.experiments.artificial_joint_data import pack
 
 def split_classes(seed=707):
     universe=list(itertools.product(range(3,7),range(1,5),range(2,6),range(1,5)))
@@ -43,7 +45,7 @@ def encode_and_pack(graphs,rep,capacity):
 
 def build(old,out,per_class=32,dev_per_class=4,workers=5,seed=707):
     old,out=Path(old),Path(out);out.mkdir(parents=True,exist_ok=True);start=time.perf_counter()
-    rep=cloudpickle.load((old/'representation.pkl').open('rb'));rep=dict(rep);classes=split_classes(seed)
+    rep=load_trusted_artifact((old/'representation.pkl').open('rb'));rep=dict(rep);classes=split_classes(seed)
     tr=classes['training'];capacity=max(ArtificialCondition.from_vector(q).node_count for qs in classes.values() for q in qs)
     rep['capacity']=capacity
     # Re-use only a transform fit on historical training classes (all included

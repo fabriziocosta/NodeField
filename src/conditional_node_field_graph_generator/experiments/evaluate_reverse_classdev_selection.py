@@ -8,13 +8,15 @@ import pandas as pd
 import networkx as nx
 from scipy.stats import spearmanr
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
 import torch
-from scripts.graph_condition_predictor import load_predictor
-from scripts.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
-from scripts.artificial_joint_set_reconstruction import encode_from_representation
-from scripts.artificial_joint_metrics import score_graph
-from scripts.evaluate_artificial_reverse_condition import pair_accuracy
+from conditional_node_field_graph_generator.nsppk_graph_embedding import load_predictor
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
+from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph
+from conditional_node_field_graph_generator.experiments.evaluate_artificial_reverse_condition import pair_accuracy
 
 
 def run(data,archive,reverse,out,workers=2):
@@ -30,8 +32,8 @@ def run(data,archive,reverse,out,workers=2):
     print('unique classdev final candidates',len(entries),flush=True)
     model_paths=sorted((data/'node_set_condition').glob('estimator_*.pt'));assert model_paths
     torch.set_num_threads(workers);models=load_node_estimators([str(p) for p in model_paths]);nodef=mean_node_map(models)
-    with (data/'representation.pkl').open('rb') as f:rep=cloudpickle.load(f)
-    with (reverse/'support.pkl').open('rb') as f:support=cloudpickle.load(f)
+    with (data/'representation.pkl').open('rb') as f:rep=load_trusted_artifact(f)
+    with (reverse/'support.pkl').open('rb') as f:support=load_trusted_artifact(f)
     graph=load_predictor(reverse/'model_cached.pkl' if (reverse/'model_cached.pkl').exists() else reverse/'model.pkl')
     groups=defaultdict(list)
     for i,(g,_,_) in enumerate(entries):groups[len(g)].append(i)

@@ -17,10 +17,12 @@ from torch import nn
 from torch.nn import functional as F
 from scipy.optimize import linear_sum_assignment
 from joblib.externals import cloudpickle
-from scripts.molecular_typed_graph_head import TypedGraphHead,typed_loss
-from scripts.molecular_absolute_count_curve import CountHead,project_integer_counts
-from scripts.molecular_nsppk_features import ELEMENTS
-from scripts.run_molecular_nsppk_conditioning import read_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
 
 from conditional_node_field_graph_generator.joint_set import (
     ConditionalJointSet as _ConditionalJointSet, slot_labels,project_root_sum,graph_balanced_mse,
@@ -32,33 +34,7 @@ class ConditionalJointSet(_ConditionalJointSet):
                  layers=3,heads=4,dropout=.08,n_types=len(ELEMENTS),context_reconstruction=None):
         super().__init__(q_dim,node_dim,local_dim,capacity,width,layers,heads,dropout,n_types,context_reconstruction)
 
-def assignment(pred,x,labels,adj,slots,n,type_cost=.10,*,batched_cost=True):
-    """Align unordered true rows to predicted slots (no adjacency signal in matching)."""
-    p=pred.detach().cpu().numpy();truth=x.detach().cpu().numpy()
-    labs=labels.detach().cpu().numpy();s=slots.detach().cpu().numpy();sizes=n.detach().cpu().numpy()
-    orders=np.tile(np.arange(p.shape[1]),(len(p),1))
-    # Equal-sized buckets use one batched distance calculation before the
-    # same exact SciPy assignment; for large/mixed batches keep per-graph
-    # matrices, avoiding materializing B*N^2 just to optimize Python overhead.
-    if batched_cost and len(p)>=4 and sizes[0]<=64 and np.all(sizes==sizes[0]):
-        k=int(sizes[0]);a,b=p[:,:k],truth[:,:k]
-        distance=(np.sum(a*a,2)[:,:,None]+np.sum(b*b,2)[:,None,:]-2*a@b.transpose(0,2,1))/a.shape[2]
-        distance=np.maximum(distance,0.)+type_cost*(s[:,:k,None]!=labs[:,None,:k])
-        for i,d in enumerate(distance):
-            row,col=linear_sum_assignment(d);orders[i,row]=col
-    else:
-        for i,k in enumerate(sizes):
-            a,b=p[i,:k],truth[i,:k]
-            distance=(np.sum(a*a,1)[:,None]+np.sum(b*b,1)[None,:]-2*a@b.T)/a.shape[1]
-            distance=np.maximum(distance,0.)+type_cost*(s[i,:k,None]!=labs[i,None,:k])
-            row,col=linear_sum_assignment(distance)
-            orders[i,row]=col
-    order=torch.as_tensor(orders,device=x.device,dtype=torch.long)
-    xx=x.gather(1,order[...,None].expand(-1,-1,x.shape[-1]))
-    yy=labels.gather(1,order)
-    aa=adj.gather(1,order[...,None].expand(-1,-1,adj.shape[-1]))
-    aa=aa.gather(2,order[:,None,:].expand(-1,adj.shape[1],-1))
-    return xx,yy,aa
+from conditional_node_field_graph_generator.node_matching import align_node_sets as assignment
 
 def fitted_inputs(data,ev,xs,ys,head):
     q=np.asarray(data['q'],np.float32);n=np.asarray(data['n'],np.int64);e=np.rint(q[:,1]/2).astype(int)
@@ -72,7 +48,7 @@ def fitted_inputs(data,ev,xs,ys,head):
                 labels=np.asarray(data['labels'],np.int64),adj=np.asarray(data['adj'],np.int64))
 
 def load_frozen(source,scaler_path,ev,device):
-    with Path(scaler_path).open('rb') as f:xs,ys,signature=cloudpickle.load(f)
+    with Path(scaler_path).open('rb') as f:xs,ys,signature=load_trusted_artifact(f)
     st=torch.load(Path(source)/'proposal_aware.pt',map_location='cpu',weights_only=True)
     if bytes(st['proposal_scaler_signature'])!=bytes(signature):raise ValueError('Frozen decoder scaler mismatch')
     sd=torch.load(Path(source)/'typed_proposal.pt',map_location='cpu',weights_only=True)
@@ -103,11 +79,11 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
     source,dataset,output=Path(source),Path(dataset),Path(output);output.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(2);torch.manual_seed(seed)
     device=torch.device(device_name);print('Training device:',device,flush=True)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     # Packed storage is optional; the historical NPZ path remains unchanged.
     packed=None
     if (dataset/'packed-manifest.json').is_file():
-        from scripts.molecular_packed_training_data import PackedMolecularDataset
+        from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
         packed=PackedMolecularDataset(dataset);q=packed.q;dataset_signature=packed.signature
         sizes=np.asarray(packed.n);count=len(packed);q_dim=packed.q_dim;node_dim=packed.node_dim;capacity=packed.capacity
         print(f'Packed disk-backed training: {count:,} graphs, capacity {capacity}',flush=True)
@@ -116,7 +92,7 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
     decoder,xs,ys,scale,bias=load_frozen(source,scaler_path,ev,device)
     inv_path=output/'inventory-head.pkl';inventory_seconds=0.
     if inv_path.exists():
-        with inv_path.open('rb') as f:head,sig=cloudpickle.load(f)
+        with inv_path.open('rb') as f:head,sig=load_trusted_artifact(f)
         if sig!=dataset_signature:raise ValueError("Wrong training inventory")
     else:
         now=time.perf_counter()
@@ -162,11 +138,11 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
         return gen.choice(pool,batch_size,replace=len(pool)<batch_size)
     def forward(b,net):return net(b['q'],b['goal'],b['n'],b['e'],b['counts'],b['slots'])
     def losses(net,b,graph_weight):
-        z,mask=forward(b,net)
-        x,labels,adj=assignment(z,b['x'],b['labels'],b['adj'],b['slots'],b['n'])
-        node=graph_balanced_mse(z,x,mask)
-        gl=typed_loss(decoder,z*scale+bias,b['q'],mask,labels,adj) if graph_weight else node.new_zeros(())
-        return node+graph_weight*gl,node,gl
+        from conditional_node_field_graph_generator.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
+        batch=EncodedBatch(b['q'],b['x'],b['labels'],b['adj'],b['n'],b['e'],b['counts'],b['slots'],b['goal'])
+        loss=joint_training_loss(net,decoder,batch,settings=TrainingSettings(graph_weight=graph_weight,type_weight=.1),
+                                 head_transform=lambda z:z*scale+bias)
+        return loss.total,loss.node,loss.graph
     @torch.no_grad()
     def measure(net,indices):
         net.eval();ls=[];gs=[]

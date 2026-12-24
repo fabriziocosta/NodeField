@@ -13,9 +13,11 @@ from pathlib import Path
 import numpy as np
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import ConditionalJointSet,assignment,graph_balanced_mse,crop_training_batch,fitted_inputs,load_frozen
-from scripts.molecular_typed_graph_head import TypedGraphHead,typed_loss,typed_loss_dense
-from scripts.molecular_nsppk_features import ELEMENTS
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,assignment,graph_balanced_mse,crop_training_batch,fitted_inputs,load_frozen
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,typed_loss,typed_loss_dense
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
 
 
 def synchronize(device):
@@ -54,8 +56,8 @@ def load_real(args):
         cached=np.load(out);signature=str(cached['signature']);n=cached['n'];cache_batch=int(cached['batch_size']);cache_seed=int(cached['seed'])
         if signature==str(np.load(dataset)['signature']) and cache_batch==args.batch and cache_seed==args.seed and set(args.sizes)<=set(n.tolist()):
             return {k:torch.as_tensor(cached[k]) for k in ('q','goal','n','e','counts','slots','x','labels','adj')}
-    with (Path(args.source)/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (Path(args.model_dir)/'inventory-head.pkl').open('rb') as f:head,sig=cloudpickle.load(f)
+    with (Path(args.source)/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (Path(args.model_dir)/'inventory-head.pkl').open('rb') as f:head,sig=load_trusted_artifact(f)
     _,xs,ys,_,_=load_frozen(args.source,args.scalers,ev,torch.device('cpu'))
     data=np.load(dataset);n=data['n'];rng=np.random.default_rng(args.seed)
     assert str(data['signature'])==sig
@@ -112,7 +114,7 @@ def run(args):
     args.output.mkdir(parents=True,exist_ok=True)
     if args.mode=='real':
         data=load_real(args)
-        with (Path(args.source)/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+        with (Path(args.source)/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
         decoder,xs,ys,scale,bias=load_frozen(args.source,args.scalers,ev,device)
         ck=torch.load(Path(args.model_dir)/f'{args.model_name}.pt',map_location='cpu',weights_only=True);config=ck['config'];state=ck['state'];cap=config['capacity']
     else:

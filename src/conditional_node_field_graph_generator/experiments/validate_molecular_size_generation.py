@@ -5,14 +5,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from rdkit import Chem
-from scripts.molecular_size_cohort import parse_large
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.run_molecular_nsppk_conditioning import molecule,read_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule,read_json_gz
 
 def validate(root):
     root=Path(root);d=read_json_gz(root/'generation.json.gz');rows=d['rows']
-    with (root/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (root/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     targets={s:parse_large(s) for s in {r['target_smiles'] for r in rows}}
     qs={s:ev.raw.graph_kernel.transform([typed_graph(t.atoms,t.adjacency)]).toarray()[0] for s,t in targets.items()}
     valid=0;max_cos=0.;max_l2=0.;seen=set();st=time.perf_counter();checks=[]

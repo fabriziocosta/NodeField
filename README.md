@@ -71,7 +71,7 @@ This extension document covers the synthetic-graph support layer. It points to t
 
 [`docs/extensions/demo/README.md`](docs/extensions/demo/README.md)
 
-This extension document covers the demo-oriented helper layer. It points to the reusable notebook pipeline helpers, visualization utilities, and checkpoint helpers used in the maintained example notebooks. Saved-generator serialization now lives in the core [`conditional_node_field_graph_generator/persistence.py`](conditional_node_field_graph_generator/persistence.py) module.
+This extension document covers the demo-oriented helper layer. It points to the reusable notebook pipeline helpers, visualization utilities, and checkpoint helpers used in the maintained example notebooks. Saved-generator serialization now lives in the core [`src/conditional_node_field_graph_generator/persistence.py`](src/conditional_node_field_graph_generator/persistence.py) module.
 
 The repository includes:
 - A trainable conditional node generator.
@@ -83,7 +83,7 @@ The repository includes:
 
 ```text
 NodeField/
-├── conditional_node_field_graph_generator/
+├── src/conditional_node_field_graph_generator/
 │   ├── conditional_node_field_generator.py
 │   ├── conditional_node_field_graph_decoder.py
 │   ├── conditional_node_field_graph_generator.py
@@ -125,44 +125,44 @@ NodeField/
 
 Key paths:
 
-- `conditional_node_field_graph_generator/`
+- `src/conditional_node_field_graph_generator/`
   Core package with the Conditional Node Field model, graph-generator orchestration, decoder support, metrics helpers, and training utilities.
 
-- `conditional_node_field_graph_generator/conditional_node_field_generator.py`
+- `src/conditional_node_field_graph_generator/conditional_node_field_generator.py`
   Node-level generator implementation, batch dataclasses, sampling logic, and support for CFG and separate post-hoc guidance.
 
-- `conditional_node_field_graph_generator/conditional_node_field_graph_generator.py`
+- `src/conditional_node_field_graph_generator/conditional_node_field_graph_generator.py`
   High-level graph generator and orchestration layer. It coordinates vectorizers, supervision planning, node-model training and inference, feasibility retries, and decoder calls.
 
-- `conditional_node_field_graph_generator/conditional_node_field_graph_decoder.py`
+- `src/conditional_node_field_graph_generator/conditional_node_field_graph_decoder.py`
   Decoder implementation responsible for structural reconstruction, adjacency ILP solves, node and edge label attachment, and edge-supervision helpers.
 
-- `conditional_node_field_graph_generator/structural_decoder.py`
+- `src/conditional_node_field_graph_generator/structural_decoder.py`
   Active-node adjacency MILP, horizon separation, incumbent validation, and
   structured solve reporting.
 
-- `conditional_node_field_graph_generator/direct_graph_decoder.py`
+- `src/conditional_node_field_graph_generator/direct_graph_decoder.py`
   Direct probability-based edge selection used when ILP decoding is disabled.
 
-- `conditional_node_field_graph_generator/decoder_assembly.py`
+- `src/conditional_node_field_graph_generator/decoder_assembly.py`
   Node/edge label validation and final `networkx` graph assembly.
 
-- `conditional_node_field_graph_generator/interpolation_utils.py`
+- `src/conditional_node_field_graph_generator/interpolation_utils.py`
   Shared interpolation helpers used by graph-conditioning sampling and notebook-facing interpolation workflows.
 
-- `conditional_node_field_graph_generator/oracle_utils.py`
+- `src/conditional_node_field_graph_generator/oracle_utils.py`
   Shared oracle helper types and functions for oracle-guided decode traces, violation-set normalization, and temporary edge-memory penalties.
 
-- `conditional_node_field_graph_generator/graph_generator_state.py`
+- `src/conditional_node_field_graph_generator/graph_generator_state.py`
   Dataclasses for grouped graph-generator configuration and mutable streaming-fit state.
 
-- `conditional_node_field_graph_generator/feasibility_utils.py`
+- `src/conditional_node_field_graph_generator/feasibility_utils.py`
   Small formatting helpers used by the feasibility retry loop and logging path.
 
-- `conditional_node_field_graph_generator/persistence.py`
+- `src/conditional_node_field_graph_generator/persistence.py`
   Save/load helpers for full fitted graph generators, including schema validation and saved-generator name resolution.
 
-- `conditional_node_field_graph_generator/extensions/`
+- `src/conditional_node_field_graph_generator/extensions/`
   Optional extension layers for demo workflows and synthetic/artificial graph utilities.
 
 - `docs/`
@@ -211,7 +211,21 @@ This repo no longer ships local import shims for `abstractgraph`, `abstractgraph
 `abstractgraph-graphicalizer`. Install those packages normally instead of relying on sibling
 source checkouts.
 
-## Quick Start
+## Maintained interface
+
+Use [the unified NodeField pipeline](docs/ARCHITECTURE.md) for new research and development.
+NodeField uses a single installable source tree, shared conditional node generation,
+context reconstruction, typed decoding, and actual-graph refinement.
+
+```bash
+python -m pip install -r requirements/research.txt '.[dev,training,synthetic]'
+python -m conditional_node_field_graph_generator.experiments.shared_pipeline_smoke
+```
+
+The example below describes the older score-field API retained for historical
+notebooks. New experiments use `NodeField.fit()` and `NodeField.generate()`.
+
+## Score-field experiment compatibility
 
 ```python
 from conditional_node_field_graph_generator import (
@@ -222,7 +236,7 @@ from conditional_node_field_graph_generator import (
 ```
 
 `ConditionalNodeFieldGraphDecoder` is the standalone decoder implementation in
-[`conditional_node_field_graph_generator/conditional_node_field_graph_decoder.py`](conditional_node_field_graph_generator/conditional_node_field_graph_decoder.py)
+[`src/conditional_node_field_graph_generator/conditional_node_field_graph_decoder.py`](src/conditional_node_field_graph_generator/conditional_node_field_graph_decoder.py)
 and is re-exported from the package root for normal use.
 
 Typical high-level workflow:
@@ -310,7 +324,7 @@ Keep experimental outputs in ignored paths to avoid inflating repository history
 
 Notebook execution flow is kept lean by design:
 - Prefer assigning variables and calling functions from `.py` modules.
-- Place reusable notebook logic in extension modules, especially `conditional_node_field_graph_generator/extensions/demo/`.
+- Place reusable notebook logic in extension modules, especially `src/conditional_node_field_graph_generator/extensions/demo/`.
 - Use `conditional_node_field_graph_generator.runtime_paths` for repo, dataset, checkpoint, and artifact resolution instead of re-implementing `Path.cwd()/parents` probes.
 - Import notebook bootstrap helpers from `conditional_node_field_graph_generator.notebooks`, not from notebook-local `sys.path` setup.
 - Clear transient notebook outputs before committing ordinary development notebooks; retain executed outputs in measured experiment notebooks intended for visual review.

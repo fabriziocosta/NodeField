@@ -18,15 +18,17 @@ from scipy.optimize import linear_sum_assignment
 from scipy.sparse import csr_matrix
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
 
-from scripts.run_molecular_nsppk_conditioning import (
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     parse_case,read_json_gz,write_json_gz,RawFeatures,executor_map,scaffold_group,
     ELEMENTS,GRAPH_KERNEL,
 )
-from scripts.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
-from scripts.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_ablation
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_ablation
 
 VARIANTS=("raw_baseline","learned_inventory","local_support","inventory_support",
           "joint_size_inventory_support","retrieval_seed")
@@ -173,7 +175,7 @@ def run(cohort,output,inventory_result,*,train_size,targets,draws,budget,steps,w
     try:
         with parallel_config(backend="loky",inner_max_num_threads=1):
             if eval_workers==1:
-                with snapshot.open("rb") as f:single=cloudpickle.load(f)
+                with snapshot.open("rb") as f:single=load_trusted_artifact(f)
                 stream=(evaluate_ablation_request(single,p,t,req,budget,seed*10000+k) for k,(p,t,req) in enumerate(tasks))
             else:
                 stream=Parallel(n_jobs=eval_workers,initializer=initialize_model,initargs=(str(snapshot.resolve()),),

@@ -11,14 +11,16 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch)
-from scripts.molecular_typed_graph_head import typed_loss
-from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch)
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
 
 def train(model_dir,checkpoint,steps=1600,batch_size=64,device_name='mps',seed=914):
     model_dir=Path(model_dir);out=model_dir/'typed_proposal_expanded.pt';device=torch.device(device_name);torch.set_num_threads(2);torch.manual_seed(seed)
-    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     with np.load(model_dir/'training.npz') as d:
         if sig!=str(d['signature']):raise ValueError('Wrong training data')
         decoder,xs,ys,scale,bias=load_frozen(SOURCE,SCALERS,ev,device)

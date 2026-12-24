@@ -13,12 +13,14 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import read_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
 
 def run(root,dest,local_dim=32):
     root,dest=Path(root),Path(dest);dest.mkdir(parents=True,exist_ok=True)
-    with (root/"proposal-packets.pkl").open("rb") as f:data=cloudpickle.load(f)
-    with (root/"evaluation-model.pkl").open("rb") as f:ev=cloudpickle.load(f)
+    with (root/"proposal-packets.pkl").open("rb") as f:data=load_trusted_artifact(f)
+    with (root/"evaluation-model.pkl").open("rb") as f:ev=load_trusted_artifact(f)
     records=[];targets={}
     for proposal,target,req in data["tasks"]:
         i=req["target_id"]

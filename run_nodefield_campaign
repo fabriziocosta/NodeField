@@ -8,4 +8,4 @@ if [[ ! -x "$PYTHON_BIN" ]]; then
   PYTHON_BIN=python
 fi
 
-exec "$PYTHON_BIN" "$SCRIPT_DIR/run_nodefield_campaign.py" "$@"
+exec "$PYTHON_BIN" -m conditional_node_field_graph_generator.campaign_cli "$@"

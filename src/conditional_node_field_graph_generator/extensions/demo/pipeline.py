@@ -17,7 +17,7 @@ try:
     from abstractgraph_graphicalizer.chem import (
         DEFAULT_ZINC_TARGET_COLUMNS,
         PubChemAssayLoader,
-        SupervisedDataSetLoader,
+        SupervisedDatasetLoader,
         ZINCLoader,
         download_zinc_dataset,
         draw_molecules,
@@ -25,7 +25,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - depends on optional chemistry extra
     DEFAULT_ZINC_TARGET_COLUMNS = ("logP", "qed", "SAS")
     PubChemAssayLoader = None
-    SupervisedDataSetLoader = None
+    SupervisedDatasetLoader = None
     ZINCLoader = None
     download_zinc_dataset = None
     draw_molecules = None
@@ -496,7 +496,7 @@ def build_dataset(dataset_type, dataset_size=50, size=5, assay_id="651610"):
         return graphs, targets
 
     if dataset_type == "MOLECULAR":
-        if PubChemAssayLoader is None or SupervisedDataSetLoader is None or draw_molecules is None:
+        if PubChemAssayLoader is None or SupervisedDatasetLoader is None or draw_molecules is None:
             _require_chem_extra("Molecular demo datasets")
         pubchem_dir = _resolve_pubchem_dir()
         loader = PubChemAssayLoader(pubchem_dir)
@@ -504,7 +504,7 @@ def build_dataset(dataset_type, dataset_size=50, size=5, assay_id="651610"):
         def pubchem_loader():
             return loader.load(assay_id)
 
-        original_graphs, original_targets = SupervisedDataSetLoader(
+        original_graphs, original_targets = SupervisedDatasetLoader(
             pubchem_loader,
             size=dataset_size,
             use_equalized=False,

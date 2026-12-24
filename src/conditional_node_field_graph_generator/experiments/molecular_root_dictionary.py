@@ -16,15 +16,15 @@ from joblib.externals import cloudpickle
 from scipy.sparse import vstack,csr_matrix
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import ExtraTreesClassifier
-from scripts.run_molecular_nsppk_conditioning import (parse_case,read_json_gz,write_json_gz,scaffold_group,executor_map,
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (parse_case,read_json_gz,write_json_gz,scaffold_group,executor_map,
     pair_features,solve_typed_graph,VectorOnlyGenerator,score_candidate)
-from scripts.molecular_nsppk_features import ELEMENTS,typed_graph
-from scripts.molecular_additive_nsppk import AdditiveRawFeatures,exact_graph_counts
-from scripts.molecular_absolute_count_curve import CountHead,project_integer_counts
-from scripts.molecular_inventory_prediction import inventory
-from scripts.molecular_cycle_rank import cycle_rank
-from scripts.molecular_nsppk_raw_condition import RawAugmentedGenerator
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
+from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import AdditiveRawFeatures,exact_graph_counts
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory
+from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import cycle_rank
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedGenerator
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 
 def select_degree_profile(labels,bank,bank_labels,desired_degree_sum,rng):
     degrees=np.rint(bank[:,1].toarray().ravel()).astype(int)
@@ -301,7 +301,7 @@ def run(cohort,out,size,workers,targets,draws,budget,seed,challenge,compatibilit
     del query_banks,raw,train,emb,labels,qtrain
     import gc,psutil;gc.collect()
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(450*1024**2+2*path.stat().st_size))))
-    from scripts.molecular_nsppk_worker import evaluate_root_dictionary
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import evaluate_root_dictionary
     print(f"Root dictionary decoding {len(tasks)} requests / {w} processes",flush=True)
     rows=[];now=time.perf_counter()
     try:

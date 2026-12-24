@@ -3,12 +3,12 @@
 This document describes the artificial-graph and synthetic-dataset helpers that support demo workflows, synthetic experiments, and some tests.
 
 These utilities are not part of the core NodeField model. New code should access them through the synthetic extension namespace:
-- [`conditional_node_field_graph_generator/extensions/synthetic/__init__.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/__init__.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/__init__.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/__init__.py)
 
 The maintained implementation now lives in:
-- [`conditional_node_field_graph_generator/extensions/synthetic/primitives.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/primitives.py)
-- [`conditional_node_field_graph_generator/extensions/synthetic/datasets.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/datasets.py)
-- [`conditional_node_field_graph_generator/extensions/synthetic/composition.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/composition.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/primitives.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/primitives.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/datasets.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/datasets.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/composition.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/composition.py)
 
 ## Main Responsibilities
 

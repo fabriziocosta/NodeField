@@ -9,13 +9,15 @@ import argparse,time,os
 from pathlib import Path
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nodefield_conditioning import evaluate_field_request,METHODS
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_full_field
-from scripts.run_molecular_nsppk_conditioning import write_json_gz,read_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nodefield_conditioning import evaluate_field_request,METHODS
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import write_json_gz,read_json_gz
 
 def run(source,output,variants,workers,cohort=None):
     source,output=Path(source),Path(output);output.mkdir(parents=True,exist_ok=True)
-    with (source/"proposal-packets.pkl").open("rb") as f:d=cloudpickle.load(f)
+    with (source/"proposal-packets.pkl").open("rb") as f:d=load_trusted_artifact(f)
     path=source/"evaluation-model.pkl"
     if not path.exists():path=source/".field_eval.pkl"
     tasks=[(p,t,r) for p,t,r in d["tasks"] if not variants or r["variant"] in variants]
@@ -32,7 +34,7 @@ def run(source,output,variants,workers,cohort=None):
         if "exclusion_targets" in c:meta["exclusion_targets"]=c["exclusion_targets"]
     with parallel_config(backend="loky",inner_max_num_threads=1):
         if w==1:
-            with path.open("rb") as f:ev=cloudpickle.load(f)
+            with path.open("rb") as f:ev=load_trusted_artifact(f)
             stream=(evaluate_field_request(ev,p,t,r,d["budget"],d["seed"]+r["target_id"]*d["draws"]+r["draw"]) for p,t,r in tasks)
         else:stream=Parallel(n_jobs=w,initializer=initialize_model,initargs=(str(path.resolve()),),batch_size=1,return_as="generator_unordered")(
             delayed(evaluate_full_field)(p,t,r,d["budget"],d["seed"]+r["target_id"]*d["draws"]+r["draw"]) for p,t,r in tasks)

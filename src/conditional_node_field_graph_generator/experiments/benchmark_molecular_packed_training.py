@@ -5,9 +5,11 @@ from pathlib import Path
 import numpy as np
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import fitted_inputs,crop_training_batch
-from scripts.molecular_packed_training_data import PackedMolecularDataset
-from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import fitted_inputs,crop_training_batch
+from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT
 
 def rss():
     try:
@@ -17,9 +19,9 @@ def rss():
 
 def bench(mode,out,repeats=100,batch_size=64):
     torch.set_num_threads(2);out=Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with SCALERS.open('rb') as f:xs,ys,_=cloudpickle.load(f)
-    with (ROOT/'expanded_model/inventory-head.pkl').open('rb') as f:head,sig=cloudpickle.load(f)
+    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with SCALERS.open('rb') as f:xs,ys,_=load_trusted_artifact(f)
+    with (ROOT/'expanded_model/inventory-head.pkl').open('rb') as f:head,sig=load_trusted_artifact(f)
     start=time.perf_counter();before=rss()
     if mode=='dense':
         with np.load(ROOT/'expanded_model/training.npz') as d:
@@ -42,8 +44,8 @@ def bench(mode,out,repeats=100,batch_size=64):
 
 def compare(out):
     out=Path(out)
-    with (out/'dense_batches.pkl').open('rb') as f:a=cloudpickle.load(f)
-    with (out/'packed_batches.pkl').open('rb') as f:b=cloudpickle.load(f)
+    with (out/'dense_batches.pkl').open('rb') as f:a=load_trusted_artifact(f)
+    with (out/'packed_batches.pkl').open('rb') as f:b=load_trusted_artifact(f)
     diff={k:0. for k in a[0]};exact={k:True for k in a[0]}
     for x,y in zip(a,b):
         for k in x:

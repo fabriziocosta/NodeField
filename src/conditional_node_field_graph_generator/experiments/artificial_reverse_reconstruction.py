@@ -15,9 +15,12 @@ import numpy as np
 import networkx as nx
 from joblib import Parallel, delayed, parallel_config, load
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback
 from conditional_node_field_graph_generator.reencoding import RewireMoves, MoveContext, EdgeMove, _connected
-from scripts.artificial_joint_set_reconstruction import solve_generic, graph_from_typed, typed_prior_search, encode_from_representation
+from conditional_node_field_graph_generator.typed_reconstruction import solve_generic, graph_from_typed, typed_prior_search
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
 
 @dataclass(frozen=True)
 class Arm:
@@ -267,7 +270,7 @@ def worker(spec,paths):
     threadpool_limits(limits=1);torch.set_num_threads(1)
     packet,q,n,e,seed,split,draw,arm=spec
     key=str(paths['rep'])
-    if key not in _CACHE:_CACHE[key]=cloudpickle.load(open(paths['rep'],'rb'))
+    if key not in _CACHE:_CACHE[key]=load_trusted_artifact(open(paths['rep'],'rb'))
     rep=_CACHE[key]
     inv=None
     if arm.inventory!='none':
@@ -282,16 +285,16 @@ def worker(spec,paths):
     graph_model=None
     if arm.graph_weight or arm.archive_selection=='hybrid':
         key=str(paths['graph'])
-        if key not in _CACHE:_CACHE[key]=cloudpickle.load(open(key,'rb'))
+        if key not in _CACHE:_CACHE[key]=load_trusted_artifact(open(key,'rb'))
         graph_model=_CACHE[key]
     support=None
     if arm.support_weight:
         key=str(paths['support'])
-        if key not in _CACHE:_CACHE[key]=cloudpickle.load(open(key,'rb'))
+        if key not in _CACHE:_CACHE[key]=load_trusted_artifact(open(key,'rb'))
         support=_CACHE[key]
     node_support=None
     if arm.node_support_weight:
-        from scripts.train_node_set_support import load_support
+        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
         key=str(paths['node_support'])
         if key not in _CACHE:_CACHE[key]=load_support(key)
         node_support=_CACHE[key]
@@ -348,7 +351,7 @@ def worker(spec,paths):
         from conditional_node_field_graph_generator.condition_feedback import ScalarErrorFeedback
         terms.append(ScalarErrorFeedback(lambda b:support.score_candidates(b.graphs,b.condition),weight=arm.support_weight,name='support'))
     feedback=ConditionFeedback(terms) if terms else None
-    from scripts.cached_local_node_encoding import CachedLocalNodeEncoder
+    from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
     cached_encoder=CachedLocalNodeEncoder(rep) if paths.get('cached_node',True) and isinstance(rep,dict) else None
     node_cache={};archive={}
     def extract(batch,graphs=None):
@@ -433,13 +436,13 @@ def worker(spec,paths):
 
 def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,support_path=None,cached_node=True,node_support_path=None,flow_path=None,cached_deepsets=False,context_reconstruction=None):
     import torch
-    from scripts.artificial_joint_set_generator import load_models
+    from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models
     from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
     from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
     data,model_dir,out=map(Path,(data,model_dir,out));out.mkdir(parents=True,exist_ok=True)
     learned_slots=json.loads((model_dir/'config.json').read_text()).get('model_type')=='learned_inventory_joint_set'
     if learned_slots:
-        from scripts.train_learned_inventory_joint_set import load_models
+        from conditional_node_field_graph_generator.experiments.train_learned_inventory_joint_set import load_models
         slot_inventory=load(data/'learned_inventory.pkl')
     d=np.load(data/f'{split}.npz');q=np.unique(d['q'],axis=0)
     # The dataset supplies size for each q, just like any external graph-size
@@ -454,10 +457,10 @@ def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,s
             raise ValueError('Reverse estimator does not match context_reconstruction setting')
     latent_support=None;codebook=None;flow=None
     if any(a.projection.startswith('flow') for a in arms):
-        from scripts.train_artificial_node_set_flow import load_flow
+        from conditional_node_field_graph_generator.experiments.train_artificial_node_set_flow import load_flow
         flow=load_flow(flow_path)
     if any(a.projection in ('support_adam','noise_support','codebook_support','flow_support') for a in arms):
-        from scripts.train_node_set_support import load_support
+        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
         latent_support=load_support(node_support_path)
     if any(a.projection.startswith('codebook') for a in arms):
         from conditional_node_field_graph_generator.node_set_codebook import NodeSetCodebook

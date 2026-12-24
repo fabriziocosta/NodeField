@@ -76,6 +76,7 @@ class _FakePipelineOwner:
         self.feasibility_estimator = _FakeFeasibilityEstimator()
         self.verbose = 0
         self._attempt = 0
+        self.decode_service_ = types.SimpleNamespace(decode_conditioning_batch=self._decode_conditioning_batch)
 
     def _repeat_graph_conditioning(self, conditioning, repeats):
         return [item for item in conditioning for _ in range(repeats)]
@@ -83,8 +84,8 @@ class _FakePipelineOwner:
     def _slice_graph_conditioning(self, conditioning, slot_indices):
         return [conditioning[idx] for idx in slot_indices]
 
-    def _decode_conditioning_batch(self, conditioning, desired_target=None, guidance_scale=1.0, attempt_idx=0):
-        del conditioning, desired_target, guidance_scale, attempt_idx
+    def _decode_conditioning_batch(self, conditioning, desired_target=None, guidance_scale=1.0, attempt_idx=0, **kwargs):
+        del conditioning, desired_target, guidance_scale, attempt_idx, kwargs
         self._attempt += 1
         if self._attempt == 1:
             return [

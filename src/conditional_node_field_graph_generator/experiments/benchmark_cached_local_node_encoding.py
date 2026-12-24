@@ -3,13 +3,16 @@ import argparse,json,time
 from pathlib import Path
 import numpy as np
 from joblib.externals import cloudpickle
-from scripts.artificial_joint_set_reconstruction import graph_from_typed,encode_from_representation
-from scripts.cached_local_node_encoding import CachedLocalNodeEncoder
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
+from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
 from conditional_node_field_graph_generator.reencoding import RewireMoves,MoveContext,_connected
 
 def run(data,out):
     data,out=Path(data),Path(out)
-    rep=cloudpickle.load(open(data/'representation.pkl','rb'));d=np.load(data/'classdev.npz')
+    rep=load_trusted_artifact(open(data/'representation.pkl','rb'));d=np.load(data/'classdev.npz')
     rng=np.random.default_rng(971);rows=[]
     for index in range(0,len(d['q']),4):
         n=d['n'][index];a=d['edge_types'][index,:n,:n].copy();labels=d['labels'][index,:n]

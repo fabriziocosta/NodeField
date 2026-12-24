@@ -13,10 +13,12 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from scipy.sparse import vstack
 from sklearn.preprocessing import MinMaxScaler
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,parse_case,typed_graph
-from scripts.molecular_additive_nsppk import CombinedRootNodeKernel
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,parse_case,typed_graph
+from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel
 
 def block_extrema(kernel,smiles):
     cases=[parse_case(s) for s in smiles]
@@ -82,8 +84,8 @@ def run(source,cohort,results,dest,workers):
     source,dest=Path(source),Path(dest);dest.mkdir(parents=True,exist_ok=True)
     path=source/"evaluation-model.pkl"
     if not path.exists():path=source/".field_eval.pkl"
-    with path.open("rb") as f:ev=cloudpickle.load(f)
-    with (source/"proposal-packets.pkl").open("rb") as f:pack=cloudpickle.load(f)
+    with path.open("rb") as f:ev=load_trusted_artifact(f)
+    with (source/"proposal-packets.pkl").open("rb") as f:pack=load_trusted_artifact(f)
     ckpt=next((source/"field").glob("**/last.ckpt"))
     base=torch.load(ckpt,map_location="cpu",weights_only=False)
     sd=torch.load(source/"proposal_aware.pt",map_location="cpu",weights_only=True)
@@ -94,7 +96,7 @@ def run(source,cohort,results,dest,workers):
     train=read_json_gz(cohort)["train"][:pack["size"]]
     cp=dest/"scalers.pkl"
     if cp.exists():
-        with cp.open("rb") as f:xs,ys,stored=cloudpickle.load(f)
+        with cp.open("rb") as f:xs,ys,stored=load_trusted_artifact(f)
         if bytes(stored)!=bytes(signature):raise ValueError("Scaler cache mismatch")
     else:
         xs,ys=calibration(ev.raw.node_kernel,train,workers,model.number_of_rows_per_example,

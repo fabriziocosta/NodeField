@@ -13,15 +13,17 @@ from pathlib import Path
 import numpy as np
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,
     assignment,graph_balanced_mse,project_root_sum)
-from scripts.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
 
 def run(source,scalers,model_dir,training,feedback,out,steps,batch_size,teacher_weight,seed,device_name):
     source,model_dir,training,feedback,out=map(Path,(source,model_dir,training,feedback,out));out.mkdir(parents=True,exist_ok=True)
     devc=torch.device(device_name);torch.set_num_threads(2);torch.manual_seed(seed)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     shutil.copy2(model_dir/'inventory-head.pkl',out/'inventory-head.pkl')
     decoder,xs,ys,scale,bias=load_frozen(source,scalers,ev,devc)
     d=np.load(training/'training.npz');assert str(d['signature'])==sig

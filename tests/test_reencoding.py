@@ -508,12 +508,11 @@ def test_public_fitted_facade_typed_slots_and_constraint():
     assert reports[0].final_loss == 0
     assert refined[0].edges[4, 6]["bond"] == 2
     assert refined[0].edges[0, 2]["bond"] == 1
+    from conditional_node_field_graph_generator.experiments.historical_binary_refinement import historical_binary_refinement
     with pytest.raises(ValueError, match="homogeneous"):
+        historical_binary_refinement(generator, [graph], generated)
+    with pytest.raises(TypeError, match="algorithm"):
         generator.refine_proposal_graphs([graph], generated, algorithm="legacy")
-    with pytest.raises(ValueError, match="New reconstruction controls"):
-        generator.refine_proposal_graphs(
-            [graph], generated, algorithm="legacy", graph_validity=lambda _: True
-        )
 
 
 def test_standalone_objective_does_not_modify_input_or_flags():

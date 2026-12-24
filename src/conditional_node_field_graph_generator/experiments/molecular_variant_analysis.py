@@ -13,11 +13,11 @@ from rdkit import Chem, DataStructs
 from rdkit.Chem import Draw
 from nsppk import NSPPK
 
-from scripts.run_molecular_nsppk_conditioning import (
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     read_json_gz,parse_case,molecule,GRAPH_KERNEL,scaffold_group,FP,executor_map,
 )
-from scripts.molecular_inventory_prediction import inventory
-from scripts.molecular_nsppk_features import typed_graph,ELEMENTS
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,ELEMENTS
 
 METHODS=("initial","graph_raw_plus_feasibility","graph_raw_only_feasibility")
 METHOD_LABELS={"initial":"Initial","graph_raw_plus_feasibility":"Node + raw NSPPK + feasibility",

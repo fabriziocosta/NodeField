@@ -14,15 +14,17 @@ import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from scipy.optimize import linear_sum_assignment
-from scripts.molecular_size_cohort import parse_large
-from scripts.molecular_joint_set_generator import ConditionalJointSet,slot_labels,load_frozen
-from scripts.molecular_absolute_count_curve import project_integer_counts
-from scripts.molecular_nsppk_features import ELEMENTS,typed_graph
-from scripts.molecular_additive_nsppk import exact_graph_counts
-from scripts.molecular_fast_nsppk import fast_graph_transform
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,slot_labels,load_frozen
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
+from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import exact_graph_counts
+from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
 
 SOURCE=Path('.artifacts/molecular_nsppk_additive_fresh_16k')
 SCALERS=Path('.artifacts/molecular_field_energy_16k/scalers.pkl')
@@ -63,8 +65,8 @@ def synchronize(device):
 
 def load_pipeline(model_dir,checkpoint,device='cpu',source=SOURCE,scalers=SCALERS,decoder_path=None):
     dev=torch.device(device);model_dir=Path(model_dir);source=Path(source)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     ck=torch.load(model_dir/checkpoint,map_location='cpu',weights_only=True)
     if ck['training_signature']!=sig:raise ValueError('Inventory/model training cohort mismatch')
     net=ConditionalJointSet(**ck['config']).to(dev).eval();net.load_state_dict(ck['state'])
@@ -88,10 +90,12 @@ def infer_batch(net,decoder,scale,bias,qscale,device,q,ns,es,counts,bonds,goal,w
     nt=torch.as_tensor(ns,dtype=torch.long,device=device);et=torch.as_tensor(es,dtype=torch.float32,device=device)
     ct=torch.as_tensor(counts,dtype=torch.float32,device=device);gt=torch.as_tensor(goal,dtype=torch.float32,device=device)
     slots=torch.as_tensor(slot_labels(counts,width),device=device)
-    synchronize(device);start=time.perf_counter()
-    with torch.no_grad():z,mask=net(qscaled,gt,nt,et,ct,slots)
-    synchronize(device);node_time=time.perf_counter()-start
-    start=time.perf_counter();atom,degree,prob=decoder.predict(z*scale+bias,qscaled,mask,use_upper=use_upper);synchronize(device);typed_time=time.perf_counter()-start
+    from conditional_node_field_graph_generator.joint_generation import infer_joint_batch
+    prediction=infer_joint_batch(net,decoder,qscaled,nt,et,ct,slots,gt,
+        head_transform=lambda z:z*scale+bias,use_upper=use_upper,
+        synchronize=lambda:synchronize(device))
+    z,atom,degree,prob=prediction.nodes,prediction.label_probabilities,prediction.degrees,prediction.edge_probabilities
+    node_time,typed_time=prediction.node_seconds,prediction.head_seconds
     # Transfer at once for exact CPU inventory assignment and graph solve.
     start=time.perf_counter();z=z.detach().cpu().numpy();atom=atom.detach().cpu().numpy();degree=degree.detach().cpu().numpy();prob=prob.detach().cpu().numpy()
     packets=[]
@@ -160,7 +164,7 @@ def benchmark(model_dir,checkpoint,cohort,out,device='cpu',repeats=5,threads=2):
     (out/'proposal_equivalence.json').write_text(json.dumps(artifact,indent=2)+'\n');print(summary.to_string(),flush=True);print(artifact,flush=True)
 
 def evaluate(model_dir,checkpoint,cohort,out,device='cpu',limit_per_bin=4,budget=64,workers=4,old_manifest=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'),decoder_path=None,decode_policy='all_pairs',method='both',feedback_mode='direct',feedback_critic=None,feedback_scale=None,feedback_direct_fraction=.5):
-    from scripts.molecular_nsppk_raw_condition import resolve_feedback_config
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import resolve_feedback_config
     feedback=resolve_feedback_config(feedback_mode,feedback_critic,feedback_scale,feedback_direct_fraction)
     torch.set_num_threads(2);out=Path(out);out.mkdir(parents=True,exist_ok=True)
     pipe=load_pipeline(model_dir,checkpoint,device,decoder_path=decoder_path);ev,inv,net,*_=pipe

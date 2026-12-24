@@ -5,14 +5,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
 from scipy.sparse import csr_matrix
-from scripts.molecular_fast_nsppk import (fast_graph_transform,fast_local_and_root_rows,
+from conditional_node_field_graph_generator.nsppk_features import (fast_graph_transform,fast_local_and_root_rows,
     clear_hash_caches,hash_cache_info)
-from scripts.molecular_size_cohort import parse_large
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,typed_graph
-from scripts.benchmark_molecular_incremental_scaling import nci_cases,valid_moves
-from scripts.benchmark_molecular_feature_scaling import sparse_max_abs,dense_max_abs
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,typed_graph
+from conditional_node_field_graph_generator.experiments.benchmark_molecular_incremental_scaling import nci_cases,valid_moves
+from conditional_node_field_graph_generator.experiments.benchmark_molecular_feature_scaling import sparse_max_abs,dense_max_abs
 
 
 def evaluate(ev,case,a,task,method):
@@ -44,7 +46,7 @@ def time_one(ev,c,a,task,method):
 def benchmark(cohort,source,out,seed=914):
     out.mkdir(parents=True,exist_ok=True);rng=np.random.default_rng(seed)
     m=read_json_gz(cohort)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     zinc=[(parse_large(row['smiles'],max_size=128),row['bin']) for row in m['target_metadata']]
     nci=nci_cases();datasets={'ZINC heldout':zinc,'NCI first-5K':nci}
     for task in ('graph_only','graph_and_nodes'):

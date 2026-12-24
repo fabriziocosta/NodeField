@@ -5,11 +5,13 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import parse_case,typed_graph,read_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case,typed_graph,read_json_gz
 
 def encode_block(kernel,node_scaler,smiles,capacity,reference=False):
     if capacity>20:
-        from scripts.molecular_size_cohort import parse_large
+        from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
         cases=[parse_large(s,max_size=capacity) for s in smiles]
     else:cases=[parse_case(s) for s in smiles]
     if any(c is None or len(c.atoms)>capacity for c in cases):
@@ -34,7 +36,7 @@ def prepare(source,cohort,out,size,workers,capacity=20,*,reference=False,save=Tr
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
     raw=read_json_gz(cohort);smiles=raw['train'][:size];assert len(smiles)==size
     sig=hashlib.sha256('\n'.join(smiles).encode()).hexdigest()
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     now=time.perf_counter();rows=[]
     with parallel_config(backend='loky',inner_max_num_threads=1):
         stream=Parallel(n_jobs=workers,return_as='generator',batch_size=1)(delayed(encode_block)(

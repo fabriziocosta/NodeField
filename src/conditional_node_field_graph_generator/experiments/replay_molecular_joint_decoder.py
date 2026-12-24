@@ -8,13 +8,15 @@ import argparse,time,os
 from pathlib import Path
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nodefield_conditioning import evaluate_field_request,METHODS
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_full_field
-from scripts.run_molecular_nsppk_conditioning import write_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nodefield_conditioning import evaluate_field_request,METHODS
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import write_json_gz
 
 def run(source,out,variants,budget,workers):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (source/"proposal-packets.pkl").open("rb") as f:data=cloudpickle.load(f)
+    with (source/"proposal-packets.pkl").open("rb") as f:data=load_trusted_artifact(f)
     path=source/"evaluation-model.pkl"
     base=[(p,t,r) for p,t,r in data["tasks"] if r["variant"] in variants]
     if not base or set(r["variant"] for p,t,r in base)!=set(variants):raise ValueError("Missing requested proposal variants.")
@@ -34,7 +36,7 @@ def run(source,out,variants,budget,workers):
     rows=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):
         if w==1:
-            with path.open("rb") as f:gen=cloudpickle.load(f)
+            with path.open("rb") as f:gen=load_trusted_artifact(f)
             stream=(evaluate_field_request(gen,p,t,r,budget,data["seed"]+r["target_id"]*data["draws"]+r["draw"]) for p,t,r in tasks)
         else:stream=Parallel(n_jobs=w,initializer=initialize_model,initargs=(str(path.resolve()),),batch_size=1,return_as="generator_unordered")(
             delayed(evaluate_full_field)(p,t,r,budget,data["seed"]+r["target_id"]*data["draws"]+r["draw"]) for p,t,r in tasks)

@@ -4,7 +4,7 @@
 
 A conditional node field proposes node vectors from a supplied condition. A typed decoder proposes an initial graph. The **condition feedback** used to rank candidate graph revisions is a separate modular interface, not an architectural constraint on the joint generator or its additive node-coordinate projection.
 
-`conditional_node_field_graph_generator/condition_feedback.py` defines:
+`src/conditional_node_field_graph_generator/condition_feedback.py` defines:
 
 - `CandidateFeedbackBatch`: the supplied condition, candidate graphs, optional typed adjacency/labels, optional already-computed candidate descriptor, and reusable context (e.g. learned feasibility counts).
 - `FeedbackTerm`: a target vector, absolute feature weights and a batch encoding. `DirectDescriptorFeedback` directly compares candidate and requested representations. `ScalarErrorFeedback` accepts any finite nonnegative per-candidate learned score or exact error function; it encodes its square root so the existing weighted squared objective contributes the scalar error itself, not its square.
@@ -102,7 +102,7 @@ Regression and independent validation:
 The established molecular size pipeline can use the modular scoring policy without changing the proposal generator, typed decoder, graph size or other inference options:
 
 ```shell
-python -m scripts.molecular_size_scaling_pipeline evaluate \
+python -m conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline evaluate \
   --model-dir .artifacts/molecular_size_scaling/packed_100k_model \
   --checkpoint joint_set_realizable.pt \
   --cohort .artifacts/molecular_size_scaling/packed_100k_throughput_cohort.json.gz \
@@ -117,11 +117,11 @@ Select `--feedback-mode direct|critic|hybrid`. Direct mode needs no critic. For 
 ## Reproduction and artifacts
 
 ```shell
-python -m scripts.benchmark_molecular_condition_feedback --workers 6 --primary-only
-python -m scripts.benchmark_molecular_condition_feedback --workers 6 --sensitivity-only \
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_condition_feedback --workers 6 --primary-only
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_condition_feedback --workers 6 --sensitivity-only \
   --output .artifacts/molecular_hybrid_feedback/sensitivity
-python -m scripts.validate_molecular_condition_feedback .artifacts/molecular_hybrid_feedback
-python -m scripts.validate_molecular_condition_feedback .artifacts/molecular_hybrid_feedback/sensitivity
+python -m conditional_node_field_graph_generator.experiments.validate_molecular_condition_feedback .artifacts/molecular_hybrid_feedback
+python -m conditional_node_field_graph_generator.experiments.validate_molecular_condition_feedback .artifacts/molecular_hybrid_feedback/sensitivity
 ```
 
 Primary result directory `.artifacts/molecular_hybrid_feedback/`:

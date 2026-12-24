@@ -11,11 +11,13 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.artificial_joint_set_generator import load_models,predict_conditions
-from scripts.artificial_joint_set_reconstruction import graph_from_typed,solve_generic,typed_prior_search
-from scripts.cached_local_node_encoding import CachedLocalNodeEncoder
-from scripts.evaluate_node_set_guidance import load_est
-from scripts.train_artificial_graph_denoiser import pack
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic, typed_prior_search
+from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
+from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
+from conditional_node_field_graph_generator.experiments.train_artificial_graph_denoiser import pack
 from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback
 from conditional_node_field_graph_generator.condition_guided_moves import ConditionGuidedMoves
 from conditional_node_field_graph_generator.reencoding import RewireMoves
@@ -25,7 +27,7 @@ def teacher(task,rep_path,est_paths,budget):
     from threadpoolctl import threadpool_limits
     threadpool_limits(1);torch.set_num_threads(1)
     p,q,seed=task;key=str(rep_path)
-    if key not in _CACHE:_CACHE[key]=CachedLocalNodeEncoder(cloudpickle.load(open(rep_path,'rb')),max_rows=32768)
+    if key not in _CACHE:_CACHE[key]=CachedLocalNodeEncoder(load_trusted_artifact(open(rep_path,'rb')),max_rows=32768)
     enc=_CACHE[key];models=[]
     for path in est_paths:
         if str(path) not in _CACHE:_CACHE[str(path)]=load_est(path)

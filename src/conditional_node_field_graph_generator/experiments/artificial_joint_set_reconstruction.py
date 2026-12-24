@@ -5,6 +5,8 @@ are supplied. No cycle/path/star rules, checker, role metadata, target graph,
 component scaffold or grammar repair is consulted during reconstruction.
 """
 from __future__ import annotations
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 import argparse,json,time
 from pathlib import Path
 from collections import Counter
@@ -20,139 +22,15 @@ from conditional_node_field_graph_generator.extensions.synthetic.grammar import 
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
 
 
-def solve_generic(prob,degree,e,time_limit=2.,degree_weight=.5,typed=True,*,pair_groups=None,pair_counts=None):
-    """Connected fixed-count typed graph selected from learned probabilities."""
-    prob=np.asarray(prob,float);n=len(prob);i,j=np.triu_indices(n,1);m=len(i)
-    if prob.shape!=(n,n,4):raise ValueError("Expected dense four-class typed probabilities")
-    p=.5*(prob[i,j]+prob[j,i]);best=1+p[:,1:].argmax(1)
-    edge_p=1-p[:,0];degree=np.clip(np.asarray(degree,float),1,n-1)
-    # Learned existence and most likely label both contribute to cost.
-    odds=np.log(np.maximum(p[np.arange(m),best] if typed else edge_p,1e-8))-np.log(np.maximum(p[:,0],1e-8))
-    if not typed:best=np.ones_like(best)
-    cost=np.r_[-odds,np.full(n,degree_weight)]
-    rows=[]
-    def add(idx,val,lo,hi):rows.append((np.asarray(idx,int),np.asarray(val,float),lo,hi))
-    for v in range(n):
-        near=np.flatnonzero((i==v)|(j==v))
-        add(near,np.ones(len(near)),1,np.inf)
-        add(np.r_[near,m+v],np.r_[np.ones(len(near)),-1.],-np.inf,degree[v])
-        add(np.r_[near,m+v],np.r_[np.ones(len(near)),1.],degree[v],np.inf)
-    add(np.arange(m),np.ones(m),e,e)
-    if pair_counts is not None:
-        groups=np.asarray(pair_groups,int)
-        if groups.shape!=(n,):raise ValueError("Pair inventory requires a group per vertex")
-        left=np.minimum(groups[i],groups[j]);right=np.maximum(groups[i],groups[j])
-        if sum(pair_counts.values())!=e:raise ValueError("Pair inventory must sum to requested edge count")
-        for (u,v),count in pair_counts.items():
-            ix=np.flatnonzero((left==u)&(right==v))
-            add(ix,np.ones(len(ix)),count,count)
-    t=time.perf_counter();calls=0
-    import warnings
-    for _ in range(12):
-        remaining=time_limit-(time.perf_counter()-t)
-        if remaining<=0:break
-        lengths=[len(r[0]) for r in rows]
-        mat=coo_matrix((np.concatenate([r[1] for r in rows]),(np.repeat(np.arange(len(rows)),lengths),np.concatenate([r[0] for r in rows]))),shape=(len(rows),m+n)).tocsr()
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore",message="Unrecognized options detected")
-            res=milp(cost,integrality=np.r_[np.ones(m),np.zeros(n)],bounds=Bounds(np.zeros(m+n),np.r_[np.ones(m),np.full(n,n)]),
-                     constraints=LinearConstraint(mat,[r[2] for r in rows],[r[3] for r in rows]),
-                     options=dict(time_limit=remaining,threads=1,mip_rel_gap=.01))
-        calls+=1
-        if res.x is None or np.max(np.abs(res.x[:m]-np.rint(res.x[:m])))>1e-5:break
-        a=np.zeros((n,n),np.int8);a[i,j]=np.rint(res.x[:m]).astype(np.int8)*best;a[j,i]=a[i,j]
-        k,l=connected_components(a>0,directed=False)
-        if k==1 and np.count_nonzero(a[i,j])==e:return a,dict(milp_calls=calls,fallback=False)
-        for c in range(k):
-            cut=np.flatnonzero((l[i]==c)^(l[j]==c));add(cut,np.ones(len(cut)),1,np.inf)
-    # Generic edge-only connected initialization, not a grammar construction.
-    matrix=np.zeros((n,n));matrix[i,j]=matrix[j,i]=edge_p
-    a=connected_probability_initialization(matrix,int(e)).astype(np.int8)
-    a[i,j]*=best.astype(np.int8);a[j,i]=a[i,j]
-    return a,dict(milp_calls=calls,fallback=True)
+from conditional_node_field_graph_generator.typed_reconstruction import (
+    solve_generic, graph_from_typed as _graph_from_typed, CriticRankedMoves, typed_prior_search,
+)
 
 
 def graph_from_typed(a,labels,endpoint_types=False):
-    g=nx.Graph();g.add_nodes_from((i,{"label":int(x)}) for i,x in enumerate(labels))
-    g.add_edges_from((int(u),int(v),{"label":int(max(labels[u]//3,labels[v]//3)) if endpoint_types else int(a[u,v]-1)}) for u,v in zip(*np.where(np.triu(a,1)>0)))
-    return g
-
-
-class CriticRankedMoves:
-    """Generic move oversampling + learned condition ranking, no grammar."""
-    def __init__(self,critic,labels,q,factor=4,exploration=.25,prob=None,degree=None,prior_weight=0.,critic_weight=1.):
-        from conditional_node_field_graph_generator.reencoding import RewireMoves
-        self.critic=critic;self.labels=labels;self.q=q;self.factor=factor;self.exploration=exploration
-        self.base=RewireMoves(relabel_values=[1,2,3]);self.scored=0;self.generated=0
-        self.prob=prob;self.degree=degree;self.prior_weight=prior_weight;self.critic_weight=critic_weight
-    def __call__(self,a,ctx):
-        from conditional_node_field_graph_generator.reencoding import MoveContext,_connected
-        import math
-        wider=MoveContext(ctx.node_errors,ctx.rng,ctx.limit*self.factor,ctx.edge_probability)
-        moves=[];candidate=[];seen=set()
-        for move in self.base(a,wider):
-            self.generated+=1
-            b=move._apply_known(a)
-            key=b.tobytes()
-            if key in seen:continue
-            seen.add(key)
-            if not _connected(b):continue
-            moves.append(move);candidate.append(b)
-        if not moves:return
-        batch=np.asarray(candidate);self.scored+=len(batch)
-        pred=np.asarray(self.critic.predict(self.labels,batch>0,self.q,edge_types=batch),float)*self.critic_weight
-        if self.prior_weight and self.prob is not None:
-            i,j=np.triu_indices(len(a),1);e=max(1,np.count_nonzero(a[i,j]))
-            p=np.clip(.5*(self.prob[i,j]+self.prob[j,i]),1e-8,1.)
-            labels=batch[:,i,j].astype(int)
-            nll=-np.log(p[np.arange(len(i))[None,:],labels]).sum(1)/e
-            degree=np.clip(np.asarray(self.degree,float),1,len(a)-1)
-            deg=.5*np.abs((batch>0).sum(-1)-degree[None]).sum(1)/e
-            pred+=self.prior_weight*(nll+deg)
-        random=ctx.rng.permutation(len(moves))
-        ranked=random[np.argsort(np.asarray(pred)[random],kind="stable")]
-        used=set();uniform=iter(random.tolist());good=iter(ranked.tolist())
-        for i in range(min(ctx.limit,len(moves))):
-            explore=math.floor((i+1)*self.exploration)>math.floor(i*self.exploration)
-            stream=uniform if explore else good
-            k=next((j for j in stream if j not in used),None)
-            if k is None:k=next((j for j in (good if explore else uniform) if j not in used),None)
-            if k is None:break
-            used.add(k);yield moves[k]
-
-
-def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_weight=0.,moves=None,feedback=None,validity=None,embedding_weight=1.):
-    """Generic learned plausibility regularizer, never the grammar error.
-
-    Add the negative log probability of actual typed edges/nonedges from the
-    frozen conditional head plus its soft degree discrepancy. Normalize
-    per requested edge. The head's score is defined on the original slots,
-    including same-label node reassignment alternatives.
-    """
-    from conditional_node_field_graph_generator.reencoding import (
-        EmbeddingObjective, ObjectiveEvaluation, ScoredState, SearchConfig,
-        GraphReencoder, GraphConstraints, RewireMoves)
-    n=len(a);i,j=np.triu_indices(n,1);e=max(1,np.count_nonzero(a[i,j]))
-    p=np.clip(.5*(prob[i,j]+prob[j,i]),1e-8,1.)
-    logp=-np.log(p);di=np.clip(np.asarray(degree,float),1,n-1)
-    class LearnedPriorObjective(EmbeddingObjective):
-        def evaluate(self,matrices):
-            def add_prior(state):
-                if state is None:return None
-                adj=state.adjacency;typed=adj[i,j].astype(int)
-                prior=float(logp[np.arange(len(i)),typed].sum()/e+
-                            .5*np.abs((adj>0).sum(1)-di).sum()/e)
-                return ScoredState(adj,state.loss+(embedding_weight-1.)*state.components["embedding_mse"]+weight*prior,state.node_errors,
-                                   dict(state.components,learned_typed_prior=prior))
-            return [ObjectiveEvaluation(add_prior(x.original),add_prior(x.aligned))
-                    for x in super().evaluate(matrices)]
-    objective=LearnedPriorObjective(z,encode,allow_node_reassignment=True,reassignment_groups=labels,
-        **(feedback.search_kwargs() if feedback is not None else (dict(condition_target=np.zeros(1),condition_weight=critic_weight) if critic_weight else {})))
-    constraints=GraphConstraints(a,preserve_edge_labels=False,validity=validity)
-    config=SearchConfig(max_evaluations=budget,max_iterations=20,beam_width=2,batch_size=32,
-                        neighbors_per_state=32,seed=seed,target_loss=None)
-    return GraphReencoder(objective,moves=moves if moves is not None else RewireMoves(relabel_values=[1,2,3]),config=config).search(a,constraints=constraints)
-
+    # Historical motif-assisted comparison, not a generic decoder assumption.
+    labeler=(lambda u,v,l,a:max(l[u]//3,l[v]//3)) if endpoint_types else None
+    return _graph_from_typed(a,labels,labeler)
 
 def evaluate_packet(packet,condition,budget,seed,encode_graphs,method_prefix="joint",project_counts=False,endpoint_types=False,prior_weight=0.,critic=None,critic_weight=0.,screen_factor=0):
     z=np.asarray(packet["z"])[:condition.node_count]
@@ -217,7 +95,7 @@ def _worker(spec,representation_path,budget):
     global _REP
     threadpool_limits(limits=1)
     if _REP is None:
-        with open(representation_path,"rb") as f:_REP=cloudpickle.load(f)
+        with open(representation_path,"rb") as f:_REP=load_trusted_artifact(f)
     packet,q,seed,variant,sample,draw,project,heldout,endpoint_types,prior_weight,critic_path,critic_weight,screen_factor=spec
     condition=ArtificialCondition.from_vector(q)
     critic=None
@@ -232,7 +110,7 @@ def _worker(spec,representation_path,budget):
             critic=KnownChecker(condition)
         else:
             if critic_path not in _CRITICS:
-                from scripts.artificial_joint_critic import load_critic
+                from conditional_node_field_graph_generator.experiments.artificial_joint_critic import load_critic
                 _CRITICS[critic_path]=load_critic(critic_path)
             critic=_CRITICS[critic_path]
     rows=evaluate_packet(packet,condition,budget,seed,lambda gs:encode_from_representation(_REP,gs),
@@ -259,7 +137,7 @@ def encode_from_representation(rep,graphs):
 def run(data,model_dir,output,variants,budget,draws,workers,project=False,split='heldout',endpoint_types=False,priors=(),head_variant='generic_head',critic_path=None,critic_weights=(),combined=False,screen_factor=0):
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
-    from scripts.artificial_joint_set_generator import load_models,predict_conditions
+    from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
     data=Path(data);output=Path(output);output.mkdir(parents=True,exist_ok=True)
     groups=[]
     for name in ("heldout","seen") if split=="both" else (split,):

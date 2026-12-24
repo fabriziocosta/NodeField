@@ -7,19 +7,21 @@ All initializers receive the same 64 exact node+raw+feasibility search budget.
 No held-out adjacency is supplied to any initializer or search.
 """
 from __future__ import annotations
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 import argparse, json, time
 from pathlib import Path
 from collections import Counter
 import numpy as np
 
-from scripts import benchmark_molecular_decoder_scaling as baseline
-from scripts.molecular_constructive_decoder import construct_typed_graph
+from conditional_node_field_graph_generator.experiments import benchmark_molecular_decoder_scaling as baseline
+from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import construct_typed_graph
 
 
 def score(p,a):
-    from scripts.molecular_fast_nsppk import fast_graph_transform
-    from scripts.molecular_nsppk_features import typed_graph
-    from scripts.run_molecular_nsppk_conditioning import molecule
+    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
     if a is None or molecule(p["atoms"],a,allow_aromatic=True) is None:
         return dict(valid=False,exact_counts=False,cosine=None,raw_l2=None,violations=None)
     g=typed_graph(p["atoms"],a);q=fast_graph_transform([g],baseline._EV.raw.graph_kernel).toarray()[0]
@@ -31,8 +33,8 @@ def score(p,a):
 
 
 def run_one(p,r,budget,time_limit,screened,restarts,decode_only):
-    from scripts.run_molecular_nsppk_conditioning import solve_typed_graph
-    from scripts.molecular_nsppk_raw_condition import raw_search_result
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
     baseline.init()
     args=(p["atoms"],p["prob"],p["degree"],p["edge_target"])
     kwargs=dict(bond_count_prior=p["bonds"],required_edge_count=p["required_edges"])
@@ -93,7 +95,7 @@ def main():
     ap.add_argument("--restarts",type=int,default=6)
     ap.add_argument("--decode-only",action="store_true")
     a=ap.parse_args();a.output.mkdir(parents=True,exist_ok=True)
-    with a.packets.open("rb") as f:d=cloudpickle.load(f)
+    with a.packets.open("rb") as f:d=load_trusted_artifact(f)
     args=[];counts=Counter()
     for p,_,r in d["tasks"]:
         if counts[r["target_bin"]]>=a.per_bin:continue

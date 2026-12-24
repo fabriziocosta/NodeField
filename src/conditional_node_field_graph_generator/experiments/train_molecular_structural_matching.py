@@ -14,8 +14,10 @@ import numpy as np
 import torch
 from scipy.optimize import linear_sum_assignment
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,graph_balanced_mse
-from scripts.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,graph_balanced_mse
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
 
 def structure_assignment_one(pred,true,labels,adj,slot,atom_prob,degree,edge,weight=.20,iterations=2):
     n=len(pred);d=pred.shape[1];floor=1e-7
@@ -78,8 +80,8 @@ def align_structurally(decoder,z,qs,mask,b,std,bias,weight):
 def run(source,scalers,training,model_dir,steps,batch_size,device_name):
     source,model_dir,training=map(Path,(source,model_dir,training));device=torch.device(device_name)
     torch.set_num_threads(2);torch.manual_seed(916)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:head,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:head,sig=load_trusted_artifact(f)
     decoder,xs,ys,std,bias=load_frozen(source,scalers,ev,device)
     d=np.load(training/'training.npz');assert str(d['signature'])==sig
     data={k:torch.as_tensor(v) for k,v in fitted_inputs(d,ev,xs,ys,head).items()};del d
@@ -92,7 +94,7 @@ def run(source,scalers,training,model_dir,steps,batch_size,device_name):
         z,mask=model(b['q'],b['goal'],b['n'],b['e'],b['counts'],b['slots'])
         if structural:x,l,a,gain=align_structurally(decoder,z,b['q'],mask,b,std,bias,weight)
         else:
-            from scripts.molecular_joint_set_generator import assignment
+            from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import assignment
             x,l,a=assignment(z,b['x'],b['labels'],b['adj'],b['slots'],b['n']);gain=0.
         node=graph_balanced_mse(z,x,mask);graph=typed_loss(decoder,z*std+bias,b['q'],mask,l,a)
         return node+weight*graph,node,graph,gain

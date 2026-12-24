@@ -79,7 +79,7 @@ def archive_complete(source, destination):
     for (study,seed),m in sorted(metadata.items()):
         lines.append(f"`python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/{study} --seeds {seed} --epochs {m['epochs']} --proposal-steps {m['proposal_steps']} --head-steps {m['head_steps']} --train-per-class {m['train_per_class']} --draws {m['draws']} --budget {m['budget']} --proposal-kind {m['proposal_kind']} --methods {' '.join(m['methods'])}`")
         lines.append("")
-    lines.append("After the runs complete, execute `python scripts/archive_artificial_wide.py` and rerun section 12.")
+    lines.append("After the runs complete, execute `python -m conditional_node_field_graph_generator.experiments.archive_artificial_wide` and rerun section 12.")
     (destination/"README.md").write_text("\n".join(lines)+"\n")
     for study in sorted(rows.study.unique()):
         fig=plot_generated(rows,study,heldout_only=True,max_classes=4)

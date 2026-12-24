@@ -23,3 +23,7 @@ def encode_chunk(cases,graph_kernel,node_kernel):
 
 def encode_graph_chunk(cases, graph_kernel):
     return graph_kernel.transform([typed_graph(atoms,a) for atoms,a in cases])
+
+
+GRAPH_KERNEL=dict(radius=2,distance=4,connector=1,nbits=11,dense=False,parallel=False)
+NODE_KERNEL=dict(radius=1,distance=2,connector=0,nbits=10,dense=False,parallel=False)

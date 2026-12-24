@@ -41,10 +41,10 @@ Independent verification re-embedded every stored exploratory initial/final grap
 
 ```bash
 O=.artifacts/molecular_reverse_condition/decoder_aware
-python -m scripts.experiment_molecular_decoder_aware_reverse --train 1200 --dev 256 --workers 5
-python -m scripts.evaluate_molecular_reverse_condition --arms warm_exact --interventions warm_exact --gauss-steps 0 \
+python -m conditional_node_field_graph_generator.experiments.experiment_molecular_decoder_aware_reverse --train 1200 --dev 256 --workers 5
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition --arms warm_exact --interventions warm_exact --gauss-steps 0 \
   --reverse "$O/reverse_decoder_aware.pt" --output "$O/evaluation" --workers 5 --budget 64
-python -m scripts.experiment_molecular_decoder_aware_reverse --summarize-only --workers 5
+python -m conditional_node_field_graph_generator.experiments.experiment_molecular_decoder_aware_reverse --summarize-only --workers 5
 ```
 
 The original primary artifacts must exist. Compact results are stored in `molecular_results/decoder_aware/`; trained residual model, pairs, actual raw graphs and per-query scores remain in the ignored local artifact directory.

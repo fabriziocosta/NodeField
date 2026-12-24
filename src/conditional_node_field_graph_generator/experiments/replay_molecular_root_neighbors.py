@@ -11,9 +11,11 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import write_json_gz,read_json_gz
-from scripts.molecular_root_dictionary import eval_root_dictionary,handshake_violation
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_root_dictionary
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import write_json_gz,read_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import eval_root_dictionary,handshake_violation
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_root_dictionary
 
 def find_bank_rows(embeddings,bank,labels,degrees):
     b=bank["embeddings"];a=bank["labels"];d=np.asarray(bank["bank"][:,1].toarray()).ravel()
@@ -28,7 +30,7 @@ def find_bank_rows(embeddings,bank,labels,degrees):
 
 def run(source,out,variants,budget,workers,max_draws):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (source/"root-banks.pkl").open("rb") as f:d=cloudpickle.load(f)
+    with (source/"root-banks.pkl").open("rb") as f:d=load_trusted_artifact(f)
     path=source/"evaluation-model.pkl"
     tasks=[];new_variants=[]
     for base in variants:
@@ -50,7 +52,7 @@ def run(source,out,variants,budget,workers,max_draws):
     rows=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):
         if w==1:
-            with path.open("rb") as f:gen=cloudpickle.load(f)
+            with path.open("rb") as f:gen=load_trusted_artifact(f)
             stream=(eval_root_dictionary(gen,p,t,r,budget,d["seed"]+r["target_id"]*d["draws"]+r["draw"]) for p,t,r in tasks)
         else:stream=Parallel(n_jobs=w,initializer=initialize_model,initargs=(str(path.resolve()),),batch_size=1,return_as="generator_unordered")(
             delayed(evaluate_root_dictionary)(p,t,r,budget,d["seed"]+r["target_id"]*d["draws"]+r["draw"]) for p,t,r in tasks)

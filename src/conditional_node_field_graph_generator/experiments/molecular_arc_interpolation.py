@@ -14,14 +14,16 @@ import pandas as pd
 from scipy.sparse import vstack,csr_matrix
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 from rdkit import Chem
 from conditional_node_field_graph_generator.interpolation_utils import scaled_slerp,interpolate_integer_series
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph,molecule,scaffold_group
-from scripts.molecular_inventory_prediction import inventory,ELEMENTS
-from scripts.molecular_absolute_count_curve import CountHead,project_integer_counts
-from scripts.molecular_root_dictionary import match_root_sum,node_neighbor_inventory
-from scripts.molecular_interpolated_conditions import cosine,relative
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph,molecule,scaffold_group
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory,ELEMENTS
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
+from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum,node_neighbor_inventory
+from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import cosine,relative
 
 def choose_arcs(q,per_class=4):
     """Select disjoint endpoint pairs using only count and angular strata."""
@@ -80,10 +82,10 @@ def initialize(path):
     global _ARC_GEN
     from threadpoolctl import threadpool_limits
     threadpool_limits(limits=1)
-    with open(path,'rb') as f:_ARC_GEN=cloudpickle.load(f)
+    with open(path,'rb') as f:_ARC_GEN=load_trusted_artifact(f)
 
 def evaluate(condition,bank,draw,seed,budget,endpoint_vectors):
-    from scripts.molecular_nsppk_worker import _EVAL_MODEL
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL
     gen=_EVAL_MODEL;q=condition['q'];n,e=condition['n'],condition['e']
     r={k:v for k,v in condition.items() if k!='q'}
     r.update(draw=draw,valid=False,novel=False,smiles=None)
@@ -112,7 +114,7 @@ def evaluate(condition,bank,draw,seed,budget,endpoint_vectors):
 def run(source,cohort,output,draws,steps,per_class,budget,workers,seed):
     source,output=Path(source),Path(output);output.mkdir(parents=True,exist_ok=True)
     manifest=read_json_gz(cohort)
-    with (source/'evaluation-model.pkl').open('rb') as f:gen=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:gen=load_trusted_artifact(f)
     data=read_json_gz(source/'challenge.json.gz')
     targets=data['metadata']['targets'];size=data['metadata']['train_size']
     query=[parse_case(s) for s in targets]
@@ -122,7 +124,7 @@ def run(source,cohort,output,draws,steps,per_class,budget,workers,seed):
     # Re-embed only training graphs (not endpoint graphs) for the bank and predictor.
     cached=output/'training_q.pkl'
     if cached.exists():
-        with cached.open('rb') as f:train,qtrain=cloudpickle.load(f)
+        with cached.open('rb') as f:train,qtrain=load_trusted_artifact(f)
         if len(train)<size or qtrain.shape[0]!=len(train):raise ValueError("Training cohort size mismatch")
         # A previous final block may contain extra training rows. Use exactly
         # the requested prefix, which is independently canonicalized below.

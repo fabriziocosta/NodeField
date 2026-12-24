@@ -5,8 +5,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from scripts.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
-from scripts.summarize_artificial_reverse_mapping import run as summarize
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from conditional_node_field_graph_generator.experiments.summarize_artificial_reverse_mapping import run as summarize
 
 def collect(base,out):
     base,out=Path(base),Path(out);out.mkdir(parents=True,exist_ok=True);multi=base.parent/'factorial_multiscale'

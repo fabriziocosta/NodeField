@@ -7,6 +7,8 @@ import signal
 import sys
 import time
 import warnings
+import pickle
+import queue
 from functools import wraps
 
 _PACKAGE_LOGGER_NAME = "conditional_node_field_graph_generator"
@@ -129,33 +131,44 @@ def run_with_fork_timeout(worker, *args, timeout_seconds: float | None = None):
         try:
             try:
                 os.setsid()
-            except Exception:
+            except OSError:
                 pass
-            queue_.put(("ok", worker_(*worker_args_)))
-        except Exception as exc:  # pragma: no cover
-            queue_.put(("err", repr(exc)))
+            payload = pickle.dumps(("ok", worker_(*worker_args_)))
+        except Exception as exc:
+            try:
+                payload = pickle.dumps(("err", exc))
+            except Exception:
+                payload = pickle.dumps(("err", RuntimeError(repr(exc))))
+        queue_.put(payload)
 
     process = ctx.Process(target=_runner, args=(result_queue, worker, args), daemon=True)
     process.start()
-    process.join(timeout_seconds)
-    if process.is_alive():
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except Exception:
-            process.terminate()
-        process.join(2.0)
+    deadline = time.monotonic() + timeout_seconds
+    try:
+        # Drain before joining: a large graph payload can fill the pipe and
+        # otherwise deadlock its producing process during queue shutdown.
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"Timed out after {timeout_seconds:.1f}s.")
+            try:
+                status, payload = pickle.loads(result_queue.get(timeout=min(remaining, .1)))
+                break
+            except queue.Empty:
+                if not process.is_alive():
+                    raise RuntimeError(f"Worker exited without a result (code {process.exitcode}).")
+        if status == "err":
+            raise payload
+        return payload
+    finally:
+        process.join(max(0., deadline-time.monotonic()))
         if process.is_alive():
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except Exception:
+                os.killpg(process.pid, signal.SIGTERM)
+            except OSError:
+                process.terminate()
+            process.join(2.)
+            if process.is_alive():
                 process.kill()
-            process.join()
-        raise TimeoutError(f"Timed out after {timeout_seconds:.1f}s.")
-    if process.exitcode not in (0, None) and result_queue.empty():
-        raise RuntimeError(f"Worker exited with code {process.exitcode}.")
-    if result_queue.empty():
-        return None
-    status, payload = result_queue.get()
-    if status == "err":
-        raise RuntimeError(payload)
-    return payload
+                process.join()
+        result_queue.close()

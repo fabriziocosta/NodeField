@@ -8,14 +8,16 @@ from scipy.optimize import linear_sum_assignment
 from scipy.sparse import vstack
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 from rdkit import Chem
-from scripts.molecular_arc_interpolation import choose_arcs,make_conditions,progress,graph_chunk
-from scripts.molecular_interpolated_conditions import relative,cosine
-from scripts.molecular_inventory_prediction import inventory,ELEMENTS
-from scripts.molecular_absolute_count_curve import CountHead,project_integer_counts
-from scripts.molecular_typed_graph_head import TypedGraphHead
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph,molecule,solve_typed_graph
+from conditional_node_field_graph_generator.experiments.molecular_arc_interpolation import choose_arcs,make_conditions,progress,graph_chunk
+from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import relative,cosine
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory,ELEMENTS
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph,molecule,solve_typed_graph
 from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
 from conditional_node_field_graph_generator.conditional_mixture_proposal import ConditionalMixtureProposal
 
@@ -24,10 +26,10 @@ def init(path):
     global _EV
     from threadpoolctl import threadpool_limits
     threadpool_limits(limits=1)
-    with open(path,'rb') as f:_EV=cloudpickle.load(f)
+    with open(path,'rb') as f:_EV=load_trusted_artifact(f)
 
 def evaluate(c,p,budget,seed,draw,variant,ends):
-    from scripts.molecular_nsppk_worker import _EVAL_MODEL
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL
     ev=_EVAL_MODEL;v=c['q'];r={k:x for k,x in c.items() if k!='q'}
     r.update(draw=draw,generator=variant,valid=False,novel=False,smiles=None)
     atoms,z,prob,degree,bonds=p
@@ -54,8 +56,8 @@ def run(source,scalers,cohort,query_cohort,output,steps,draws,per_class,budget,w
     source,output=Path(source),Path(output);output.mkdir(parents=True,exist_ok=True)
     path=source/'evaluation-model.pkl'
     if not path.exists():path=source/'.field_eval.pkl'
-    with path.open('rb') as f:ev=cloudpickle.load(f)
-    with Path(scalers).open('rb') as f:xs,ys,signature=cloudpickle.load(f)
+    with path.open('rb') as f:ev=load_trusted_artifact(f)
+    with Path(scalers).open('rb') as f:xs,ys,signature=load_trusted_artifact(f)
     sd=torch.load(source/'proposal_aware.pt',map_location='cpu',weights_only=True)
     if bytes(signature)!=bytes(sd.pop('proposal_scaler_signature')):raise ValueError("Scaler mismatch")
     ckpt=torch.load(next((source/'field').glob('**/last.ckpt')),map_location='cpu',weights_only=False)

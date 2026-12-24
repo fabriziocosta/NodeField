@@ -14,6 +14,8 @@ from sklearn.metrics import mean_absolute_error,roc_auc_score
 from scipy.stats import spearmanr
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
 
 
@@ -67,7 +69,7 @@ class ArtificialCritic:
 
 
 def load_critic(path):
-    with open(path,'rb') as f:return cloudpickle.load(f)
+    with open(path,'rb') as f:return load_trusted_artifact(f)
 
 
 def _perturb(labels,a,types,rng,kind,strength):
@@ -95,7 +97,7 @@ def _perturb(labels,a,types,rng,kind,strength):
 
 
 def examples_block(data,indices,classes,seed,negative_count):
-    from scripts.artificial_joint_metrics import graph_from_arrays
+    from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import graph_from_arrays
     from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar
     checkers={tuple(c):ArtificialGrammar(ArtificialCondition.from_vector(c)) for c in classes}
     condition_counts={}
@@ -129,7 +131,7 @@ def evaluate(model,x,y):
 
 def hard_negative_evaluation(critic,held,metadata,path):
     """Post-fit true graph, correct q versus every alternative with same N/E."""
-    from scripts.artificial_joint_metrics import graph_from_arrays,score_graph
+    from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import graph_from_arrays,score_graph
     from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
     groups={};held_classes=set(map(tuple,metadata['heldout_classes']))
     for q in metadata['train_classes']+metadata['heldout_classes']:

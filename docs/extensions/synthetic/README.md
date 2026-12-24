@@ -13,10 +13,10 @@ units with `n_iterations`, cycle-free starts with `num_cycles=0`, path-only
 graphs, ray-only trees, and per-unit sampled structural metadata.
 
 Primary entry points live under:
-- [`conditional_node_field_graph_generator/extensions/synthetic/__init__.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/__init__.py)
-- [`conditional_node_field_graph_generator/extensions/synthetic/primitives.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/primitives.py)
-- [`conditional_node_field_graph_generator/extensions/synthetic/datasets.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/datasets.py)
-- [`conditional_node_field_graph_generator/extensions/synthetic/composition.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/composition.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/__init__.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/__init__.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/primitives.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/primitives.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/datasets.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/datasets.py)
+- [`src/conditional_node_field_graph_generator/extensions/synthetic/composition.py`](../../../conditional_node_field_graph_generator/extensions/synthetic/composition.py)
 
 Detailed module documentation:
 - [`docs/extensions/synthetic/ARTIFICIAL_GRAPH_UTILS_README.md`](ARTIFICIAL_GRAPH_UTILS_README.md)

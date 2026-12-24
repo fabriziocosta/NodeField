@@ -37,19 +37,11 @@ class GenericConditionalJointSet(nn.Module):
 def make_head(node_dim=32,hidden=64,layers=2):return TypedGraphHead(node_dim,4,hidden_dim=hidden,layers=layers,heads=4,max_degree=8,n_labels=9)
 
 
-def align(pred,x,labels,adj,slots,n,type_cost=.08):
-    """Exact Hungarian alignment with a soft penalty for wrong motif group."""
-    p=pred.detach().cpu().numpy();truth=x.detach().cpu().numpy();labs=labels.detach().cpu().numpy();s=slots.detach().cpu().numpy();sizes=n.detach().cpu().numpy()
-    orders=np.tile(np.arange(p.shape[1]),(len(p),1))
-    for i,k in enumerate(sizes):
-        a,b=p[i,:k],truth[i,:k];distance=(np.sum(a*a,1)[:,None]+np.sum(b*b,1)[None,:]-2*a@b.T)/a.shape[1]
-        distance=np.maximum(distance,0.)+type_cost*(s[i,:k,None]!=(labs[i,None,:k]//3))
-        row,col=linear_sum_assignment(distance);orders[i,row]=col
-    order=torch.as_tensor(orders,device=x.device,dtype=torch.long)
-    xx=x.gather(1,order[...,None].expand(-1,-1,x.shape[-1]));yy=labels.gather(1,order)
-    aa=adj.gather(1,order[...,None].expand(-1,-1,adj.shape[-1])).gather(2,order[:,None,:].expand(-1,adj.shape[1],-1))
-    return xx,yy,aa
+from conditional_node_field_graph_generator.node_matching import align_node_sets
 
+def align(pred,x,labels,adj,slots,n,type_cost=.08):
+    return align_node_sets(pred,x,labels,adj,slots,n,type_cost,
+                           target_groups=labels//3,batched_cost=False)
 
 def load_data(path):
     with np.load(path) as d:
@@ -139,16 +131,20 @@ def load_models(model_dir,variant='joint_realizable',device='cpu',head_variant='
 @torch.no_grad()
 def predict_conditions(net,head,raw_q,device='cpu',draw_seed=None):
     """Only the given explicit parameter vectors are used for generation."""
-    q=np.atleast_2d(np.asarray(raw_q,dtype=np.float32));conditions=[ArtificialCondition.from_vector(row) for row in q]
-    ns=np.asarray([c.node_count for c in conditions]);es=np.asarray([c.edge_count for c in conditions]);counts=np.asarray([c.component_counts for c in conditions]);out=[None]*len(q)
-    if ns.max()>net.capacity:raise ValueError('Condition outside learned slot capacity')
-    d=torch.device(device);net.eval();head.eval()
-    if draw_seed is not None:torch.manual_seed(draw_seed);net.train()
-    for n in np.unique(ns):
-        ix=np.flatnonzero(ns==n);qt=torch.as_tensor(q[ix],device=d);nt=torch.as_tensor(ns[ix],device=d,dtype=torch.long);et=torch.as_tensor(es[ix],device=d,dtype=torch.float32);ct=torch.as_tensor(counts[ix],device=d,dtype=torch.float32);st=torch.as_tensor(slot_labels(counts[ix],int(n)),device=d)
-        z,m,goal=net(qt,nt,et,ct,st);a,degree,p=head.predict(z,qt/net.q_scale,m)
-        for j,k in enumerate(ix):out[k]=dict(z=z[j,:n].cpu().numpy(),atom_prob=a[j,:n].cpu().numpy(),degree=degree[j,:n].cpu().numpy(),prob=p[j,:n,:n].cpu().numpy(),n=int(n),e=int(es[k]),counts=counts[k].copy(),goal=goal[j].cpu().numpy(),q=q[k].copy())
-    net.eval();return out
+    from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
+    q=np.atleast_2d(np.asarray(raw_q,dtype=np.float32))
+    from conditional_node_field_graph_generator.domains.artificial import ArtificialRequestPlanner
+    plan=ArtificialRequestPlanner(use_motif_inventory=True)(q)
+    ns,es,counts=plan.node_counts,plan.edge_counts,plan.inventory
+    packets=predict_joint_packets(net.set_model,head,q,ns,es,
+        condition_scale=net.q_scale,inventory_counts=counts if net.motif_slots else None,
+        draw_seed=draw_seed,device=device)
+    for packet,c in zip(packets,counts):
+        # Historical experiment logs report supplied component populations,
+        # even when whole-set generation does not use them.
+        packet['counts']=c.copy()
+        packet['goal']=np.empty(0,dtype=np.float32)
+    return packets
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--data',type=Path,default=Path('.artifacts/artificial_joint_set/wide'));p.add_argument('--output',type=Path,default=Path('.artifacts/artificial_joint_set/wide/models'));p.add_argument('--device',default='cpu');p.add_argument('--threads',type=int,default=3);p.add_argument('--seed',type=int,default=211);p.add_argument('--batch',type=int,default=64);p.add_argument('--width',type=int,default=96);p.add_argument('--layers',type=int,default=3);p.add_argument('--head-hidden',type=int,default=64);p.add_argument('--head-steps',type=int,default=800);p.add_argument('--base-steps',type=int,default=1000);p.add_argument('--extra-steps',type=int,default=800);p.add_argument('--realization-weight',type=float,default=.035);p.add_argument('--resume-head',action='store_true');p.add_argument('--whole-set',action='store_true',help='No q-derived motif tags/counts in generator or motif penalty in matching.');train(p.parse_args())

@@ -10,20 +10,22 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
-from scripts.run_molecular_nsppk_conditioning import (
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     RawFeatures,read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
 )
-from scripts.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
-from scripts.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
-from scripts.run_molecular_nsppk_ablations import (
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_ablations import (
     choose_challenge,assign_predicted_inventory,project_nodes,evaluate_ablation_request,METHODS,
 )
-from scripts.molecular_empirical_proposal import EmpiricalProposal,empirical_codebook,fit_empirical
+from conditional_node_field_graph_generator.experiments.molecular_empirical_proposal import EmpiricalProposal,empirical_codebook,fit_empirical
 from conditional_node_field_graph_generator.conditional_mixture_proposal import (
     ConditionalMixtureProposal,fit_mixture_proposal,
 )
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_ablation
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_ablation
 
 VARIANTS=("mixture_64","mixture_256","empirical_codebook","conditional_codebook","retrieval_seed")
 
@@ -125,7 +127,7 @@ def run(cohort,previous_challenge,output,*,size,targets,draws,budget,steps,worke
     try:
         with parallel_config(backend="loky",inner_max_num_threads=1):
             if w==1:
-                with snapshot.open("rb") as f:single=cloudpickle.load(f)
+                with snapshot.open("rb") as f:single=load_trusted_artifact(f)
                 stream=(evaluate_ablation_request(single,p,t,r,budget,seed*10000+k) for k,(p,t,r) in enumerate(tasks))
             else:
                 stream=Parallel(n_jobs=w,initializer=initialize_model,initargs=(str(snapshot.resolve()),),

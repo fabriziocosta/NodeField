@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 from rdkit import Chem,rdBase
-from scripts.run_molecular_nsppk_conditioning import case_from_mol,scaffold_group,read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import case_from_mol,scaffold_group,read_json_gz,write_json_gz
 
 BINS=((6,12),(13,16),(17,20),(21,24),(25,28),(29,32),(33,36),(37,38))
 TOKEN=re.compile(r'\[[^\]]+\]|Br|Cl|[BCNOPSFIbcnops]')

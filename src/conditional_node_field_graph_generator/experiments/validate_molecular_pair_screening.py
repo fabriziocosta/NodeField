@@ -6,15 +6,17 @@ import numpy as np
 import pandas as pd
 from rdkit import Chem
 from joblib.externals import cloudpickle
-from scripts.molecular_size_scaling_pipeline import ROOT
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,molecule
-from scripts.molecular_nsppk_features import typed_graph
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import ROOT
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,molecule
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
 
 
 def validate(path):
     path=Path(path);payload=read_json_gz(path/'quality.json.gz');rows=payload['rows']
-    with (path/'quality_packets.pkl').open('rb') as f:tasks=cloudpickle.load(f)
-    with (path/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (path/'quality_packets.pkl').open('rb') as f:tasks=load_trusted_artifact(f)
+    with (path/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     meta=payload['metadata'];initial=[r for r in rows if r['method']=='initial'];refined=[r for r in rows if r['method']=='graph_raw_plus_feasibility']
     assert len(initial)==len(tasks)*(len(meta['ks'])+1+bool(meta['teacher_k']))
     assert len(refined)==meta['refine_targets']*(len(meta['ks'])+1)

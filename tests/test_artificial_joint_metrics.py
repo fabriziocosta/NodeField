@@ -1,6 +1,6 @@
 import numpy as np
 import networkx as nx
-from scripts.artificial_joint_metrics import score_graph,graph_from_arrays,flatten_parameter_records
+from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph,graph_from_arrays,flatten_parameter_records
 from conditional_node_field_graph_generator.extensions.synthetic import ArtificialCondition,generate_cycle_path_star_graph
 
 

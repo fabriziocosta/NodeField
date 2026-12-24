@@ -14,11 +14,13 @@ import numpy as np
 import torch
 from torch import nn
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,PooledReverseEstimator
-from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,assignment,graph_balanced_mse
-from scripts.molecular_typed_graph_head import typed_loss
-from scripts.molecular_packed_training_data import PackedMolecularDataset
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,assignment,graph_balanced_mse
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
 
 ROOT=Path(".artifacts/molecular_size_scaling")
 DATA=ROOT/"packed_16k_data"
@@ -29,9 +31,9 @@ OUT=Path(".artifacts/molecular_reverse_condition")
 class TrainingContext:
     def __init__(self,data=DATA,warm=WARM,device="cpu",seed=914):
         self.data=PackedMolecularDataset(data);self.warm=Path(warm);self.device=torch.device(device)
-        with (SOURCE/"evaluation-model.pkl").open("rb") as f:self.ev=cloudpickle.load(f)
+        with (SOURCE/"evaluation-model.pkl").open("rb") as f:self.ev=load_trusted_artifact(f)
         self.decoder,self.xs,self.ys,self.scale,self.bias=load_frozen(SOURCE,SCALERS,self.ev,self.device)
-        with (self.warm/"inventory-head.pkl").open("rb") as f:self.inventory,self.inventory_signature=cloudpickle.load(f)
+        with (self.warm/"inventory-head.pkl").open("rb") as f:self.inventory,self.inventory_signature=load_trusted_artifact(f)
         self.data.prepare_conditions(self.ev,self.ys,self.inventory)
         sizes=np.asarray(self.data.n);order=np.random.default_rng(seed).permutation(len(sizes))
         self.dev=order[:1000];self.train=order[1000:]
@@ -223,13 +225,14 @@ def train_generators(ctx,reverse,out,steps=1200,batch_size=64,seed=914,reverse_w
     summary_path=out/"generator_continuation_summary.json"
     summaries=json.loads(summary_path.read_text()) if summary_path.exists() else {}
     def loss(b,reconstruction,learned_weight,pw):
-        z,m=model(b["q"],b["goal"],b["n"],b["e"],b["counts"],b["slots"],context_reconstruction=reconstruction)
-        x,l,a=assignment(z,b["x"],b["labels"],b["adj"],b["slots"],b["n"])
-        node=graph_balanced_mse(z,x,m)
-        gl=typed_loss(ctx.decoder,z*ctx.scale+ctx.bias,b["q"],m,l,a)
+        from conditional_node_field_graph_generator.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
+        batch=EncodedBatch(b["q"],b["x"],b["labels"],b["adj"],b["n"],b["e"],b["counts"],b["slots"],b["goal"])
+        base=joint_training_loss(model,ctx.decoder,batch,settings=TrainingSettings(graph_weight=.20,type_weight=.10),
+            context_mode_override=reconstruction,head_transform=lambda z:z*ctx.scale+ctx.bias)
+        z,m,node,gl=base.nodes,base.mask,base.node,base.graph
         rev=rel_sq(reverse(z,m),b["q_per_node"]).mean() if learned_weight else node.new_zeros(())
         projected_loss=(projected_reverse(z,m)-b["goal"]/b["n"][:,None]).square().mean() if pw else node.new_zeros(())
-        return node+.20*gl+learned_weight*rev+pw*projected_loss,(z,m,node,gl)
+        return base.total+learned_weight*rev+pw*projected_loss,(z,m,node,gl)
     @torch.no_grad()
     def measure(reconstruction,indices):
         model.eval();rows=[]

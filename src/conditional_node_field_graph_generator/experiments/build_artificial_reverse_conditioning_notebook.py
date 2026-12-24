@@ -18,7 +18,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import networkx as nx
 from IPython.display import display, Markdown
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'conditional_node_field_graph_generator').is_dir())
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir())
 D=ROOT/'docs/experiment_results/condition_reverse_mapping'
 plt.style.use('seaborn-v0_8-whitegrid')
 plt.rcParams.update({'figure.dpi':110,'axes.spines.top':False,'axes.spines.right':False})

@@ -9,7 +9,7 @@ from conditional_node_field_graph_generator.notebooks import configure_notebook
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks"
-SCRIPT_ROOT = PROJECT_ROOT / "scripts"
+SCRIPT_ROOT = PROJECT_ROOT / "src" / "conditional_node_field_graph_generator" / "experiments"
 MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "campaigns/02_monitor.ipynb",
     NOTEBOOK_ROOT / "synthetic/01_train.ipynb",

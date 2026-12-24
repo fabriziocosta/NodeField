@@ -72,7 +72,7 @@ outer feasibility filter/retry loop automatically.
 
 ## Optional re-encoding consistency
 
-**Update:** the maintained optimized implementation is now described in [Graph-space re-encoding](GRAPH_REENCODING.md), including typed graphs, hard domain constraints, steering and encoder caching. The original procedure below is retained as the legacy comparison (`algorithm="legacy"`); the public facade now defaults to the modular implementation.
+**Update:** the maintained optimized implementation is now described in [Graph-space re-encoding](GRAPH_REENCODING.md), including typed graphs, hard domain constraints, steering and encoder caching. The original procedure below is retained as the legacy comparison (`experiments.historical_binary_refinement`); the public facade offers only the modular implementation.
 
 Start from a connected simple graph. Make candidate variations by moving
 one edge or exchanging the endpoints of two disjoint edges. Both operations
@@ -133,7 +133,6 @@ graphs, generated = g.decode_with_mixture_proposals(
 # Optional, on simple graphs with homogeneous edge attributes.
 graphs, reports = g.refine_proposal_graphs(
     graphs, generated, graph_conditioning=graph_conditioning,
-    algorithm="legacy",  # Reproduce the historical comparison.
     edge_weight=.01, max_evaluations=1500, allow_node_reassignment=False,
 )
 ```

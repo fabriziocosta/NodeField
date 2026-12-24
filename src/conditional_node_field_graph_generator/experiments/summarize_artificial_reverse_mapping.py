@@ -8,8 +8,10 @@ import pandas as pd
 import torch
 import networkx as nx
 from joblib.externals import cloudpickle
-from scripts.artificial_reverse_reconstruction import load_node_estimators
-from scripts.cached_local_node_encoding import CachedLocalNodeEncoder
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators
+from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
 
@@ -56,7 +58,7 @@ def bootstrap(a,b,rng):
 def run(manifest,data,out):
     torch.set_num_threads(2);data,out=Path(data),Path(out);out.mkdir(parents=True,exist_ok=True);start=time.perf_counter()
     specs=json.loads(Path(manifest).read_text());records=[];params=[];compact=[]
-    rep=cloudpickle.load(open(data/'representation.pkl','rb'));encoder=CachedLocalNodeEncoder(rep)
+    rep=load_trusted_artifact(open(data/'representation.pkl','rb'));encoder=CachedLocalNodeEncoder(rep)
     judge=load_node_estimators([data/'node_set_condition_judge'/'estimator_916.pt'])[0]
     for s in specs:
         rs=read_spec(s);gs=[graph(r) for r in rs];groups=defaultdict(list)

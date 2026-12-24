@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from scripts.molecular_nsppk_features import MAX_VALENCE
+from conditional_node_field_graph_generator.domains.molecular_features import MAX_VALENCE
 
 
 def _tree_from_rank(n, i, j, rank, valence):
@@ -71,7 +71,7 @@ def construct_typed_graph(atoms,prob,degree_target,edge_target,*,required_edge_c
     For exact edge count this will never relax the requested N/E, including
     on failure. Learned atom labels remain immutable, as in the MILP.
     """
-    from scripts.run_molecular_nsppk_conditioning import molecule
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
     atoms=np.asarray(atoms,dtype=int);n=len(atoms)
     if n<2:return atoms,None
     if not isinstance(restarts,(int,np.integer)) or restarts<1:
@@ -178,7 +178,7 @@ def solve_adaptive_typed_graph(atoms,prob,degree_target,edge_target,*,required_e
     additional bounded work. Diagnostics separates the two costs.
     """
     import time
-    from scripts.run_molecular_nsppk_conditioning import solve_typed_graph,molecule
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,molecule
     n=len(atoms)
     if required_edge_count is None or not np.isfinite(required_edge_count) or int(required_edge_count)!=required_edge_count:
         raise ValueError("Adaptive typed decoding requires one exact inferred edge count")

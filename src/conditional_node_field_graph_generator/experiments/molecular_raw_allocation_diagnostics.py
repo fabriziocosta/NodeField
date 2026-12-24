@@ -6,12 +6,14 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import typed_graph
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import typed_graph
 
 def run(source,dest):
     source,dest=Path(source),Path(dest);dest.mkdir(parents=True,exist_ok=True)
-    with (source/'proposal-packets.pkl').open('rb') as f:d=cloudpickle.load(f)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (source/'proposal-packets.pkl').open('rb') as f:d=load_trusted_artifact(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     targets={};records=[]
     for p,t,r in d['tasks']:
         if 'raw_root_allocation' not in p:continue

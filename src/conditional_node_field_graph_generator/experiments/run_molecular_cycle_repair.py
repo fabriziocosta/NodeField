@@ -15,12 +15,12 @@ from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
 from rdkit import Chem
 from nsppk import NSPPK
-from scripts.run_molecular_nsppk_conditioning import (read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
     GRAPH_KERNEL,GRAPH_WEIGHT,FEASIBILITY_WEIGHT,molecule,fingerprint_similarity)
-from scripts.molecular_nsppk_features import typed_graph,encode_graph_chunk
-from scripts.molecular_cycle_rank import CycleRankHead,cycle_rank
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,encode_graph_chunk
+from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import CycleRankHead,cycle_rank
 from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_cycle_repair
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_cycle_repair
 
 METHODS=("initial","fixed_edges","variable_edges","variable_edges_rank")
 def refine(gen,atoms,a,q,budget,seed,*,variable=False,rank=None):

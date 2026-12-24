@@ -129,7 +129,7 @@ def environment_metadata():
 
 
 def load_config(name, root=None):
-    root = Path(root) if root is not None else Path(__file__).resolve().parents[3]
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[4]
     with (root / "configs" / "recurrent_nodefield" / f"{name}.yaml").open() as f:
         return yaml.safe_load(f)
 

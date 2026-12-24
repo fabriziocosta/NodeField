@@ -1,5 +1,5 @@
 import torch
-from scripts.molecular_root_surrogate import RootFeatureDecoder,RootSumGuidance
+from conditional_node_field_graph_generator.experiments.molecular_root_surrogate import RootFeatureDecoder,RootSumGuidance
 
 def test_surrogate_gradient_is_finite_and_directly_conditioned():
     torch.manual_seed(7)

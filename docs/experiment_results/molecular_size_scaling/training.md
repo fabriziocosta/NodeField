@@ -89,13 +89,13 @@ The tests verify: exact additive sum, cropped vs full deterministic coordinates 
 The measured CSV snapshots are in [`training_results/`](training_results/); the local benchmark scripts write the same schema to `.artifacts/molecular_size_scaling/training/`. `peak_process_rss_mb` is per-process high water, `mps_after_realization_mb` is live memory after forward, and `step_ms` is independently timed median. Run on the Mac in py312 with the repository's dependencies:
 
 ```sh
-python -m scripts.benchmark_molecular_training_scaling --device mps --sizes 8 16 32 64 96 128 192 256 --batch 8 --reps 6 --warm 2
-python -m scripts.benchmark_molecular_training_scaling --device cpu --sizes 8 16 32 64 96 128 192 256 --batch 8 --threads 1 --reps 6 --warm 2
-python -m scripts.benchmark_molecular_training_scaling --mode real --device mps --sizes 10 12 16 20 --batch 64 --reps 6 --warm 2
-python -m scripts.benchmark_molecular_training_scaling --mode real --device mps --sizes 10 16 22 28 34 38 --batch 64 --reps 6 --warm 2 --dataset .artifacts/molecular_size_scaling/expanded_model/training.npz --model-dir .artifacts/molecular_size_scaling/expanded_model --model-name joint_set_realizable --label _expanded
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_training_scaling --device mps --sizes 8 16 32 64 96 128 192 256 --batch 8 --reps 6 --warm 2
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_training_scaling --device cpu --sizes 8 16 32 64 96 128 192 256 --batch 8 --threads 1 --reps 6 --warm 2
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_training_scaling --mode real --device mps --sizes 10 12 16 20 --batch 64 --reps 6 --warm 2
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_training_scaling --mode real --device mps --sizes 10 16 22 28 34 38 --batch 64 --reps 6 --warm 2 --dataset .artifacts/molecular_size_scaling/expanded_model/training.npz --model-dir .artifacts/molecular_size_scaling/expanded_model --model-name joint_set_realizable --label _expanded
 # CPU high water: each invocation is intentionally a new process.
 for variant in upper_crop upper_factored upper_checkpoint upper_factored_checkpoint; do
-  python -m scripts.benchmark_molecular_training_scaling --device cpu --sizes 256 --batch 8 --threads 1 --reps 4 --warm 1 --variants "$variant" --label "_memory_isolated_$variant"
+  python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_training_scaling --device cpu --sizes 256 --batch 8 --threads 1 --reps 4 --warm 1 --variants "$variant" --label "_memory_isolated_$variant"
 done
 ```
 

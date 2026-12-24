@@ -11,7 +11,7 @@ import numpy as np
 from scipy.sparse import csr_matrix,issparse,load_npz,vstack
 from sklearn.utils.extmath import row_norms,safe_sparse_dot
 from threadpoolctl import threadpool_limits
-from scripts.graph_condition_predictor import load_predictor,GraphConditionPredictor
+from conditional_node_field_graph_generator.nsppk_graph_embedding import load_predictor,GraphConditionPredictor
 
 
 class CachedRBFModel:

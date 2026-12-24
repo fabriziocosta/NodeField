@@ -8,8 +8,8 @@ from __future__ import annotations
 import argparse,collections,time,json
 from pathlib import Path
 import numpy as np,pandas as pd
-from scripts.molecular_size_cohort import BINS,TOKEN,case_group
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import BINS,TOKEN,case_group
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
 
 def confirm(source,old,expanded,out,per_bin=6,seed=202693):
     now=time.perf_counter();old=read_json_gz(old);m=read_json_gz(expanded);rng=np.random.default_rng(seed)

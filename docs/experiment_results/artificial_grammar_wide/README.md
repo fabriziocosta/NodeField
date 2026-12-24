@@ -70,4 +70,4 @@ The PNG is generated locally; compressed numerical tables and raw graph archives
 
 `python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/whole --seeds 211 --epochs 12 --proposal-steps 600 --head-steps 350 --train-per-class 12 --draws 2 --budget 96 --proposal-kind whole --methods initial projected_initial component_initial`
 
-After the runs complete, execute `python scripts/archive_artificial_wide.py` and rerun section 12.
+After the runs complete, execute `python src/conditional_node_field_graph_generator/experiments/archive_artificial_wide.py` and rerun section 12.

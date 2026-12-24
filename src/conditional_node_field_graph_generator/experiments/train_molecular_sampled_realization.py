@@ -12,16 +12,18 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch,graph_balanced_mse,slot_labels
-from scripts.molecular_typed_graph_head import typed_loss
-from scripts.molecular_sampled_realization import typed_loss_sampled
-from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
-from scripts.molecular_nsppk_features import ELEMENTS
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch,graph_balanced_mse,slot_labels
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_sampled_realization import typed_loss_sampled
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
 
 def train(model_dir,steps=1200,batch_size=64,negatives=4,device_name='mps',seed=1914):
     model_dir=Path(model_dir);device=torch.device(device_name);torch.set_num_threads(2)
-    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     with np.load(model_dir/'training.npz') as d:
         assert str(d['signature'])==sig
         decoder,xs,ys,scale,bias=load_frozen(SOURCE,SCALERS,ev,device)
@@ -60,7 +62,7 @@ def train(model_dir,steps=1200,batch_size=64,negatives=4,device_name='mps',seed=
 def stress(out,device_name='mps',sizes=(16,32,64,128,256),batch=8,repeats=6,negatives=4):
     """Controlled synthetic shapes, not trained molecule accuracy."""
     torch.set_num_threads(2);device=torch.device(device_name);out=Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     decoder,xs,ys,scale,bias=load_frozen(SOURCE,SCALERS,ev,device)
     results=[]
     for n in sizes:

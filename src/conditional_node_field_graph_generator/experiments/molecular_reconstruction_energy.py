@@ -15,9 +15,11 @@ import torch
 from torch.nn import functional as F
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from scipy.sparse import vstack
-from scripts.run_molecular_nsppk_conditioning import parse_case,typed_graph,read_json_gz
-from scripts.molecular_field_energy_diagnostic import batch_energy
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case,typed_graph,read_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_field_energy_diagnostic import batch_energy
 from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
 
 def graph_block(kernel,smiles,xs,cap):
@@ -57,8 +59,8 @@ def run(source,cohort,scalers,output,results,train_size,steps,workers,seed):
     source,output=Path(source),Path(output);output.mkdir(parents=True,exist_ok=True)
     path=source/"evaluation-model.pkl"
     if not path.exists():path=source/".field_eval.pkl"
-    with path.open("rb") as f:ev=cloudpickle.load(f)
-    with Path(scalers).open("rb") as f:xs,ys,signature=cloudpickle.load(f)
+    with path.open("rb") as f:ev=load_trusted_artifact(f)
+    with Path(scalers).open("rb") as f:xs,ys,signature=load_trusted_artifact(f)
     base=torch.load(next((source/"field").glob("**/last.ckpt")),map_location="cpu",weights_only=False)
     state=torch.load(source/"proposal_aware.pt",map_location="cpu",weights_only=True)
     if bytes(signature)!=bytes(state.pop("proposal_scaler_signature")):raise ValueError("Scaler schema mismatch.")
@@ -115,7 +117,7 @@ def run(source,cohort,scalers,output,results,train_size,steps,workers,seed):
     # A separate fixed fresh test of existing candidate rankings, not
     # additional training. Compare the actual raw-error rank.
     import pandas as pd,json
-    with (source/"proposal-packets.pkl").open("rb") as f:packet=cloudpickle.load(f)
+    with (source/"proposal-packets.pkl").open("rb") as f:packet=load_trusted_artifact(f)
     cond={}
     for proposal,target,r in packet["tasks"]:
         v=np.asarray(proposal["q"],float);cond[int(r["target_id"])]=np.r_[v,v[0],v[1]/2]

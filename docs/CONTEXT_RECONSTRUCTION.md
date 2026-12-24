@@ -42,19 +42,19 @@ For a reverse model trained on context per node (e.g. molecular NSPPK/N), set ta
 ## Artificial data example
 
     D=.artifacts/artificial_joint_set/factorial_reverse
-    python -m scripts.train_node_set_condition --data "$D" --context-reconstruction linear --validation-split classdev --test-splits fresh
-    python -m scripts.train_node_set_condition --data "$D" --context-reconstruction nonlinear --validation-split classdev --test-splits fresh
+    python -m conditional_node_field_graph_generator.experiments.train_node_set_condition --data "$D" --context-reconstruction linear --validation-split classdev --test-splits fresh
+    python -m conditional_node_field_graph_generator.experiments.train_node_set_condition --data "$D" --context-reconstruction nonlinear --validation-split classdev --test-splits fresh
 
-    python -m scripts.train_node_condition_auxiliary --data "$D" --models "$D/models_whole" --output "$D/linear_auxiliary" --context-reconstruction linear
-    python -m scripts.artificial_reverse_reconstruction --data "$D" --context-reconstruction linear --arms project_only node_reverse_03 --out "$D/context_mode_linear"
+    python -m conditional_node_field_graph_generator.experiments.train_node_condition_auxiliary --data "$D" --models "$D/models_whole" --output "$D/linear_auxiliary" --context-reconstruction linear
+    python -m conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction --data "$D" --context-reconstruction linear --arms project_only node_reverse_03 --out "$D/context_mode_linear"
 
 The linear and nonlinear estimator directories are distinct by default. Mode validation rejects incompatible fitted estimators. The redundant legacy runtime projection boolean and molecular fit toggles are removed. One read-time checkpoint metadata migration preserves existing saved experiments; archived unconstrained diagnostic ablations use a named none mode, not an extra production switch.
 
 ## Molecular experiment selection
 
-    python -m scripts.molecular_reverse_condition --context-reconstruction sum
-    python -m scripts.molecular_reverse_condition --context-reconstruction linear
-    python -m scripts.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator pooled
+    python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --context-reconstruction sum
+    python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --context-reconstruction linear
+    python -m conditional_node_field_graph_generator.experiments.molecular_reverse_condition --context-reconstruction nonlinear --nonlinear-estimator pooled
 
 Use --fit-only to fit just the selected reverse map; exact sum needs no fit. The second nonlinear architecture is --nonlinear-estimator attention. Explicit research ablation arm suites remain available for comparing matched historical interventions including hybrid auxiliary losses. The context mode controls the primary reconstruction map; a separate auxiliary feedback loss is composable and does not require a different graph generator.
 

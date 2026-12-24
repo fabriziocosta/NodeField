@@ -10,13 +10,13 @@ The demo extension is useful for:
 - demo feasibility-estimator composition, masking, and oracle-cut scheduling
 
 Primary entry points live under:
-- [`conditional_node_field_graph_generator/extensions/demo/__init__.py`](../../../conditional_node_field_graph_generator/extensions/demo/__init__.py)
-- [`conditional_node_field_graph_generator/extensions/demo/pipeline.py`](../../../conditional_node_field_graph_generator/extensions/demo/pipeline.py)
-- [`conditional_node_field_graph_generator/extensions/demo/visualization.py`](../../../conditional_node_field_graph_generator/extensions/demo/visualization.py)
-- [`conditional_node_field_graph_generator/extensions/demo/oracle.py`](../../../conditional_node_field_graph_generator/extensions/demo/oracle.py)
-- [`conditional_node_field_graph_generator/extensions/demo/storage.py`](../../../conditional_node_field_graph_generator/extensions/demo/storage.py)
-- [`conditional_node_field_graph_generator/notebooks.py`](../../../conditional_node_field_graph_generator/notebooks.py)
-- [`conditional_node_field_graph_generator/persistence.py`](../../../conditional_node_field_graph_generator/persistence.py)
+- [`src/conditional_node_field_graph_generator/extensions/demo/__init__.py`](../../../conditional_node_field_graph_generator/extensions/demo/__init__.py)
+- [`src/conditional_node_field_graph_generator/extensions/demo/pipeline.py`](../../../conditional_node_field_graph_generator/extensions/demo/pipeline.py)
+- [`src/conditional_node_field_graph_generator/extensions/demo/visualization.py`](../../../conditional_node_field_graph_generator/extensions/demo/visualization.py)
+- [`src/conditional_node_field_graph_generator/extensions/demo/oracle.py`](../../../conditional_node_field_graph_generator/extensions/demo/oracle.py)
+- [`src/conditional_node_field_graph_generator/extensions/demo/storage.py`](../../../conditional_node_field_graph_generator/extensions/demo/storage.py)
+- [`src/conditional_node_field_graph_generator/notebooks.py`](../../../conditional_node_field_graph_generator/notebooks.py)
+- [`src/conditional_node_field_graph_generator/persistence.py`](../../../conditional_node_field_graph_generator/persistence.py)
 
 Boundary:
 - this extension is not required for the core NodeField model

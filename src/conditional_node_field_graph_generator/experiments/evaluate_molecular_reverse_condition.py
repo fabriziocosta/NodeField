@@ -14,18 +14,20 @@ import torch
 from torch import nn
 from scipy.optimize import linear_sum_assignment
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from joblib import Parallel,delayed,parallel_config
-from scripts.molecular_reverse_condition import OUT,DATA,WARM,ROOT,load_reverse,rel_sq,TrainingContext
-from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels
-from scripts.molecular_packed_training_data import PackedMolecularDataset
+from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,DATA,WARM,ROOT,load_reverse,rel_sq,TrainingContext
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels
+from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
 from conditional_node_field_graph_generator.joint_set import project_root_sum
 from conditional_node_field_graph_generator.context_reconstruction import checkpoint_context_mode
 from conditional_node_field_graph_generator.node_set_condition import refine_node_conditions
 from conditional_node_field_graph_generator.condition_projection import project_set_condition
-from scripts.molecular_nsppk_features import ELEMENTS,typed_graph
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from scripts.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
 
 QUERY=ROOT/"throughput_100k_model"
 
@@ -83,9 +85,9 @@ def latent_diagnostic(z,m,q,goal,reverse,components,mean,root_scale):
 def run_latent(args):
     out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(args.threads);dev=torch.device(args.device)
-    with (args.query/"proposal-packets.pkl").open("rb") as f:queries=cloudpickle.load(f)
+    with (args.query/"proposal-packets.pkl").open("rb") as f:queries=load_trusted_artifact(f)
     specs=queries["tasks"][:args.limit] if args.limit else queries["tasks"]
-    with (args.query/"evaluation-model.pkl").open("rb") as f:ev=cloudpickle.load(f)
+    with (args.query/"evaluation-model.pkl").open("rb") as f:ev=load_trusted_artifact(f)
     decoder,xs,ys,scale,bias=load_frozen(SOURCE,SCALERS,ev,dev)
     qscale=np.maximum(np.abs(ys.data_min_[:-2]),np.abs(ys.data_max_[:-2]));qscale=np.where(qscale>0,qscale,1.)
     reverse=load_reverse(args.reverse,dev)
@@ -211,7 +213,7 @@ def run_latent(args):
 
 
 def summarize_graphs(rows,out):
-    from scripts.molecular_condition_critic import profile,structure_error
+    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import profile,structure_error
     frame=pd.DataFrame(rows)
     frame["cosine_all"]=frame.graph_cosine.fillna(0);frame["valid_novel"]=frame.valid & frame.novel.eq(True)
     frame["exact_ne"]=frame.valid & (frame.realized_n==frame.target_n) & (frame.realized_edges==frame.target_n-1+frame.predicted_cycle_rank)

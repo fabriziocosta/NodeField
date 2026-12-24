@@ -203,7 +203,7 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
     np.testing.assert_array_equal(joint_batch.node_presence_mask,batch.node_presence_mask)
     assert joint_batch.node_degree_probabilities.shape == b2.node_degree_probabilities.shape
     assert all(h.number_of_nodes()==8 and h.number_of_edges()==8 for h in joint_graphs)
-    from scripts.molecular_proposal_refinement import fit_proposal_aware_joint_field
+    from conditional_node_field_graph_generator.experiments.molecular_proposal_refinement import fit_proposal_aware_joint_field
     refiner,history=fit_proposal_aware_joint_field(g,proposal,graphs,steps=3,batch_size=3,seed=21)
     assert len(history)==3 and np.isfinite(history).all()
     refined_batch=field.predict_with_mixture_proposals(
@@ -214,7 +214,7 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
     assert all(np.isfinite(z).all() for z in refined_batch.node_embeddings_list)
     from types import SimpleNamespace
     from scipy.sparse import csr_matrix
-    from scripts.molecular_typed_graph_head import prepare_training,fit_typed_decoder
+    from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import prepare_training,fit_typed_decoder
     cases=[SimpleNamespace(atoms=np.zeros(len(h),int),adjacency=nx.to_numpy_array(h,dtype=int)) for h in graphs]
     raw_features=SimpleNamespace(graph_rows=lambda cases:csr_matrix(np.array([[1.,len(h.atoms),h.adjacency.sum()] for h in cases])))
     training,_=prepare_training(g,proposal,raw_features,cases,graphs,seed=39,joint_score_model=refiner,

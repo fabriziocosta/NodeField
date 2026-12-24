@@ -15,9 +15,9 @@ import torch
 from scipy.optimize import linear_sum_assignment
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
-from scripts.molecular_joint_set_generator import assignment,fitted_inputs,crop_training_batch
-from scripts.molecular_size_scaling_pipeline import ROOT,synchronize
-from scripts.train_molecular_pair_screening import frozen_models
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import assignment,fitted_inputs,crop_training_batch
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import ROOT,synchronize
+from conditional_node_field_graph_generator.experiments.train_molecular_pair_screening import frozen_models
 
 
 def prepare_real(args):

@@ -1,0 +1,311 @@
+"""Public conditional NodeField pipeline, independent of graph family.
+
+The representation and request planner belong to a domain adapter. The
+pipeline owns training, joint generation, scoring, and optional refinement.
+Domain-specific validators may reject candidates, not change the generator.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from collections.abc import Callable, Iterable, Sequence
+from typing import Protocol
+import numpy as np
+import torch
+import networkx as nx
+
+from .context_reconstruction import ContextReconstruction, ContextReconstructionSettings
+from .joint_generation import predict_joint_packets
+from .joint_set import ConditionalJointSet, graph_balanced_mse
+from .node_matching import align_node_sets
+from .typed_graph_head import TypedGraphHead, typed_loss
+
+
+@dataclass(frozen=True)
+class RequestPlan:
+    """Condition-derived inventory and optional known additive coordinates."""
+    node_counts: np.ndarray
+    edge_counts: np.ndarray
+    inventory: np.ndarray | None = None
+    additive_goal: np.ndarray | None = None
+    reverse_target: np.ndarray | None = None
+
+    def __post_init__(self):
+        n,e=np.asarray(self.node_counts),np.asarray(self.edge_counts)
+        if n.ndim!=1 or e.shape!=n.shape or np.any(n<1) or np.any(e<0):
+            raise ValueError("Invalid node/edge inventory")
+        if not np.equal(n,n.astype(int)).all() or not np.equal(e,e.astype(int)).all():
+            raise ValueError("Node and edge counts must be integers")
+        if np.any(e>n*(n-1)//2):
+            raise ValueError("Edge counts exceed simple graph capacity")
+
+
+@dataclass(frozen=True)
+class NodeProposal:
+    nodes: np.ndarray
+    node_probabilities: np.ndarray
+    degrees: np.ndarray
+    edge_probabilities: np.ndarray
+    node_count: int
+    edge_count: int
+    condition: np.ndarray
+    inventory: np.ndarray
+
+    @classmethod
+    def from_packet(cls, packet):
+        return cls(packet["z"],packet["atom_prob"],packet["degree"],packet["prob"],
+                   packet["n"],packet["e"],packet["q"],packet["counts"])
+
+
+@dataclass(frozen=True)
+class GraphCandidate:
+    graph: nx.Graph
+    proposal: NodeProposal
+    diagnostics: dict = field(default_factory=dict)
+
+
+class RequestPlanner(Protocol):
+    def __call__(self, conditions: np.ndarray) -> RequestPlan: ...
+
+
+class GraphDecoder(Protocol):
+    def __call__(self, proposal: NodeProposal) -> GraphCandidate | None: ...
+
+
+class CandidateScorer(Protocol):
+    def __call__(self, condition: np.ndarray, candidates: Sequence[GraphCandidate]) -> np.ndarray: ...
+
+
+class GraphRefiner(Protocol):
+    def __call__(self, condition: np.ndarray, candidate: GraphCandidate) -> GraphCandidate: ...
+
+
+@dataclass(frozen=True)
+class TrainingSettings:
+    head_steps: int = 200
+    node_steps: int = 1000
+    learning_rate: float = 1e-3
+    graph_weight: float = .035
+    reverse_weight: float = 0.
+    type_weight: float = 0.
+    gradient_clip: float = 2.
+    seed: int = 914
+
+    def __post_init__(self):
+        if min(self.head_steps,self.node_steps)<0 or self.learning_rate<=0:
+            raise ValueError("Invalid training schedule")
+        if min(self.graph_weight,self.reverse_weight,self.type_weight)<0 or self.gradient_clip<=0:
+            raise ValueError("Invalid training loss weight")
+
+
+@dataclass(frozen=True)
+class GenerationSettings:
+    draws: int = 1
+    seed: int = 914
+    refine_rounds: int = 0
+
+    def __post_init__(self):
+        if self.draws<1 or self.refine_rounds<0:
+            raise ValueError("Invalid generation budget")
+
+
+@dataclass(frozen=True)
+class PipelineSettings:
+    context: ContextReconstructionSettings | None = None
+    training: TrainingSettings = field(default_factory=TrainingSettings)
+    generation: GenerationSettings = field(default_factory=GenerationSettings)
+
+
+@dataclass(frozen=True)
+class EncodedBatch:
+    """Padded, aligned node rows and graph targets in the fitted coordinates."""
+    q: torch.Tensor
+    nodes: torch.Tensor
+    labels: torch.Tensor
+    adjacency: torch.Tensor
+    node_counts: torch.Tensor
+    edge_counts: torch.Tensor
+    inventory: torch.Tensor
+    slots: torch.Tensor
+    goal: torch.Tensor | None = None
+    reverse_target: torch.Tensor | None = None
+    target_groups: torch.Tensor | None = None
+
+    @property
+    def mask(self):
+        return torch.arange(self.nodes.shape[1],device=self.nodes.device)[None]<self.node_counts[:,None]
+
+
+@dataclass(frozen=True)
+class TrainingLoss:
+    total: torch.Tensor
+    node: torch.Tensor
+    graph: torch.Tensor
+    context: torch.Tensor
+    nodes: torch.Tensor
+    mask: torch.Tensor
+
+
+def joint_training_loss(backbone, head, batch: EncodedBatch, *,
+                        settings: TrainingSettings, context=None, head_transform=None,
+                        context_mode_override=None):
+    """Shared Hungarian-matched, graph-balanced objective for both domains."""
+    mode=context_mode_override if context_mode_override is not None else (None if context is None else context.mode)
+    z,mask=backbone(batch.q,batch.goal,batch.node_counts,batch.edge_counts,
+                    batch.inventory,batch.slots,context_reconstruction=mode)
+    x,l,a=align_node_sets(z,batch.nodes,batch.labels,batch.adjacency,batch.slots,
+                        batch.node_counts,settings.type_weight,target_groups=batch.target_groups)
+    node=graph_balanced_mse(z,x,mask)
+    zero=node.new_zeros(())
+    graph=typed_loss(head,z if head_transform is None else head_transform(z),batch.q,mask,l,a) if settings.graph_weight else zero
+    reverse=zero
+    if settings.reverse_weight:
+        if context is None or batch.reverse_target is None:
+            raise ValueError("Reverse loss requires a fitted map and context targets")
+        reverse=context.loss(z,mask,batch.reverse_target)
+    return TrainingLoss(node+settings.graph_weight*graph+settings.reverse_weight*reverse,node,graph,reverse,z,mask)
+
+
+class NodeField:
+    """Fit an encoded graph set and generate graphs from arbitrary conditions.
+
+    A planner sees only requested conditions. A decoder receives a proposal.
+    Scoring/refinement receive only generated candidates and their condition.
+    No component owns or modifies the entire pipeline.
+    """
+    def __init__(self, backbone: ConditionalJointSet, head: TypedGraphHead, *,
+                 planner: RequestPlanner, decoder: GraphDecoder,
+                 settings: PipelineSettings | None = None,
+                 context: ContextReconstruction | None = None,
+                 scorer: CandidateScorer | None = None,
+                 refiner: GraphRefiner | None = None,
+                 condition_scale=None, head_transform: Callable | None = None,
+                 device: str = "cpu"):
+        self.settings=settings or PipelineSettings()
+        self.device=torch.device(device)
+        self.backbone=backbone.to(self.device)
+        self.head=head.to(self.device)
+        if context is None and self.settings.context is not None:
+            context=ContextReconstruction.from_settings(self.settings.context,
+                        local_dim=backbone.local_dim,device=self.device)
+        if context is not None and self.settings.context is not None and context.mode!=self.settings.context.context_reconstruction:
+            raise ValueError("Provided context estimator does not match pipeline configuration")
+        self.context=context.to(self.device) if context is not None else None
+        self.planner=planner
+        self.decoder=decoder
+        self.scorer=scorer
+        self.refiner=refiner
+        self.condition_scale=condition_scale
+        self.head_transform=head_transform
+
+    def fit(self, batches: Callable[[], Iterable[EncodedBatch]]) -> list[dict]:
+        """Train on a re-iterable batch factory; no domain-specific loss code."""
+        flags=[p.requires_grad for p in self.head.parameters()]
+        try:
+            return self._fit_batches(batches)
+        finally:
+            for parameter,flag in zip(self.head.parameters(),flags):
+                parameter.requires_grad_(flag)
+
+    def _fit_batches(self,batches):
+        settings=self.settings.training
+        torch.manual_seed(settings.seed)
+        history=[]
+        for stage,model,steps in (("head",self.head,settings.head_steps),
+                                  ("node",self.backbone,settings.node_steps)):
+            if not steps:
+                continue
+            model.train()
+            if stage=="head":
+                self.head.requires_grad_(True)
+            if stage=="node":
+                self.head.eval()
+                self.head.requires_grad_(False)
+            optimizer=torch.optim.AdamW(model.parameters(),lr=settings.learning_rate)
+            stream=iter(batches())
+            for step in range(steps):
+                try:
+                    b=next(stream)
+                except StopIteration:
+                    stream=iter(batches())
+                    try:
+                        b=next(stream)
+                    except StopIteration as exc:
+                        raise ValueError("Training batch factory is empty") from exc
+                optimizer.zero_grad(set_to_none=True)
+                if stage=="head":
+                    nodes=b.nodes if self.head_transform is None else self.head_transform(b.nodes)
+                    total=typed_loss(self.head,nodes,b.q,b.mask,b.labels,b.adjacency)
+                else:
+                    losses=joint_training_loss(self.backbone,self.head,b,settings=settings,
+                        context=self.context,head_transform=self.head_transform)
+                    total=losses.total
+                total.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(),settings.gradient_clip)
+                optimizer.step()
+                history.append({"stage":stage,"step":step+1,"loss":float(total.detach().cpu())})
+        self.backbone.eval()
+        self.head.eval()
+        return history
+
+    def propose(self, conditions, *, seed=None) -> list[NodeProposal]:
+        q=np.atleast_2d(np.asarray(conditions,dtype=np.float32))
+        plan=self.planner(q)
+        return [NodeProposal.from_packet(p) for p in predict_joint_packets(
+            self.backbone,self.head,q,plan.node_counts,plan.edge_counts,
+            condition_scale=self.condition_scale,inventory_counts=plan.inventory,
+            additive_goal=plan.additive_goal,context_reconstruction=self.context,
+            context_target=plan.reverse_target,head_transform=self.head_transform,
+            device=str(self.device),draw_seed=seed)]
+
+    @staticmethod
+    def _validate_candidate(candidate,proposal):
+        if candidate is None:
+            return None
+        g=candidate.graph
+        if (g.is_directed() or g.is_multigraph() or nx.number_of_selfloops(g)
+            or len(g)!=proposal.node_count or g.number_of_edges()!=proposal.edge_count
+            or not nx.is_connected(g)):
+            raise ValueError("Decoder or refiner violated the requested simple connected graph inventory")
+        return candidate
+
+    def _score(self,q,candidates):
+        if self.scorer is None:
+            return np.zeros(len(candidates))
+        scores=np.asarray(self.scorer(q,candidates),dtype=float)
+        if scores.shape!=(len(candidates),) or not np.isfinite(scores).all():
+            raise ValueError("Scorer must return one finite discrepancy per candidate")
+        return scores
+
+    def generate(self, conditions) -> list[GraphCandidate | None]:
+        """Decode, select and refine exactly one candidate per request."""
+        q=np.atleast_2d(np.asarray(conditions,dtype=np.float32))
+        settings=self.settings.generation
+        if settings.draws>1 and self.scorer is None:
+            raise ValueError("Multiple draws require an explicit candidate scorer")
+        if settings.refine_rounds and (self.refiner is None or self.scorer is None):
+            raise ValueError("Refinement requires a refiner and scorer")
+        candidates=[[] for _ in q]
+        for draw in range(settings.draws):
+            for i,proposal in enumerate(self.propose(q,seed=settings.seed+draw if settings.draws>1 else None)):
+                candidate=self._validate_candidate(self.decoder(proposal),proposal)
+                if candidate is not None:
+                    candidates[i].append(candidate)
+        output=[]
+        for condition,pool in zip(q,candidates):
+            if not pool:
+                output.append(None)
+                continue
+            scores=self._score(condition,pool)
+            i=int(np.argmin(scores))
+            best=pool[i]
+            score=scores[i]
+            for _ in range(settings.refine_rounds):
+                proposed=self._validate_candidate(self.refiner(condition,best),best.proposal)
+                if proposed is None:
+                    break
+                value=self._score(condition,[proposed])[0]
+                if value>=score:
+                    break
+                best,score=proposed,value
+            output.append(best)
+        return output

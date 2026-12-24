@@ -17,7 +17,7 @@ On held-out examples, mean predicted error for actual valid graphs is .472 versu
 Model fit plus held-out diagnostic took ~5.27 s (before additional exhaustive same-N/E diagnostic); one 32-candidate inference batch took ~7.85 ms on CPU with one thread. The checker is not invoked by `ArtificialCritic.predict`, `predict_graphs`, or generic feature extraction. A focused test substitutes a checker raising an exception and verifies critic prediction succeeds. Two critic tests and two independent parameter-metric tests pass.
 
 ```sh
-python -m scripts.artificial_joint_critic
+python -m conditional_node_field_graph_generator.experiments.artificial_joint_critic
 ```
 
 Saved model and metrics: `.artifacts/artificial_joint_set/wide/critic.pkl`, `critic-summary.json`, `critic-hard-negative-summary.json`. `load_critic(path).predict(labels, adjacencies, q, edge_types=None)` broadcasts fixed labels and q over candidate batches, emitting nonnegative predicted log error. Edge types are optional; if omitted they follow the visible endpoint-type convention. The exact checker remains a separate evaluation function.
@@ -36,4 +36,4 @@ Fit completed in 24.5 seconds (four CPU workers), including actual generated gra
 | Held-out native node-search outputs only | 32 | .772 | .965 | .559 | .395 |
 | Held-out learned-prior node-search outputs only | 32 | .919 | .983 | .398 | .268 |
 
-The archived held-out results come from `reconstruction_matched_adapted/generation.json`; they are not used in fit. These improved post-fit estimates of actual reconstruction error still do not by themselves demonstrate better graph search, which is a separate matched inference experiment. Model: `.artifacts/artificial_joint_set/wide/critic_onpolicy.pkl`; summary `critic-onpolicy-summary.json`; same `load_critic` API. Reproduce with `python -m scripts.artificial_joint_onpolicy_critic`.
+The archived held-out results come from `reconstruction_matched_adapted/generation.json`; they are not used in fit. These improved post-fit estimates of actual reconstruction error still do not by themselves demonstrate better graph search, which is a separate matched inference experiment. Model: `.artifacts/artificial_joint_set/wide/critic_onpolicy.pkl`; summary `critic-onpolicy-summary.json`; same `load_critic` API. Reproduce with `python -m conditional_node_field_graph_generator.experiments.artificial_joint_onpolicy_critic`.

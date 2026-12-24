@@ -150,14 +150,14 @@ These are highly variable sparse chemical topologies, not controlled replicas of
 From the project root, with its fitted artifacts and the `py312` environment:
 
 ```shell
-python -m scripts.benchmark_molecular_decoder_scaling --per-bin 6 --learned-per-bin 4 --workers 2
-python -m scripts.benchmark_molecular_constructive --per-bin 12 --workers 2
-python -m scripts.benchmark_molecular_constructive --per-bin 12 --workers 2 --decode-only \
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_decoder_scaling --per-bin 6 --learned-per-bin 4 --workers 2
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_constructive --per-bin 12 --workers 2
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_constructive --per-bin 12 --workers 2 --decode-only \
   --output .artifacts/molecular_size_scaling/decoder/constructive_decode_diagnostics
-python -m scripts.benchmark_molecular_feasibility_scaling --workers 2 --per-bin 4
-python -m scripts.benchmark_molecular_large_decoder --workers 2
-python -m scripts.benchmark_molecular_adaptive_decoder --workers 2
-python -m scripts.summarize_molecular_decoder_scaling
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_feasibility_scaling --workers 2 --per-bin 4
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_large_decoder --workers 2
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_adaptive_decoder --workers 2
+python -m conditional_node_field_graph_generator.experiments.summarize_molecular_decoder_scaling
 ```
 
 Result directory: `.artifacts/molecular_size_scaling/decoder/` contains `measurements.csv`, `paired_search_speedups.csv`, `constructive/measurements.csv`, `constructive/paired_comparison.csv`, `constructive_decode_diagnostics/measurements.csv`, `v2/component_validation.csv`, `v2/measurements.csv`, `v2/paired_speedups.csv`, `nci_large/measurements.csv`, and `adaptive/{measurements,summary,paired_comparison}.csv`. The original solver benchmark extracts the exact baseline implementation from commit `f2ffac1`; the original encoder uses installed reference transforms. Benchmarks write per-request partial JSONL incrementally before final tables. Bootstrap uncertainty is paired at the independent query level; all-request cosine imputes failed requests as zero; raw L2 is compared only on paired valid requests.

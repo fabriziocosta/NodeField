@@ -18,7 +18,7 @@ def resolve_repo_root(start: str | Path | None = None) -> Path:
     start_path = _resolve_start_path(start)
     search_roots = [start_path, *start_path.parents] if start_path.is_dir() else [start_path.parent, *start_path.parent.parents]
     for root in search_roots:
-        if (root / "conditional_node_field_graph_generator").exists():
+        if (root / "src" / "conditional_node_field_graph_generator").exists():
             return root.resolve()
     raise ModuleNotFoundError(
         "Could not locate the NodeField repo root from the provided path."
@@ -27,7 +27,7 @@ def resolve_repo_root(start: str | Path | None = None) -> Path:
 
 def ensure_repo_on_syspath(start: str | Path | None = None) -> Path:
     repo_root = resolve_repo_root(start=start)
-    resolved = str(repo_root)
+    resolved = str(repo_root / "src")
     if resolved not in sys.path:
         sys.path.insert(0, resolved)
     return repo_root

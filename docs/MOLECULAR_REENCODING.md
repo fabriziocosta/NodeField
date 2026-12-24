@@ -1,8 +1,8 @@
 # Re-encoding attributed molecular graphs
 
 [Run the visual notebook](../notebooks/experiments/08_molecular_reencoding.ipynb) ·
-[Experiment script](../scripts/run_molecular_reencoding.py) ·
-[Plots and summaries](../scripts/plot_molecular_reencoding.py)
+[Experiment script](../src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py) ·
+[Plots and summaries](../src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py)
 
 ## What is being tested
 
@@ -295,14 +295,14 @@ The result validator independently parses every reported valid canonical SMILES,
 From the repository root, install the usual NodeField dependencies, RDKit, matplotlib, pandas and notebook support. To reproduce the actual molecular encoder sensitivity, install NSPPK too (the experiment used the repository revision recorded by file hash).
 
 ```bash
-python scripts/run_molecular_reencoding.py --seeds 73 109 --steps 800 --heldout 15 --draws 8 --budget 128 --large-holdout 3 --output artifact/molecular_reencoding
-python scripts/plot_molecular_reencoding.py --output artifact/molecular_reencoding
-python scripts/run_molecular_reencoding.py --allow-aromatic --seeds 73 --steps 800 --heldout 12 --draws 6 --budget 128 --large-holdout 2 --output artifact/molecular_reencoding_aromatic
-python scripts/plot_molecular_reencoding.py --output artifact/molecular_reencoding_aromatic
-python scripts/run_molecular_reencoding.py --encoder nsppk --seeds 41 73 --steps 500 --heldout 5 --draws 3 --budget 64 --large-holdout 0 --output artifact/molecular_reencoding_nsppk
-python scripts/plot_molecular_reencoding.py --output artifact/molecular_reencoding_nsppk
-python scripts/run_molecular_reencoding.py --seeds 41 --output artifact/molecular_reencoding_high_budget
-python scripts/plot_molecular_reencoding.py --output artifact/molecular_reencoding_high_budget
+python src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py --seeds 73 109 --steps 800 --heldout 15 --draws 8 --budget 128 --large-holdout 3 --output artifact/molecular_reencoding
+python src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py --output artifact/molecular_reencoding
+python src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py --allow-aromatic --seeds 73 --steps 800 --heldout 12 --draws 6 --budget 128 --large-holdout 2 --output artifact/molecular_reencoding_aromatic
+python src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py --output artifact/molecular_reencoding_aromatic
+python src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py --encoder nsppk --seeds 41 73 --steps 500 --heldout 5 --draws 3 --budget 64 --large-holdout 0 --output artifact/molecular_reencoding_nsppk
+python src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py --output artifact/molecular_reencoding_nsppk
+python src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py --seeds 41 --output artifact/molecular_reencoding_high_budget
+python src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py --output artifact/molecular_reencoding_high_budget
 ```
 
 `--quick` is a small end-to-end smoke run, not the full evidence grid. The checked-in notebook defaults to loading the measured result files and can rerun the training/optimization in a separate artifact directory.

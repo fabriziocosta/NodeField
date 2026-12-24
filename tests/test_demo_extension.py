@@ -1275,7 +1275,7 @@ def test_campaign_loop_restarts_after_stale_termination_request(monkeypatch, tmp
 
 def _write_campaign_best_trial_fixture(tmp_path):
     repo_root = tmp_path
-    (repo_root / "conditional_node_field_graph_generator").mkdir()
+    (repo_root / "src" / "conditional_node_field_graph_generator").mkdir(parents=True)
     domain_root = repo_root / "artifact" / "artificial_graphs"
     state_path = domain_root / "artificial_graphs_small_campaign_state.json"
     active_run = domain_root / "artificial_graphs_small_20260626_010203_active"
@@ -1374,7 +1374,7 @@ def test_campaign_best_model_prefers_product_score_when_available(tmp_path):
 
 def test_campaign_best_model_includes_snapshot_only_trials_without_metrics(tmp_path):
     repo_root = tmp_path
-    (repo_root / "conditional_node_field_graph_generator").mkdir()
+    (repo_root / "src" / "conditional_node_field_graph_generator").mkdir(parents=True)
     domain_root = repo_root / "artifact" / "artificial_graphs"
     state_path = domain_root / "artificial_graphs_small_campaign_state.json"
     run_dir = domain_root / "artificial_graphs_small_20260630_010203_model"

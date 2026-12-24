@@ -143,8 +143,13 @@ def _restore_loaded_generator_runtime_defaults(graph_generator) -> None:
     ):
         if not hasattr(graph_generator, attr_name):
             setattr(graph_generator, attr_name, default_value)
-    if not hasattr(graph_generator, "encoding_pipeline_"):
-        graph_generator.encoding_pipeline_ = EncodingPipeline(graph_generator)
+    if callable(getattr(graph_generator, "_ensure_encoding_pipeline", None)):
+        graph_generator._ensure_encoding_pipeline()
+    elif not hasattr(graph_generator, "encoding_pipeline_"):
+        graph_generator.encoding_pipeline_ = EncodingPipeline(
+            getattr(graph_generator, "graph_vectorizer", None),
+            getattr(graph_generator, "node_graph_vectorizer", None),
+        )
     if not hasattr(graph_generator, "supervision_planner_"):
         graph_generator.supervision_planner_ = SupervisionPlanner(graph_generator)
     if not hasattr(graph_generator, "node_batch_builder_"):

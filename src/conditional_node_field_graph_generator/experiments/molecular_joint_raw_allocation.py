@@ -18,8 +18,10 @@ from torch.nn import functional as F
 from scipy.sparse import load_npz
 from scipy.optimize import linear_sum_assignment
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,graph_balanced_mse,project_root_sum
-from scripts.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,graph_balanced_mse,project_root_sum
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
 
 class RawAllocationSet(ConditionalJointSet):
     def __init__(self,root_projection,root_mean,root_scale,q_scale,**kwargs):
@@ -87,8 +89,8 @@ def train(source,scalers,training,root_data,model_dir,out,base_steps,extra_steps
         base_steps=int(budget.get('base_steps',base_steps));extra_steps=int(budget.get('extra_steps',extra_steps))
         print(f'Explicit local step budget: {base_steps} shared + {extra_steps} per matched arm',flush=True)
     device=torch.device(device_name);torch.set_num_threads(2);torch.manual_seed(seed)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     assert (root_data/'training-signature.txt').read_text().strip()==sig
     shutil.copy2(model_dir/'inventory-head.pkl',out/'inventory-head.pkl')
     d=np.load(training/'training.npz');assert str(d['signature'])==sig

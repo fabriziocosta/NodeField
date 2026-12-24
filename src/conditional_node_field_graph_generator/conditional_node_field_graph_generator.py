@@ -55,7 +55,7 @@ from .graph_generator_state import (
 )
 from .decode_service import DecodeService
 from .conditioning_sampler import ConditioningSampler
-from .encoding_pipeline import EncodingPipeline
+from .encoding_pipeline import EncodingPipeline, EncodingSettings, EmbeddingState
 from .fit_artifacts import _format_minutes_seconds, build_fit_artifacts
 from .feasibility_effort import (
     DEFAULT_FEASIBILITY_EFFORT_PROFILE,
@@ -190,10 +190,21 @@ class ConditionalNodeFieldGraphGenerator(object):
     )
 
     def _ensure_encoding_pipeline(self) -> EncodingPipeline:
-        pipeline = getattr(self, "encoding_pipeline_", None)
-        if pipeline is None:
-            pipeline = EncodingPipeline(self)
-            self.encoding_pipeline_ = pipeline
+        """Bridge old facade attributes at the boundary, never inside encoding."""
+        from dataclasses import fields
+        settings=EncodingSettings(
+            use_embedding_svd=self.use_embedding_svd,
+            node_embedding_svd_dimension=self.node_embedding_svd_dimension,
+            graph_embedding_svd_dimension=self.graph_embedding_svd_dimension,
+            embedding_svd_fit_max_rows=self.embedding_svd_fit_max_rows,
+            embedding_svd_random_state=self.embedding_svd_fit_random_state,
+            embedding_svd_transform_batch_size=self.embedding_svd_transform_batch_size,
+            embedding_svd_n_iter=self.embedding_svd_n_iter,
+            embedding_svd_n_oversamples=self.embedding_svd_n_oversamples,
+        )
+        state=EmbeddingState(**{f.name:getattr(self,f.name) for f in fields(EmbeddingState)})
+        pipeline=EncodingPipeline(self.graph_vectorizer,self.node_graph_vectorizer,settings,state,self.verbose)
+        self.encoding_pipeline_=pipeline
         return pipeline
 
     def _ensure_supervision_planner(self) -> SupervisionPlanner:
@@ -516,7 +527,7 @@ class ConditionalNodeFieldGraphGenerator(object):
         self.graph_embedding_raw_dimension_ = None
         self.node_embedding_effective_dimension_ = None
         self.graph_embedding_effective_dimension_ = None
-        self.encoding_pipeline_ = EncodingPipeline(self)
+        self.encoding_pipeline_ = None
         self.supervision_planner_ = SupervisionPlanner(self)
         self.node_batch_builder_ = NodeBatchBuilder(self)
         self.conditioning_sampler_ = ConditioningSampler(self)
@@ -2287,10 +2298,11 @@ class ConditionalNodeFieldGraphGenerator(object):
         )
 
     def _fit_embedding_svds(self, raw_node_embeddings_list: List[Any], raw_graph_embeddings) -> None:
-        self._ensure_encoding_pipeline().fit_embedding_svds(
-            raw_node_embeddings_list,
-            raw_graph_embeddings,
-        )
+        from dataclasses import fields
+        pipeline=self._ensure_encoding_pipeline()
+        pipeline.fit_embedding_svds(raw_node_embeddings_list,raw_graph_embeddings)
+        for field in fields(EmbeddingState):
+            setattr(self,field.name,getattr(pipeline.state,field.name))
 
     def _compress_node_embeddings(self, raw_node_embeddings_list: List[Any]) -> List[np.ndarray]:
         return self._ensure_encoding_pipeline().compress_node_embeddings(raw_node_embeddings_list)
@@ -3274,7 +3286,6 @@ class ConditionalNodeFieldGraphGenerator(object):
         beam_width=2,
         allow_node_reassignment=False,
         seed=0,
-        algorithm="optimized",
         degree_weight=0.0,
         embedding_feature_weights=None,
         condition_feature_weights=None,
@@ -3312,292 +3323,26 @@ class ConditionalNodeFieldGraphGenerator(object):
         explicitly opts into exact isomorphic encoder caching.
 
         Returns (graphs, ReencodingResult reports); failed initial decodes
-        represented by None are passed through. algorithm="legacy" selects
-        the existing binary/homogeneous-edge search for reproducible comparison
-        (its original 12-iteration default and objective remain unchanged).
+        represented by None are passed through.
         This method does not alter ordinary decode(), sample(), or trained models.
         """
-        if algorithm not in ("optimized", "legacy"):
-            raise ValueError("algorithm must be optimized or legacy.")
-        if algorithm == "legacy":
-            if (
-                degree_weight != 0.0 or embedding_feature_weights is not None
-                or condition_feature_weights is not None or graph_validity is not None
-                or not preserve_edge_labels or extra_edge_attributes or not enforce_connectivity
-                or fixed_pairs is not None or batch_size != 64 or neighbors_per_state != 64
-                or proposal_attempt_factor != 5 or not targeting or exploration_fraction != 0.25
-                or target_loss != 0.0 or encoder_cache_entries
-            ):
-                raise ValueError("New reconstruction controls require algorithm='optimized'.")
-            return self._refine_proposal_graphs_legacy(
-                graphs, generated_nodes, graph_conditioning=graph_conditioning,
-                condition_weight=condition_weight, edge_weight=edge_weight,
-                max_evaluations=max_evaluations,
-                max_iterations=12 if max_iterations is None else max_iterations,
-                beam_width=beam_width, allow_node_reassignment=allow_node_reassignment,
-                seed=seed,
-            )
-
-        from .graph_reencoding import reencode_graph
-
+        from .proposal_refinement_service import refine_proposal_graphs
         self._require_fitted_for_generation()
-        field = self.conditional_node_generator_model
-        field._require_proposal_compatible()
-        graphs = list(graphs)
-        if len(graphs) != len(generated_nodes):
-            raise ValueError("Graphs must align one-to-one with generated node batches.")
-        if not np.isfinite(condition_weight) or condition_weight < 0:
-            raise ValueError("condition_weight must be finite and nonnegative.")
-        if graph_conditioning is not None and len(graph_conditioning) != len(graphs):
-            raise ValueError("Graph conditioning must align with graph results.")
-        condition_targets = None
-        if graph_conditioning is not None:
-            for counts in (graph_conditioning.node_counts, graph_conditioning.edge_counts):
-                count_array = np.asarray(counts)
-                if (
-                    count_array.shape != (len(graphs),)
-                    or not np.isfinite(count_array).all()
-                    or (count_array < 0).any()
-                    or not np.equal(count_array, np.floor(count_array)).all()
-                ):
-                    raise ValueError("Requested node/edge counts must be integer values per graph.")
-            condition_targets = field._transform_condition_array(
-                field._compose_condition_array(graph_conditioning)
-            )
-            if condition_targets.ndim != 2:
-                raise ValueError("Re-encoding requires vector graph conditioning.")
-        if (
-            generated_nodes.node_embeddings_list is None
-            or generated_nodes.node_presence_mask is None
-        ):
-            raise ValueError("Re-encoding requires explicit node embeddings and masks.")
-        masks = np.asarray(generated_nodes.node_presence_mask)
-        if (
-            masks.ndim != 2 or masks.dtype != bool or masks.shape[0] != len(graphs)
-            or len(generated_nodes.node_embeddings_list) != len(graphs)
-        ):
-            raise ValueError("Generated embeddings and explicit boolean masks must align.")
-        if fixed_pairs is None:
-            fixed_masks = [None] * len(graphs)
-        elif isinstance(fixed_pairs, np.ndarray) and fixed_pairs.ndim == 2:
-            fixed_masks = [fixed_pairs] * len(graphs)
-        else:
-            fixed_masks = list(fixed_pairs)
-            if len(fixed_masks) != len(graphs):
-                raise ValueError("Provide one fixed_pairs mask per graph.")
-        extra_edge_attributes = tuple(extra_edge_attributes)
-        results, reports = [], []
-        for i, graph in enumerate(graphs):
-            if graph is None:
-                results.append(None)
-                reports.append(None)
-                continue
-            slots = np.flatnonzero(masks[i]).tolist()
-            if set(slots) != set(graph) or not slots:
-                raise ValueError("Graph nodes must match the proposal's explicit active slots.")
-            if graph_conditioning is not None and (
-                len(graph) != int(graph_conditioning.node_counts[i])
-                or graph.number_of_edges() != int(graph_conditioning.edge_counts[i])
-            ):
-                raise ValueError(
-                    "Re-encoding preserves counts; initialize with the requested node/edge counts."
-                )
-            raw = np.asarray(generated_nodes.node_embeddings_list[i], dtype=float)
-            if raw.ndim != 2 or raw.shape[0] != len(slots):
-                raise ValueError("Embedding rows must align with active slots.")
-            target = field.x_scaler.transform(raw)
-
-            def encode_nodes(candidates):
-                x = np.stack(self.node_encode(candidates))
-                return field.x_scaler.transform(x.reshape(-1, x.shape[-1])).reshape(x.shape)
-
-            def encode_conditions(candidates):
-                return field._transform_condition_array(
-                    field._compose_condition_array(self.graph_encode(candidates))
-                )
-
-            probs = None
-            if generated_nodes.edge_probability_matrices is not None:
-                p = np.asarray(generated_nodes.edge_probability_matrices[i])
-                if p.shape != (masks.shape[1], masks.shape[1]):
-                    raise ValueError("Generated edge probabilities must align with node slots.")
-                probs = p[np.ix_(slots, slots)]
-            degree_probs = None
-            if generated_nodes.node_degree_probabilities is not None:
-                p = np.asarray(generated_nodes.node_degree_probabilities[i])
-                if p.ndim != 2 or p.shape[0] != masks.shape[1]:
-                    raise ValueError("Generated degree probabilities must align with node slots.")
-                degree_probs = p[slots]
-            refined, report = reencode_graph(
-                graph,
-                target,
-                encode_nodes,
-                nodelist=slots,
-                condition_target=None if condition_targets is None else condition_targets[i],
-                encode_conditions=None if condition_targets is None else encode_conditions,
-                condition_weight=condition_weight,
-                edge_probabilities=probs,
-                edge_weight=edge_weight,
-                degree_probabilities=degree_probs,
-                degree_weight=degree_weight,
-                embedding_feature_weights=embedding_feature_weights,
-                condition_feature_weights=condition_feature_weights,
-                graph_validity=graph_validity,
-                preserve_edge_labels=preserve_edge_labels,
-                extra_edge_attributes=extra_edge_attributes,
-                enforce_connectivity=enforce_connectivity,
-                fixed_pairs=fixed_masks[i],
-                max_evaluations=max_evaluations,
-                max_iterations=30 if max_iterations is None else max_iterations,
-                beam_width=beam_width,
-                batch_size=batch_size,
-                neighbors_per_state=neighbors_per_state,
-                proposal_attempt_factor=proposal_attempt_factor,
-                targeting=targeting,
-                exploration_fraction=exploration_fraction,
-                target_loss=target_loss,
-                allow_node_reassignment=allow_node_reassignment,
-                encoder_cache_entries=encoder_cache_entries,
-                seed=seed + i,
-            )
-            results.append(refined)
-            reports.append(report)
-        return results, reports
-
-    def _refine_proposal_graphs_legacy(
-        self,
-        graphs,
-        generated_nodes,
-        *,
-        graph_conditioning=None,
-        condition_weight=1.0,
-        edge_weight=0.01,
-        max_evaluations=1500,
-        max_iterations=12,
-        beam_width=2,
-        allow_node_reassignment=False,
-        seed=0,
-    ):
-        """Optional bounded topology-only re-encoding search for proposal graphs.
-
-        Keeps node IDs, edge count, node attributes, homogeneous edge attributes
-        and connectivity. Reassigning node identities is opt-in and requires
-        homogeneous node attributes. If conditioning is provided, also score
-        graph-level encoding mismatch (in fitted scaled condition coordinates).
-        This does not enforce feasibility or chemistry constraints; do not use
-        on heterogeneous edge-labelled graphs. Returns (graphs, solve_reports).
-        """
-        from .proposal_reconstruction import refine_embedding_adjacency
-
-        self._require_fitted_for_generation()
-        field = self.conditional_node_generator_model
-        field._require_proposal_compatible()
-        graphs = list(graphs)
-        if len(graphs) != len(generated_nodes):
-            raise ValueError("Graphs must align one-to-one with generated node batches.")
-        if not np.isfinite(condition_weight) or condition_weight < 0:
-            raise ValueError("condition_weight must be finite and nonnegative.")
-        if graph_conditioning is not None and len(graph_conditioning) != len(graphs):
-            raise ValueError("Graph conditioning must align with graph results.")
-        condition_targets = None
-        if graph_conditioning is not None and condition_weight:
-            condition_targets = field._transform_condition_array(
-                field._compose_condition_array(graph_conditioning)
-            )
-            if condition_targets.ndim != 2:
-                raise ValueError("Re-encoding requires vector graph conditioning.")
-        if (
-            generated_nodes.node_embeddings_list is None
-            or generated_nodes.node_presence_mask is None
-        ):
-            raise ValueError("Re-encoding requires explicit node embeddings and masks.")
-        result, reports = [], []
-        for i, graph in enumerate(graphs):
-            if graph is None:
-                result.append(None)
-                reports.append(None)
-                continue
-            if graph.is_directed() or graph.is_multigraph() or nx.number_of_selfloops(graph):
-                raise ValueError("Re-encoding supports only simple undirected graphs.")
-            slots = np.flatnonzero(generated_nodes.node_presence_mask[i]).tolist()
-            if set(slots) != set(graph) or len(slots) == 0:
-                raise ValueError("Graph nodes must match the proposal's explicit active slots.")
-            if graph_conditioning is not None and (
-                len(graph) != int(graph_conditioning.node_counts[i])
-                or graph.number_of_edges() != int(graph_conditioning.edge_counts[i])
-            ):
-                raise ValueError(
-                    "Re-encoding preserves counts; initialize with the requested node/edge counts."
-                )
-            edge_attrs = [dict(data) for _, _, data in graph.edges(data=True)]
-            common_edge = edge_attrs[0] if edge_attrs else {}
-            if any(attrs != common_edge for attrs in edge_attrs):
-                raise ValueError("Re-encoding requires homogeneous edge attributes.")
-            node_attrs = [dict(graph.nodes[j]) for j in slots]
-            if allow_node_reassignment and any(attrs != node_attrs[0] for attrs in node_attrs):
-                raise ValueError("Node reassignment requires homogeneous node attributes.")
-            raw = np.asarray(generated_nodes.node_embeddings_list[i], dtype=float)
-            target = field.x_scaler.transform(raw)
-            if target.shape[0] != len(slots):
-                raise ValueError("Embedding rows must align with active slots.")
-            combine = None
-            if condition_targets is not None:
-                # Normalize by dimensions so the relative conditional/embedding
-                # weight is independent of their representation widths.
-                multiplier = np.sqrt(
-                    condition_weight * target.shape[1] / condition_targets.shape[1]
-                )
-                ctarget = multiplier * condition_targets[i]
-                target = np.concatenate(
-                    [target, np.broadcast_to(ctarget, (len(slots), len(ctarget)))], axis=1
-                )
-                combine = multiplier
-
-            def build(a):
-                g = nx.Graph()
-                g.graph.update(graph.graph)
-                g.add_nodes_from((j, dict(graph.nodes[j])) for j in slots)
-                g.add_edges_from(
-                    (slots[u], slots[v], dict(common_edge))
-                    for u, v in zip(*np.where(np.triu(a, 1)))
-                )
-                return g
-
-            def encode(matrices):
-                candidates = [build(a) for a in matrices]
-                x = np.stack(self.node_encode(candidates))
-                x = field.x_scaler.transform(x.reshape(-1, x.shape[-1])).reshape(x.shape)
-                if combine is not None:
-                    c = (
-                        field._transform_condition_array(
-                            field._compose_condition_array(self.graph_encode(candidates))
-                        )
-                        * combine
-                    )
-                    x = np.concatenate(
-                        [x, np.broadcast_to(c[:, None], (*x.shape[:2], c.shape[1]))], axis=-1
-                    )
-                return x
-
-            probs = None
-            if generated_nodes.edge_probability_matrices is not None:
-                p = np.asarray(generated_nodes.edge_probability_matrices[i])
-                probs = p[np.ix_(slots, slots)]
-            report = refine_embedding_adjacency(
-                nx.to_numpy_array(graph, nodelist=slots, weight=None, dtype=int),
-                target,
-                encode,
-                edge_probabilities=probs,
-                edge_weight=edge_weight,
-                max_evaluations=max_evaluations,
-                max_iterations=max_iterations,
-                beam_width=beam_width,
-                allow_node_reassignment=allow_node_reassignment,
-                seed=seed + i,
-            )
-            result.append(build(report.adjacency))
-            reports.append(report)
-        return result, reports
+        return refine_proposal_graphs(
+            self.conditional_node_generator_model, self.node_encode, self.graph_encode,
+            graphs, generated_nodes, graph_conditioning=graph_conditioning,
+            condition_weight=condition_weight, edge_weight=edge_weight,
+            max_evaluations=max_evaluations, max_iterations=max_iterations,
+            beam_width=beam_width, allow_node_reassignment=allow_node_reassignment,
+            seed=seed, degree_weight=degree_weight,
+            embedding_feature_weights=embedding_feature_weights,
+            condition_feature_weights=condition_feature_weights, graph_validity=graph_validity,
+            preserve_edge_labels=preserve_edge_labels, extra_edge_attributes=extra_edge_attributes,
+            enforce_connectivity=enforce_connectivity, fixed_pairs=fixed_pairs, batch_size=batch_size,
+            neighbors_per_state=neighbors_per_state, proposal_attempt_factor=proposal_attempt_factor,
+            targeting=targeting, exploration_fraction=exploration_fraction,
+            target_loss=target_loss, encoder_cache_entries=encoder_cache_entries,
+        )
 
     def decode(
         self,

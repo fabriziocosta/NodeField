@@ -5,18 +5,21 @@ from pathlib import Path
 import numpy as np
 import torch
 from joblib.externals import cloudpickle
-from scripts.artificial_joint_set_generator import load_models
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models
 from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
-from scripts.artificial_joint_set_reconstruction import graph_from_typed,typed_prior_search,encode_from_representation
-from scripts.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
-from scripts.cached_local_node_encoding import CachedLocalNodeEncoder
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, typed_prior_search
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
 from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback
 from conditional_node_field_graph_generator.deepsets_cache import CachedDeepSetsInference
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
 from conditional_node_field_graph_generator.reencoding import RewireMoves,MoveContext,_connected
 
 def run(data,out):
-    data,out=Path(data),Path(out);torch.set_num_threads(1);rep=cloudpickle.load(open(data/'representation.pkl','rb'))
+    data,out=Path(data),Path(out);torch.set_num_threads(1);rep=load_trusted_artifact(open(data/'representation.pkl','rb'))
     net,head=load_models(data/'models_whole',variant='joint_matched',head_variant='generic_head_matched_adapted')
     rows=[r for r in json.loads((data/'reverse_classdev/generation.json').read_text())['rows'] if r['method']=='initial' and r['draw']==0]
     rows=sorted(rows,key=lambda r:r['condition']);rows=rows[::2]

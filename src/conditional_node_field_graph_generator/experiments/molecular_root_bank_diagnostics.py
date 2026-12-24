@@ -5,7 +5,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import read_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
 
 def bounds(bank):
     q=np.asarray(bank["q"],float);B=bank["bank"];labels=bank["labels"]
@@ -23,7 +25,7 @@ def bounds(bank):
 
 def run(source,dest):
     source,dest=Path(source),Path(dest);dest.mkdir(parents=True,exist_ok=True)
-    with (source/"root-banks.pkl").open("rb") as f:d=cloudpickle.load(f)
+    with (source/"root-banks.pkl").open("rb") as f:d=load_trusted_artifact(f)
     data=read_json_gz(source/"challenge.json.gz");rows=pd.DataFrame(data["rows"])
     out=[]
     for i,b in d["banks"].items():

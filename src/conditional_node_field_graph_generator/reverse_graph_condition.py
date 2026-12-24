@@ -78,7 +78,8 @@ class GraphConditionPredictor:
 
 
 def load_predictor(path):
-    with Path(path).open('rb') as f:return cloudpickle.load(f)
+    from .artifact_io import load_trusted_artifact
+    with Path(path).open('rb') as f:return load_trusted_artifact(f)
 
 
 @dataclass(frozen=True)

@@ -5,13 +5,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from joblib import Parallel,delayed,parallel_config
-from scripts.molecular_reverse_condition import OUT
-from scripts.evaluate_molecular_reverse_condition import QUERY
-from scripts.molecular_condition_critic import profile,structure_error
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.molecular_fast_nsppk import fast_graph_transform
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,molecule,fingerprint_similarity
+from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT
+from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import QUERY
+from conditional_node_field_graph_generator.experiments.molecular_condition_critic import profile,structure_error
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,molecule,fingerprint_similarity
 
 _EV=_TARGETS=None
 
@@ -21,8 +23,8 @@ def init(query):
     if _EV is None:
         from threadpoolctl import threadpool_limits
         threadpool_limits(limits=1)
-        _EV=cloudpickle.load(open(Path(query)/"evaluation-model.pkl","rb"))
-        d=cloudpickle.load(open(Path(query)/"proposal-packets.pkl","rb"))
+        _EV=load_trusted_artifact(open(Path(query)/"evaluation-model.pkl","rb"))
+        d=load_trusted_artifact(open(Path(query)/"proposal-packets.pkl","rb"))
         _TARGETS={r["target_id"]:(p["q"],t,profile(t.atoms,t.adjacency)) for p,t,r in d["tasks"]}
 
 
@@ -84,7 +86,7 @@ def main():
     graph_dir=root/"graph_feedback"
     if (graph_dir/"generation.json.gz").exists():dirs.append(graph_dir)
     frames=[];validation={}
-    from scripts.summarize_molecular_reverse_condition import verify_row as worker
+    from conditional_node_field_graph_generator.experiments.summarize_molecular_reverse_condition import verify_row as worker
     for d in dirs:
         file=read_json_gz(d/"generation.json.gz");rows=file["rows"];meta=file["metadata"]
         f=pd.DataFrame(rows);assert not f.duplicated(["target_id","variant","method"]).any()

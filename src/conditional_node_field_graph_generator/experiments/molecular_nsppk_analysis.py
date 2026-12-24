@@ -17,10 +17,10 @@ from rdkit import Chem,DataStructs
 from rdkit.Chem import Draw
 from nsppk import NSPPK
 
-from scripts.run_molecular_nsppk_conditioning import (
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     GRAPH_KERNEL,read_json_gz,write_json_gz,parse_case,molecule,scaffold_group,FP,
 )
-from scripts.molecular_nsppk_features import typed_graph
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
 
 BASE_METHODS=("native","node_reembedding","graph_conditioned","graph_plus_feasibility")
 METHODS=(*BASE_METHODS,"graph_raw_conditioned","graph_raw_plus_feasibility","graph_raw_only_feasibility","nearest_training")

@@ -16,8 +16,8 @@ from sklearn.utils.extmath import row_norms,safe_sparse_dot
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
-from scripts.graph_condition_predictor import GraphConditionPredictor,load_predictor
-from scripts.artificial_reverse_condition import DescriptorView,inner_split,condition_scale,metrics,hard_negative_condition_test
+from conditional_node_field_graph_generator.nsppk_graph_embedding import GraphConditionPredictor,load_predictor
+from conditional_node_field_graph_generator.experiments.artificial_reverse_condition import DescriptorView,inner_split,condition_scale,metrics,hard_negative_condition_test
 
 
 class LandmarkRBFModel:

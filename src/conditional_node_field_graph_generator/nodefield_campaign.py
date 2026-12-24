@@ -1939,7 +1939,8 @@ def _launch_mini_batch_child(
     repo_root = Path(str(config["_repo_root"]))
     command = [
         sys.executable,
-        str(repo_root / "run_nodefield_campaign.py"),
+        "-m",
+        "conditional_node_field_graph_generator.campaign_cli",
         "run-mini-batch",
         campaign_name,
         "--config",

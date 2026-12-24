@@ -14,8 +14,10 @@ import pandas as pd
 import torch
 import networkx as nx
 from joblib.externals import cloudpickle
-from scripts.cached_local_node_encoding import CachedLocalNodeEncoder
-from scripts.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
 
 def as_graph(r):
     g=nx.Graph();g.add_nodes_from((v,{'label':l}) for v,l in r['nodes']);g.add_edges_from((u,v,{'label':l}) for u,v,l in r['edges'])
@@ -47,11 +49,11 @@ def run(data,paths,out,graph_model_path,graph_support_path,scale_path,node_suppo
     for alias,path in paths:
         records=json.loads(Path(path).read_text())['rows']
         rows.extend(dict(r,source=alias,pool=alias+'/'+r['method']) for r in records)
-    rep=cloudpickle.load(open(data/'representation.pkl','rb'));models=load_node_estimators(sorted((data/'node_set_condition').glob('estimator_*.pt')))
-    gm=cloudpickle.load(open(graph_model_path,'rb'))
-    gs=cloudpickle.load(open(graph_support_path,'rb')) if graph_support_path else None
+    rep=load_trusted_artifact(open(data/'representation.pkl','rb'));models=load_node_estimators(sorted((data/'node_set_condition').glob('estimator_*.pt')))
+    gm=load_trusted_artifact(open(graph_model_path,'rb'))
+    gs=load_trusted_artifact(open(graph_support_path,'rb')) if graph_support_path else None
     if node_support_path:
-        from scripts.train_node_set_support import load_support
+        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
         ns=load_support(node_support_path)
     else:ns=None
     scores,cache=score_rows(rows,rep,models,gm,gs,ns)

@@ -1,8 +1,8 @@
 import numpy as np
 import torch
-from scripts.molecular_joint_set_generator import ConditionalJointSet,project_root_sum,assignment,slot_labels,graph_balanced_mse
-from scripts.train_molecular_structural_matching import structure_assignment_one
-from scripts.molecular_joint_set_codebook import support_project
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,project_root_sum,assignment,slot_labels,graph_balanced_mse
+from conditional_node_field_graph_generator.experiments.train_molecular_structural_matching import structure_assignment_one
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_codebook import support_project
 
 def test_joint_set_exact_additive_sum_and_padding():
     g=ConditionalJointSet(q_dim=5,node_dim=6,local_dim=2,capacity=4,width=16,layers=1,heads=4,n_types=3)
@@ -50,7 +50,7 @@ def test_support_projection_preserves_mask_and_sum():
     assert torch.all(out[~m]==0)
 
 def test_full_raw_allocation_exact_query_and_zero_bins():
-    from scripts.molecular_joint_raw_allocation import RawAllocationSet,allocation_loss
+    from conditional_node_field_graph_generator.experiments.molecular_joint_raw_allocation import RawAllocationSet,allocation_loss
     projection=torch.randn(5,4);q=torch.tensor([[3.,4.,0.,2.,1.],[2.,2.,1.,0.,2.]])
     n=torch.tensor([3,2]);e=torch.tensor([2.,1.]);counts=torch.tensor([[2.,1.,0.],[0.,1.,1.]])
     slots=torch.as_tensor(slot_labels(counts.numpy(),4))
@@ -83,7 +83,7 @@ def test_cropped_joint_slots_match_full_mask_and_gradients():
 
 
 def test_crop_training_batch_preserves_condition_and_prefix():
-    from scripts.molecular_joint_set_generator import crop_training_batch
+    from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import crop_training_batch
     data={'n':torch.tensor([2,6,12]),'q':torch.randn(3,8),'x':torch.randn(3,12,3),'slots':torch.arange(36).reshape(3,12),'labels':torch.zeros(3,12,dtype=torch.long),'adj':torch.arange(3*12*12).reshape(3,12,12)}
     ix=np.array([1,0]);b=crop_training_batch(data,ix,'cpu')
     for k in ('n','q'):torch.testing.assert_close(b[k],data[k][ix])
@@ -101,7 +101,7 @@ def test_batched_matching_cost_matches_individual_hungarian():
 
 
 def test_raw_allocator_cropped_slots_preserve_allocation_and_sum():
-    from scripts.molecular_joint_raw_allocation import RawAllocationSet
+    from conditional_node_field_graph_generator.experiments.molecular_joint_raw_allocation import RawAllocationSet
     torch.manual_seed(13)
     projection=torch.randn(5,4);q=torch.tensor([[3.,4.,0.,2.,1.],[2.,2.,1.,0.,2.]])
     n=torch.tensor([3,2]);e=torch.tensor([2.,1.]);counts=torch.tensor([[2.,1.,0.],[0.,1.,1.]])

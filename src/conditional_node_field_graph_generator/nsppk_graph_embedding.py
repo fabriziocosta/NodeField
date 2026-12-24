@@ -19,7 +19,7 @@ class NSPPKGraphEmbedding:
     def transform(self,graphs):
         graphs=list(graphs)
         if not self.fast:return self.kernel.transform(graphs)
-        from scripts.molecular_fast_nsppk import fast_graph_transform,supports_graph_kernel
+        from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform,supports_graph_kernel
         # NSPPK hashes discrete labels through str(label) at the primitive
         # hash boundary. Integer-to-string copies produce the identical code
         # and permit the exact optimized feature path without touching input.

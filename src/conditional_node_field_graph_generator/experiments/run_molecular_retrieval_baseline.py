@@ -13,16 +13,16 @@ from scipy.sparse import vstack
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
 from nsppk import NSPPK
-from scripts.run_molecular_nsppk_conditioning import (
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     read_json_gz,write_json_gz,parse_case,executor_map,scaffold_group,GRAPH_KERNEL,
     VectorOnlyGenerator,molecule,fingerprint_similarity,GRAPH_WEIGHT,FEASIBILITY_WEIGHT)
-from scripts.molecular_nsppk_features import typed_graph,encode_graph_chunk,ELEMENTS
-from scripts.molecular_absolute_count_curve import CountHead,project_integer_counts
-from scripts.molecular_inventory_prediction import inventory
-from scripts.molecular_additive_nsppk import exact_graph_counts
-from scripts.molecular_cycle_rank import cycle_rank
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,encode_graph_chunk,ELEMENTS
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
+from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory
+from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import exact_graph_counts
+from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import cycle_rank
 from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 from rdkit import Chem
 
 class GraphOnlyEvaluation:
@@ -100,7 +100,7 @@ def run(cohort,output,size,workers,draws,budget,seed):
                 tasks.append((case,q,query[i],req,budget,seed+i*draws+draw))
     import psutil
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(450*1024**2+2*path.stat().st_size))))
-    from scripts.molecular_nsppk_worker import evaluate_retrieval_baseline
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import evaluate_retrieval_baseline
     print(f"Retrieval baseline {len(tasks)} matched requests / {w} workers",flush=True)
     rows=[];start=time.perf_counter()
     try:

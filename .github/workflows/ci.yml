@@ -1,0 +1,29 @@
+name: NodeField regression tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OMP_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install 'torch' --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r requirements/research.txt '.[dev,training,synthetic]'
+      - run: python -m pip check
+      - run: python -m pytest -q
+      - run: python -m conditional_node_field_graph_generator.experiments.shared_pipeline_smoke

@@ -14,7 +14,7 @@ The campaign implementation lives in:
 
 - [`../conditional_node_field_graph_generator/nodefield_campaign.py`](../conditional_node_field_graph_generator/nodefield_campaign.py)
 - [`../conditional_node_field_graph_generator/campaign_search.py`](../conditional_node_field_graph_generator/campaign_search.py)
-- [`../run_nodefield_campaign.py`](../run_nodefield_campaign.py)
+- [`campaign_cli.py`](../src/conditional_node_field_graph_generator/campaign_cli.py)
 - [`../conditional_node_field_graph_generator/scientific_state.py`](../conditional_node_field_graph_generator/scientific_state.py)
 - [`../conditional_node_field_graph_generator/scientific_observations.py`](../conditional_node_field_graph_generator/scientific_observations.py)
 
@@ -456,7 +456,7 @@ making each campaign candidate reproducible.
 List campaigns:
 
 ```bash
-python run_nodefield_campaign.py list
+python -m conditional_node_field_graph_generator.campaign_cli list
 ```
 
 The `list` command prints campaign names. Use those names as arguments to
@@ -515,16 +515,16 @@ should go through `run`:
 Check status:
 
 ```bash
-python run_nodefield_campaign.py status molecules
-python run_nodefield_campaign.py status molecules-large
-python run_nodefield_campaign.py status artificial-graphs
-python run_nodefield_campaign.py status artificial-graphs-large
+python -m conditional_node_field_graph_generator.campaign_cli status molecules
+python -m conditional_node_field_graph_generator.campaign_cli status molecules-large
+python -m conditional_node_field_graph_generator.campaign_cli status artificial-graphs
+python -m conditional_node_field_graph_generator.campaign_cli status artificial-graphs-large
 ```
 
 Request termination of the latest run:
 
 ```bash
-python run_nodefield_campaign.py terminate molecules
+python -m conditional_node_field_graph_generator.campaign_cli terminate molecules
 ```
 
 Status reads the campaign-level `artifact/<domain>/<prefix>_campaign_state.json`

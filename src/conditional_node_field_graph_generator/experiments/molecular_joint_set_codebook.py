@@ -13,7 +13,7 @@ import numpy as np
 import torch
 from sklearn.cluster import MiniBatchKMeans
 from threadpoolctl import threadpool_limits
-from scripts.molecular_joint_set_generator import project_root_sum
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import project_root_sum
 
 def prepare(training,out,num_prototypes=1200,seed=914):
     training,out=Path(training),Path(out);out.mkdir(parents=True,exist_ok=True)

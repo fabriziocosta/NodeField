@@ -802,7 +802,7 @@ def test_training_sample_callback_respects_epoch_interval(monkeypatch, tmp_path)
     _Trainer.current_epoch = 1
     callback.on_validation_epoch_end(_Trainer(), object())
 
-    assert owner.calls == 2
+    assert owner.calls == 1  # only sample on a scheduled epoch
     assert write_calls == [2]
 
 
@@ -957,17 +957,13 @@ def test_build_train_val_subsets_reuses_single_example_for_train_and_val():
     assert val_dataset[0][0].item() == 1.0
 
 
-def test_package_exports_only_new_primary_names():
-    assert sorted(graphgen.__all__) == [
-        "ConditionalNodeFieldGenerator",
-        "ConditionalNodeFieldGraphDecoder",
-        "ConditionalNodeFieldGraphGenerator",
-        "RecurrentIntervention",
-        "RecurrentNodeFieldState",
-        "RecurrentNodeFieldTrajectory",
-        "feasibility_effort_map",
-        "resolve_feasibility_effort",
-    ]
+def test_package_exports_are_unique_resolvable_and_include_primary_api():
+    assert len(graphgen.__all__) == len(set(graphgen.__all__))
+    assert {"NodeField", "PipelineSettings", "ConditionalNodeFieldGenerator",
+            "ConditionalNodeFieldGraphDecoder", "ConditionalNodeFieldGraphGenerator",
+            "ConditionalJointSet", "ContextReconstruction"}.issubset(graphgen.__all__)
+    for name in graphgen.__all__:
+        assert getattr(graphgen, name) is not None
 
 
 def test_build_train_val_subsets_keeps_both_sides_non_empty_for_two_examples():

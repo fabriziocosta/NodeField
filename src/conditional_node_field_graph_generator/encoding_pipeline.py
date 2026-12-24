@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, List, Optional, Sequence, Tuple
 
 import networkx as nx
@@ -15,6 +15,30 @@ from .runtime_utils import verbose_log
 
 
 @dataclass
+class EncodingSettings:
+    use_embedding_svd: bool = True
+    node_embedding_svd_dimension: int = 256
+    graph_embedding_svd_dimension: int | None = None
+    embedding_svd_fit_max_rows: int | None = None
+    embedding_svd_random_state: int = 0
+    embedding_svd_transform_batch_size: int | None = None
+    embedding_svd_n_iter: int = 2
+    embedding_svd_n_oversamples: int = 5
+
+
+@dataclass
+class EmbeddingState:
+    node_embedding_svd_: TruncatedSVD | None = None
+    node_embedding_raw_dimension_: int | None = None
+    node_embedding_effective_dimension_: int | None = None
+    node_embedding_svd_fitted_: bool = False
+    graph_embedding_svd_: TruncatedSVD | None = None
+    graph_embedding_raw_dimension_: int | None = None
+    graph_embedding_effective_dimension_: int | None = None
+    graph_embedding_svd_fitted_: bool = False
+
+
+@dataclass
 class EncodingPipeline:
     """Fit vectorizers and optional SVD projections while preserving node order.
 
@@ -24,7 +48,11 @@ class EncodingPipeline:
     raw vectorizer output -> optional TruncatedSVD -> neural model input.
     """
 
-    owner: Any
+    graph_vectorizer: Any
+    node_graph_vectorizer: Any
+    settings: EncodingSettings = field(default_factory=EncodingSettings)
+    state: EmbeddingState = field(default_factory=EmbeddingState)
+    verbose: int = 0
 
     @staticmethod
     def to_numpy_2d(matrix) -> np.ndarray:
@@ -79,12 +107,12 @@ class EncodingPipeline:
         return int(shape[0])
 
     def resolved_graph_embedding_svd_dimension(self) -> int:
-        if self.owner.graph_embedding_svd_dimension is None:
-            return int(self.owner.node_embedding_svd_dimension)
-        return int(self.owner.graph_embedding_svd_dimension)
+        if self.settings.graph_embedding_svd_dimension is None:
+            return int(self.settings.node_embedding_svd_dimension)
+        return int(self.settings.graph_embedding_svd_dimension)
 
     def svd_fit_max_rows(self) -> Optional[int]:
-        value = getattr(self.owner, "embedding_svd_fit_max_rows", None)
+        value = self.settings.embedding_svd_fit_max_rows
         if value is None:
             return None
         value = int(value)
@@ -93,7 +121,7 @@ class EncodingPipeline:
         return value
 
     def svd_transform_batch_size(self) -> Optional[int]:
-        value = getattr(self.owner, "embedding_svd_transform_batch_size", None)
+        value = self.settings.embedding_svd_transform_batch_size
         if value is None:
             return None
         value = int(value)
@@ -102,7 +130,7 @@ class EncodingPipeline:
         return value
 
     def svd_fit_random_state(self, label: str) -> int:
-        base_seed = int(getattr(self.owner, "embedding_svd_fit_random_state", 0))
+        base_seed = int(self.settings.embedding_svd_random_state)
         return base_seed + (1 if label == "graph" else 0)
 
     def sample_svd_fit_rows(self, matrix, requested_dimension: int, label: str):
@@ -120,7 +148,7 @@ class EncodingPipeline:
         row_indices = np.sort(rng.choice(row_count, size=max_rows, replace=False))
         sampled_matrix = matrix[row_indices]
         verbose_log(
-            self.owner,
+            self,
             f"To keep compression fitting quick, using {max_rows:,} of "
             f"{row_count:,} {label} embedding rows.",
             level=1,
@@ -133,7 +161,7 @@ class EncodingPipeline:
         if batch_size is None or row_count <= batch_size:
             return np.asarray(svd.transform(matrix), dtype=float)
         verbose_log(
-            self.owner,
+            self,
             f"Applying the compact {label} representation in batches of "
             f"{batch_size:,} rows across {row_count:,} rows.",
             level=1,
@@ -145,19 +173,19 @@ class EncodingPipeline:
         return np.vstack(chunks) if chunks else np.zeros((0, int(svd.n_components)), dtype=float)
 
     def raw_node_encode(self, graphs: List[nx.Graph]) -> List[Any]:
-        if int(self.owner.verbose) >= 3:
-            verbose_log(self.owner, f"Converting nodes to numeric features for {len(graphs):,} graphs.", level=3)
-        return self.owner.node_graph_vectorizer.transform(graphs)
+        if int(self.verbose) >= 3:
+            verbose_log(self, f"Converting nodes to numeric features for {len(graphs):,} graphs.", level=3)
+        return self.node_graph_vectorizer.transform(graphs)
 
     def raw_graph_encode(self, graphs: List[nx.Graph]):
-        if int(self.owner.verbose) >= 3:
-            verbose_log(self.owner, f"Converting complete graphs to numeric features for {len(graphs):,} graphs.", level=3)
-        return self.owner.graph_vectorizer.transform(graphs)
+        if int(self.verbose) >= 3:
+            verbose_log(self, f"Converting complete graphs to numeric features for {len(graphs):,} graphs.", level=3)
+        return self.graph_vectorizer.transform(graphs)
 
     def fit_single_embedding_svd(self, matrix, requested_dimension: int, label: str):
         raw_dimension = self.feature_dimension(matrix)
         requested_dimension = int(requested_dimension)
-        if not self.owner.use_embedding_svd:
+        if not self.settings.use_embedding_svd:
             return None, raw_dimension, raw_dimension, False
         if requested_dimension < 1:
             raise ValueError(f"{label}_embedding_svd_dimension must be >= 1.")
@@ -165,7 +193,7 @@ class EncodingPipeline:
             return None, raw_dimension, raw_dimension, False
         if requested_dimension >= raw_dimension:
             verbose_log(
-                self.owner,
+                self,
                 f"The {label} embeddings already have only {raw_dimension:,} features, "
                 f"so no smaller representation is needed.",
                 level=1,
@@ -173,20 +201,20 @@ class EncodingPipeline:
             return None, raw_dimension, raw_dimension, False
         fit_matrix = self.sample_svd_fit_rows(matrix, requested_dimension, label)
         verbose_log(
-            self.owner,
+            self,
             f"Learning the compact {label} representation from {self.row_count(fit_matrix):,} "
             f"sampled rows, reducing {raw_dimension:,} features to {requested_dimension:,}.",
             level=1,
         )
         svd = TruncatedSVD(
             n_components=requested_dimension,
-            n_iter=int(getattr(self.owner, "embedding_svd_n_iter", 2)),
-            n_oversamples=int(getattr(self.owner, "embedding_svd_n_oversamples", 5)),
+            n_iter=int(self.settings.embedding_svd_n_iter),
+            n_oversamples=int(self.settings.embedding_svd_n_oversamples),
             random_state=0,
         )
         svd.fit(fit_matrix)
         verbose_log(
-            self.owner,
+            self,
             f"The compact {label} representation is ready: {raw_dimension:,} features "
             f"reduced to {requested_dimension:,}.",
             level=1,
@@ -196,7 +224,7 @@ class EncodingPipeline:
     def fit_embedding_svds(self, raw_node_embeddings_list: List[Any], raw_graph_embeddings) -> None:
         node_matrix = self.stack_embedding_rows(raw_node_embeddings_list)
         verbose_log(
-            self.owner,
+            self,
             f"Prepared {self.row_count(node_matrix):,} node embedding rows with "
             f"{self.feature_dimension(node_matrix):,} raw features each.",
             level=1,
@@ -209,26 +237,26 @@ class EncodingPipeline:
             if graph_matrix.ndim == 1:
                 graph_matrix = graph_matrix.reshape(1, -1)
         verbose_log(
-            self.owner,
+            self,
             f"Prepared {self.row_count(graph_matrix):,} graph embedding rows with "
             f"{self.feature_dimension(graph_matrix):,} raw features each.",
             level=1,
         )
         (
-            self.owner.node_embedding_svd_,
-            self.owner.node_embedding_raw_dimension_,
-            self.owner.node_embedding_effective_dimension_,
-            self.owner.node_embedding_svd_fitted_,
+            self.state.node_embedding_svd_,
+            self.state.node_embedding_raw_dimension_,
+            self.state.node_embedding_effective_dimension_,
+            self.state.node_embedding_svd_fitted_,
         ) = self.fit_single_embedding_svd(
             node_matrix,
-            int(self.owner.node_embedding_svd_dimension),
+            int(self.settings.node_embedding_svd_dimension),
             "node",
         )
         (
-            self.owner.graph_embedding_svd_,
-            self.owner.graph_embedding_raw_dimension_,
-            self.owner.graph_embedding_effective_dimension_,
-            self.owner.graph_embedding_svd_fitted_,
+            self.state.graph_embedding_svd_,
+            self.state.graph_embedding_raw_dimension_,
+            self.state.graph_embedding_effective_dimension_,
+            self.state.graph_embedding_svd_fitted_,
         ) = self.fit_single_embedding_svd(
             graph_matrix,
             self.resolved_graph_embedding_svd_dimension(),
@@ -236,18 +264,18 @@ class EncodingPipeline:
         )
 
     def compress_node_embeddings(self, raw_node_embeddings_list: List[Any]) -> List[np.ndarray]:
-        if not bool(getattr(self.owner, "node_embedding_svd_fitted_", False)):
+        if not bool(self.state.node_embedding_svd_fitted_):
             return [self.to_numpy_2d(embedding) for embedding in raw_node_embeddings_list]
         return [
-            self.transform_with_optional_batches(self.owner.node_embedding_svd_, embedding, "node")
+            self.transform_with_optional_batches(self.state.node_embedding_svd_, embedding, "node")
             for embedding in raw_node_embeddings_list
         ]
 
     def compress_graph_embeddings(self, raw_graph_embeddings) -> np.ndarray:
-        if not bool(getattr(self.owner, "graph_embedding_svd_fitted_", False)):
+        if not bool(self.state.graph_embedding_svd_fitted_):
             return self.to_numpy_2d(raw_graph_embeddings)
         return self.transform_with_optional_batches(
-            self.owner.graph_embedding_svd_,
+            self.state.graph_embedding_svd_,
             raw_graph_embeddings,
             "graph",
         )

@@ -6,7 +6,9 @@ import numpy as np
 from scipy.sparse import vstack,csr_matrix,save_npz
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,parse_case,typed_graph
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,parse_case,typed_graph
 
 def encode(root,smiles,capacity):
     cases=[parse_case(s) for s in smiles]
@@ -20,7 +22,7 @@ def run(source,cohort,training,out,workers):
     d=np.load(training/'training.npz');size=int(d['train_size']);capacity=d['x'].shape[1]
     smiles=read_json_gz(cohort)['train'][:size]
     sig=hashlib.sha256('\n'.join(smiles).encode()).hexdigest();assert sig==str(d['signature'])
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     root=ev.raw.node_kernel.root_kernel;actual=d['q'];parts=[];now=time.perf_counter();offset=0
     with parallel_config(backend='loky',inner_max_num_threads=1):
         stream=Parallel(n_jobs=workers,return_as='generator',batch_size=1)(delayed(encode)(root,smiles[i:i+64],capacity) for i in range(0,size,64))

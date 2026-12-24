@@ -6,17 +6,19 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch
-from scripts.molecular_pair_screening import LowRankPairRanker,ranking_loss,candidate_mask,valid_pairs
-from scripts.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
-from scripts.molecular_set_training_data import encode_block
-from scripts.run_molecular_nsppk_conditioning import read_json_gz
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch
+from conditional_node_field_graph_generator.experiments.molecular_pair_screening import LowRankPairRanker,ranking_loss,candidate_mask,valid_pairs
+from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
+from conditional_node_field_graph_generator.experiments.molecular_set_training_data import encode_block
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
 
 
 def frozen_models(model_dir,device):
     model_dir=Path(model_dir)
-    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inventory,sig=cloudpickle.load(f)
+    with (SOURCE/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inventory,sig=load_trusted_artifact(f)
     decoder,xs,ys,scale,bias=load_frozen(SOURCE,SCALERS,ev,device)
     decoder.load_state_dict(torch.load(model_dir/'typed_proposal_expanded.pt',map_location=device,weights_only=True),strict=True);decoder.eval().requires_grad_(False)
     ck=torch.load(model_dir/'joint_set_realizable.pt',map_location='cpu',weights_only=True);assert ck['training_signature']==sig

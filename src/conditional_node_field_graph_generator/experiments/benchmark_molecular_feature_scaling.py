@@ -20,12 +20,14 @@ import numpy as np
 import pandas as pd
 from scipy.sparse import csr_matrix
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from threadpoolctl import threadpool_limits
 
-from scripts.molecular_fast_nsppk import (
+from conditional_node_field_graph_generator.nsppk_features import (
     fast_graph_transform, clear_hash_caches, hash_cache_info, local_sigma_mode)
-from scripts.molecular_size_cohort import parse_large
-from scripts.run_molecular_nsppk_conditioning import read_json_gz, typed_graph
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz, typed_graph
 
 
 def sparse_max_abs(a,b):
@@ -83,7 +85,7 @@ def time_one(f,ev,case,fast):
 def benchmark(cohort,source,out,repeats=2,train_per_bin=64,seed=914,graph_version="v1",graph_only=False):
     out.mkdir(parents=True,exist_ok=True)
     m=read_json_gz(cohort)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
     rng=np.random.default_rng(seed)
     target_entries=[(r['smiles'],r['bin']) for r in m['target_metadata']]
     train_entries=[]

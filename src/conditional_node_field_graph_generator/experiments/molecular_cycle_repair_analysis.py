@@ -8,9 +8,9 @@ import matplotlib.pyplot as plt
 from rdkit import Chem
 from rdkit.Chem import Draw
 from nsppk import NSPPK
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,parse_case,molecule,GRAPH_KERNEL,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.molecular_cycle_rank import cycle_rank
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,parse_case,molecule,GRAPH_KERNEL,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import cycle_rank
 
 METHODS=("initial","fixed_edges","variable_edges","variable_edges_rank")
 LABELS=dict(initial="Initial",fixed_edges="Fixed edge count",variable_edges="Variable edge count",variable_edges_rank="Variable + predicted rank")

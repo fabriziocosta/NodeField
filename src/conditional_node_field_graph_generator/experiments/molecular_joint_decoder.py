@@ -13,8 +13,8 @@ import numpy as np
 from scipy.optimize import milp,Bounds,LinearConstraint
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-from scripts.molecular_nsppk_features import ELEMENTS,MAX_VALENCE
-from scripts.run_molecular_nsppk_conditioning import molecule
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,MAX_VALENCE
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
 
 def solve_joint_typed_graph(atom_prob,pair_prob,degree_target,edge_count,atom_prior,bond_prior,
                             *,hard_atom_inventory=False,time_limit=8.,atom_weight=1.,edge_weight=1.,

@@ -6,19 +6,21 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.artificial_joint_set_generator import load_models,predict_conditions
-from scripts.artificial_joint_set_reconstruction import graph_from_typed,solve_generic
-from scripts.artificial_joint_metrics import score_graph,flatten_parameter_records
-from scripts.artificial_joint_data import encode_graphs
-from scripts.distill_artificial_reverse_search import teacher
-from scripts.evaluate_node_set_guidance import load_est
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
+from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic
+from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph,flatten_parameter_records
+from conditional_node_field_graph_generator.experiments.artificial_joint_data import encode_graphs
+from conditional_node_field_graph_generator.experiments.distill_artificial_reverse_search import teacher
+from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
 
 _CACHE={}
 def worker(task,rep_path,est_paths,budget,judge_path):
     p,q,seed,i,draw=task
     row,stat=teacher((p,q,seed),rep_path,est_paths,budget)
     x,q,l,a,L,b,rate=row;key=str(rep_path)
-    if key not in _CACHE:_CACHE[key]=cloudpickle.load(open(key,'rb'))
+    if key not in _CACHE:_CACHE[key]=load_trusted_artifact(open(key,'rb'))
     if str(judge_path) not in _CACHE:_CACHE[str(judge_path)]=load_est(judge_path)
     graphs=[graph_from_typed(a,l),graph_from_typed(b,L)];nodes=np.stack(encode_graphs(_CACHE[key],graphs));m=_CACHE[str(judge_path)];mask=torch.ones(nodes.shape[:2],dtype=torch.bool)
     with torch.no_grad():pred=m(torch.tensor(nodes),mask).numpy();mae=np.abs(pred-q).mean(1);judge_mse=((pred-q)/m.q_std.numpy()).__pow__(2).mean(1)

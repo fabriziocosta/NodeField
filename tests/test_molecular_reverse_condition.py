@@ -1,7 +1,7 @@
 """Focused tests for the learned pooled molecular reverse maps."""
 import numpy as np
 import torch
-from scripts.molecular_reverse_condition import PooledReverseEstimator
+from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import PooledReverseEstimator
 from conditional_node_field_graph_generator.condition_projection import project_set_condition
 
 

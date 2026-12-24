@@ -661,10 +661,10 @@ def test_fit_from_stream_uses_first_post_warmup_batch_for_validation():
 
     fit_call = node_model.fit_from_prebuilt_batches_calls[0]
     assert fit_call["validation_graphs"] == 2
-    assert [batch["graphs"] for batch in fit_call["batches"][0]] == []
+    assert [batch["graphs"] for batch in fit_call["batches"][0]] == [2, 1]
     assert generator.stream_warmup_count_ == 3
-    assert generator.stream_training_seen_ == 0
-    assert generator.stream_training_accepted_ == 0
+    assert generator.stream_training_seen_ == 3
+    assert generator.stream_training_accepted_ == 3
 
 
 def test_fit_from_stream_skips_unknown_node_labels():
@@ -917,7 +917,8 @@ def test_fit_logs_model_name_when_configured(caplog):
     with caplog.at_level("INFO", logger="conditional_node_field_graph_generator"):
         generator.fit([_labeled_graph()], train_node_generator=False)
 
-    assert "Fit target model_name=demo-artificial-n100-size8 model_dir=/tmp/models" in caplog.text
+    assert "Training target: model 'demo-artificial-n100-size8'" in caplog.text
+    assert "Saved model files will go to '/tmp/models'" in caplog.text
 
 
 def test_fit_requires_graph_vectorizer():
@@ -1276,7 +1277,7 @@ class _FakeFeasibilityEstimator:
         return [int(graph.get("violations", 0)) for graph in decoded_graphs]
 
 
-class _FakeScoreGenerator:
+class _FakeScoreGenerator(ConditionalNodeFieldGraphGenerator):
     def __init__(self):
         self.max_feasibility_attempts = 3
         self.feasibility_candidates_per_attempt = 2
@@ -1284,6 +1285,8 @@ class _FakeScoreGenerator:
         self.use_feasibility_filtering = True
         self.feasibility_estimator = _FakeFeasibilityEstimator()
         self._attempt = 0
+        from types import SimpleNamespace
+        self.decode_service_ = SimpleNamespace(decode_conditioning_batch=self._decode_conditioning_batch)
 
     def _require_fitted_for_generation(self):
         return None
@@ -1298,8 +1301,8 @@ class _FakeScoreGenerator:
     def _slice_graph_conditioning(self, conditioning, slot_indices):
         return [conditioning[idx] for idx in slot_indices]
 
-    def _decode_conditioning_batch(self, conditioning, desired_target=None, guidance_scale=1.0):
-        del conditioning, desired_target, guidance_scale
+    def _decode_conditioning_batch(self, conditioning, desired_target=None, guidance_scale=1.0, **kwargs):
+        del conditioning, desired_target, guidance_scale, kwargs
         self._attempt += 1
         if self._attempt == 1:
             return [
@@ -3810,7 +3813,8 @@ def test_load_graph_generator_restores_legacy_encoding_pipeline_defaults(tmp_pat
 
     assert restored.use_embedding_svd is False
     assert isinstance(restored.encoding_pipeline_, EncodingPipeline)
-    assert restored.encoding_pipeline_.owner is restored
+    assert restored.encoding_pipeline_.graph_vectorizer is restored.graph_vectorizer
+    assert not hasattr(restored.encoding_pipeline_, "owner")
     assert isinstance(restored.supervision_planner_, SupervisionPlanner)
     assert restored.supervision_planner_.owner is restored
     assert isinstance(restored.node_batch_builder_, NodeBatchBuilder)

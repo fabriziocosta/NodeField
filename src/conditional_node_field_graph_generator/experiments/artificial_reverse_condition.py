@@ -25,8 +25,8 @@ from sklearn.neighbors import KNeighborsRegressor
 from threadpoolctl import threadpool_limits
 from joblib import Parallel,delayed,parallel_config
 from nsppk import NSPPK
-from scripts.graph_condition_predictor import NSPPKGraphEmbedding,GraphConditionPredictor,load_predictor
-from scripts.artificial_joint_metrics import graph_from_arrays
+from conditional_node_field_graph_generator.nsppk_graph_embedding import NSPPKGraphEmbedding,GraphConditionPredictor,load_predictor
+from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import graph_from_arrays
 
 DATA=Path('.artifacts/artificial_joint_set/wide')
 OUT=Path('.artifacts/artificial_joint_set/reverse_condition')

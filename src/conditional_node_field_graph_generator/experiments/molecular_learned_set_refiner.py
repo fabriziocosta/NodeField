@@ -14,10 +14,12 @@ import numpy as np
 import torch
 from torch import nn
 from joblib.externals import cloudpickle
-from scripts.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,assignment,
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,assignment,
                                                        graph_balanced_mse,project_root_sum)
-from scripts.molecular_residual_proposal import ResidualMixtureProposal
-from scripts.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.experiments.molecular_residual_proposal import ResidualMixtureProposal
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
 
 class JointResidualRefiner(nn.Module):
     def __init__(self,q_dim=2048,node_dim=96,local_dim=32,width=128,layers=3,heads=4,dropout=.05):
@@ -38,8 +40,8 @@ class JointResidualRefiner(nn.Module):
 def prepare(source,scalers,model_dir,training,out,count,dev_count,device_name,seed):
     source,model_dir,training,out=map(Path,(source,model_dir,training,out));out.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(4);device=torch.device(device_name)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     decoder,xs,ys,std,bias=load_frozen(source,scalers,ev,device);del decoder
     d=np.load(training/'training.npz');assert str(d['signature'])==sig
     raw=fitted_inputs(d,ev,xs,ys,inv)
@@ -70,8 +72,8 @@ def prepare(source,scalers,model_dir,training,out,count,dev_count,device_name,se
 def fit(source,scalers,model_dir,training,out,base_steps,extra_steps,device_name,seed):
     source,model_dir,training,out=map(Path,(source,model_dir,training,out));device=torch.device(device_name)
     torch.set_num_threads(2);torch.manual_seed(seed)
-    with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=cloudpickle.load(f)
+    with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)
+    with (model_dir/'inventory-head.pkl').open('rb') as f:inv,sig=load_trusted_artifact(f)
     decoder,xs,ys,std,bias=load_frozen(source,scalers,ev,device)
     d=np.load(training/'training.npz');p=np.load(out/'refiner-inputs.npz');assert str(p['training_signature'])==sig==str(d['signature'])
     idx=p['indices'];count=int(p['train_count'])

@@ -12,16 +12,18 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from rdkit import Chem
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,typed_graph,molecule
-from scripts.molecular_arc_interpolation import progress
-from scripts.molecular_interpolated_conditions import relative,cosine
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,typed_graph,molecule
+from conditional_node_field_graph_generator.experiments.molecular_arc_interpolation import progress
+from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import relative,cosine
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
 
 def adaptive_reencode(ev,atoms,adj,z,q,budget,seed):
     from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-    from scripts.run_molecular_nsppk_conditioning import GRAPH_WEIGHT,FEASIBILITY_WEIGHT
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_WEIGHT,FEASIBILITY_WEIGHT
     current=ev.raw.graph_kernel.transform([typed_graph(atoms,adj)]).toarray()[0]
     residual=relative(current,q)
     # When residual is large, graph-level movement should dominate. A small
@@ -42,13 +44,13 @@ def adaptive_reencode(ev,atoms,adj,z,q,budget,seed):
     return result.adjacency,result.evaluated,node_weight
 
 def process(start,conditions,variant,source,scaler_path,budget,seed):
-    from scripts.molecular_nsppk_worker import _EVAL_MODEL as ev
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL as ev
     torch.set_num_threads(1)
     atoms=np.asarray(start['atoms'],int);adj=np.asarray(start['adjacency'],int)
     rows=[dict(start,generator=variant)]
     field=None
     if variant in ('warm_joint_field','warm_joint_adaptive'):
-        with Path(scaler_path).open('rb') as f:xs,ys,signature=cloudpickle.load(f)
+        with Path(scaler_path).open('rb') as f:xs,ys,signature=load_trusted_artifact(f)
         source=Path(source)
         sd=torch.load(source/'proposal_aware.pt',map_location='cpu',weights_only=True)
         if bytes(signature)!=bytes(sd.pop('proposal_scaler_signature')):raise ValueError("Scaler mismatch")

@@ -6,8 +6,8 @@ import numpy as np
 import torch
 from conditional_node_field_graph_generator.node_set_flow import ConditionalNodeSetFlow
 from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
-from scripts.artificial_joint_set_generator import load_data,load_models,align,batch,make_head
-from scripts.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_data,load_models,align,batch,make_head
+from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
 from conditional_node_field_graph_generator.typed_graph_head import typed_loss
 
 def precompute(path,net,head,device='cpu'):

@@ -13,17 +13,19 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from joblib import Parallel,delayed,parallel_config
 from scipy.sparse import vstack
-from scripts.molecular_reverse_condition import OUT,DATA,ROOT,load_reverse
-from scripts.evaluate_molecular_reverse_condition import QUERY,scales
-from scripts.molecular_packed_training_data import PackedMolecularDataset
-from scripts.molecular_condition_critic import local_edit,packed_case,profile,structure_error
-from scripts.molecular_nsppk_features import typed_graph
-from scripts.molecular_fast_nsppk import fast_graph_transform
-from scripts.molecular_fast_feasibility import molecular_violations
-from scripts.molecular_nsppk_raw_condition import raw_search_result,encode_raw_search_batch
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,molecule,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
+from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,DATA,ROOT,load_reverse
+from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import QUERY,scales
+from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
+from conditional_node_field_graph_generator.experiments.molecular_condition_critic import local_edit,packed_case,profile,structure_error
+from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result,encode_raw_search_batch
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,molecule,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
 from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,DirectDescriptorFeedback,PredictedConditionFeedback,ScalarErrorFeedback
 from conditional_node_field_graph_generator.reencoding import reencode_adjacency
 
@@ -35,7 +37,7 @@ def init(query,path):
     if _EV is None:
         from threadpoolctl import threadpool_limits
         threadpool_limits(limits=1);torch.set_num_threads(1)
-        _EV=cloudpickle.load(open(Path(query)/"evaluation-model.pkl","rb"))
+        _EV=load_trusted_artifact(open(Path(query)/"evaluation-model.pkl","rb"))
         _REVERSE=load_reverse(path)
 
 
@@ -169,12 +171,12 @@ def main():
     calpath=a.output/"calibration.json"
     cal=json.loads(calpath.read_text()) if calpath.exists() else calibrate(a.query,a.reverse,a.data,calpath)
     if a.calibration_only:return
-    d=cloudpickle.load(open(a.query/"proposal-packets.pkl","rb"));old=read_json_gz(a.query/"generation.json.gz")
+    d=load_trusted_artifact(open(a.query/"proposal-packets.pkl","rb"));old=read_json_gz(a.query/"generation.json.gz")
     initial={r["target_id"]:r for r in old["rows"] if r["method"]=="initial"}
     specs=[(p,t,r,initial[r["target_id"]]) for p,t,r in d["tasks"] if initial[r["target_id"]]["valid"]]
     if a.limit:specs=specs[:a.limit]
     rows=[];start=time.perf_counter()
-    from scripts.evaluate_molecular_reverse_feedback import worker as w
+    from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_feedback import worker as w
     with parallel_config(backend="loky",inner_max_num_threads=1):
         stream=Parallel(n_jobs=a.workers,batch_size=1,return_as="generator_unordered")(
             delayed(w)(x,str(a.query),str(a.reverse),cal,a.budget,d["seed"]) for x in specs)

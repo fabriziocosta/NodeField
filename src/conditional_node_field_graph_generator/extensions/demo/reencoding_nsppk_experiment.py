@@ -252,11 +252,12 @@ def run_seed(seed, output, *, budget=300, epochs=16, proposal_steps=1000,
             w = 8. if method.startswith("steered") else 0.
             print(f"seed={seed} task={task} method={method} ...", flush=True)
             start = time.perf_counter()
-            graphs, reports = gen.refine_proposal_graphs(
+            from ...experiments.historical_binary_refinement import historical_binary_refinement
+            refine = (lambda *a, **kw: historical_binary_refinement(gen, *a, **kw)) if method == "legacy" else gen.refine_proposal_graphs
+            graphs, reports = refine(
                 initial, batch, graph_conditioning=cond, condition_weight=w,
                 edge_weight=0., max_evaluations=budget, max_iterations=20,
                 beam_width=2, allow_node_reassignment=True, seed=seed,
-                algorithm="legacy" if method == "legacy" else "optimized",
                 **({"encoder_cache_entries": 256} if method in {"cached", "steered_cached"} else {}),
             )
             elapsed = time.perf_counter() - start

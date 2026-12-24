@@ -307,7 +307,7 @@ def test_proposal_aware_joint_score_uses_same_condition_and_active_mask():
 
 
 def test_joint_alignment_is_permutation_invariant():
-    from scripts.molecular_proposal_refinement import aligned_clean
+    from conditional_node_field_graph_generator.experiments.molecular_proposal_refinement import aligned_clean
     x=np.array([[[1.,2.],[3.,4.],[8.,7.],[0.,0.]]])
     z=x[:,[2,0,1,3]];mask=np.array([[1,1,1,0]],bool)
     np.testing.assert_array_equal(aligned_clean(x,z,mask),z)

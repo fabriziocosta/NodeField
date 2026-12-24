@@ -45,10 +45,10 @@ Compared to direct, the 50/50 hybrid raw L2 increase is +.00673 [+.00338,+.01054
 Reproduction and artifacts:
 
 ```sh
-python -m scripts.molecular_condition_critic --workers 6
-python -m scripts.molecular_morgan_critic --workers 4
-python -m scripts.evaluate_molecular_condition_critic --source .artifacts/molecular_size_scaling/throughput_100k_model/generation.json.gz --prefix heldout-100k
-python -m scripts.benchmark_molecular_condition_feedback --workers 4 --primary-only --legacy-checks 4 --critic .artifacts/molecular_size_scaling/molecular_critic/critic_morgan.pkl --output .artifacts/molecular_hybrid_feedback_morgan
+python -m conditional_node_field_graph_generator.experiments.molecular_condition_critic --workers 6
+python -m conditional_node_field_graph_generator.experiments.molecular_morgan_critic --workers 4
+python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_condition_critic --source .artifacts/molecular_size_scaling/throughput_100k_model/generation.json.gz --prefix heldout-100k
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_condition_feedback --workers 4 --primary-only --legacy-checks 4 --critic .artifacts/molecular_size_scaling/molecular_critic/critic_morgan.pkl --output .artifacts/molecular_hybrid_feedback_morgan
 ```
 
 Models, source indices, calibration summaries and frozen diagnostics: `.artifacts/molecular_size_scaling/molecular_critic/`. Alternate matched benchmark: `.artifacts/molecular_hybrid_feedback_morgan/`.
@@ -80,8 +80,8 @@ Paired bootstrap differences against direct: pure critic structural mismatch **â
 Artifacts: `.artifacts/molecular_hybrid_feedback_onpolicy/`; `critic_onpolicy.pkl`, `critic-onpolicy-summary.json`, and `onpolicy_source_indices.npz` in the molecular critic folder. Reproduce:
 
 ```sh
-python -m scripts.molecular_onpolicy_critic --workers 6
-python -m scripts.benchmark_molecular_condition_feedback --workers 6 --primary-only --legacy-checks 4 --critic .artifacts/molecular_size_scaling/molecular_critic/critic_onpolicy.pkl --output .artifacts/molecular_hybrid_feedback_onpolicy
+python -m conditional_node_field_graph_generator.experiments.molecular_onpolicy_critic --workers 6
+python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_condition_feedback --workers 6 --primary-only --legacy-checks 4 --critic .artifacts/molecular_size_scaling/molecular_critic/critic_onpolicy.pkl --output .artifacts/molecular_hybrid_feedback_onpolicy
 ```
 
 The reusable critic backend now also exposes the domain-neutral `score_candidates(labels, adjacencies, condition, **adapter_kwargs)` and equivalent keyword `predict(labels=..., adjacencies=..., condition=..., **adapter_kwargs)`, preserving positional molecular calls and arbitrary callable/transform adapters. The current structural, Morgan and on-policy serialized artifacts produce exactly equal scores under all three interfaces, including the optional precomputed `actual_q`. Four focused generic-adapter tests pass.

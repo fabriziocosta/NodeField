@@ -11,16 +11,18 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
 from sklearn.linear_model import Ridge
 from conditional_node_field_graph_generator.joint_set import project_root_sum
-from scripts.molecular_reverse_condition import TrainingContext,OUT,load_reverse,WARM
-from scripts.evaluate_molecular_reverse_condition import packet_from_latent,QUERY
-from scripts.molecular_joint_set_generator import ConditionalJointSet
-from scripts.molecular_absolute_count_curve import project_integer_counts
-from scripts.molecular_nsppk_features import ELEMENTS,typed_graph
-from scripts.molecular_constructive_decoder import solve_adaptive_typed_graph
-from scripts.molecular_fast_nsppk import fast_graph_transform
-from scripts.run_molecular_nsppk_conditioning import molecule
+from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import TrainingContext,OUT,load_reverse,WARM
+from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import packet_from_latent,QUERY
+from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet
+from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
+from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import solve_adaptive_typed_graph
+from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
 
 OUT2=OUT/"decoder_aware"
 _MODEL=None
@@ -30,7 +32,7 @@ def worker(item,model_path):
     global _MODEL
     if _MODEL is None:
         from threadpoolctl import threadpool_limits
-        threadpool_limits(limits=1);_MODEL=cloudpickle.load(open(model_path,"rb"))
+        threadpool_limits(limits=1);_MODEL=load_trusted_artifact(open(model_path,"rb"))
     p,index,split,variant=item;t=time.perf_counter()
     atoms,adj=solve_adaptive_typed_graph(p["atoms"],p["prob"],p["degree"],p["edge_target"],
         bond_count_prior=p["bonds"],required_edge_count=p["required_edges"],time_limit=4.,seed=711+index)
@@ -64,7 +66,7 @@ def generate(a):
                         specs.extend((p,int(k),split,variant) for p,k in zip(packets,ii))
         print("Prepared",split,len(idx),"unique conditions",len(specs),"packets",round(time.perf_counter()-t,1),flush=True)
     rows=[];start=time.perf_counter()
-    from scripts.experiment_molecular_decoder_aware_reverse import worker as w
+    from conditional_node_field_graph_generator.experiments.experiment_molecular_decoder_aware_reverse import worker as w
     with parallel_config(backend="loky",inner_max_num_threads=1):
         jobs=Parallel(n_jobs=a.workers,batch_size=1,return_as="generator_unordered")(
             delayed(w)(item,str(QUERY/"evaluation-model.pkl")) for item in specs)
@@ -80,7 +82,7 @@ def generate(a):
 
 def fit(a):
     torch.set_num_threads(2);t=time.perf_counter()
-    rows=[r for r in cloudpickle.load(open(a.output/"training_pairs.pkl","rb")) if r["q"] is not None]
+    rows=[r for r in load_trusted_artifact(open(a.output/"training_pairs.pkl","rb")) if r["q"] is not None]
     clean=load_reverse(OUT/"reverse_ridge.pt")
     f=[];truth=[];requested=[]
     for split in ("train","dev"):
@@ -114,8 +116,8 @@ def fit(a):
 def summarize(a):
     """Independent actual-graph verification; compare same warm latent/queries."""
     import pandas as pd
-    from scripts.run_molecular_nsppk_conditioning import read_json_gz
-    from scripts.summarize_molecular_reverse_condition import verify_row, paired
+    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+    from conditional_node_field_graph_generator.experiments.summarize_molecular_reverse_condition import verify_row, paired
     old_frame=pd.read_csv(OUT/"evaluation_primary"/"verified_measurements.csv")
     old_frame=old_frame[old_frame.variant.isin(["warm_exact","warm_exact_learned_refine_raw"])].copy()
     old_frame["arm"]=old_frame.variant.map({"warm_exact":"native_reference","warm_exact_learned_refine_raw":"clean_reverse_refinement"})
@@ -156,8 +158,8 @@ def summarize(a):
     # Direct predictive diagnostic on the actually decoded held-out initial
     # graph (never used in model fitting, selection, or latent correction).
     clean=load_reverse(OUT/"reverse_ridge.pt");calibrated=load_reverse(a.output/"reverse_decoder_aware.pt")
-    ev=cloudpickle.load(open(QUERY/"evaluation-model.pkl","rb"))
-    packets=cloudpickle.load(open(a.output/"evaluation"/"proposal_packets.pkl","rb"))
+    ev=load_trusted_artifact(open(QUERY/"evaluation-model.pkl","rb"))
+    packets=load_trusted_artifact(open(a.output/"evaluation"/"proposal_packets.pkl","rb"))
     packet_by_key={(r["target_id"],r["variant"]):p for p,t,r in packets}
     diag=[];torch.set_num_threads(2)
     for row in rows:

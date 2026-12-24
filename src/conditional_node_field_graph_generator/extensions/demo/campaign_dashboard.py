@@ -45,7 +45,7 @@ def _find_repo_root(start: str | Path | None = None) -> Path:
     current = Path(start or Path.cwd()).resolve()
     candidates = (current, *current.parents)
     for candidate in candidates:
-        if (candidate / "conditional_node_field_graph_generator").is_dir():
+        if (candidate / "src" / "conditional_node_field_graph_generator").is_dir():
             return candidate
     return current
 

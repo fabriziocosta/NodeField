@@ -13,9 +13,11 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 from joblib.externals import cloudpickle
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from scripts.molecular_root_dictionary import match_root_sum
-from scripts.molecular_nsppk_worker import initialize_model
+from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum
+from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
 
 METHODS=("initial","more_reencoding","alternating_1","alternating_2")
 
@@ -98,7 +100,7 @@ def evaluate(gen,bank,p,target,req,start,budget,seed,prior_weight,allow_inventor
 
 def run(source,out,variants,budget,workers,prior_weight,allow_inventory_alternatives=False):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)
-    with (source/"root-banks.pkl").open("rb") as f:d=cloudpickle.load(f)
+    with (source/"root-banks.pkl").open("rb") as f:d=load_trusted_artifact(f)
     data=read_json_gz(source/"challenge.json.gz");path=source/"evaluation-model.pkl"
     rows=data["rows"];groups={}
     for r in rows:groups.setdefault((r["variant"],r["target_id"],r["draw"]),[]).append(r)
@@ -111,12 +113,12 @@ def run(source,out,variants,budget,workers,prior_weight,allow_inventory_alternat
         tasks.append((d["banks"][r["target_id"]],p,t,r,start,budget,d["seed"]+r["target_id"]*d["draws"]+r["draw"],prior_weight,allow_inventory_alternatives))
     import psutil
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(500*1024**2+2*path.stat().st_size))))
-    from scripts.molecular_nsppk_worker import evaluate_root_alternating
+    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import evaluate_root_alternating
     print(f"Alternating projection on {len(tasks)} requests, {w} workers",flush=True)
     result=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):
         if w==1:
-            with path.open("rb") as f:gen=cloudpickle.load(f)
+            with path.open("rb") as f:gen=load_trusted_artifact(f)
             stream=(evaluate(gen,*args) for args in tasks)
         else:stream=Parallel(n_jobs=w,initializer=initialize_model,initargs=(str(path.resolve()),),batch_size=1,return_as="generator_unordered")(delayed(evaluate_root_alternating)(*args) for args in tasks)
         for i,x in enumerate(stream,1):

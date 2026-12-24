@@ -1,7 +1,7 @@
 import numpy as np
 import torch
-from scripts.artificial_joint_set_generator import GenericConditionalJointSet,make_head,align,predict_conditions
-from scripts.molecular_typed_graph_head import typed_loss
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import GenericConditionalJointSet,make_head,align,predict_conditions
+from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
 
 
@@ -40,7 +40,7 @@ def test_generic_typed_realization_differentiates_to_node_features():
 
 
 def test_balanced_generic_existence_loss_differentiates_jointly():
-    from scripts.train_artificial_joint_variants import balanced_graph_loss
+    from conditional_node_field_graph_generator.experiments.train_artificial_joint_variants import balanced_graph_loss
     head=make_head(hidden=32,layers=1);x=torch.randn(2,8,32,requires_grad=True);q=torch.rand(2,4);mask=torch.ones(2,8,dtype=torch.bool);labs=torch.zeros(2,8,dtype=torch.long)
     adj=torch.zeros(2,8,8,dtype=torch.long);i=torch.arange(7);adj[:,i,i+1]=adj[:,i+1,i]=1
     loss=balanced_graph_loss(head,x,q,mask,labs,adj);loss.backward()

@@ -5,8 +5,8 @@ from collections import Counter
 from joblib import Parallel, delayed, parallel_config
 import numpy as np
 import pandas as pd
-from scripts.molecular_size_cohort import case_group,size_bin
-from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from conditional_node_field_graph_generator.experiments.molecular_size_cohort import case_group,size_bin
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
 
 def groups_chunk(smiles):
     return [case_group(s) for s in smiles]

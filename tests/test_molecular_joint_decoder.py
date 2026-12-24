@@ -1,7 +1,7 @@
 import numpy as np
-from scripts.molecular_joint_decoder import solve_joint_typed_graph
-from scripts.molecular_nsppk_features import ELEMENTS
-from scripts.run_molecular_nsppk_conditioning import molecule
+from conditional_node_field_graph_generator.experiments.molecular_joint_decoder import solve_joint_typed_graph
+from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
 
 def test_joint_decoder_assigns_labels_and_edges_under_exact_invariant():
     n=4;A=len(ELEMENTS)

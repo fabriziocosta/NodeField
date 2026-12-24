@@ -3,8 +3,8 @@ from pathlib import Path
 import argparse,json,shutil,time
 import numpy as np
 import torch
-from scripts.artificial_joint_set_generator import load_models,load_data,batch,align
-from scripts.evaluate_node_set_guidance import load_est
+from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,load_data,batch,align
+from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
 from conditional_node_field_graph_generator.joint_set import graph_balanced_mse
 from conditional_node_field_graph_generator.context_reconstruction import ContextReconstruction,ContextReconstructionSettings
 
@@ -18,9 +18,13 @@ def run(args):
  train=load_data(args.data/'training.npz');validation=load_data(args.data/f'{args.validation_split}.npz');tests={k:load_data(args.data/f'{k}.npz') for k in args.test_splits};assert all(not set(map(tuple,train['q'].tolist()))&set(map(tuple,v['q'].tolist())) for v in tests.values())
  state={k:v.detach().cpu().clone() for k,v in net.state_dict().items()};n=train['n'].numpy();buckets=[np.flatnonzero(n==i) for i in np.unique(n)];weights=np.array([len(x) for x in buckets],float)/len(n)
  def losses(b):
-  z,m,_=net(b['q'],b['n'],b['e'],b['counts'],b['slots']);x,_,_=align(z,b['x'],b['labels'],b['adj'],b['slots'],b['n'],type_cost=0.);nl=graph_balanced_mse(z,x,m)
-  ql=context.loss(z,m,b['q']);mae=(context.predict(z,m)-b['q']).abs().mean(0)
-  return nl,ql,mae
+  from conditional_node_field_graph_generator.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
+  counts=torch.zeros_like(b['counts']);counts[:,0]=b['n'];slots=torch.zeros_like(b['slots'])
+  batch=EncodedBatch(b['q']/net.q_scale,b['x'],b['labels'],b['adj'],b['n'],b['e'],counts,slots,
+                     reverse_target=b['q'])
+  loss=joint_training_loss(net.set_model,head,batch,context=context,settings=TrainingSettings(graph_weight=0.,reverse_weight=1.))
+  mae=(context.predict(loss.nodes,loss.mask)-b['q']).abs().mean(0)
+  return loss.node,loss.context,mae
  @torch.no_grad()
  def measure(d):
   net.eval();res=[]

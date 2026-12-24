@@ -9,8 +9,8 @@ from __future__ import annotations
 import argparse,json,time
 from pathlib import Path
 import numpy as np,pandas as pd
-from scripts.artificial_joint_critic import load_critic
-from scripts.artificial_joint_metrics import score_graph
+from conditional_node_field_graph_generator.experiments.artificial_joint_critic import load_critic
+from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph
 from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_plots import graph_from_row
 
 

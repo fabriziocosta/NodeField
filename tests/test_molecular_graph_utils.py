@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from abstractgraph_graphicalizer.chem import (
     PubChemAssayLoader,
-    SupervisedDataSetLoader,
+    SupervisedDatasetLoader,
     build_zinc_graph_corpus,
     extract_zinc_targets,
     graph_to_rdmol,
@@ -55,7 +55,7 @@ def test_supervised_dataset_loader_equalizes_and_resizes():
     def load_func():
         return loader.load("651610")
 
-    graphs, targets = SupervisedDataSetLoader(
+    graphs, targets = SupervisedDatasetLoader(
         load_func=load_func,
         size=40,
         use_equalized=True,
