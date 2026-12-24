@@ -4,7 +4,7 @@ import argparse,json,time
 from pathlib import Path
 import numpy as np
 import torch
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models

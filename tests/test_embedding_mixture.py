@@ -62,9 +62,6 @@ def test_mixture_is_added_to_actual_training_loss_and_shared_encoder():
 
 
 def test_invalid_configuration():
-    with pytest.raises(ValueError, match="baseline"):
-        ConditionalNodeFieldGenerator(lambda_embedding_mixture_importance=1,
-                                      node_field_mode="recurrent_energy")
     with pytest.raises(ValueError, match="finite"):
         ConditionalNodeFieldGenerator(lambda_embedding_mixture_importance=float("nan"))
     with pytest.raises(ValueError, match="components"):

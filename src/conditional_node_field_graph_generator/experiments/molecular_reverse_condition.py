@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,PooledReverseEstimator

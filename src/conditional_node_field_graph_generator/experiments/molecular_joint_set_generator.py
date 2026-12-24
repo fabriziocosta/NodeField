@@ -16,7 +16,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 from scipy.optimize import linear_sum_assignment
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,typed_loss

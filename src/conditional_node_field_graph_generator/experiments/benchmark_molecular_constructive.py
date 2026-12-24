@@ -83,7 +83,7 @@ def run_one(p,r,budget,time_limit,screened,restarts,decode_only):
 def main():
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
-    from joblib.externals import cloudpickle
+    import cloudpickle
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--packets",type=Path,default=Path(".artifacts/molecular_size_scaling/generation_expanded_frozen/proposal-packets.pkl"))
     ap.add_argument("--output",type=Path,default=Path(".artifacts/molecular_size_scaling/decoder/constructive"))

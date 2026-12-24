@@ -14,7 +14,7 @@ import pandas as pd
 from ...feasibility_effort import resolve_feasibility_effort
 from ...runtime_paths import (
     make_timestamped_run_dir,
-    resolve_campaign_artifact_root,
+    resolve_experiment_artifact_root,
     resolve_repo_root,
 )
 from ..synthetic import generate_artificial_dataset
@@ -136,13 +136,13 @@ def _context_path(context: Mapping[str, Any], key: str, default: str | Path) -> 
     return Path(context.get(key, default)).expanduser()
 
 
-def _resolve_campaign_base_from_config(
+def _resolve_experiment_base_from_config(
     output_config: Mapping[str, Any],
     notebook_context: Mapping[str, Any],
 ) -> Path:
     repo_root = resolve_repo_root(notebook_context.get("REPO_ROOT", Path.cwd()))
     configured_root = output_config.get("artifact_root")
-    return resolve_campaign_artifact_root(configured_root, repo_root=repo_root)
+    return resolve_experiment_artifact_root(configured_root, repo_root=repo_root)
 
 
 def _parse_run_timestamp(value: Any) -> datetime | None:
@@ -173,9 +173,8 @@ def run_artificial_hyperparameter_optimization(
     model_config = config["model"]
     generation_config = config["generation"]
     output_config = config["outputs"]
-    scientific_config = config.get("scientific_monitoring", {}) or {}
 
-    artifact_base = _resolve_campaign_base_from_config(output_config, notebook_context)
+    artifact_base = _resolve_experiment_base_from_config(output_config, notebook_context)
     _context_path(notebook_context, "NOTEBOOK_DATA_ROOT", Path("notebooks") / "datasets")
     if output_config.get("run_dir"):
         artifact_root = Path(str(output_config["run_dir"])).expanduser().resolve()
@@ -217,12 +216,6 @@ def run_artificial_hyperparameter_optimization(
             "verbose": int(experiment["verbose"]),
             "artifact_root": trial_root / "artifacts",
             "checkpoint_root": trial_root / "checkpoints",
-            "scientific_telemetry_path": scientific_config.get(
-                "telemetry_path", str(trial_root / "metrics" / "epoch_telemetry.jsonl")
-            ),
-            "scientific_observations_path": scientific_config.get(
-                "observations_path", str(trial_root / "metrics" / "observations.jsonl")
-            ),
         }
         graph_generator = build_graph_generator(**generator_kwargs)
         graph_generator = fit_graph_generator(

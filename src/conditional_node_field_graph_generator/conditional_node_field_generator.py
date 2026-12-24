@@ -34,7 +34,6 @@ from .node_field_module import (
     ConditionalNodeFieldModule, GuidancePredictorMLP, CrossTransformerEncoderLayer,
     EdgeMLP, _PYTORCH_LIGHTNING_IMPORT_ERROR, pl,
 )
-from .recurrent_node_field import configure_recurrence
 
 logger = get_runtime_logger(__name__)
 
@@ -180,18 +179,6 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         cfg_null_target_strategy: str = "zero",
         model_name: Optional[str] = None,
         model_dir: Optional[str] = None,
-        node_field_mode: str = "baseline",
-        recurrent_hidden_dimension: Optional[int] = None,
-        recurrent_training_steps: int = 8,
-        recurrent_detach_interval: Optional[int] = 4,
-        recurrent_update_scale: float = 1.0,
-        recurrent_initial_state: str = "zeros",
-        recurrent_state_normalization: bool = True,
-        recurrent_corruption_schedule: str = "annealed",
-        recurrent_sigma_min: float = 0.02,
-        recurrent_sigma_max: Optional[float] = None,
-        recurrent_supervise_all_steps: bool = True,
-        recurrent_loss_discount: float = 1.0,
         lambda_embedding_mixture_importance: float = 0.0,
         embedding_mixture_components: int = 32,
         embedding_mixture_concentration: float = 16.0,
@@ -232,7 +219,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self.important_feature_index = important_feature_index
         validate_embedding_mixture(
             lambda_embedding_mixture_importance, embedding_mixture_components,
-            embedding_mixture_concentration, node_field_mode,
+            embedding_mixture_concentration,
         )
         self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
         self.embedding_mixture_components = int(embedding_mixture_components)
@@ -331,20 +318,6 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self.best_checkpoint_epoch_ = None
         self.is_setup_ = False
 
-        configure_recurrence(self, latent_embedding_dimension, node_field_sigma, **{
-            "node_field_mode": node_field_mode,
-            "recurrent_hidden_dimension": recurrent_hidden_dimension,
-            "recurrent_training_steps": recurrent_training_steps,
-            "recurrent_detach_interval": recurrent_detach_interval,
-            "recurrent_update_scale": recurrent_update_scale,
-            "recurrent_initial_state": recurrent_initial_state,
-            "recurrent_state_normalization": recurrent_state_normalization,
-            "recurrent_corruption_schedule": recurrent_corruption_schedule,
-            "recurrent_sigma_min": recurrent_sigma_min,
-            "recurrent_sigma_max": recurrent_sigma_max,
-            "recurrent_supervise_all_steps": recurrent_supervise_all_steps,
-            "recurrent_loss_discount": recurrent_loss_discount,
-        })
 
     @staticmethod
     def _normalize_cfg_target_mode(cfg_target_mode: Optional[str]) -> Optional[str]:
@@ -1061,18 +1034,6 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             use_node_label_head=self.use_node_label_head,
             num_edge_label_classes=0 if self.edge_label_classes_ is None else len(self.edge_label_classes_),
             use_edge_label_head=self.use_edge_label_head,
-            node_field_mode=getattr(self, "node_field_mode", "baseline"),
-            recurrent_hidden_dimension=getattr(self, "recurrent_hidden_dimension", None),
-            recurrent_training_steps=getattr(self, "recurrent_training_steps", 8),
-            recurrent_detach_interval=getattr(self, "recurrent_detach_interval", 4),
-            recurrent_update_scale=getattr(self, "recurrent_update_scale", 1.0),
-            recurrent_initial_state=getattr(self, "recurrent_initial_state", 'zeros'),
-            recurrent_state_normalization=getattr(self, "recurrent_state_normalization", True),
-            recurrent_corruption_schedule=getattr(self, "recurrent_corruption_schedule", 'annealed'),
-            recurrent_sigma_min=getattr(self, "recurrent_sigma_min", 0.02),
-            recurrent_sigma_max=getattr(self, "recurrent_sigma_max", None),
-            recurrent_supervise_all_steps=getattr(self, "recurrent_supervise_all_steps", True),
-            recurrent_loss_discount=getattr(self, "recurrent_loss_discount", 1.0),
             node_field_sigma=self.node_field_sigma,
             normalize_node_inputs=getattr(self,"normalize_node_inputs",True),
             sparse_supervision_mask_ratio=self.sparse_supervision_mask_ratio,
@@ -1701,24 +1662,12 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         learned field is then evaluated with the same attention masking as
         during training, rather than interpreting every padded slot as real.
         """
-        if preserve_conditioned_population and getattr(self,"node_field_mode","baseline") != "baseline":
-            raise ValueError("Conditioned population masking currently requires baseline node-field mode.")
         return self._predict_impl(graph_conditioning, desired_target, guidance_scale,
                                   preserve_conditioned_population=preserve_conditioned_population)
 
-    def predict_recurrent(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
-                          *, total_steps=None, intervention=None, return_trajectory=False):
-        """Generate with recurrent interventions; optionally return (batch, trajectory)."""
-        if getattr(self, "node_field_mode", "baseline") != "recurrent_energy":
-            raise ValueError("predict_recurrent requires recurrent_energy mode")
-        return self._predict_impl(graph_conditioning, desired_target, guidance_scale,
-                                  recurrent_options=dict(total_steps=total_steps,
-                                      intervention=intervention, return_trajectory=return_trajectory))
 
     def _require_proposal_compatible(self):
         self._require_fitted_for_prediction()
-        if getattr(self, "node_field_mode", "baseline") != "baseline":
-            raise ValueError("Mixture proposals currently require baseline node-field mode.")
         if self.guidance_enabled_:
             raise ValueError("Mixture proposals currently require non-CFG vector conditioning.")
 
@@ -1839,7 +1788,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         })
 
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
-                      recurrent_options=None, proposal_options=None, preserve_conditioned_population=False):
+                      proposal_options=None, preserve_conditioned_population=False):
         """Generate node-field predictions from graph conditioning, optionally with CFG guidance."""
         if guidance_scale < 0:
             raise ValueError(f"guidance_scale must be >= 0 (got {guidance_scale}).")
@@ -1884,10 +1833,10 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
                 cond_uncond_scaled[:, target_slice] = 0.0
             cond_uncond_tensor = torch.tensor(cond_uncond_scaled, dtype=torch.float32, device=self.device)
 
-        options = dict(recurrent_options or {})
-        steps = options.pop("total_steps", None)
+        options = {}
+        steps = None
         if preserve_conditioned_population:
-            if proposal_options is not None or recurrent_options is not None:
+            if proposal_options is not None:
                 raise ValueError("Conditioned population masking requires the ordinary baseline sampler.")
             counts = np.asarray(graph_conditioning.node_counts).reshape(-1)
             cap = self.model.number_of_rows_per_example
@@ -1897,7 +1846,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
                 raise ValueError("Conditioned population must contain integer counts within fitted capacity.")
             options["initial_node_mask"] = torch.arange(cap, device=self.device)[None, :] < torch.as_tensor(counts, device=self.device)[:, None]
         if proposal_options is not None:
-            if cond_tensor.ndim != 2 or recurrent_options is not None:
+            if cond_tensor.ndim != 2:
                 raise ValueError("Mixture proposals require baseline vector conditioning.")
             proposal = proposal_options["model"]
             if proposal.embedding_dim != self.model.input_feature_dimension or proposal.condition_dim != cond_tensor.shape[1]:
@@ -1926,7 +1875,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             steps = proposal_options["steps"]
             options["refinement_step_size"] = proposal_options["step_size"]
             options["refinement_noise_scale"] = proposal_options["noise_scale"]
-        generate = self.model.generate if recurrent_options is None else self.model.generate_recurrent
+        generate = self.model.generate
         generated = generate(
             cond_tensor,
             total_steps=self.sampling_steps if steps is None else steps,
@@ -1937,9 +1886,6 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             **options,
         )
 
-        trajectory = None
-        if isinstance(generated, tuple):
-            generated, trajectory = generated
         gen_np = generated.detach().cpu().numpy()
         gen_orig = self._inverse_transform_input(gen_np)
         result = self._build_generated_node_batch(gen_orig)
@@ -1979,7 +1925,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             self.last_predicted_edge_probability_matrices_ = matrices
             self.last_predicted_edge_existence_probabilities_ = matrices
             self.last_predicted_horizon_probability_matrices_ = None
-        return (result, trajectory) if trajectory is not None else result
+        return result
 
     def predict_classifier_guided(
         self,

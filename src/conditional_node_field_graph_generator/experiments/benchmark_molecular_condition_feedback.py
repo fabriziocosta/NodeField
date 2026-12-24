@@ -24,7 +24,7 @@ _EV=_CRITIC=_LEGACY=None
 def init(source,critic_path):
     global _EV,_CRITIC,_LEGACY
     if _EV is not None:return
-    from joblib.externals import cloudpickle
+    import cloudpickle
     from threadpoolctl import threadpool_limits
     from conditional_node_field_graph_generator.experiments.molecular_condition_critic import load_critic
     from conditional_node_field_graph_generator.experiments import molecular_nsppk_raw_condition as module
@@ -149,7 +149,7 @@ def summarize(frame,out):
 def main():
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
-    from joblib.externals import cloudpickle
+    import cloudpickle
     from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",type=Path,default=SOURCE);p.add_argument("--critic",type=Path,default=CRITIC)

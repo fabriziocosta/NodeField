@@ -61,7 +61,7 @@ def one(p,r,budget,limit,screened,threshold,restarts):
 
 def main():
     from joblib import Parallel,delayed,parallel_config
-    from joblib.externals import cloudpickle
+    import cloudpickle
     import pandas as pd
     from conditional_node_field_graph_generator.experiments.summarize_molecular_decoder_scaling import initializer_summary
     p=argparse.ArgumentParser(description=__doc__)

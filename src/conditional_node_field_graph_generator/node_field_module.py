@@ -12,7 +12,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 from .embedding_mixture import DirectionalEmbeddingMixture, validate_embedding_mixture
 from .runtime_utils import verbose_log
-from .recurrent_node_field import RecurrentNodeFieldMixin, configure_recurrence
 
 try:
     import pytorch_lightning as pl
@@ -182,7 +181,7 @@ class EdgeMLP(nn.Module):
         return out.squeeze(-1) if self.output_dim == 1 else out
 
 
-class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
+class ConditionalNodeFieldModule(pl.LightningModule):
     """Conditional node-field module with an explicit scalar energy and score via autograd."""
 
     def __init__(
@@ -246,18 +245,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         edge_count_condition_min: float = 0.0,
         cfg_condition_dropout_prob: float = 0.1,
         cfg_null_target_strategy: str = "zero",
-        node_field_mode: str = "baseline",
-        recurrent_hidden_dimension: Optional[int] = None,
-        recurrent_training_steps: int = 8,
-        recurrent_detach_interval: Optional[int] = 4,
-        recurrent_update_scale: float = 1.0,
-        recurrent_initial_state: str = "zeros",
-        recurrent_state_normalization: bool = True,
-        recurrent_corruption_schedule: str = "annealed",
-        recurrent_sigma_min: float = 0.02,
-        recurrent_sigma_max: Optional[float] = None,
-        recurrent_supervise_all_steps: bool = True,
-        recurrent_loss_discount: float = 1.0,
         lambda_embedding_mixture_importance: float = 0.0,
         embedding_mixture_components: int = 32,
         embedding_mixture_concentration: float = 16.0,
@@ -324,7 +311,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             lambda_embedding_mixture_importance,
             embedding_mixture_components,
             embedding_mixture_concentration,
-            node_field_mode,
         )
         self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
         self.embedding_mixture_components = int(embedding_mixture_components)
@@ -479,27 +465,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 dropout=transformer_dropout,
             )
 
-        configure_recurrence(
-            self,
-            latent_embedding_dimension,
-            node_field_sigma,
-            **{
-                "node_field_mode": node_field_mode,
-                "recurrent_hidden_dimension": recurrent_hidden_dimension,
-                "recurrent_training_steps": recurrent_training_steps,
-                "recurrent_detach_interval": recurrent_detach_interval,
-                "recurrent_update_scale": recurrent_update_scale,
-                "recurrent_initial_state": recurrent_initial_state,
-                "recurrent_state_normalization": recurrent_state_normalization,
-                "recurrent_corruption_schedule": recurrent_corruption_schedule,
-                "recurrent_sigma_min": recurrent_sigma_min,
-                "recurrent_sigma_max": recurrent_sigma_max,
-                "recurrent_supervise_all_steps": recurrent_supervise_all_steps,
-                "recurrent_loss_discount": recurrent_loss_discount,
-            },
-        )
-        if self.node_field_mode == "recurrent_energy":
-            self._initialize_recurrent_modules(latent_embedding_dimension)
         # Construct after existing heads to preserve their initial weights with
         # a matched seed; zero weight adds no trainable parameters.
         self.embedding_mixture = None
@@ -1094,8 +1059,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         return total_loss, metrics
 
     def training_step(self, batch, batch_idx):
-        if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            return self._recurrent_batch_step(batch, training=True)
         batch_started_at = time.perf_counter()
         uses_pairwise_supervision = (
             self.use_locality_supervision
@@ -1273,8 +1236,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         return total_loss
 
     def validation_step(self, batch, batch_idx):
-        if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            return self._recurrent_batch_step(batch, training=False)
         with torch.enable_grad():
             uses_pairwise_supervision = (
                 self.use_locality_supervision
@@ -1439,31 +1400,6 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         additive_sum_target: Optional[torch.Tensor] = None,
         joint_guidance=None,
     ) -> torch.Tensor:
-        if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            if (
-                initial_embeddings is not None
-                or refinement_step_size is not None
-                or refinement_noise_scale is not None
-                or initial_node_mask is not None
-                or joint_score_model is not None
-                or additive_sum_target is not None
-                or additive_feature_indices is not None
-                or joint_guidance is not None
-            ):
-                raise ValueError(
-                    "Explicit initial embeddings/refinement overrides require baseline node-field mode."
-                )
-            return self.generate_recurrent(
-                global_condition,
-                total_steps=total_steps,
-                desired_target=desired_target,
-                guidance_scale=guidance_scale,
-                global_condition_unconditional=global_condition_unconditional,
-                classifier_guidance_fn=classifier_guidance_fn,
-                classifier_scale=classifier_scale,
-                use_heads_projection=use_heads_projection,
-                exist_threshold=exist_threshold,
-            )
         del desired_target
         if guidance_scale < 0:
             raise ValueError(f"guidance_scale must be >= 0 (got {guidance_scale}).")

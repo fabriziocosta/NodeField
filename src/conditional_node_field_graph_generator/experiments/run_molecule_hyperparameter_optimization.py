@@ -12,7 +12,7 @@ from conditional_node_field_graph_generator.extensions.demo.zinc_hyperparameter_
     summarize_zinc_hyperparameter_results,
 )
 from conditional_node_field_graph_generator.runtime_paths import (
-    resolve_campaign_artifact_root,
+    resolve_experiment_artifact_root,
     resolve_notebook_data_root,
     resolve_repo_root,
 )
@@ -32,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     repo_root = resolve_repo_root(Path.cwd())
     config_path = args.config if args.config.is_absolute() else repo_root / args.config
-    artifact_root = resolve_campaign_artifact_root(repo_root=repo_root)
+    artifact_root = resolve_experiment_artifact_root(repo_root=repo_root)
     context = {
         "REPO_ROOT": repo_root,
         "ARTIFACT_ROOT": artifact_root,

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,load_reverse

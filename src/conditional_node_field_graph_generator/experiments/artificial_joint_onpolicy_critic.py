@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from threadpoolctl import threadpool_limits
 from sklearn.ensemble import HistGradientBoostingRegressor
 from conditional_node_field_graph_generator.experiments.artificial_joint_critic import ArtificialCritic,features,_perturb,build_examples,evaluate,load_critic

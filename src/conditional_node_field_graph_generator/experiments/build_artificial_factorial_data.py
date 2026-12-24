@@ -11,7 +11,7 @@ from pathlib import Path
 from collections import Counter
 import numpy as np
 from joblib import Parallel, delayed, parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition

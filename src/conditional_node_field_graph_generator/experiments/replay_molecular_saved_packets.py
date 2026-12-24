@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse,time,os
 from pathlib import Path
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.experiments.run_molecular_nodefield_conditioning import evaluate_field_request,METHODS

@@ -14,7 +14,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from scipy.sparse import vstack

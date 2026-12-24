@@ -6,15 +6,13 @@ from torch import nn
 from torch.nn import functional as F
 
 
-def validate_embedding_mixture(weight, components, concentration, mode):
+def validate_embedding_mixture(weight, components, concentration):
     if not math.isfinite(weight) or weight < 0:
         raise ValueError("lambda_embedding_mixture_importance must be finite and >= 0")
     if isinstance(components, bool) or int(components) != components or components < 2:
         raise ValueError("embedding_mixture_components must be an integer >= 2")
     if not math.isfinite(concentration) or concentration <= 0:
         raise ValueError("embedding_mixture_concentration must be finite and > 0")
-    if weight > 0 and mode != "baseline":
-        raise ValueError("Embedding mixture currently supports only baseline node_field_mode")
 
 
 class DirectionalEmbeddingMixture(nn.Module):

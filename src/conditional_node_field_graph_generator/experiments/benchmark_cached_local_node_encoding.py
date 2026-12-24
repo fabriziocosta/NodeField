@@ -2,7 +2,7 @@
 import argparse,json,time
 from pathlib import Path
 import numpy as np
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed

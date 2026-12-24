@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import torch
 import networkx as nx
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder

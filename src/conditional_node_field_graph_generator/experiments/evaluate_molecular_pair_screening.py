@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import ROOT,load_pipeline,query_targets,infer_queries
 from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
 from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform

@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from rdkit import DataStructs
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from threadpoolctl import threadpool_limits
 from conditional_node_field_graph_generator.experiments.molecular_condition_critic import (ROOT,SOURCE,load_critic,packed_case,local_edit,choose_partners,diagnostics)
 from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset

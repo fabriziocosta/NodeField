@@ -75,11 +75,6 @@ _EXPORT_GROUPS = {
         "ProposalReconstructionHead",
         "refine_embedding_adjacency",
     ),
-    "recurrent_diagnostics": (
-        "RecurrentNodeFieldState",
-        "RecurrentNodeFieldTrajectory",
-    ),
-    "recurrent_interventions": ("RecurrentIntervention",),
     "reencoding": (
         "reencode_adjacency",
         "GraphReencoder",

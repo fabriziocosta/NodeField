@@ -43,7 +43,7 @@ def init():
     if _EV is not None:
         return
     import torch
-    from joblib.externals import cloudpickle
+    import cloudpickle
     from threadpoolctl import threadpool_limits
     from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead
     from conditional_node_field_graph_generator.experiments import run_molecular_nsppk_conditioning as molecular
@@ -235,7 +235,7 @@ def run_task(spec,budget,time_limit,screened,skip_search):
 def task_specs(per_bin,learned_per_bin):
     from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
     from conditional_node_field_graph_generator.experiments.molecular_size_cohort import size_bin
-    from joblib.externals import cloudpickle
+    import cloudpickle
     counts=Counter();specs=[]
     data=read_json_gz(COHORT)
     for k,t in enumerate(data["target_metadata"]):

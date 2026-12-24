@@ -22,7 +22,7 @@ from scipy.sparse import vstack
 from scipy.optimize import linear_sum_assignment
 from sklearn.preprocessing import StandardScaler
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 
 from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     RawFeatures,VectorOnlyGenerator,read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
@@ -201,7 +201,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     field=ConditionalNodeFieldGenerator(latent_embedding_dimension=64,number_of_transformer_layers=2,
         transformer_attention_head_count=4,transformer_dropout=.05,maximum_epochs=epochs,batch_size=64,
         train_on_all_examples=True,enable_early_stopping=False,restore_best_checkpoint=False,
-        sampling_steps=sampling_steps,training_num_workers=0,node_field_mode="baseline",
+        sampling_steps=sampling_steps,training_num_workers=0,
         node_field_sigma=field_sigma,normalize_node_inputs=normalize_node_inputs,
         sampling_step_size=.05*(field_sigma/.2)**2,
         artifact_root_dir=str(output/"field"),verbose=False)

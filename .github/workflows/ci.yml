@@ -21,6 +21,9 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+          cache-dependency-path: |
+            requirements/research.txt
+            pyproject.toml
       - run: python -m pip install --upgrade pip
       - run: python -m pip install 'torch' --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install -r requirements/research.txt '.[dev,training,synthetic]'

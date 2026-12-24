@@ -3,7 +3,7 @@ from pathlib import Path
 
 from conditional_node_field_graph_generator.runtime_paths import (
     make_timestamped_run_dir,
-    resolve_campaign_artifact_root,
+    resolve_experiment_artifact_root,
     resolve_artifact_root,
     resolve_checkpoint_root,
     resolve_notebook_data_root,
@@ -25,7 +25,7 @@ def test_runtime_paths_resolve_repo_and_artifact_roots_from_nested_start():
     assert resolve_notebook_data_root(repo_root=repo_root) == repo_root / "notebooks" / "datasets"
     assert resolve_checkpoint_root(repo_root=repo_root) == artifact_root / "checkpoints" / "node_field"
     assert resolve_saved_generator_dir(repo_root=repo_root) == artifact_root / "saved_generators"
-    assert resolve_campaign_artifact_root(repo_root=repo_root) == repo_root / "artifact"
+    assert resolve_experiment_artifact_root(repo_root=repo_root) == repo_root / "artifact"
 
 
 def test_runtime_paths_resolve_dataset_roots_with_explicit_overrides(tmp_path):

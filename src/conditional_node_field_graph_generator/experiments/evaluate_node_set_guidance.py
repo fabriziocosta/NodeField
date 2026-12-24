@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,refine_node_conditions

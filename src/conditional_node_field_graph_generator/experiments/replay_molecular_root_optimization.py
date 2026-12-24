@@ -11,7 +11,7 @@ import argparse,os,time,warnings
 from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from scipy.sparse import csr_matrix,eye,hstack,vstack

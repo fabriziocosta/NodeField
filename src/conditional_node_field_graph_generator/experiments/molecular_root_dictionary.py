@@ -12,7 +12,7 @@ import argparse,os,time
 from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from scipy.sparse import vstack,csr_matrix
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import ExtraTreesClassifier

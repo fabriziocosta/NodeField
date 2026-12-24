@@ -83,14 +83,14 @@ def resolve_artifact_root(
     return root
 
 
-def resolve_campaign_artifact_root(
+def resolve_experiment_artifact_root(
     artifact_root: str | Path | None = None,
     *,
     repo_root: str | Path | None = None,
 ) -> Path:
-    """Resolve the NodeField campaign artifact root.
+    """Resolve the artifact root for a manual parameter study.
 
-    New campaign workflows intentionally use ``artifact/`` instead of the legacy
+    Manual parameter studies use ``artifact/`` instead of the legacy
     ``.artifacts/`` root used by existing notebooks and demos.
     """
     if artifact_root is not None:

@@ -9,7 +9,7 @@ from nsppk import NodeNSPPK
 from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import MinMaxScaler
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import conditions,training_graph
 from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialGrammar
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS

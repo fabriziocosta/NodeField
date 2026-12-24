@@ -1003,36 +1003,9 @@ def build_graph_generator(
     embedding_svd_transform_batch_size=10_000,
     embedding_svd_n_iter=2,
     embedding_svd_n_oversamples=5,
-    scientific_telemetry_path=None,
-    scientific_observations_path=None,
-    scientific_plateau_window_epochs=8,
-    scientific_plateau_minimum_improvement=0.002,
-    scientific_generalisation_gap_threshold=0.12,
-    scientific_gradient_norm_threshold=1000.0,
-    scientific_runtime_multiplier=3.0,
-    node_field_mode: str = "baseline",
-    recurrent_hidden_dimension: Optional[int] = None,
-    recurrent_training_steps: int = 8,
-    recurrent_detach_interval: Optional[int] = 4,
-    recurrent_update_scale: float = 1.0,
-    recurrent_initial_state: str = "zeros",
-    recurrent_state_normalization: bool = True,
-    recurrent_corruption_schedule: str = "annealed",
-    recurrent_sigma_min: float = 0.02,
-    recurrent_sigma_max: Optional[float] = None,
-    recurrent_supervise_all_steps: bool = True,
-    recurrent_loss_discount: float = 1.0,
 ):
-    """Build the standard vectorizer, node-field model, and graph decoder.
+    """Build the standard vectorizer, stationary node-field model, and graph decoder."""
 
-    The reusable factory defaults to ``baseline`` for existing callers. Training
-    notebooks explicitly select ``recurrent_energy`` and expose the stationary
-    recurrent rollout settings. ``recurrent_hidden_dimension=None`` follows the
-    latent width; ``recurrent_sigma_max=None`` follows ``node_field_sigma``.
-    All recurrent options are forwarded to ConditionalNodeFieldGenerator, which
-    validates them and passes them to the module during setup. Setting the detach
-    interval to None enables full backpropagation through recurrent memory.
-    """
     if nbits is not None:
         if node_vectorizer_nbits is None:
             node_vectorizer_nbits = nbits
@@ -1171,18 +1144,6 @@ def build_graph_generator(
         lambda_degree_edge_consistency_importance=lambda_degree_edge_consistency_importance,
         lambda_auxiliary_edge_importance=lambda_auxiliary_edge_importance,
         degree_temperature=degree_temperature,
-        node_field_mode=node_field_mode,
-        recurrent_hidden_dimension=recurrent_hidden_dimension,
-        recurrent_training_steps=recurrent_training_steps,
-        recurrent_detach_interval=recurrent_detach_interval,
-        recurrent_update_scale=recurrent_update_scale,
-        recurrent_initial_state=recurrent_initial_state,
-        recurrent_state_normalization=recurrent_state_normalization,
-        recurrent_corruption_schedule=recurrent_corruption_schedule,
-        recurrent_sigma_min=recurrent_sigma_min,
-        recurrent_sigma_max=recurrent_sigma_max,
-        recurrent_supervise_all_steps=recurrent_supervise_all_steps,
-        recurrent_loss_discount=recurrent_loss_discount,
         node_field_sigma=node_field_sigma,
         sparse_supervision_mask_ratio=sparse_supervision_mask_ratio,
         sampling_step_size=sampling_step_size,
@@ -1207,19 +1168,6 @@ def build_graph_generator(
         model_name=model_name,
         model_dir=str(model_dir) if model_dir is not None else None,
     )
-    conditional_node_generator_model.scientific_telemetry_path = scientific_telemetry_path
-    conditional_node_generator_model.scientific_observations_path = scientific_observations_path
-    conditional_node_generator_model.scientific_plateau_window_epochs = int(scientific_plateau_window_epochs)
-    conditional_node_generator_model.scientific_plateau_minimum_improvement = float(
-        scientific_plateau_minimum_improvement
-    )
-    conditional_node_generator_model.scientific_generalisation_gap_threshold = float(
-        scientific_generalisation_gap_threshold
-    )
-    conditional_node_generator_model.scientific_gradient_norm_threshold = float(
-        scientific_gradient_norm_threshold
-    )
-    conditional_node_generator_model.scientific_runtime_multiplier = float(scientific_runtime_multiplier)
     graph_decoder = ConditionalNodeFieldGraphDecoder(
         verbose=verbose,
         direct_edge_probability_threshold=decoder_direct_edge_probability_threshold,

@@ -11,7 +11,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks"
 SCRIPT_ROOT = PROJECT_ROOT / "src" / "conditional_node_field_graph_generator" / "experiments"
 MAINTAINED_NOTEBOOKS = [
-    NOTEBOOK_ROOT / "campaigns/02_monitor.ipynb",
     NOTEBOOK_ROOT / "synthetic/01_train.ipynb",
     NOTEBOOK_ROOT / "synthetic/04_reconstruct.ipynb",
     NOTEBOOK_ROOT / "synthetic/03_evaluate_conditioning.ipynb",
@@ -21,16 +20,15 @@ MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "molecular/03_train_zinc_streaming.ipynb",
     NOTEBOOK_ROOT / "experiments/10_guidance_cycles.ipynb",
     NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
-    NOTEBOOK_ROOT / "campaigns/01_tune_zinc.ipynb",
+    NOTEBOOK_ROOT / "experiments/22_tune_zinc.ipynb",
     NOTEBOOK_ROOT / "experiments/09_zinc_generation.ipynb",
-    NOTEBOOK_ROOT / "campaigns/03_review_best_trial.ipynb",
     NOTEBOOK_ROOT / "synthetic/02_sample.ipynb",
     NOTEBOOK_ROOT / "validation/01_node_order_equivariance.ipynb",
     NOTEBOOK_ROOT / "molecular/01_prepare_zinc.ipynb",
 ]
 
 
-@pytest.mark.parametrize("folder", ["", "synthetic", "molecular", "campaigns", "experiments", "validation"])
+@pytest.mark.parametrize("folder", ["", "synthetic", "molecular", "experiments", "validation"])
 def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folder):
     monkeypatch.chdir(NOTEBOOK_ROOT / folder)
 
@@ -60,7 +58,7 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
 
 
 def test_molecule_script_uses_same_config_and_helper_as_notebook():
-    notebook = json.loads((NOTEBOOK_ROOT / "campaigns/01_tune_zinc.ipynb").read_text())
+    notebook = json.loads((NOTEBOOK_ROOT / "experiments/22_tune_zinc.ipynb").read_text())
     notebook_source = "\n".join(
         "".join(cell.get("source", []))
         for cell in notebook["cells"]

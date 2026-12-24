@@ -14,7 +14,7 @@ from collections import Counter
 import numpy as np
 import networkx as nx
 from joblib import Parallel, delayed, parallel_config, load
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from scipy.sparse import vstack,csr_matrix,save_npz
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,parse_case,typed_graph

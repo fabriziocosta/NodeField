@@ -76,7 +76,7 @@ def replay(p,r,initial,budget):
 def main():
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
-    from joblib.externals import cloudpickle
+    import cloudpickle
     from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output",type=Path,default=Path(".artifacts/molecular_size_scaling/decoder/v2"))

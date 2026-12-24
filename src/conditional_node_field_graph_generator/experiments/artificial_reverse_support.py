@@ -19,7 +19,7 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.metrics import roc_auc_score,average_precision_score
 from threadpoolctl import threadpool_limits
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.nsppk_graph_embedding import ReverseCompatibilitySupport,load_predictor
 from conditional_node_field_graph_generator.experiments.artificial_reverse_condition import DescriptorView,create_model,encode_split,DATA,OUT
 from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import graph_from_arrays

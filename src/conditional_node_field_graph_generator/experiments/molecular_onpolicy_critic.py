@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from threadpoolctl import threadpool_limits
 from conditional_node_field_graph_generator.experiments.molecular_condition_critic import ROOT,load_critic,packed_case,profile,structure_error,local_edit,raw_sq,typed_graph,fast_graph_transform,diagnostics
 from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset

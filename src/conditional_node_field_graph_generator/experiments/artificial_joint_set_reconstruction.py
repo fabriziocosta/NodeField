@@ -90,7 +90,7 @@ def evaluate_packet(packet,condition,budget,seed,encode_graphs,method_prefix="jo
 
 
 def _worker(spec,representation_path,budget):
-    from joblib.externals import cloudpickle
+    import cloudpickle
     from threadpoolctl import threadpool_limits
     global _REP
     threadpool_limits(limits=1)

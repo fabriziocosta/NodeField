@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
 from scipy.sparse import issparse
-from joblib.externals import cloudpickle
+import cloudpickle
 
 class GraphConditionPredictor:
     """Predict arbitrary multioutput condition from an actual graph embedding."""

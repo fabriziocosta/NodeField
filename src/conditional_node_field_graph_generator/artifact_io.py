@@ -22,6 +22,8 @@ _MOVED_MODULES = {
 
 class _ArchivedArtifactUnpickler(pickle.Unpickler):
     def find_class(self, module: str, name: str) -> Any:
+        if module.startswith("joblib.externals.cloudpickle"):
+            module = module.removeprefix("joblib.externals.")
         prefix = "conditional_node_field_graph_generator."
         if module.startswith("scripts."):
             module = prefix + "experiments." + module.removeprefix("scripts.")

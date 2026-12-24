@@ -4,7 +4,7 @@ import argparse,json,resource,time,sys
 from pathlib import Path
 import numpy as np
 import torch
-from joblib.externals import cloudpickle
+import cloudpickle
 from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
 
 from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import fitted_inputs,crop_training_batch

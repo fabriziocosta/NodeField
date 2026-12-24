@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 from scipy.sparse import vstack
 from joblib import Parallel,delayed,parallel_config
-from joblib.externals import cloudpickle
+import cloudpickle
 from nsppk import NSPPK
 from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
     read_json_gz,write_json_gz,parse_case,executor_map,scaffold_group,GRAPH_KERNEL,

@@ -447,7 +447,7 @@ def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draw
     # using all available workers across independent MILP/search requests.
     for est in (reps.atom,reps.degree,gen.pair):est.n_jobs=1
     if evaluation_backend=="process":
-        from joblib.externals import cloudpickle
+        import cloudpickle
         from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_request
         light=copy(gen);light.r=copy(gen.r);light.r.raw=copy(gen.r.raw)
         # Only pass fitted CPU decoding and scoring objects. Large raw caches
