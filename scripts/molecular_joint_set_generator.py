@@ -142,29 +142,46 @@ def crop_training_batch(data,indices,device):
         result[k]=value.to(device)
     return result
 
-def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,seed,device_name,realization_weight,width=128,layers=3,heads=4,warm_start=None,bucketed=True):
+def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,seed,device_name,realization_weight,width=128,layers=3,heads=4,warm_start=None,bucketed=True,arms=("matched","realizable")):
     source,dataset,output=Path(source),Path(dataset),Path(output);output.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(2);torch.manual_seed(seed)
     device=torch.device(device_name);print('Training device:',device,flush=True)
     with (source/'evaluation-model.pkl').open('rb') as f:ev=cloudpickle.load(f)
-    d=np.load(dataset/'training.npz');q,n,labels,adj=d['q'],d['n'],d['labels'],d['adj']
+    # Packed storage is optional; the historical NPZ path remains unchanged.
+    packed=None
+    if (dataset/'packed-manifest.json').is_file():
+        from scripts.molecular_packed_training_data import PackedMolecularDataset
+        packed=PackedMolecularDataset(dataset);q=packed.q;dataset_signature=packed.signature
+        sizes=np.asarray(packed.n);count=len(packed);q_dim=packed.q_dim;node_dim=packed.node_dim;capacity=packed.capacity
+        print(f'Packed disk-backed training: {count:,} graphs, capacity {capacity}',flush=True)
+    else:
+        d=np.load(dataset/'training.npz');q,n,labels,adj=d['q'],d['n'],d['labels'],d['adj'];dataset_signature=str(d['signature'])
     decoder,xs,ys,scale,bias=load_frozen(source,scaler_path,ev,device)
-    inv_path=output/'inventory-head.pkl'
+    inv_path=output/'inventory-head.pkl';inventory_seconds=0.
     if inv_path.exists():
         with inv_path.open('rb') as f:head,sig=cloudpickle.load(f)
-        if sig!=str(d['signature']):raise ValueError("Wrong training inventory")
+        if sig!=dataset_signature:raise ValueError("Wrong training inventory")
     else:
-        counts=np.stack([np.bincount(a[:k],minlength=len(ELEMENTS)) for a,k in zip(labels,n)])
-        bc=np.stack([np.bincount(a[np.triu_indices(len(a),1)],minlength=4)[1:] for a in adj])
-        e=np.rint(q[:,1]/2).astype(int);target=np.c_[n,counts,bc,e-n+1]
-        now=time.perf_counter();head=CountHead(1.).fit(q,target)
-        with inv_path.open('wb') as f:cloudpickle.dump((head,str(d['signature'])),f)
-        print(f'Inventory fit {time.perf_counter()-now:.1f}s',flush=True)
-    raw=fitted_inputs(d,ev,xs,ys,head);del d,q,n,labels,adj
-    data={k:torch.as_tensor(v) for k,v in raw.items()};del raw
-    count=len(data['q']);rr=np.random.default_rng(seed);order=rr.permutation(count)
+        now=time.perf_counter()
+        if packed is not None:target=packed.inventory_targets()
+        else:
+            counts=np.stack([np.bincount(a[:k],minlength=len(ELEMENTS)) for a,k in zip(labels,n)])
+            bc=np.stack([np.bincount(a[np.triu_indices(len(a),1)],minlength=4)[1:] for a in adj])
+            e=np.rint(q[:,1]/2).astype(int);target=np.c_[n,counts,bc,e-n+1]
+        head=CountHead(1.).fit(q,target);del target
+        with inv_path.open('wb') as f:cloudpickle.dump((head,dataset_signature),f)
+        inventory_seconds=time.perf_counter()-now;print(f'Inventory fit {inventory_seconds:.1f}s',flush=True)
+    now=time.perf_counter()
+    if packed is not None:
+        packed.prepare_conditions(ev,ys,head);data=None;del q
+    else:
+        raw=fitted_inputs(d,ev,xs,ys,head);d.close();del d,q,n,labels,adj
+        data={k:torch.as_tensor(v) for k,v in raw.items()};del raw
+        count=len(data['q']);sizes=data['n'].numpy();q_dim=data['q'].shape[-1];node_dim=data['x'].shape[-1];capacity=data['x'].shape[1]
+    input_seconds=time.perf_counter()-now;print(f'Condition input preparation {input_seconds:.1f}s',flush=True)
+    rr=np.random.default_rng(seed);order=rr.permutation(count)
     dev=order[:min(1000,count//10)];train=order[len(dev):]
-    net=ConditionalJointSet(q_dim=data['q'].shape[-1],node_dim=data['x'].shape[-1],local_dim=ev.raw.node_kernel.local_svd.components_.shape[0],capacity=data['x'].shape[1],width=width,layers=layers,heads=heads).to(device)
+    net=ConditionalJointSet(q_dim=q_dim,node_dim=node_dim,local_dim=ev.raw.node_kernel.local_svd.components_.shape[0],capacity=capacity,width=width,layers=layers,heads=heads).to(device)
     if warm_start is not None:
         ck=torch.load(warm_start,map_location='cpu',weights_only=True)
         if ck['config']!=net.config:raise ValueError('Warm-start architecture mismatch.')
@@ -177,9 +194,10 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
     # marginal per-example sampling remains uniform. Crop padded rows/edges
     # before transfer; evaluations keep the original order and loss aggregation.
     if bucketed:
-        sizes=data['n'].numpy();buckets=[train[sizes[train]==n] for n in np.unique(sizes[train])]
+        buckets=[train[sizes[train]==n] for n in np.unique(sizes[train])]
         bucket_weights=np.asarray([len(b) for b in buckets],float)/len(train)
     def batch(indices):
+        if packed is not None:return packed.batch(indices,device,crop=bucketed)
         return crop_training_batch(data,indices,device) if bucketed else {k:v[indices].to(device) for k,v in data.items()}
     def sample_indices(gen):
         if not bucketed:return gen.choice(train,batch_size,replace=False)
@@ -215,19 +233,21 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
                 print(name, result, f'{time.perf_counter()-now:.1f}s',flush=True);net.train()
                 # Preserve progress in case the timed research window is interrupted.
                 torch.save(dict(config=net.config,state={k:v.detach().cpu() for k,v in net.state_dict().items()},
-                    dev=result,step=i+1,weight=weight,training_signature=str(np.load(dataset/'training.npz')['signature'])),
+                    dev=result,step=i+1,weight=weight,training_signature=dataset_signature),
                     output/f'{name}.pt')
-        final=measure(net,dev);print(name,'full train-development',final,flush=True)
+        final=measure(net,dev);final["wall_seconds"]=time.perf_counter()-now;print(name,'full train-development',final,flush=True)
         np.save(output/f'{name}-history.npy',np.array(history))
         return final
     before=measure(net,dev[:256]);print('Initial',before,flush=True)
-    base=fit(net,'joint_set_base',base_steps,0.,seed+1,.001)
+    base=fit(net,'joint_set_base',base_steps,0.,seed+1,.001) if base_steps else before
     starting={k:v.detach().cpu().clone() for k,v in net.state_dict().items()}
     final={}
-    for name,w in [('joint_set_matched',0.),('joint_set_realizable',realization_weight)]:
+    for arm in arms:
+        if arm not in ('matched','realizable'):raise ValueError(f'Unknown arm {arm}')
+        name='joint_set_'+arm;w=realization_weight if arm=='realizable' else 0.
         net.load_state_dict(starting);final[name]=fit(net,name,extra_steps,w,seed+2,.0005)
     summary=dict(train_size=count,train_development_size=len(dev),width=width,layers=layers,heads=heads,warm_start=str(warm_start) if warm_start else None,shared_base_steps=base_steps,
-                 extra_steps=extra_steps,realization_weight=realization_weight,size_bucketed=bucketed,initial=before,base=base,final=final)
+                 extra_steps=extra_steps,realization_weight=realization_weight,size_bucketed=bucketed,dataset_layout="packed_v1" if packed is not None else "dense_npz",inventory_fit_seconds=inventory_seconds,condition_input_seconds=input_seconds,initial=before,base=base,final=final)
     (output/'training-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
     print('COMPLETE',summary,flush=True)
 if __name__=='__main__':
@@ -236,5 +256,5 @@ if __name__=='__main__':
     p.add_argument('--base-steps',type=int,default=2400);p.add_argument('--extra-steps',type=int,default=2000)
     p.add_argument('--batch-size',type=int,default=64);p.add_argument('--seed',type=int,default=914)
     p.add_argument('--device',default='mps');p.add_argument('--realization-weight',type=float,default=.20)
-    p.add_argument('--width',type=int,default=128);p.add_argument('--layers',type=int,default=3);p.add_argument('--heads',type=int,default=4);p.add_argument('--warm-start',type=Path);p.add_argument('--no-size-bucketing',action='store_true')
-    a=p.parse_args();train(a.source,a.scaler_path,a.dataset,a.output,a.base_steps,a.extra_steps,a.batch_size,a.seed,a.device,a.realization_weight,a.width,a.layers,a.heads,a.warm_start,not a.no_size_bucketing)
+    p.add_argument('--width',type=int,default=128);p.add_argument('--layers',type=int,default=3);p.add_argument('--heads',type=int,default=4);p.add_argument('--warm-start',type=Path);p.add_argument('--no-size-bucketing',action='store_true');p.add_argument('--arms',nargs='+',choices=['matched','realizable'],default=['matched','realizable'])
+    a=p.parse_args();train(a.source,a.scaler_path,a.dataset,a.output,a.base_steps,a.extra_steps,a.batch_size,a.seed,a.device,a.realization_weight,a.width,a.layers,a.heads,a.warm_start,not a.no_size_bucketing,a.arms)

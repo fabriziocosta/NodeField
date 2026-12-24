@@ -155,7 +155,10 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
     records=[ev.score(atoms,a,z,q,target,"initial",time.perf_counter()-started,0,request)]
     if decode_diagnostics is not None:
         records[0]["decode_diagnostics"]=decode_diagnostics
-    for method in METHODS[1:]:
+    chosen=proposal.get("reconstruction_methods",METHODS[1:])
+    if not chosen or any(method not in METHODS[1:] for method in chosen) or len(set(chosen))!=len(chosen):
+        raise ValueError("Expected a nonempty subset of supported reconstruction methods")
+    for method in chosen:
         now=time.perf_counter()
         if a is None:b,e=None,0
         else:b,e=ev.refine(atoms,a,z,q,method,budget,seed)

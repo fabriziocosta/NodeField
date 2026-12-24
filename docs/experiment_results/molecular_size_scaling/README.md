@@ -154,3 +154,5 @@ Feature preparation extrapolates to ~2s, 21s, and 3.5min at 484 graphs/s with si
 ### Validation
 
 The full molecular/re-encoding regression suite completed **144 passed, 2 skipped** (unavailable bundled PubChem fixtures). The maintained joint-set evaluation entry point additionally completed a smoke run on two 25+ atom real queries, with active-size cropping and adaptive graph policy. Notebook 16 was rendered on py312 with 62 outputs, no error cells. The compact [machine-readable summary](summary.json) records the measured results independently of the large ignored artifacts.
+
+**Additional direct measurements:** 100k unique real ZINC graphs prepared into a 1.78 GB streamed packed dataset in 136.25s. The production single-objective adaptive run generated 100/100 valid novel exact-N/E molecules in 20.98s of parallel reconstruction, plus 0.117s of batched proposal/inventory work. See [packed.md](packed.md).
