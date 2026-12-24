@@ -1,0 +1,15 @@
+{
+  "total_rows": 480,
+  "valid_rows": 477,
+  "invalid_rows": 3,
+  "initial_rows": 384,
+  "refined_rows": 96,
+  "exact_ne_all_valid": true,
+  "chemistry_rechecked": true,
+  "raw_cosine_l2_recomputed": true,
+  "heldout_identity_disjoint": true,
+  "restricted_initial_masks_checked": 286,
+  "max_cosine_error": 2.4348006943952782e-08,
+  "max_raw_l2_error": 0.0,
+  "novelty_rechecked": true
+}

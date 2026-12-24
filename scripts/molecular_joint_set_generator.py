@@ -58,26 +58,41 @@ class ConditionalJointSet(nn.Module):
         nn.init.normal_(self.output[-1].weight,std=.02);nn.init.zeros_(self.output[-1].bias)
 
     def forward(self,q,goal,n,e,counts,slots):
-        n_float=n.to(q.dtype);mask=torch.arange(self.capacity,device=q.device)[None]<n[:,None]
+        # Callers may supply only the active batch width. The learned slot
+        # coordinates and condition normalization remain those of the model's
+        # capacity, so cropping masks is exact in deterministic inference.
+        active_width=slots.shape[1]
+        if active_width>self.capacity:raise ValueError("Slots exceed model capacity.")
+        n_float=n.to(q.dtype);mask=torch.arange(active_width,device=q.device)[None]<n[:,None]
         c=torch.cat((q,goal/n_float[:,None],counts/n_float[:,None],
                      n_float[:,None]/self.capacity,e[:,None]/(2*self.capacity)),dim=-1)
-        h=self.context_norm(self.slot[None]+self.atom(slots)+self.condition(c)[:,None])
+        h=self.context_norm(self.slot[None,:active_width]+self.atom(slots)+self.condition(c)[:,None])
         h=self.self_attention(h,src_key_padding_mask=~mask)
         z=self.output(h)
         # Exact sum projection removes the global affine ambiguity.
         return project_root_sum(z,mask,goal,self.local_dim),mask
 
-def assignment(pred,x,labels,adj,slots,n,type_cost=.10):
+def assignment(pred,x,labels,adj,slots,n,type_cost=.10,*,batched_cost=True):
     """Align unordered true rows to predicted slots (no adjacency signal in matching)."""
     p=pred.detach().cpu().numpy();truth=x.detach().cpu().numpy()
     labs=labels.detach().cpu().numpy();s=slots.detach().cpu().numpy();sizes=n.detach().cpu().numpy()
     orders=np.tile(np.arange(p.shape[1]),(len(p),1))
-    for i,k in enumerate(sizes):
-        a,b=p[i,:k],truth[i,:k]
-        distance=(np.sum(a*a,1)[:,None]+np.sum(b*b,1)[None,:]-2*a@b.T)/a.shape[1]
-        distance=np.maximum(distance,0.)+type_cost*(s[i,:k,None]!=labs[i,None,:k])
-        row,col=linear_sum_assignment(distance)
-        orders[i,row]=col
+    # Equal-sized buckets use one batched distance calculation before the
+    # same exact SciPy assignment; for large/mixed batches keep per-graph
+    # matrices, avoiding materializing B*N^2 just to optimize Python overhead.
+    if batched_cost and len(p)>=4 and sizes[0]<=64 and np.all(sizes==sizes[0]):
+        k=int(sizes[0]);a,b=p[:,:k],truth[:,:k]
+        distance=(np.sum(a*a,2)[:,:,None]+np.sum(b*b,2)[:,None,:]-2*a@b.transpose(0,2,1))/a.shape[2]
+        distance=np.maximum(distance,0.)+type_cost*(s[:,:k,None]!=labs[:,None,:k])
+        for i,d in enumerate(distance):
+            row,col=linear_sum_assignment(d);orders[i,row]=col
+    else:
+        for i,k in enumerate(sizes):
+            a,b=p[i,:k],truth[i,:k]
+            distance=(np.sum(a*a,1)[:,None]+np.sum(b*b,1)[None,:]-2*a@b.T)/a.shape[1]
+            distance=np.maximum(distance,0.)+type_cost*(s[i,:k,None]!=labs[i,None,:k])
+            row,col=linear_sum_assignment(distance)
+            orders[i,row]=col
     order=torch.as_tensor(orders,device=x.device,dtype=torch.long)
     xx=x.gather(1,order[...,None].expand(-1,-1,x.shape[-1]))
     yy=labels.gather(1,order)
@@ -112,7 +127,22 @@ def load_frozen(source,scaler_path,ev,device):
     bias=torch.as_tensor(ev.node_scaler.mean_*xs.scale_+xs.min_,dtype=torch.float32,device=device)
     return decoder,xs,ys,std,bias
 
-def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,seed,device_name,realization_weight,width=128,layers=3,heads=4,warm_start=None):
+def crop_training_batch(data,indices,device):
+    """Build the minimal batch width on CPU, then transfer only active rows.
+
+    Keep graph conditions/counts unchanged; only per-node and pair arrays are
+    sliced. The existing valid-prefix mask convention is preserved.
+    """
+    width=int(data['n'][indices].max())
+    result={}
+    for k,v in data.items():
+        if k=='adj':value=v[indices,:width,:width]
+        elif k in ('x','labels','slots'):value=v[indices,:width]
+        else:value=v[indices]
+        result[k]=value.to(device)
+    return result
+
+def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,seed,device_name,realization_weight,width=128,layers=3,heads=4,warm_start=None,bucketed=True):
     source,dataset,output=Path(source),Path(dataset),Path(output);output.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(2);torch.manual_seed(seed)
     device=torch.device(device_name);print('Training device:',device,flush=True)
@@ -142,8 +172,19 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
         # coordinates. Only the training cohort is enlarged.
         net.load_state_dict(ck['state'],strict=True)
         print(f'Warm-started set generator from {Path(warm_start).name}',flush=True)
+    # Size conditioning is already explicit. Group equal-length examples at
+    # train time, selecting the bucket in proportion to its population so the
+    # marginal per-example sampling remains uniform. Crop padded rows/edges
+    # before transfer; evaluations keep the original order and loss aggregation.
+    if bucketed:
+        sizes=data['n'].numpy();buckets=[train[sizes[train]==n] for n in np.unique(sizes[train])]
+        bucket_weights=np.asarray([len(b) for b in buckets],float)/len(train)
     def batch(indices):
-        return {k:v[indices].to(device) for k,v in data.items()}
+        return crop_training_batch(data,indices,device) if bucketed else {k:v[indices].to(device) for k,v in data.items()}
+    def sample_indices(gen):
+        if not bucketed:return gen.choice(train,batch_size,replace=False)
+        pool=buckets[gen.choice(len(buckets),p=bucket_weights)]
+        return gen.choice(pool,batch_size,replace=len(pool)<batch_size)
     def forward(b,net):return net(b['q'],b['goal'],b['n'],b['e'],b['counts'],b['slots'])
     def losses(net,b,graph_weight):
         z,mask=forward(b,net)
@@ -163,7 +204,7 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
         sched=torch.optim.lr_scheduler.CosineAnnealingLR(opt,steps,eta_min=lr*.2)
         history=[];now=time.perf_counter();net.train()
         for i in range(steps):
-            ix=gen.choice(train,batch_size,replace=False);b=batch(ix)
+            ix=sample_indices(gen);b=batch(ix)
             opt.zero_grad(set_to_none=True)
             loss,node,graph=losses(net,b,weight)
             loss.backward();torch.nn.utils.clip_grad_norm_(net.parameters(),2.)
@@ -186,7 +227,7 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
     for name,w in [('joint_set_matched',0.),('joint_set_realizable',realization_weight)]:
         net.load_state_dict(starting);final[name]=fit(net,name,extra_steps,w,seed+2,.0005)
     summary=dict(train_size=count,train_development_size=len(dev),width=width,layers=layers,heads=heads,warm_start=str(warm_start) if warm_start else None,shared_base_steps=base_steps,
-                 extra_steps=extra_steps,realization_weight=realization_weight,initial=before,base=base,final=final)
+                 extra_steps=extra_steps,realization_weight=realization_weight,size_bucketed=bucketed,initial=before,base=base,final=final)
     (output/'training-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
     print('COMPLETE',summary,flush=True)
 if __name__=='__main__':
@@ -195,5 +236,5 @@ if __name__=='__main__':
     p.add_argument('--base-steps',type=int,default=2400);p.add_argument('--extra-steps',type=int,default=2000)
     p.add_argument('--batch-size',type=int,default=64);p.add_argument('--seed',type=int,default=914)
     p.add_argument('--device',default='mps');p.add_argument('--realization-weight',type=float,default=.20)
-    p.add_argument('--width',type=int,default=128);p.add_argument('--layers',type=int,default=3);p.add_argument('--heads',type=int,default=4);p.add_argument('--warm-start',type=Path)
-    a=p.parse_args();train(a.source,a.scaler_path,a.dataset,a.output,a.base_steps,a.extra_steps,a.batch_size,a.seed,a.device,a.realization_weight,a.width,a.layers,a.heads,a.warm_start)
+    p.add_argument('--width',type=int,default=128);p.add_argument('--layers',type=int,default=3);p.add_argument('--heads',type=int,default=4);p.add_argument('--warm-start',type=Path);p.add_argument('--no-size-bucketing',action='store_true')
+    a=p.parse_args();train(a.source,a.scaler_path,a.dataset,a.output,a.base_steps,a.extra_steps,a.batch_size,a.seed,a.device,a.realization_weight,a.width,a.layers,a.heads,a.warm_start,not a.no_size_bucketing)

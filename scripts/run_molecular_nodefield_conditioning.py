@@ -133,7 +133,19 @@ def package_prediction(batch,field,k,q,prediction,node_standardizer,rank_target=
 def evaluate_field_request(ev,proposal,target,request,budget,seed):
     atoms,z,q=proposal["atoms"],proposal["z"],proposal["q"]
     started=time.perf_counter()
-    if proposal.get("joint_decode_mode") is not None:
+    decode_policy=proposal.get("decode_policy")
+    decode_diagnostics=None
+    if decode_policy=="adaptive":
+        if proposal.get("joint_decode_mode") is not None:
+            raise ValueError("Adaptive fixed-inventory decoding is not a joint atom decoder.")
+        from scripts.molecular_constructive_decoder import solve_adaptive_typed_graph
+        decode_diagnostics={}
+        atoms,a=solve_adaptive_typed_graph(atoms,proposal["prob"],proposal["degree"],proposal["edge_target"],
+            bond_count_prior=proposal["bonds"],required_edge_count=proposal.get("required_edges"),
+            time_limit=4.,seed=seed,diagnostics=decode_diagnostics)
+    elif decode_policy not in (None,"all_pairs"):
+        raise ValueError(f"Unknown decode_policy {decode_policy!r}")
+    elif proposal.get("joint_decode_mode") is not None:
         atoms,a=solve_joint_typed_graph(proposal["atom_prob"],proposal["prob"],proposal["degree"],
              proposal["edge_target"],proposal["atom_inventory"],proposal["bonds"],
              hard_atom_inventory=proposal["joint_decode_mode"]=="hard_inventory",time_limit=8.)
@@ -141,6 +153,8 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
         atoms,a=solve_typed_graph(atoms,proposal["prob"],proposal["degree"],proposal["edge_target"],
                             bond_count_prior=proposal["bonds"],required_edge_count=proposal.get("required_edges"),time_limit=4.)
     records=[ev.score(atoms,a,z,q,target,"initial",time.perf_counter()-started,0,request)]
+    if decode_diagnostics is not None:
+        records[0]["decode_diagnostics"]=decode_diagnostics
     for method in METHODS[1:]:
         now=time.perf_counter()
         if a is None:b,e=None,0

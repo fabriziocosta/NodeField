@@ -15,11 +15,14 @@ from sklearn.decomposition import TruncatedSVD
 from joblib import Parallel,delayed,parallel_config
 from nsppk import NSPPK,NodeNSPPK,get_structural_node_vectors
 from scripts.run_molecular_nsppk_conditioning import GRAPH_KERNEL,NODE_KERNEL,typed_graph
+from scripts.molecular_fast_nsppk import (fast_local_and_root_rows, fast_root_rows,
+    fast_graph_transform, supports_local_kernel)
 
 def _encode_roots(cases,local_kernel,root_kernel):
     graphs=[typed_graph(a,b) for a,b in cases]
-    local=local_kernel.transform(graphs);roots=root_kernel.transform(graphs)
-    return local,roots
+    if type(root_kernel) is StructuralRootKernel and supports_local_kernel(local_kernel):
+        return fast_local_and_root_rows(graphs)
+    return local_kernel.transform(graphs),root_kernel.transform(graphs)
 
 class StructuralRootKernel:
     """Exact unweighted structural rows used by NSPPK's graph encoder.
@@ -31,6 +34,8 @@ class StructuralRootKernel:
     """
     def fit(self,graphs,targets=None):return self
     def transform(self,graphs):
+        return fast_root_rows(graphs)
+    def reference_transform(self,graphs):
         return [get_structural_node_vectors(g,radius=GRAPH_KERNEL["radius"],distance=GRAPH_KERNEL["distance"],
             connector=GRAPH_KERNEL["connector"],nbits=GRAPH_KERNEL["nbits"],degree_threshold=None,
             sigma=None,use_edges_as_features=True) for g in graphs]
@@ -43,9 +48,24 @@ class CombinedRootNodeKernel:
     def fit(self,graphs,targets=None):return self
     def project(self,local,roots):
         return csr_matrix(np.c_[self.local_svd.transform(local),self.root_svd.transform(roots)].astype(np.float32))
-    def transform(self,graphs):
-        graphs=list(graphs);a=self.local_kernel.transform(graphs);b=self.root_kernel.transform(graphs)
+    def raw_local_and_root_rows(self,graphs):
+        graphs=list(graphs)
+        if type(self.root_kernel) is StructuralRootKernel and supports_local_kernel(self.local_kernel):
+            return fast_local_and_root_rows(graphs)
+        return self.local_kernel.transform(graphs),self.root_kernel.transform(graphs)
+    def reference_transform(self,graphs):
+        """Explicit pre-optimization path for strict regression benchmarks."""
+        graphs=list(graphs);a=self.local_kernel.transform(graphs)
+        b=(self.root_kernel.reference_transform(graphs) if type(self.root_kernel) is StructuralRootKernel
+           else self.root_kernel.transform(graphs))
         return [self.project(x,y) for x,y in zip(a,b)]
+    def transform(self,graphs):
+        a,b=self.raw_local_and_root_rows(graphs)
+        return [self.project(x,y) for x,y in zip(a,b)]
+    def transform_with_graph(self,graphs):
+        """Projected node rows and exact raw graph rows from the same roots."""
+        a,b=self.raw_local_and_root_rows(graphs)
+        return [self.project(x,y) for x,y in zip(a,b)],vstack([csr_matrix(r.sum(axis=0)) for r in b]).tocsr()
     def graph_projection(self,q):
         return self.root_svd.transform(q).astype(np.float32)
 
@@ -83,7 +103,7 @@ class AdditiveRawFeatures:
     def condition_only(self,cases):
         pending=[c for c in cases if c.smiles not in self.cache]
         if pending:
-            q=self.graph_kernel.transform([typed_graph(c.atoms,c.adjacency) for c in pending])
+            q=fast_graph_transform([typed_graph(c.atoms,c.adjacency) for c in pending],self.graph_kernel)
             for i,c in enumerate(pending):self.cache[c.smiles]=(q[i],None)
     def graph_rows(self,cases):return vstack([self.cache[c.smiles][0] for c in cases]).tocsr()
     def node_rows(self,cases):return [self.cache[c.smiles][1] for c in cases]

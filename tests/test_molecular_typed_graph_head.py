@@ -39,3 +39,46 @@ def test_coherent_integer_inventory_projection_has_correct_totals():
     assert y[0]==8 and y[-1]==2
     assert y[1:1+len(ELEMENTS)].sum()==8
     assert y[1+len(ELEMENTS):-1].sum()==9
+
+
+def test_upper_triangle_objective_matches_dense_value_and_gradients():
+    from scripts.molecular_typed_graph_head import typed_loss_dense
+    torch.manual_seed(794)
+    model=TypedGraphHead(8,11,hidden_dim=32,layers=2,heads=4).eval()
+    x=torch.randn(3,12,8,requires_grad=True);q=torch.randn(3,11)
+    sizes=torch.tensor([4,8,12]);mask=torch.arange(12)[None]<sizes[:,None]
+    atoms=torch.randint(0,len(ELEMENTS),mask.shape);atoms[~mask]=-1
+    adj=torch.zeros(3,12,12,dtype=torch.long)
+    for b,n in enumerate(sizes):
+        i=torch.arange(n-1);bonds=(i%3)+1
+        adj[b,i,i+1]=adj[b,i+1,i]=bonds
+    upper=typed_loss(model,x,q,mask,atoms,adj)
+    ref=typed_loss_dense(model,x,q,mask,atoms,adj)
+    torch.testing.assert_close(upper,ref,atol=1e-6,rtol=1e-6)
+    params=(x,*model.parameters())
+    ug=torch.autograd.grad(upper,params);dg=torch.autograd.grad(ref,params)
+    for a,b in zip(ug,dg):torch.testing.assert_close(a,b,atol=5e-7,rtol=2e-5)
+
+
+def test_predict_upper_matches_original_dense_probabilities():
+    torch.manual_seed(12)
+    model=TypedGraphHead(14,8,hidden_dim=32,layers=1,heads=4).eval()
+    x=torch.randn(3,16,14);q=torch.randn(3,8);mask=torch.arange(16)[None]<torch.tensor([2,9,16])[:,None]
+    actual=model.predict(x,q,mask);dense=model.predict(x,q,mask,use_upper=False)
+    for a,b in zip(actual,dense):torch.testing.assert_close(a,b,atol=5e-7,rtol=1e-6)
+    assert torch.equal(actual[2],actual[2].transpose(1,2))
+
+
+def test_factored_and_chunked_pair_mlp_matches_gradient():
+    torch.manual_seed(3)
+    m=TypedGraphHead(10,8,hidden_dim=24,layers=1,heads=4).eval()
+    x=torch.randn(2,14,10,requires_grad=True);q=torch.randn(2,8);mask=torch.arange(14)[None]<torch.tensor([9,14])[:,None]
+    labels=torch.zeros(2,14,dtype=torch.long);adj=torch.zeros(2,14,14,dtype=torch.long);adj[:,0,1]=adj[:,1,0]=1
+    ref=typed_loss(m,x,q,mask,labels,adj);params=(x,*m.parameters());gr=torch.autograd.grad(ref,params)
+    for factor,chunk in [(True,None),(False,17),(True,17)]:
+        val=typed_loss(m,x,q,mask,labels,adj,factor_sum=factor,pair_chunk_size=chunk)
+        g=torch.autograd.grad(val,params)
+        torch.testing.assert_close(val,ref,atol=1e-6,rtol=1e-6)
+        for a,b in zip(g,gr):torch.testing.assert_close(a,b,atol=5e-7,rtol=2e-5)
+        for a,b in zip(m.predict(x,q,mask,factor_sum=factor,pair_chunk_size=chunk),m.predict(x,q,mask)):
+            torch.testing.assert_close(a,b,atol=5e-7,rtol=2e-6)

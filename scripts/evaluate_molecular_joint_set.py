@@ -1,6 +1,6 @@
 """Matched graph reconstruction of learned unordered node-set proposals."""
 from __future__ import annotations
-import argparse,shutil,time
+import argparse,shutil,time,hashlib
 from pathlib import Path
 import numpy as np
 import torch
@@ -14,7 +14,7 @@ from scripts.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,
 from scripts.run_molecular_nodefield_conditioning import METHODS
 from scripts.molecular_nsppk_worker import initialize_model,evaluate_full_field
 
-def setup_cases(source,cohort,ev,head,draws,matched):
+def setup_cases(source,cohort,ev,head,draws,matched,capacity=20):
     if matched:
         with (source/'proposal-packets.pkl').open('rb') as f:data=cloudpickle.load(f)
         targets={}
@@ -29,8 +29,14 @@ def setup_cases(source,cohort,ev,head,draws,matched):
         cases=[targets[i] for i in range(len(data['targets']))]
         assert [i['target'].smiles for i in cases]==data['targets']
         return cases,int(data['seed'])
-    m=read_json_gz(cohort);targets=[parse_case(s) for s in m['targets']]
-    q=ev.raw.graph_kernel.transform([typed_graph(t.atoms,t.adjacency) for t in targets]).toarray()
+    m=read_json_gz(cohort)
+    if capacity>20:
+        from scripts.molecular_size_cohort import parse_large
+        targets=[parse_large(s,max_size=capacity) for s in m['targets']]
+    else:targets=[parse_case(s) for s in m['targets']]
+    if any(t is None for t in targets):raise ValueError('Invalid molecule or target exceeds learned slot capacity')
+    from scripts.molecular_fast_nsppk import fast_graph_transform
+    q=fast_graph_transform([typed_graph(t.atoms,t.adjacency) for t in targets],ev.raw.graph_kernel).toarray()
     inv=head.predict(q);cases=[]
     for t,v,p in zip(targets,q,inv):
         n=int(v[0]);e=int(v[1]/2)
@@ -61,7 +67,7 @@ def load_residual(source,device):
     field=ConditionalNodeFieldModule(**dict(ck['hyper_parameters']));field.load_state_dict(ck['state_dict'],strict=True);field.eval()
     return model,field
 
-def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matched,residual_baseline,train_size=16000,decoder_path=None,variant_suffix="",codebook_path=None,codebook_blend=.60,refiner_dir=None,refiner_names=None,refiner_only=False):
+def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matched,residual_baseline,train_size=16000,decoder_path=None,variant_suffix="",codebook_path=None,codebook_blend=.60,refiner_dir=None,refiner_names=None,refiner_only=False,crop_inference=False,decode_policy="all_pairs",pretrain_cohort=None):
     source,model_dir,out=Path(source),Path(model_dir),Path(out);out.mkdir(parents=True,exist_ok=True)
     torch.set_num_threads(2)
     ev_path=source/'evaluation-model.pkl'
@@ -75,13 +81,6 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
         if str(prototypes['training_signature'])!=sig:raise ValueError("Prototype signature mismatch")
         proto=torch.as_tensor(prototypes['prototypes']);proto_labels=torch.as_tensor(prototypes['labels'])
     qscale=np.maximum(np.abs(ys.data_min_[:-2]),np.abs(ys.data_max_[:-2]));qscale=np.where(qscale>0,qscale,1.)
-    cases,seed=setup_cases(source,cohort,ev,head,draws,matched)
-    if train_size!=16000:
-        manifest=read_json_gz(cohort)
-        assert len(manifest['train'])>=train_size
-        ev.train_smiles={parse_case(s).smiles for s in manifest['train'][:train_size]}
-        with (out/'evaluation-model.pkl').open('wb') as f:cloudpickle.dump(ev,f)
-        ev_path=out/'evaluation-model.pkl'
     models={};model_metadata={}
     for name in variants:
         sd=torch.load(model_dir/f'{name}.pt',map_location='cpu',weights_only=True)
@@ -94,6 +93,33 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
         net.load_state_dict(sd['state'],strict=True)
         models[name]=net
         model_metadata[name+variant_suffix]=dict(step=sd.get('step'),kind=sd.get('kind','parallel_set'),training_signature=sd['training_signature'],model_config=sd['config'])
+    capacities={net.capacity for net in models.values()}
+    if len(capacities)!=1:raise ValueError('A matched variant comparison requires the same slot capacity')
+    capacity=capacities.pop()
+    if (capacity!=20 or crop_inference) and (residual_baseline or refiner_dir is not None):
+        raise ValueError('Historical residual/refiner checkpoints require the original full 20-slot shape')
+    if decode_policy not in ('all_pairs','adaptive'):raise ValueError(decode_policy)
+    manifest=read_json_gz(cohort)
+    cases,seed=setup_cases(source,cohort,ev,head,draws,matched,capacity)
+    if any(c['n']>capacity for c in cases):raise ValueError('Requested population exceeds trained slot capacity')
+    if train_size!=16000 or capacity>20 or pretrain_cohort is not None:
+        assert len(manifest['train'])>=train_size
+        if capacity>20:
+            # Expanded checkpoints require the exact current training cohort,
+            # and novelty must conservatively include any previous warm-start data.
+            train=manifest['train'][:train_size]
+            if hashlib.sha256('\n'.join(train).encode()).hexdigest()!=sig:
+                raise ValueError('Pass the exact expanded training cohort and --train-size used by the checkpoint')
+            ev.train_smiles=set(train)
+            if manifest.get('previous_train_size'):
+                pretrain_cohort=pretrain_cohort or manifest.get('previous_train_manifest')
+                if pretrain_cohort is None:raise ValueError('Use --pretrain-cohort to audit novelty against warm-start training')
+        else:ev.train_smiles={parse_case(s).smiles for s in manifest['train'][:train_size]}
+        if pretrain_cohort is not None:
+            prior=read_json_gz(pretrain_cohort)
+            ev.train_smiles.update(prior['train'][:manifest.get('previous_train_size',len(prior['train']))])
+        with (out/'evaluation-model.pkl').open('wb') as f:cloudpickle.dump(ev,f)
+        ev_path=out/'evaluation-model.pkl'
     refiners={}
     if refiner_dir is not None:
         from scripts.molecular_learned_set_refiner import JointResidualRefiner
@@ -116,7 +142,7 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
         goal=(ev.raw.node_kernel.graph_projection(q[None])[0]-n*ev.node_scaler.mean_[local_dim:])/ev.node_scaler.scale_[local_dim:]
         goal=torch.as_tensor(goal[None],dtype=torch.float32)
         nt=torch.as_tensor([n],dtype=torch.long);et=torch.as_tensor([e],dtype=torch.float32)
-        counts=torch.as_tensor(c[None],dtype=torch.float32);slots=torch.as_tensor(slot_labels(c[None],20))
+        counts=torch.as_tensor(c[None],dtype=torch.float32);slots=torch.as_tensor(slot_labels(c[None],n if crop_inference else capacity))
         for draw in range(draws):
             zlist=[];allocation_diagnostics={};raw_allocations={}
             with torch.no_grad():
@@ -162,7 +188,7 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
                             new.append((ancestor+'_'+rn,refined))
                     zlist=new if refiner_only else zlist+new
             for name,z in zlist:
-                p=packet(z,case,decoder,qscaled,scale,bias,20)
+                p=packet(z,case,decoder,qscaled,scale,bias,z.shape[1]);p["decode_policy"]=decode_policy
                 if name in raw_allocations:p['raw_root_allocation']=raw_allocations[name]
                 r=dict(train_size=train_size,target_id=i,draw=draw,variant=name,task='learned_joint_set',target_smiles=case['target'].smiles,
                        target_n=n,predicted_n=n,predicted_cycle_rank=e-n+1,**allocation_diagnostics.get(name,{}))
@@ -172,7 +198,7 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
     m=read_json_gz(cohort)
     assert [c['target'].smiles for c in cases]==m['targets']
     meta=dict(train_size=train_size,targets=m['targets'],draws=draws,variants=variants,methods=METHODS,budget=budget,
-              seed=seed,exclusion_targets=m['exclusion_targets'],user_condition='raw NSPPK vector; exact N/E inferred from vector',
+              seed=seed,exclusion_targets=m.get('exclusion_targets',[]),capacity=capacity,crop_inference=crop_inference,decode_policy=decode_policy,user_condition='raw NSPPK vector; exact N/E inferred from vector',
               matched_previous_inventory=matched,model_metadata=model_metadata,codebook_blend=codebook_blend if codebook_path is not None else None)
     with (out/'proposal-packets.pkl').open('wb') as f:cloudpickle.dump(dict(tasks=tasks,size=train_size,targets=m['targets'],
         draws=draws,variants=variants,seed=seed,budget=budget,condition='raw NSPPK only'),f)
@@ -198,5 +224,5 @@ if __name__=='__main__':
     p.add_argument('--matched',action='store_true');p.add_argument('--residual-baseline',action='store_true')
     p.add_argument('--train-size',type=int,default=16000)
     p.add_argument('--decoder-path',type=Path);p.add_argument('--variant-suffix',default='');p.add_argument('--codebook-path',type=Path);p.add_argument('--codebook-blend',type=float,default=.60)
-    p.add_argument('--refiner-dir',type=Path);p.add_argument('--refiner-names',nargs='+',default=['learned_refiner_matched','learned_refiner_realizable']);p.add_argument('--refiner-only',action='store_true')
-    a=p.parse_args();run(a.source,a.scalers,a.model_dir,a.cohort,a.out,a.variants,a.draws,a.workers,a.budget,a.matched,a.residual_baseline,a.train_size,a.decoder_path,a.variant_suffix,a.codebook_path,a.codebook_blend,a.refiner_dir,a.refiner_names,a.refiner_only)
+    p.add_argument('--refiner-dir',type=Path);p.add_argument('--refiner-names',nargs='+',default=['learned_refiner_matched','learned_refiner_realizable']);p.add_argument('--refiner-only',action='store_true');p.add_argument('--crop-inference',action='store_true');p.add_argument('--decode-policy',choices=['all_pairs','adaptive'],default='all_pairs');p.add_argument('--pretrain-cohort',type=Path)
+    a=p.parse_args();run(a.source,a.scalers,a.model_dir,a.cohort,a.out,a.variants,a.draws,a.workers,a.budget,a.matched,a.residual_baseline,a.train_size,a.decoder_path,a.variant_suffix,a.codebook_path,a.codebook_blend,a.refiner_dir,a.refiner_names,a.refiner_only,a.crop_inference,a.decode_policy,a.pretrain_cohort)

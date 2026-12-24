@@ -31,10 +31,12 @@ class RawAllocationSet(ConditionalJointSet):
         width=self.config['width'];qdim=self.config['q_dim']
         self.allocation=nn.Sequential(nn.LayerNorm(width),nn.Linear(width,width),nn.GELU(),nn.Linear(width,qdim))
     def allocate(self,q,goal,n,e,counts,slots,raw_q=None):
-        n_float=n.to(q.dtype);mask=torch.arange(self.capacity,device=q.device)[None]<n[:,None]
+        active_width=slots.shape[1]
+        if active_width>self.capacity:raise ValueError("Slots exceed model capacity.")
+        n_float=n.to(q.dtype);mask=torch.arange(active_width,device=q.device)[None]<n[:,None]
         c=torch.cat((q,goal/n_float[:,None],counts/n_float[:,None],
                      n_float[:,None]/self.capacity,e[:,None]/(2*self.capacity)),dim=-1)
-        h=self.context_norm(self.slot[None]+self.atom(slots)+self.condition(c)[:,None])
+        h=self.context_norm(self.slot[None,:active_width]+self.atom(slots)+self.condition(c)[:,None])
         h=self.self_attention(h,src_key_padding_mask=~mask)
         local=self.output(h)[...,:self.local_dim]
         logits=self.allocation(h).masked_fill(~mask[...,None],-1e4)

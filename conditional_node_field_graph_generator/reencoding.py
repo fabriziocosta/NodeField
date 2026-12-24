@@ -578,6 +578,60 @@ def _upper_pairs(size, indices):
     return left, right
 
 
+class _SparseMissingPairs:
+    """Rank/select on the complement of sorted upper-triangle edge ranks.
+
+    For sparse graphs, store O(N+E) rank metadata rather than two arrays of
+    every absent pair. The dense adjacency is still the caller's state. The
+    weighted sampler below has the same distribution as explicit nonedge
+    weights (0.1 + error[u] + error[v]); it does not consume the same RNG draws.
+    """
+
+    def __init__(self, size, edge_i, edge_j):
+        self.size = int(size)
+        rows = np.arange(self.size, dtype=np.int64)
+        self.offsets = rows * (2 * self.size - rows - 1) // 2
+        self.edge_ranks = self.offsets[edge_i] + edge_j - edge_i - 1
+        self.skip = self.edge_ranks - np.arange(len(self.edge_ranks), dtype=np.int64)
+        self.count = self.size * (self.size - 1) // 2 - len(self.edge_ranks)
+
+    def pairs(self, missing_indices):
+        k = np.asarray(missing_indices, dtype=np.int64)
+        ranks = k + np.searchsorted(self.skip, k, side="right")
+        u = np.searchsorted(self.offsets, ranks, side="right") - 1
+        v = u + 1 + ranks - self.offsets[u]
+        return u, v
+
+    def weighted_indices(self, adjacency, errors, rng, size):
+        # Pick one endpoint with weight 0.05 + error, the other uniformly.
+        # The resulting unordered pair has weight 0.1+error[u]+error[v].
+        # Reject existing edges. This is exactly the desired conditional law.
+        w = .05 + np.asarray(errors, dtype=float)
+        p = w / w.sum()
+        accepted = []
+        remaining = int(size)
+        for _ in range(8):
+            if remaining == 0:
+                break
+            count = max(remaining * 2, 8)
+            a = rng.choice(self.size, size=count, p=p)
+            b = rng.integers(self.size - 1, size=count)
+            b += b >= a
+            take = adjacency[a, b] == 0
+            u, v = np.minimum(a[take], b[take]), np.maximum(a[take], b[take])
+            ranks = self.offsets[u] + v - u - 1
+            indices = ranks - np.searchsorted(self.edge_ranks, ranks, side="left")
+            accepted.extend(indices[:remaining].tolist())
+            remaining = int(size) - len(accepted)
+        if remaining:
+            # Bounded rejection sampling keeps even hub-heavy dense cases safe.
+            # The fallback is the same conditional distribution, not an approximation.
+            u, v = self.pairs(np.arange(self.count, dtype=np.int64))
+            weights = .1 + errors[u] + errors[v]
+            accepted.extend(rng.choice(self.count, remaining, p=weights / weights.sum()).tolist())
+        return np.asarray(accepted, dtype=np.int64)
+
+
 class RewireMoves:
     """Mixed targeted/uniform edge relocation, two-edge swaps and label swaps.
 
@@ -586,6 +640,11 @@ class RewireMoves:
     is ordered uniformly, rather than just around high-error node embeddings.
     Relocations change degrees, two-edge swaps keep them, and type swaps retain
     topology. Optional relabeling is requested explicitly.
+
+    On sparse graphs with at least 512 nodes, absent pairs are sampled using
+    rank/select without explicit complement arrays. `sparse_missing_pairs`
+    can force this above 96 nodes (True) or preserve the explicit path (False).
+    Weighted sampling preserves the distribution, not the precise seeded trace.
     """
 
     def __init__(
@@ -600,6 +659,7 @@ class RewireMoves:
         relabel_values=(),
         include_additions=False,
         include_deletions=False,
+        sparse_missing_pairs=None,
     ):
         if not 0 <= exploration_fraction <= 1 or not math.isfinite(exploration_fraction):
             raise ValueError("exploration_fraction must be in [0,1].")
@@ -619,23 +679,44 @@ class RewireMoves:
         self.relabel_values = tuple(dict.fromkeys(relabel_values))
         self.include_additions = bool(include_additions)
         self.include_deletions = bool(include_deletions)
+        self.sparse_missing_pairs = None if sparse_missing_pairs is None else bool(sparse_missing_pairs)
 
     def __call__(self, adjacency, context):
         a = adjacency
         rng, limit = context.rng, context.limit
-        ii, jj = np.triu_indices(len(a), 1)
-        present = a[ii, jj] != 0
-        edges = list(zip(ii[present], jj[present]))
-        # On large sparse graphs there can be O(N^2) absent pairs. Keep their
-        # indices in compact NumPy arrays and materialize only sampled pairs.
-        # The small-graph path retains its exact historical proposal ordering.
-        if len(a) > 96:
-            missing_i, missing_j = ii[~present], jj[~present]
-            missing = None
-            q = len(missing_i)
-        else:
-            missing = list(zip(ii[~present], jj[~present]))
-            q = len(missing)
+        sparse = None
+        n = len(a)
+        # The rank/select route saves memory at all large sizes, but the
+        # measured latency crossover is about 512 nodes on the Mac. None
+        # selects that conservative threshold; True enables it above 96.
+        sparse_threshold = 512 if self.sparse_missing_pairs is None else 97
+        if self.sparse_missing_pairs is not False and n >= sparse_threshold:
+            # np.nonzero scans the existing dense state but allocates O(E)
+            # coordinates, avoiding O(N²) temporary index arrays on sparse graphs.
+            ei, ej = np.nonzero(a)
+            upper = ei < ej
+            ei, ej = ei[upper], ej[upper]
+            if len(ei) <= n * (n - 1) // 8:
+                sparse = _SparseMissingPairs(n, ei, ej)
+                edges = list(zip(ei, ej))
+                q = sparse.count
+        if sparse is None:
+            ii, jj = np.triu_indices(n, 1)
+            present = a[ii, jj] != 0
+            edges = list(zip(ii[present], jj[present]))
+            # Keep the original explicit complement for small or dense graphs.
+            if n > 96:
+                missing_i, missing_j = ii[~present], jj[~present]
+                missing = None
+                q = len(missing_i)
+            else:
+                missing = list(zip(ii[~present], jj[~present]))
+                q = len(missing)
+        def missing_pair(pos):
+            if sparse is not None:
+                u, v = sparse.pairs(pos)
+                return int(u), int(v)
+            return (missing_i[pos], missing_j[pos]) if missing is None else missing[pos]
         m = len(edges)
         if not limit or (not m and not self.include_additions):
             return
@@ -697,22 +778,24 @@ class RewireMoves:
             # In large neighborhoods, add error-targeted samples before ranking.
             if self.targeting and m * q > pool and errors.any():
                 ep = np.asarray([0.1 + errors[u] + errors[v] for u, v in edges])
-                qp = (
-                    (0.1 + errors[missing_i]) + errors[missing_j]
-                    if missing is None
-                    else np.asarray([0.1 + errors[u] + errors[v] for u, v in missing])
-                )
                 k = min(pool // 2, max(1, limit))
-                extra = (
-                    rng.choice(m, k, p=ep / ep.sum()) * q
-                    + rng.choice(q, k, p=qp / qp.sum())
-                )
+                edge_samples = rng.choice(m, k, p=ep / ep.sum())
+                if sparse is not None:
+                    absent_samples = sparse.weighted_indices(a, errors, rng, k)
+                else:
+                    qp = (
+                        (0.1 + errors[missing_i]) + errors[missing_j]
+                        if missing is None
+                        else np.asarray([0.1 + errors[u] + errors[v] for u, v in missing])
+                    )
+                    absent_samples = rng.choice(q, k, p=qp / qp.sum())
+                extra = edge_samples * q + absent_samples
                 ids = np.unique(np.concatenate([ids, extra]))
             relocations = []
             for idx in ids:
                 e = edges[int(idx) // q]
                 pos = int(idx) % q
-                u, v = ((missing_i[pos], missing_j[pos]) if missing is None else missing[pos])
+                u, v = missing_pair(pos)
                 relocations.append(EdgeMove((e,), ((u, v, int(a[e])),)))
             families.append(rank(relocations))
         if m > 1 and (self.include_swaps or self.include_label_swaps):
@@ -746,7 +829,7 @@ class RewireMoves:
             additions=[]
             for idx in _sample_indices(rng,q*len(labels),pool):
                 pos=int(idx)//len(labels);label=int(labels[int(idx)%len(labels)])
-                u,v=((missing_i[pos],missing_j[pos]) if missing is None else missing[pos])
+                u,v=missing_pair(pos)
                 additions.append(EdgeMove((),((u,v,label),)))
             families.append(rank(additions))
         if self.include_deletions and m:
