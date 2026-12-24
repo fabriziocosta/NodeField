@@ -1,5 +1,6 @@
 """Artificial graph adapter for the common train/generate/evaluate protocol."""
 from functools import partial
+from itertools import islice
 import numpy as np
 from scipy.sparse import vstack
 from sklearn.decomposition import TruncatedSVD
@@ -22,10 +23,18 @@ def _examples(classes, per_class, seed):
 
 def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, seed=211, *,
                       validation_per_class=0, cycle_sizes=None, path_lengths=None,
-                      branching_factors=None, branch_lengths=None):
-    """Build a preset corpus or an explicitly selected Cartesian parameter grid."""
+                      branching_factors=None, branch_lengths=None, max_train_count=None,
+                      split="condition-disjoint"):
+    """Hold out entire conditions or draw independent instances of each condition.
+
+    Independent draws can produce equivalent labeled graphs by chance.
+    """
+    if split not in ("condition-disjoint", "instance-disjoint"):
+        raise ValueError("split must be 'condition-disjoint' or 'instance-disjoint'")
     if validation_per_class < 0 or min(train_per_class, heldout_per_class) < 1:
         raise ValueError("Class sample counts must be positive (validation may be zero)")
+    if max_train_count is not None and (type(max_train_count) is not int or max_train_count < 1):
+        raise ValueError("max_train_count must be a positive integer or None")
     axes = (cycle_sizes, path_lengths, branching_factors, branch_lengths)
     custom = protocol == "custom" or any(axis is not None for axis in axes)
     parameters = None
@@ -34,10 +43,16 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, 
             raise ValueError("Specify all four structural parameter axes")
         protocol = "custom"
         classes, parameters = parameter_grid(*axes)
-        train, validation, test = split_parameter_grid(classes, seed=seed,
-                                                       validation=bool(validation_per_class))
     else:
         classes, held = conditions(protocol)
+
+    if split == "instance-disjoint":
+        train = test = classes
+        validation = classes if validation_per_class else []
+    elif custom:
+        train, validation, test = split_parameter_grid(
+            classes, seed=seed, validation=bool(validation_per_class))
+    else:
         train = [c for c in classes if c not in held]
         test = [c for c in classes if c in held]
         validation = []
@@ -60,7 +75,7 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, 
                 raise ValueError("No available independent validation class")
             train = [c for c in train if c in keep]
     train_sizes = {(c.node_count, c.edge_count) for c in train}
-    metadata = dict(domain="artificial", split="condition-disjoint", seed=seed,
+    metadata = dict(domain="artificial", split=split, seed=seed,
                     protocol=protocol, train_classes=[c.vector[:4] for c in train],
                     heldout_classes=[c.vector[:4] for c in test],
                     train_count=len(train)*train_per_class,
@@ -74,7 +89,16 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, 
                         (t.node_count, t.edge_count) in train_sizes for t in test))
     if parameters is not None:
         metadata["parameter_values"] = parameters
-    return Corpus(partial(_examples, train, train_per_class, seed),
+    train_examples = partial(_examples, train, train_per_class, seed)
+    if max_train_count is not None:
+        metadata["max_train_count"] = max_train_count
+        count = min(metadata["train_count"], max_train_count)
+        metadata["train_count"] = count
+
+        def train_examples():
+            return islice(_examples(train, train_per_class, seed), count)
+
+    return Corpus(train_examples,
                   partial(_examples, test, heldout_per_class, seed + 1),
                   metadata,
                   partial(_examples, validation, validation_per_class, seed+3) if validation else None)

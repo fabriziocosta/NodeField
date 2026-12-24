@@ -359,3 +359,25 @@ def test_custom_artificial_grid_reports_incompatible_selections():
     with pytest.raises(ValueError, match="distinct parameter combinations"):
         artificial_corpus("custom", cycle_sizes=3, path_lengths=1,
                           branching_factors=2, branch_lengths=1, validation_per_class=1)
+
+
+def test_artificial_instance_split():
+    pytest.importorskip("nsppk")
+    from nodefield.domains.artificial.study import artificial_corpus
+    corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=4,
+                               path_lengths=3, branching_factors=3, branch_lengths=2,
+                               train_per_class=2, validation_per_class=1, heldout_per_class=1)
+    p = corpus.provenance
+    assert p["split"] == "instance-disjoint"
+    assert p["train_classes"] == p["validation_classes"] == p["heldout_classes"] == [(4, 3, 3, 2)]
+    assert len(list(corpus.train())) == 2
+    def labels(source):
+        return tuple(next(source()).nodes(data="label"))
+    assert labels(corpus.train) == labels(corpus.train)
+    assert len({labels(corpus.train), labels(corpus.validation), labels(corpus.heldout)}) == 3
+
+    preset = artificial_corpus("simple", split="instance-disjoint")
+    assert preset.validation is None
+    assert preset.provenance["train_classes"] == preset.provenance["heldout_classes"]
+    with pytest.raises(ValueError, match="split"):
+        artificial_corpus(split="invalid")
