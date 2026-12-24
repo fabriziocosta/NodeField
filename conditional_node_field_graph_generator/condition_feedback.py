@@ -68,6 +68,38 @@ class DirectDescriptorFeedback:
 
 
 @dataclass(frozen=True)
+class PredictedConditionFeedback:
+    """Compare a learned reverse map's condition vector to the supplied q.
+
+    The map may consume precomputed node embeddings, graph embeddings or
+    another representation. Scale is fit on training conditions, not on the
+    candidate or evaluated query. Weight is total normalized residual weight.
+    """
+    condition: np.ndarray
+    predictor: Callable[[CandidateFeedbackBatch], np.ndarray]
+    scale: np.ndarray
+    weight: float = 1.
+    name: str = "predicted_condition"
+
+    @property
+    def target(self):
+        q=np.asarray(self.condition);s=np.asarray(self.scale)
+        if q.ndim!=1 or s.shape!=q.shape or np.any(s<=0) or not np.isfinite(s).all():
+            raise ValueError("Expected aligned positive training condition scales")
+        return q/s
+
+    @property
+    def weights(self):
+        return np.full(len(self.target),self.weight/len(self.target))
+
+    def encode(self,batch):
+        prediction=np.asarray(self.predictor(batch),float)
+        if prediction.shape!=(batch.size,len(self.target)):
+            raise ValueError("Reverse predictor must return one condition vector per graph")
+        return prediction/np.asarray(self.scale)
+
+
+@dataclass(frozen=True)
 class ScalarErrorFeedback:
     """An exact or learned nonnegative candidate discrepancy.
 

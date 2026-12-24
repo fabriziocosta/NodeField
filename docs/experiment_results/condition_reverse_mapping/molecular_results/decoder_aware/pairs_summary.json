@@ -1,0 +1,7 @@
+{
+  "pair_count": 2912,
+  "valid": 2912,
+  "generation_seconds": 115.36192462500185,
+  "train_conditions": 1200,
+  "dev_conditions": 256
+}

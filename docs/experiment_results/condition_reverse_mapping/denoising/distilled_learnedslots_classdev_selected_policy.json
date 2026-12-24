@@ -1,0 +1,7 @@
+{
+  "checkpoint": "distilled_step800",
+  "anchor": 0.0,
+  "rounds": 2,
+  "classdev_reverse_score": 0.29933978263215977,
+  "selection": "min learned judge residual; tie fewer solves/rounds/smaller anchor"
+}

@@ -20,7 +20,7 @@ from conditional_node_field_graph_generator.extensions.synthetic.grammar import 
 from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
 
 
-def solve_generic(prob,degree,e,time_limit=2.,degree_weight=.5,typed=True):
+def solve_generic(prob,degree,e,time_limit=2.,degree_weight=.5,typed=True,*,pair_groups=None,pair_counts=None):
     """Connected fixed-count typed graph selected from learned probabilities."""
     prob=np.asarray(prob,float);n=len(prob);i,j=np.triu_indices(n,1);m=len(i)
     if prob.shape!=(n,n,4):raise ValueError("Expected dense four-class typed probabilities")
@@ -38,6 +38,14 @@ def solve_generic(prob,degree,e,time_limit=2.,degree_weight=.5,typed=True):
         add(np.r_[near,m+v],np.r_[np.ones(len(near)),-1.],-np.inf,degree[v])
         add(np.r_[near,m+v],np.r_[np.ones(len(near)),1.],degree[v],np.inf)
     add(np.arange(m),np.ones(m),e,e)
+    if pair_counts is not None:
+        groups=np.asarray(pair_groups,int)
+        if groups.shape!=(n,):raise ValueError("Pair inventory requires a group per vertex")
+        left=np.minimum(groups[i],groups[j]);right=np.maximum(groups[i],groups[j])
+        if sum(pair_counts.values())!=e:raise ValueError("Pair inventory must sum to requested edge count")
+        for (u,v),count in pair_counts.items():
+            ix=np.flatnonzero((left==u)&(right==v))
+            add(ix,np.ones(len(ix)),count,count)
     t=time.perf_counter();calls=0
     import warnings
     for _ in range(12):
@@ -113,7 +121,7 @@ class CriticRankedMoves:
             used.add(k);yield moves[k]
 
 
-def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_weight=0.,moves=None,feedback=None):
+def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_weight=0.,moves=None,feedback=None,validity=None,embedding_weight=1.):
     """Generic learned plausibility regularizer, never the grammar error.
 
     Add the negative log probability of actual typed edges/nonedges from the
@@ -134,13 +142,13 @@ def typed_prior_search(a,z,encode,labels,prob,degree,budget,seed,weight,critic_w
                 adj=state.adjacency;typed=adj[i,j].astype(int)
                 prior=float(logp[np.arange(len(i)),typed].sum()/e+
                             .5*np.abs((adj>0).sum(1)-di).sum()/e)
-                return ScoredState(adj,state.loss+weight*prior,state.node_errors,
+                return ScoredState(adj,state.loss+(embedding_weight-1.)*state.components["embedding_mse"]+weight*prior,state.node_errors,
                                    dict(state.components,learned_typed_prior=prior))
             return [ObjectiveEvaluation(add_prior(x.original),add_prior(x.aligned))
                     for x in super().evaluate(matrices)]
     objective=LearnedPriorObjective(z,encode,allow_node_reassignment=True,reassignment_groups=labels,
         **(feedback.search_kwargs() if feedback is not None else (dict(condition_target=np.zeros(1),condition_weight=critic_weight) if critic_weight else {})))
-    constraints=GraphConstraints(a,preserve_edge_labels=False)
+    constraints=GraphConstraints(a,preserve_edge_labels=False,validity=validity)
     config=SearchConfig(max_evaluations=budget,max_iterations=20,beam_width=2,batch_size=32,
                         neighbors_per_state=32,seed=seed,target_loss=None)
     return GraphReencoder(objective,moves=moves if moves is not None else RewireMoves(relabel_values=[1,2,3]),config=config).search(a,constraints=constraints)

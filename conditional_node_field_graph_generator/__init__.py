@@ -39,14 +39,71 @@ __all__ = [
     "FeedbackTerm",
     "DirectDescriptorFeedback",
     "ScalarErrorFeedback",
+    "PredictedConditionFeedback",
+    "NodeSetConditionEstimator",
+    "PooledReverseEstimator",
+    "GraphConditionPredictor",
+    "ReverseCompatibilitySupport",
+    "ConditionalGraphDenoiser",
+    "CachedDeepSetsInference",
+    "refine_node_conditions",
+    "ConditionProjectionResult",
+    "project_set_condition",
+    "predict_joint_packets",
+    "LearnedLabelInventory",
+    "InventoryConditionalJointSet",
+    "ConditionGuidedMoves",
+    "NodeSetSupportEstimator",
+    "NodeSetCodebook",
+    "ConditionalNodeSetFlow",
+    "rank_conditioned_candidates",
 ]
 
 
 def __getattr__(name: str):
     if name in {"CandidateFeedbackBatch", "ConditionFeedback", "FeedbackTerm",
-                "DirectDescriptorFeedback", "ScalarErrorFeedback"}:
+                "DirectDescriptorFeedback", "ScalarErrorFeedback", "PredictedConditionFeedback"}:
         from . import condition_feedback
         return getattr(condition_feedback, name)
+    if name in {"ConditionProjectionResult", "project_set_condition"}:
+        from . import condition_projection
+        return getattr(condition_projection, name)
+    if name in {"NodeSetConditionEstimator", "PooledReverseEstimator", "refine_node_conditions"}:
+        from . import node_set_condition
+        return getattr(node_set_condition, name)
+    if name == "predict_joint_packets":
+        from .joint_generation import predict_joint_packets
+        return predict_joint_packets
+    if name == "LearnedLabelInventory":
+        from .learned_inventory import LearnedLabelInventory
+        return LearnedLabelInventory
+    if name == "InventoryConditionalJointSet":
+        from .inventory_joint_set import InventoryConditionalJointSet
+        return InventoryConditionalJointSet
+    if name == "ConditionGuidedMoves":
+        from .condition_guided_moves import ConditionGuidedMoves
+        return ConditionGuidedMoves
+    if name == "NodeSetSupportEstimator":
+        from .node_set_support import NodeSetSupportEstimator
+        return NodeSetSupportEstimator
+    if name == "NodeSetCodebook":
+        from .node_set_codebook import NodeSetCodebook
+        return NodeSetCodebook
+    if name == "ConditionalNodeSetFlow":
+        from .node_set_flow import ConditionalNodeSetFlow
+        return ConditionalNodeSetFlow
+    if name == "rank_conditioned_candidates":
+        from .conditional_candidate_selection import rank_conditioned_candidates
+        return rank_conditioned_candidates
+    if name in {"GraphConditionPredictor", "ReverseCompatibilitySupport"}:
+        from . import reverse_graph_condition
+        return getattr(reverse_graph_condition, name)
+    if name == "ConditionalGraphDenoiser":
+        from .graph_denoiser import ConditionalGraphDenoiser
+        return ConditionalGraphDenoiser
+    if name == "CachedDeepSetsInference":
+        from .deepsets_cache import CachedDeepSetsInference
+        return CachedDeepSetsInference
     if name == "ConditionalJointSet":
         from .joint_set import ConditionalJointSet
         return ConditionalJointSet

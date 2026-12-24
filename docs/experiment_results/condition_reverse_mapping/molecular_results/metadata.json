@@ -1,0 +1,123 @@
+{
+  "evaluation_raw_high": {
+    "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+    "reverse": ".artifacts/molecular_reverse_condition/reverse_ridge.pt",
+    "arms": [
+      "learned",
+      "exact_learned"
+    ],
+    "interventions": [],
+    "budget": 64,
+    "seed": 914,
+    "queries": 100,
+    "gauss_steps": 2,
+    "refine_steps": 30,
+    "projected_map": ".artifacts/molecular_reverse_condition/reverse_projected.pt",
+    "learned_sum_interventions": [],
+    "condition": "raw NSPPK/N (reverse map); original raw NSPPK (graph search)",
+    "target_only_for_evaluation": true,
+    "training_scale": 0.2562317892383527,
+    "latent_seconds": 0.4420059169642627,
+    "graph_wall_seconds": 53.73902354110032
+  },
+  "evaluation_primary": {
+    "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+    "reverse": ".artifacts/molecular_reverse_condition/reverse_ridge.pt",
+    "arms": [
+      "warm_exact",
+      "exact",
+      "unprojected",
+      "learned",
+      "exact_learned"
+    ],
+    "interventions": [
+      "learned",
+      "warm_exact",
+      "exact_learned"
+    ],
+    "budget": 64,
+    "seed": 914,
+    "queries": 100,
+    "gauss_steps": 2,
+    "refine_steps": 30,
+    "projected_map": ".artifacts/molecular_reverse_condition/reverse_projected.pt",
+    "learned_sum_interventions": [
+      "unprojected",
+      "learned"
+    ],
+    "condition": "raw NSPPK/N (reverse map); original raw NSPPK (graph search)",
+    "target_only_for_evaluation": true,
+    "training_scale": 0.2562317892383527,
+    "latent_seconds": 10.885958374943584,
+    "graph_wall_seconds": 384.1167929582298
+  },
+  "evaluation_projected": {
+    "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+    "reverse": ".artifacts/molecular_reverse_condition/reverse_ridge.pt",
+    "arms": [
+      "learned_projected",
+      "learned_projected_raw"
+    ],
+    "interventions": [],
+    "budget": 64,
+    "seed": 914,
+    "queries": 100,
+    "gauss_steps": 2,
+    "refine_steps": 30,
+    "projected_map": ".artifacts/molecular_reverse_condition/reverse_projected.pt",
+    "learned_sum_interventions": [
+      "learned_projected",
+      "learned_projected_raw"
+    ],
+    "condition": "raw NSPPK/N (reverse map); original raw NSPPK (graph search)",
+    "target_only_for_evaluation": true,
+    "training_scale": 0.2562317892383527,
+    "latent_seconds": 0.9108715001493692,
+    "graph_wall_seconds": 141.11685395799577
+  },
+  "evaluation_projected_high": {
+    "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+    "reverse": ".artifacts/molecular_reverse_condition/reverse_ridge.pt",
+    "arms": [
+      "learned_projected"
+    ],
+    "interventions": [],
+    "budget": 64,
+    "seed": 914,
+    "queries": 100,
+    "gauss_steps": 2,
+    "refine_steps": 30,
+    "projected_map": ".artifacts/molecular_reverse_condition/reverse_projected.pt",
+    "learned_sum_interventions": [
+      "learned_projected"
+    ],
+    "condition": "raw NSPPK/N (reverse map); original raw NSPPK (graph search)",
+    "target_only_for_evaluation": true,
+    "training_scale": 0.2562317892383527,
+    "latent_seconds": 0.6467467918992043,
+    "graph_wall_seconds": 81.2362940418534
+  },
+  "graph_feedback": {
+    "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+    "reverse": ".artifacts/molecular_reverse_condition/reverse_ridge.pt",
+    "queries": 100,
+    "budget": 64,
+    "calibration": {
+      "training_dev_requests": 256,
+      "valid_edits": 255,
+      "raw_relative_l2_sq_mean": 0.12875808960959162,
+      "learned_normalized_error_mean": 0.11182518431953356,
+      "known_projected_normalized_error_mean": 0.033208585118401676,
+      "learned_weight": 2.302846007240611,
+      "projected_weight": 7.754506200762144,
+      "learned_scale": 0.2562317892383527,
+      "projected_scale": 1.3893319368362427,
+      "learned_vs_actual_rank": 0.7627518527095878,
+      "projected_vs_actual_rank": 0.8154505847614637,
+      "train_only": true
+    },
+    "wall_seconds": 85.2186792078428,
+    "same_start": true,
+    "target_only_for_evaluation": true
+  }
+}

@@ -3,7 +3,7 @@
 Start with [00_setup.ipynb](00_setup.ipynb) to install dependencies. Restart the kernel afterward,
 then select the same Python environment in the notebook you want to run.
 
-Each folder uses two-digit prefixes for the recommended reading order. Start at 00, then choose a workflow. The numbered experiments 01–07 form the artificial-graph research sequence; [07: exact grammar generation](experiments/07_artificial_grammar_generation.ipynb) contains the current measured results and parameter-control plots. Each notebook explains its prerequisites, settings, next steps,
+Each folder uses two-digit prefixes for the recommended reading order. Start at 00, then choose a workflow. The numbered experiments 01–07 form the artificial-graph research sequence; [07: exact grammar generation](experiments/07_artificial_grammar_generation.ipynb) contains the historical measured results and parameter-control plots. The latest general reverse-conditioning experiments are [19: artificial graphs](experiments/19_general_reverse_conditioning_artificial.ipynb) and [20: real molecules](experiments/20_general_reverse_conditioning_molecular.ipynb). Each notebook explains its prerequisites, settings, next steps,
 and outputs. Review data sizes and training budgets before running training cells.
 
 ## Standalone notebooks
@@ -58,6 +58,12 @@ and outputs. Review data sizes and training budgets before running training cell
 | [Molecular additive conditioning and reconstruction](experiments/13_molecular_additive_conditioning.ipynb) | Training-only fitted root and neural models; validated experiment archives | Exact graph counts, additive node vectors, joint refinement, typed compatibility, reconstruction-aware energy, and 30k held-out molecular generation |
 | [Molecular NSPPK arc interpolation](experiments/14_molecular_arc_interpolation.ipynb) | Local validated arc experiment archives | Magnitude-aware spherical and linear interpolation, fidelity to each requested vector, monotonic progress, validity, novelty, and molecular trajectories |
 | [Learning coherent molecular node sets](experiments/15_molecular_joint_set_realizability.ipynb) | Local training models and validated held-out archives | Joint parallel set generation, graph-aware matching, realization supervision, actual graph rewards, raw root allocation, and final confirmation |
+
+| [Molecular graph-size scaling](experiments/16_molecular_size_scaling.ipynb) | Validated local archives and compact reports | Training/generation throughput, graph-size scaling and adaptive decoding |
+| [Artificial joint-set conditioning](experiments/17_artificial_joint_set_conditioning.ipynb) | Recorded graph results | Transfer of joint-set generation to explicit structural conditions, parameter correlations and learned critic |
+| [Modular condition feedback](experiments/18_modular_condition_feedback.ipynb) | Recorded molecular and artificial comparisons | Direct, learned and hybrid graph feedback |
+| [General reverse conditioning: artificial graphs](experiments/19_general_reverse_conditioning_artificial.ipynb) | Portable measured tables and rendered outputs; local artifacts for rerun | Differentiable reverse map, projection, candidate diversity, real graph scores and distilled reconstruction |
+| [General reverse conditioning: molecules](experiments/20_general_reverse_conditioning_molecular.ipynb) | Portable measured results and rendered outputs; local artifacts for rerun | Learned affine sum law, nonlinear feedback, matched molecular generation and chemistry metrics |
 
 ## Validation
 

@@ -70,8 +70,9 @@ def batch(data,indices,device):
 def train(args):
     torch.manual_seed(args.seed);torch.set_num_threads(args.threads);device=torch.device(args.device);root=args.data;out=args.output;out.mkdir(parents=True,exist_ok=True)
     data=load_data(root/'training.npz');dev=load_data(root/'dev.npz');n=data['n'].numpy();capacity=data['x'].shape[1];q_scale=data['q'].amax(0).clamp_min(1).tolist()
-    net=GenericConditionalJointSet(capacity,q_scale,width=args.width,layers=args.layers,motif_slots=not args.whole_set).to(device);head=make_head(hidden=args.head_hidden).to(device)
-    config=dict(model=net.config,head=dict(node_dim=32,hidden=args.head_hidden,layers=2),train_size=len(n),condition_classes=int(len(np.unique(data['q'].numpy(),axis=0))),projection='none; raw four structural parameters only',device=args.device)
+    node_dim=data['x'].shape[-1]
+    net=GenericConditionalJointSet(capacity,q_scale,node_dim=node_dim,width=args.width,layers=args.layers,motif_slots=not args.whole_set).to(device);head=make_head(node_dim=node_dim,hidden=args.head_hidden).to(device)
+    config=dict(model=net.config,head=dict(node_dim=node_dim,hidden=args.head_hidden,layers=2),train_size=len(n),condition_classes=int(len(np.unique(data['q'].numpy(),axis=0))),projection='none; raw four structural parameters only',device=args.device)
     (out/'config.json').write_text(json.dumps(config,indent=2)+'\n')
     buckets=[np.flatnonzero(n==v) for v in np.unique(n)];weights=np.asarray([len(b) for b in buckets],float)/len(n)
     rng=np.random.default_rng(args.seed)

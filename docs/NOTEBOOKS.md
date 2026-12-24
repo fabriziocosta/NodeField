@@ -16,5 +16,7 @@ Data and configuration paths are resolved from the repository root through
 `notebooks/datasets`, `notebooks/configs`, `.artifacts`, and `artifact` locations.
 Select the environment prepared by setup and run each notebook's own setup cell.
 
-Saved cell outputs are cleared before commit. Generated datasets, checkpoints,
-plots, and campaign state belong in ignored data and artifact folders.
+Ordinary development notebooks clear transient outputs before commit. Measured
+experiment notebooks intended for visual review retain their executed outputs.
+Large generated datasets, checkpoints, standalone plots and campaign state belong
+in ignored data and artifact folders.

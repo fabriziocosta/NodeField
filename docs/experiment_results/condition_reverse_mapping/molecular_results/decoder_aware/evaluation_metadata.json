@@ -1,0 +1,22 @@
+{
+  "source": ".artifacts/molecular_size_scaling/throughput_100k_model",
+  "reverse": ".artifacts/molecular_reverse_condition/decoder_aware/reverse_decoder_aware.pt",
+  "arms": [
+    "warm_exact"
+  ],
+  "interventions": [
+    "warm_exact"
+  ],
+  "budget": 64,
+  "seed": 914,
+  "queries": 100,
+  "gauss_steps": 0,
+  "refine_steps": 30,
+  "projected_map": ".artifacts/molecular_reverse_condition/reverse_projected.pt",
+  "learned_sum_interventions": [],
+  "condition": "raw NSPPK/N (reverse map); original raw NSPPK (graph search)",
+  "target_only_for_evaluation": true,
+  "training_scale": 0.2562317892383527,
+  "latent_seconds": 1.5809246669523418,
+  "graph_wall_seconds": 54.23311466630548
+}

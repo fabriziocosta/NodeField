@@ -1,0 +1,106 @@
+{
+  "groups": [
+    [
+      0,
+      1,
+      2
+    ],
+    [
+      3,
+      4,
+      5
+    ],
+    [
+      6,
+      7,
+      8
+    ]
+  ],
+  "degree": 2,
+  "cv": [
+    2.8993011695159035e-15,
+    1.0
+  ],
+  "stable_groups": true,
+  "pair_degree": 2,
+  "pair_cv": [
+    1.467094193044163e-15,
+    1.0
+  ],
+  "stable_pairs": true,
+  "allowed_edge_types": [
+    [
+      [
+        true,
+        false,
+        false
+      ],
+      [
+        false,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        true
+      ]
+    ],
+    [
+      [
+        false,
+        true,
+        false
+      ],
+      [
+        false,
+        true,
+        false
+      ],
+      [
+        false,
+        false,
+        true
+      ]
+    ],
+    [
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        false,
+        false,
+        true
+      ],
+      [
+        false,
+        false,
+        true
+      ]
+    ]
+  ],
+  "metrics": {
+    "dev": {
+      "n": 768,
+      "exact_group_counts": 1.0,
+      "exact_pair_counts": 1.0
+    },
+    "classdev": {
+      "n": 96,
+      "exact_group_counts": 1.0,
+      "exact_pair_counts": 1.0
+    },
+    "heldout": {
+      "n": 128,
+      "exact_group_counts": 1.0,
+      "exact_pair_counts": 1.0
+    },
+    "fresh": {
+      "n": 192,
+      "exact_group_counts": 1.0,
+      "exact_pair_counts": 1.0
+    }
+  }
+}

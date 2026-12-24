@@ -1,0 +1,252 @@
+{
+  "batches": 24,
+  "graphs": 1998,
+  "reference_seconds": 3.5307376254349947,
+  "cached_seconds": 0.7024034578353167,
+  "cache_hits": 12861,
+  "cache_misses": 19205,
+  "bitwise_equal": true,
+  "rows": [
+    {
+      "graphs": 83,
+      "nodes": 13,
+      "reference_seconds": 0.13984449999406934,
+      "cached_seconds": 0.021783458068966866,
+      "cache_hits": 395,
+      "cache_misses": 684,
+      "cached_rows": 684,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 88,
+      "nodes": 9,
+      "reference_seconds": 0.08151449961587787,
+      "cached_seconds": 0.024865624960511923,
+      "cache_hits": 128,
+      "cache_misses": 664,
+      "cached_rows": 664,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 86,
+      "nodes": 10,
+      "reference_seconds": 0.08703124988824129,
+      "cached_seconds": 0.020687791984528303,
+      "cache_hits": 312,
+      "cache_misses": 548,
+      "cached_rows": 548,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 84,
+      "nodes": 14,
+      "reference_seconds": 0.11385712493211031,
+      "cached_seconds": 0.02524304063990712,
+      "cache_hits": 462,
+      "cache_misses": 714,
+      "cached_rows": 714,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 79,
+      "nodes": 12,
+      "reference_seconds": 0.10792616615071893,
+      "cached_seconds": 0.02103116689249873,
+      "cache_hits": 388,
+      "cache_misses": 560,
+      "cached_rows": 560,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 79,
+      "nodes": 20,
+      "reference_seconds": 0.1578779174014926,
+      "cached_seconds": 0.030079124961048365,
+      "cache_hits": 703,
+      "cache_misses": 877,
+      "cached_rows": 877,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 80,
+      "nodes": 13,
+      "reference_seconds": 0.11544745927676558,
+      "cached_seconds": 0.0236200001090765,
+      "cache_hits": 371,
+      "cache_misses": 669,
+      "cached_rows": 669,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 88,
+      "nodes": 10,
+      "reference_seconds": 0.09657054068520665,
+      "cached_seconds": 0.02202504128217697,
+      "cache_hits": 221,
+      "cache_misses": 659,
+      "cached_rows": 659,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 83,
+      "nodes": 18,
+      "reference_seconds": 0.15650804201141,
+      "cached_seconds": 0.032904124818742275,
+      "cache_hits": 565,
+      "cache_misses": 929,
+      "cached_rows": 929,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 80,
+      "nodes": 21,
+      "reference_seconds": 0.1913902503438294,
+      "cached_seconds": 0.038084167055785656,
+      "cache_hits": 642,
+      "cache_misses": 1038,
+      "cached_rows": 1038,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 83,
+      "nodes": 19,
+      "reference_seconds": 0.16703445790335536,
+      "cached_seconds": 0.03570429189130664,
+      "cache_hits": 598,
+      "cache_misses": 979,
+      "cached_rows": 979,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 84,
+      "nodes": 14,
+      "reference_seconds": 0.11186912516131997,
+      "cached_seconds": 0.02493833377957344,
+      "cache_hits": 432,
+      "cache_misses": 744,
+      "cached_rows": 744,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 81,
+      "nodes": 20,
+      "reference_seconds": 0.15445104194805026,
+      "cached_seconds": 0.031673040706664324,
+      "cache_hits": 802,
+      "cache_misses": 818,
+      "cached_rows": 818,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 85,
+      "nodes": 13,
+      "reference_seconds": 0.14786124974489212,
+      "cached_seconds": 0.023878041189163923,
+      "cache_hits": 428,
+      "cache_misses": 677,
+      "cached_rows": 677,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 80,
+      "nodes": 18,
+      "reference_seconds": 0.1468066251836717,
+      "cached_seconds": 0.032431417144834995,
+      "cache_hits": 639,
+      "cache_misses": 801,
+      "cached_rows": 801,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 77,
+      "nodes": 21,
+      "reference_seconds": 0.1636277912184596,
+      "cached_seconds": 0.03218808397650719,
+      "cache_hits": 842,
+      "cache_misses": 775,
+      "cached_rows": 775,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 88,
+      "nodes": 12,
+      "reference_seconds": 0.12967620883136988,
+      "cached_seconds": 0.03157512517645955,
+      "cache_hits": 220,
+      "cache_misses": 836,
+      "cached_rows": 836,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 81,
+      "nodes": 24,
+      "reference_seconds": 0.21816474990919232,
+      "cached_seconds": 0.038993125315755606,
+      "cache_hits": 977,
+      "cache_misses": 967,
+      "cached_rows": 967,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 84,
+      "nodes": 15,
+      "reference_seconds": 0.17485408438369632,
+      "cached_seconds": 0.029719040729105473,
+      "cache_hits": 457,
+      "cache_misses": 803,
+      "cached_rows": 803,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 84,
+      "nodes": 17,
+      "reference_seconds": 0.15957729099318385,
+      "cached_seconds": 0.0317721669562161,
+      "cache_hits": 568,
+      "cache_misses": 860,
+      "cached_rows": 860,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 84,
+      "nodes": 17,
+      "reference_seconds": 0.15555458283051848,
+      "cached_seconds": 0.028682374861091375,
+      "cache_hits": 538,
+      "cache_misses": 890,
+      "cached_rows": 890,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 87,
+      "nodes": 20,
+      "reference_seconds": 0.20156995812430978,
+      "cached_seconds": 0.039578833151608706,
+      "cache_hits": 674,
+      "cache_misses": 1066,
+      "cached_rows": 1066,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 84,
+      "nodes": 18,
+      "reference_seconds": 0.14757233392447233,
+      "cached_seconds": 0.028943625278770924,
+      "cache_hits": 709,
+      "cache_misses": 803,
+      "cached_rows": 803,
+      "fallback_graphs": 0
+    },
+    {
+      "graphs": 86,
+      "nodes": 19,
+      "reference_seconds": 0.20415037497878075,
+      "cached_seconds": 0.03200241690501571,
+      "cache_hits": 790,
+      "cache_misses": 844,
+      "cached_rows": 844,
+      "fallback_graphs": 0
+    }
+  ],
+  "speedup": 5.026651828161701
+}

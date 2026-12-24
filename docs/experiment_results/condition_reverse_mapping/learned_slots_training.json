@@ -1,0 +1,32 @@
+{
+  "initial": {
+    "node_mse": 0.2714819312095642,
+    "reverse_mse": 1.3107262253761292,
+    "typed_loss": 15.058397769927979
+  },
+  "base": {
+    "node_mse": 0.008651155978441238,
+    "reverse_mse": 0.029788736253976822,
+    "typed_loss": 4.789115905761719
+  },
+  "joint_matched": {
+    "node_mse": 0.00853899260982871,
+    "reverse_mse": 0.04917384684085846,
+    "typed_loss": 4.79804801940918
+  },
+  "joint_reverse": {
+    "node_mse": 0.008598681073635817,
+    "reverse_mse": 0.007894688053056598,
+    "typed_loss": 4.862086772918701
+  },
+  "generic_head_matched_adapted": {
+    "node_mse": 0.00853899260982871,
+    "reverse_mse": 0.04917384684085846,
+    "typed_loss": 1.3853646516799927
+  },
+  "generic_head_reverse_adapted": {
+    "node_mse": 0.008598681073635817,
+    "reverse_mse": 0.007894688053056598,
+    "typed_loss": 1.3809145092964172
+  }
+}

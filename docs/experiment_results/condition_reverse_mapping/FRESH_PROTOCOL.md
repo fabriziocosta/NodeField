@@ -1,0 +1,19 @@
+# Artificial reverse-condition study: locked fresh comparisons
+
+2026-12-24, 16:20 UTC. The factorial split has 192 training condition classes (6,144 graphs), 24 disjoint class-development conditions, 16 historical excluded conditions, and 24 **new** fresh excluded conditions. The historical local SVD32 transform was learned on a subset of the new training classes. The multiscale transform is fitted only on the 6,144 factorial training graphs. Size N/E is supplied as an external count adapter. The four condition coordinates are not NSPPK.
+
+The strict whole-set generator uses no motif tags, group-count or pair-count projections. Optional learned inventory arms discover stable category aggregates and pair counts from repeated training conditions, with no supplied motif identity or formula. All exact grammar membership/parameter measurements are evaluation only. Inference uses frozen learned reverse maps, generic connected size/edge feasibility, optional train-learned inventory, and/or learned support from provenance (authentic graph/condition pairs vs same-size q mismatches and weak generic edit examples).
+
+Selection is conducted on classdev. Repeated fresh comparisons by distinct predeclared experiments are reported separately; fresh outcomes never select a model or weight. For the stochastic portfolio, compare two disjoint bundles (8 draws each) per condition (48 requests). Report the first proposal in the **same bundle** and the candidate selected by the frozen score; the oracle maximum is diagnostic only.
+
+Locked 16:20 portfolio:
+- Pure whole-set auxiliary .005 checkpoint and equally proposal-adapted head. Add mean-zero .015 feature-noise perturbation and generalized learned condition projection; 8 proposals, select by .4 normalized node reversal + .4 graph reversal + .2 graph support (scales fixed from classdev). Classdev 24/48 exact, mean checker error 2.958, oracle 30/48.
+- Same case simpler .03 perturbation and node reverse only, classdev 22/48 exact, checker error 2.625; report as separate efficiency/quality tradeoff.
+- Optional learned pair inventory with .03 perturbation and node reverse only, classdev 21/48 exact, error 1.146, oracle 30/48. No known cycle/path/star count or grammar rule is passed to the generator.
+- Keep the fixed portfolio first-candidate baseline and frozen selector; additional selector columns are diagnostic and not used to pick a fresh winner.
+
+Locked 16:24 single-proposal comparisons, following class-development-only results:
+- Strict whole-set auxiliary .005: native initial, direct learned projection only, and projected + node reverse/support gradient-screened graph refinement (classdev 15/48 exact, mean checker error 3.92; no learned category inventory). Fixed budget 96, fourfold screened candidate pool. Earlier independent matched continuation and proposal-adapted decoder comparisons and the independently chosen one-step/learned distilled denoiser are retained.
+- Learned-slot reverse-auxiliary model: native initial, learned category/pair/type feasibility with projection (classdev 21/48 exact) and learned reverse refinement under the same data-derived inventory (classdev mean checker error 1.25). Learned inventory is an optional prior, not the strict whole-set result.
+- Attention-free DeepSets alternative (whole auxiliary, 96-evaluation gradient screen), selected as a computation control before fresh evaluation. The attention ensemble remains the more accurate clean-node reverse model.
+- The multiscale experiment improved neither clean reverse regression nor actual classdev generation sufficiently to select it for fresh confirmation. The codebook and residual-flow experiments remain classdev exploration. Wide exact learned archive optimization, even with support and shortlisting, degraded exact recovery in the classdev portfolio; do not make it the inference default. This is a warning about surrogate exploitation.

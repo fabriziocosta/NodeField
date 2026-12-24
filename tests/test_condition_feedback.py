@@ -37,3 +37,15 @@ def test_direct_feedback_reproduces_legacy_vector_and_feasibility_exactly():
     np.testing.assert_array_equal(f.target,np.r_[q/float(np.linalg.norm(q)),0.])
     np.testing.assert_array_equal(f.weights,np.r_[np.full(len(q),2.),.25])
     np.testing.assert_array_equal(f.encode(ctx),np.c_[raw/float(np.linalg.norm(q)),np.sqrt(v/2)])
+
+
+def test_learned_vector_feedback_reuses_node_set_and_scales():
+    from conditional_node_field_graph_generator.condition_feedback import (
+        PredictedConditionFeedback, CandidateFeedbackBatch, ConditionFeedback)
+    import numpy as np
+    q=np.array([2.,4.]);scale=np.array([2.,4.])
+    rows=np.array([[[1.,3.],[2.,5.]],[[3.,6.],[5.,10.]]])
+    b=CandidateFeedbackBatch(q,[None,None],extras={'node_embeddings':rows})
+    term=PredictedConditionFeedback(q,lambda b:b.extras['node_embeddings'].sum(1),scale,weight=.4)
+    f=ConditionFeedback([term])
+    np.testing.assert_allclose(f.discrepancies(b)[term.name],.4*np.mean(((rows.sum(1)-q)/scale)**2,axis=1))

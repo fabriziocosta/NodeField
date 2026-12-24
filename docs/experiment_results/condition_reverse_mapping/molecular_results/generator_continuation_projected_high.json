@@ -1,0 +1,21 @@
+{
+  "learned_projected": {
+    "initial": {
+      "node_rmse": 0.6788000166416168,
+      "typed_decoder_loss": 0.8206746280193329,
+      "learned_reverse_raw_relative_l2": 0.34551168978214264,
+      "exact_projected_sum_relative_l2": 0.6628143340349197
+    },
+    "final": {
+      "node_rmse": 0.6952328905463219,
+      "typed_decoder_loss": 0.9575133211910725,
+      "learned_reverse_raw_relative_l2": 0.3072922322899103,
+      "exact_projected_sum_relative_l2": 0.22065831534564495
+    },
+    "steps": 1200,
+    "projection": false,
+    "reverse_weight": 0.0,
+    "projected_reverse_weight": 50.0,
+    "elapsed_seconds": 78.95118866674602
+  }
+}

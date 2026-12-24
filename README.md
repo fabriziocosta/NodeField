@@ -20,6 +20,8 @@ Experimental [proposal reconstruction](docs/PROPOSAL_RECONSTRUCTION.md) separate
 
 [Real molecular NSPPK conditioning](notebooks/experiments/12_molecular_nsppk_conditioning.ipynb) tests generation given only a graph-level NSPPK vector, without the target molecule inventory or its node embeddings. [Additive conditioning and typed reconstruction](notebooks/experiments/13_molecular_additive_conditioning.ipynb) develop and compare larger-scale methods. [Arc interpolation](notebooks/experiments/14_molecular_arc_interpolation.ipynb) tests reconstruction fidelity, continuity and chemistry along the existing spherical interpolation path. [Learned joint node-set realizability](notebooks/experiments/15_molecular_joint_set_realizability.ipynb) compares permutation-matched parallel generation, structural training, actual graph feedback and extended training.
 
+The latest [general reverse-conditioning study](docs/experiment_results/condition_reverse_mapping/README.md) learns a differentiable, permutation-invariant map from the node set to an arbitrary requested condition. It recovers the molecular additive sum law as a special case, supports latent correction and actual graph re-embedding, and distills expensive reverse-guided graph search into a fast learned denoiser. See the executed [artificial graphs (19)](notebooks/experiments/19_general_reverse_conditioning_artificial.ipynb) and [real molecules (20)](notebooks/experiments/20_general_reverse_conditioning_molecular.ipynb) notebooks, including measured condition fidelity, actual graph galleries and uncertainty.
+
 The main technical documentation lives under [`docs/`](docs/). The documents are split by responsibility so that the modeling details, orchestration layer, decoder logic, and API surface can each be read independently.
 
 For the automatic experiment controller, start with
@@ -311,4 +313,4 @@ Notebook execution flow is kept lean by design:
 - Place reusable notebook logic in extension modules, especially `conditional_node_field_graph_generator/extensions/demo/`.
 - Use `conditional_node_field_graph_generator.runtime_paths` for repo, dataset, checkpoint, and artifact resolution instead of re-implementing `Path.cwd()/parents` probes.
 - Import notebook bootstrap helpers from `conditional_node_field_graph_generator.notebooks`, not from notebook-local `sys.path` setup.
-- Clear notebook outputs before committing.
+- Clear transient notebook outputs before committing ordinary development notebooks; retain executed outputs in measured experiment notebooks intended for visual review.

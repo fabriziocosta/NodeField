@@ -1,0 +1,43 @@
+{
+  "train_pairs": 2400,
+  "dev_pairs": 512,
+  "trials": [
+    {
+      "alpha": null,
+      "dev_realized_error": 0.43651536107063293,
+      "dev_requested_error": 0.2943184971809387
+    },
+    {
+      "alpha": 1.0,
+      "dev_realized_error": 0.41518187522888184,
+      "dev_requested_error": 0.40033432841300964
+    },
+    {
+      "alpha": 10.0,
+      "dev_realized_error": 0.40338334441185,
+      "dev_requested_error": 0.38599154353141785
+    },
+    {
+      "alpha": 100.0,
+      "dev_realized_error": 0.3903086185455322,
+      "dev_requested_error": 0.36647331714630127
+    },
+    {
+      "alpha": 1000.0,
+      "dev_realized_error": 0.38404297828674316,
+      "dev_requested_error": 0.34126994013786316
+    },
+    {
+      "alpha": 10000.0,
+      "dev_realized_error": 0.39355573058128357,
+      "dev_requested_error": 0.3140206038951874
+    }
+  ],
+  "selected": {
+    "alpha": 1000.0,
+    "dev_realized_error": 0.38404297828674316
+  },
+  "fit_seconds": 0.3264643750153482,
+  "dev_actual_decoder_vs_requested": 0.49300092458724976,
+  "selection": "minimum train-dev actual decoded raw relative L2"
+}
