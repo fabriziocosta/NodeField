@@ -3,6 +3,7 @@
 New joint-generation code uses NodeField; older score-field components remain
 available for archived studies. Every exported name has one owning module.
 """
+
 from importlib import import_module
 
 _EXPORT_GROUPS = {
@@ -14,78 +15,48 @@ _EXPORT_GROUPS = {
         "ScalarErrorFeedback",
         "PredictedConditionFeedback",
     ),
-    "condition_guided_moves": (
-        "ConditionGuidedMoves",
-    ),
+    "condition_guided_moves": ("ConditionGuidedMoves",),
     "condition_projection": (
         "ConditionProjectionResult",
         "project_set_condition",
     ),
-    "conditional_candidate_selection": (
-        "rank_conditioned_candidates",
-    ),
+    "conditional_candidate_selection": ("rank_conditioned_candidates",),
     "conditional_mixture_proposal": (
         "ConditionalMixtureProposal",
         "NodeMixtureProposal",
     ),
-    "conditional_node_field_generator": (
-        "ConditionalNodeFieldGenerator",
-    ),
-    "conditional_node_field_graph_decoder": (
-        "ConditionalNodeFieldGraphDecoder",
-    ),
-    "conditional_node_field_graph_generator": (
-        "ConditionalNodeFieldGraphGenerator",
-    ),
+    "conditional_node_field_generator": ("ConditionalNodeFieldGenerator",),
+    "conditional_node_field_graph_decoder": ("ConditionalNodeFieldGraphDecoder",),
+    "conditional_node_field_graph_generator": ("ConditionalNodeFieldGraphGenerator",),
     "context_reconstruction": (
         "ContextReconstruction",
         "ContextReconstructionSettings",
         "LinearContextEstimator",
         "load_context_estimator",
     ),
-    "deepsets_cache": (
-        "CachedDeepSetsInference",
-    ),
-    "direct_graph_decoder": (
-        "connected_probability_initialization",
-    ),
+    "deepsets_cache": ("CachedDeepSetsInference",),
+    "direct_graph_decoder": ("connected_probability_initialization",),
     "feasibility_effort": (
         "feasibility_effort_map",
         "resolve_feasibility_effort",
     ),
-    "graph_denoiser": (
-        "ConditionalGraphDenoiser",
-    ),
+    "graph_denoiser": ("ConditionalGraphDenoiser",),
     "graph_reencoding": (
         "reencode_graph",
         "GraphMatrixCodec",
     ),
-    "inventory_joint_set": (
-        "InventoryConditionalJointSet",
-    ),
-    "joint_generation": (
-        "predict_joint_packets",
-    ),
-    "joint_set": (
-        "ConditionalJointSet",
-    ),
-    "learned_inventory": (
-        "LearnedLabelInventory",
-    ),
-    "node_set_codebook": (
-        "NodeSetCodebook",
-    ),
+    "inventory_joint_set": ("InventoryConditionalJointSet",),
+    "joint_generation": ("predict_joint_packets",),
+    "joint_set": ("ConditionalJointSet",),
+    "learned_inventory": ("LearnedLabelInventory",),
+    "node_set_codebook": ("NodeSetCodebook",),
     "node_set_condition": (
         "NodeSetConditionEstimator",
         "PooledReverseEstimator",
         "refine_node_conditions",
     ),
-    "node_set_flow": (
-        "ConditionalNodeSetFlow",
-    ),
-    "node_set_support": (
-        "NodeSetSupportEstimator",
-    ),
+    "node_set_flow": ("ConditionalNodeSetFlow",),
+    "node_set_support": ("NodeSetSupportEstimator",),
     "pipeline": (
         "NodeField",
         "PipelineSettings",
@@ -108,9 +79,7 @@ _EXPORT_GROUPS = {
         "RecurrentNodeFieldState",
         "RecurrentNodeFieldTrajectory",
     ),
-    "recurrent_interventions": (
-        "RecurrentIntervention",
-    ),
+    "recurrent_interventions": ("RecurrentIntervention",),
     "reencoding": (
         "reencode_adjacency",
         "GraphReencoder",
@@ -135,9 +104,7 @@ _EXPORT_GROUPS = {
         "GraphConditionPredictor",
         "ReverseCompatibilitySupport",
     ),
-    "typed_graph_head": (
-        "TypedGraphHead",
-    ),
+    "typed_graph_head": ("TypedGraphHead",),
 }
 _EXPORTS = {name: module for module, names in _EXPORT_GROUPS.items() for name in names}
 __all__ = list(_EXPORTS)

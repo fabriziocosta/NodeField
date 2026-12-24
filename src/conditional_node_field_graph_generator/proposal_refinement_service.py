@@ -1,6 +1,7 @@
 """Graph proposal refinement; explicit fitted model and encoder dependencies."""
+
 import numpy as np
-import networkx as nx
+
 
 def refine_proposal_graphs(
     field,
@@ -59,14 +60,13 @@ def refine_proposal_graphs(
         )
         if condition_targets.ndim != 2:
             raise ValueError("Re-encoding requires vector graph conditioning.")
-    if (
-        generated_nodes.node_embeddings_list is None
-        or generated_nodes.node_presence_mask is None
-    ):
+    if generated_nodes.node_embeddings_list is None or generated_nodes.node_presence_mask is None:
         raise ValueError("Re-encoding requires explicit node embeddings and masks.")
     masks = np.asarray(generated_nodes.node_presence_mask)
     if (
-        masks.ndim != 2 or masks.dtype != bool or masks.shape[0] != len(graphs)
+        masks.ndim != 2
+        or masks.dtype != bool
+        or masks.shape[0] != len(graphs)
         or len(generated_nodes.node_embeddings_list) != len(graphs)
     ):
         raise ValueError("Generated embeddings and explicit boolean masks must align.")
@@ -156,4 +156,3 @@ def refine_proposal_graphs(
         results.append(refined)
         reports.append(report)
     return results, reports
-

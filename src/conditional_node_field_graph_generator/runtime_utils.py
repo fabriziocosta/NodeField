@@ -74,7 +74,9 @@ def timeit(func):
     return wrapper
 
 
-def run_trainer_fit(trainer, model, train_loader, val_loader, context: str, ckpt_path: str | None = None) -> None:
+def run_trainer_fit(
+    trainer, model, train_loader, val_loader, context: str, ckpt_path: str | None = None
+) -> None:
     """Run Lightning training while surfacing notebook-hostile SystemExit failures."""
     try:
         with warnings.catch_warnings():
@@ -152,7 +154,7 @@ def run_with_fork_timeout(worker, *args, timeout_seconds: float | None = None):
             if remaining <= 0:
                 raise TimeoutError(f"Timed out after {timeout_seconds:.1f}s.")
             try:
-                status, payload = pickle.loads(result_queue.get(timeout=min(remaining, .1)))
+                status, payload = pickle.loads(result_queue.get(timeout=min(remaining, 0.1)))
                 break
             except queue.Empty:
                 if not process.is_alive():
@@ -161,13 +163,13 @@ def run_with_fork_timeout(worker, *args, timeout_seconds: float | None = None):
             raise payload
         return payload
     finally:
-        process.join(max(0., deadline-time.monotonic()))
+        process.join(max(0.0, deadline - time.monotonic()))
         if process.is_alive():
             try:
                 os.killpg(process.pid, signal.SIGTERM)
             except OSError:
                 process.terminate()
-            process.join(2.)
+            process.join(2.0)
             if process.is_alive():
                 process.kill()
                 process.join()

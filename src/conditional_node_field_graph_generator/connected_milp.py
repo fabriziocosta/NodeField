@@ -4,6 +4,7 @@ Domain adapters define variable costs, linear rows, allowed categories and an
 optional validity predicate; this engine owns solving, connectivity cuts and
 rejection of invalid integer assignments.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,9 +23,10 @@ Row = tuple[np.ndarray, np.ndarray, float, float]
 def sparse_rows(rows: Sequence[Row], width: int):
     lengths = np.asarray([len(row[0]) for row in rows], dtype=int)
     matrix = coo_matrix(
-        (np.concatenate([row[1] for row in rows]),
-         (np.repeat(np.arange(len(rows)), lengths),
-          np.concatenate([row[0] for row in rows]))),
+        (
+            np.concatenate([row[1] for row in rows]),
+            (np.repeat(np.arange(len(rows)), lengths), np.concatenate([row[0] for row in rows])),
+        ),
         shape=(len(rows), width),
     ).tocsr()
     return matrix, np.asarray([r[2] for r in rows]), np.asarray([r[3] for r in rows])
@@ -75,7 +77,9 @@ def solve_connected_milp(
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message="Unrecognized options detected")
             result = milp(
-                cost, integrality=integrality, bounds=bounds,
+                cost,
+                integrality=integrality,
+                bounds=bounds,
                 constraints=LinearConstraint(matrix, lower, upper),
                 options={"time_limit": remaining, "mip_rel_gap": relative_gap, "threads": 1},
             )

@@ -168,9 +168,10 @@ def run(source,out,variants,budget,workers,rounds,draws,neighbors=False,use_milp
         if a0 is not None:raise ValueError("Expected root-selected node proposal.")
         bank=d["banks"][r["target_id"]];initial=find_bank_rows(z,bank,atoms,degree)
         jobs.append((p,t,r,bank,initial))
+    request_seed=d["seed"]
     def match(job):
         p,t,r,bank,initial=job;q,atoms,z,degree,bonds,edges,a0,*_=p
-        sel,diag=optimize(bank["bank"],q,bank["labels"],atoms,initial,d["seed"]+r["target_id"]*100+r["draw"],rounds=rounds,use_milp=use_milp)
+        sel,diag=optimize(bank["bank"],q,bank["labels"],atoms,initial,request_seed+r["target_id"]*100+r["draw"],rounds=rounds,use_milp=use_milp)
         raw=bank["bank"][sel];deg=np.asarray(raw[:,1].toarray()).ravel();z=bank["embeddings"][sel]
         suffix=("_milp" if use_milp else "_globalized")+("_neighbors" if neighbors else "")
         req={**r,**diag,"variant":r["variant"]+suffix}

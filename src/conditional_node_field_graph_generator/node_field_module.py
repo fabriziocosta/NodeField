@@ -1,5 +1,7 @@
 """Neural score-field model and its losses, independent of fit orchestration."""
+
 from __future__ import annotations
+from typing import Any, Optional, Sequence, Tuple, Union
 
 import math
 import os
@@ -14,6 +16,7 @@ from .recurrent_node_field import RecurrentNodeFieldMixin, configure_recurrence
 
 try:
     import pytorch_lightning as pl
+
     _PYTORCH_LIGHTNING_IMPORT_ERROR = None
 except Exception as exc:  # pragma: no cover
     _PYTORCH_LIGHTNING_IMPORT_ERROR = exc
@@ -153,7 +156,13 @@ class CrossTransformerEncoderLayer(nn.Module):
 class EdgeMLP(nn.Module):
     """Pairwise MLP used for edge presence or edge-label scoring."""
 
-    def __init__(self, latent_dim: int, hidden_dim: Optional[int] = None, dropout: float = 0.1, output_dim: int = 1):
+    def __init__(
+        self,
+        latent_dim: int,
+        hidden_dim: Optional[int] = None,
+        dropout: float = 0.1,
+        output_dim: int = 1,
+    ):
         super().__init__()
         if hidden_dim is None:
             hidden_dim = 2 * latent_dim
@@ -171,6 +180,7 @@ class EdgeMLP(nn.Module):
         x = torch.cat([h_i, h_j, diff, prod], dim=-1)
         out = self.mlp(x)
         return out.squeeze(-1) if self.output_dim == 1 else out
+
 
 class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
     """Conditional node-field module with an explicit scalar energy and score via autograd."""
@@ -257,7 +267,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self.save_hyperparameters(ignore=["verbose"])
 
         if max_degree is None:
-            raise ValueError("max_degree must be provided when initializing the Conditional Node Field model.")
+            raise ValueError(
+                "max_degree must be provided when initializing the Conditional Node Field model."
+            )
         if node_field_sigma <= 0:
             raise ValueError(f"node_field_sigma must be positive (got {node_field_sigma}).")
         if not 0.0 <= sparse_supervision_mask_ratio < 1.0:
@@ -309,8 +321,10 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self.important_feature_index = important_feature_index
         self.max_degree = int(max_degree)
         validate_embedding_mixture(
-            lambda_embedding_mixture_importance, embedding_mixture_components,
-            embedding_mixture_concentration, node_field_mode,
+            lambda_embedding_mixture_importance,
+            embedding_mixture_components,
+            embedding_mixture_concentration,
+            node_field_mode,
         )
         self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
         self.embedding_mixture_components = int(embedding_mixture_components)
@@ -324,7 +338,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self.use_locality_supervision = bool(use_locality_supervision)
         self.lambda_direct_edge_importance = float(lambda_direct_edge_importance)
         self.lambda_edge_count_importance = float(lambda_edge_count_importance)
-        self.lambda_degree_edge_consistency_importance = float(lambda_degree_edge_consistency_importance)
+        self.lambda_degree_edge_consistency_importance = float(
+            lambda_degree_edge_consistency_importance
+        )
         self.use_auxiliary_locality_supervision = bool(use_auxiliary_locality_supervision)
         self.lambda_auxiliary_edge_importance = float(lambda_auxiliary_edge_importance)
         self.num_node_label_classes = int(num_node_label_classes)
@@ -374,7 +390,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             torch.as_tensor(auxiliary_edge_pos_weight, dtype=torch.float32),
         )
         self.register_buffer("deg_min_val", torch.tensor(degree_min_val, dtype=torch.float32))
-        self.register_buffer("deg_range_val", torch.tensor(max(degree_range_val, 1e-8), dtype=torch.float32))
+        self.register_buffer(
+            "deg_range_val", torch.tensor(max(degree_range_val, 1e-8), dtype=torch.float32)
+        )
 
         self.train_losses = []
         self.val_losses = []
@@ -406,10 +424,17 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         # an energy depending only on that representation cannot learn the
         # missing score directions. Identity is an opt-in, since the field
         # wrapper already scales features using training-only statistics.
-        self.layernorm_in = (nn.LayerNorm(input_feature_dimension, elementwise_affine=True)
-                             if self.normalize_node_inputs else nn.Identity())
-        self.linear_encoder_input_to_latent = nn.Linear(input_feature_dimension, latent_embedding_dimension)
-        self.linear_encoder_condition_to_latent = nn.Linear(condition_feature_dimension, latent_embedding_dimension)
+        self.layernorm_in = (
+            nn.LayerNorm(input_feature_dimension, elementwise_affine=True)
+            if self.normalize_node_inputs
+            else nn.Identity()
+        )
+        self.linear_encoder_input_to_latent = nn.Linear(
+            input_feature_dimension, latent_embedding_dimension
+        )
+        self.linear_encoder_condition_to_latent = nn.Linear(
+            condition_feature_dimension, latent_embedding_dimension
+        )
         self.shared_transformer = nn.ModuleList(
             [
                 CrossTransformerEncoderLayer(
@@ -454,20 +479,25 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 dropout=transformer_dropout,
             )
 
-        configure_recurrence(self, latent_embedding_dimension, node_field_sigma, **{
-            "node_field_mode": node_field_mode,
-            "recurrent_hidden_dimension": recurrent_hidden_dimension,
-            "recurrent_training_steps": recurrent_training_steps,
-            "recurrent_detach_interval": recurrent_detach_interval,
-            "recurrent_update_scale": recurrent_update_scale,
-            "recurrent_initial_state": recurrent_initial_state,
-            "recurrent_state_normalization": recurrent_state_normalization,
-            "recurrent_corruption_schedule": recurrent_corruption_schedule,
-            "recurrent_sigma_min": recurrent_sigma_min,
-            "recurrent_sigma_max": recurrent_sigma_max,
-            "recurrent_supervise_all_steps": recurrent_supervise_all_steps,
-            "recurrent_loss_discount": recurrent_loss_discount,
-        })
+        configure_recurrence(
+            self,
+            latent_embedding_dimension,
+            node_field_sigma,
+            **{
+                "node_field_mode": node_field_mode,
+                "recurrent_hidden_dimension": recurrent_hidden_dimension,
+                "recurrent_training_steps": recurrent_training_steps,
+                "recurrent_detach_interval": recurrent_detach_interval,
+                "recurrent_update_scale": recurrent_update_scale,
+                "recurrent_initial_state": recurrent_initial_state,
+                "recurrent_state_normalization": recurrent_state_normalization,
+                "recurrent_corruption_schedule": recurrent_corruption_schedule,
+                "recurrent_sigma_min": recurrent_sigma_min,
+                "recurrent_sigma_max": recurrent_sigma_max,
+                "recurrent_supervise_all_steps": recurrent_supervise_all_steps,
+                "recurrent_loss_discount": recurrent_loss_discount,
+            },
+        )
         if self.node_field_mode == "recurrent_energy":
             self._initialize_recurrent_modules(latent_embedding_dimension)
         # Construct after existing heads to preserve their initial weights with
@@ -478,10 +508,11 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             # auxiliary task does not change the initial training RNG stream.
             with torch.random.fork_rng(devices=[]):
                 self.embedding_mixture = DirectionalEmbeddingMixture(
-                    latent_embedding_dimension, input_feature_dimension,
-                    self.embedding_mixture_components, self.embedding_mixture_concentration,
+                    latent_embedding_dimension,
+                    input_feature_dimension,
+                    self.embedding_mixture_components,
+                    self.embedding_mixture_concentration,
                 )
-
 
     def _compute_pair_probability_matrices(
         self,
@@ -505,7 +536,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             dst.reshape(-1, latent_dim),
         ).reshape(batch_size, node_count, node_count)
         edge_probs = torch.sigmoid(edge_logits)
-        diagonal_mask = torch.eye(node_count, dtype=torch.bool, device=latent_tokens.device).unsqueeze(0)
+        diagonal_mask = torch.eye(
+            node_count, dtype=torch.bool, device=latent_tokens.device
+        ).unsqueeze(0)
         edge_probs = edge_probs.masked_fill(diagonal_mask, 0.0)
         return edge_probs
 
@@ -591,26 +624,34 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             torch.Tensor: Computed result.
         """
         if self.edge_count_condition_index is None:
-            raise RuntimeError("Edge-count loss requires edge_count_condition_index to be configured.")
+            raise RuntimeError(
+                "Edge-count loss requires edge_count_condition_index to be configured."
+            )
         if global_condition.dim() == 3:
             scaled_edge_counts = global_condition[:, 0, self.edge_count_condition_index]
         else:
             scaled_edge_counts = global_condition[:, self.edge_count_condition_index]
         if abs(self.edge_count_condition_scale) < 1e-12:
             return torch.full_like(scaled_edge_counts, self.edge_count_condition_min)
-        return (scaled_edge_counts - self.edge_count_condition_min) / self.edge_count_condition_scale
+        return (
+            scaled_edge_counts - self.edge_count_condition_min
+        ) / self.edge_count_condition_scale
 
     def _recover_node_count_targets(self, global_condition: torch.Tensor) -> torch.Tensor:
         """Recover unscaled node-count targets from the scaled conditioning tensor."""
         if self.node_count_condition_index is None:
-            raise RuntimeError("Node-count loss requires node_count_condition_index to be configured.")
+            raise RuntimeError(
+                "Node-count loss requires node_count_condition_index to be configured."
+            )
         if global_condition.dim() == 3:
             scaled_node_counts = global_condition[:, 0, self.node_count_condition_index]
         else:
             scaled_node_counts = global_condition[:, self.node_count_condition_index]
         if abs(self.node_count_condition_scale) < 1e-12:
             return torch.full_like(scaled_node_counts, self.node_count_condition_min)
-        return (scaled_node_counts - self.node_count_condition_min) / self.node_count_condition_scale
+        return (
+            scaled_node_counts - self.node_count_condition_min
+        ) / self.node_count_condition_scale
 
     @staticmethod
     def _compute_node_count_loss(
@@ -723,7 +764,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 query_mask=node_mask,
             )
             if node_mask is not None:
-                latent_tokens = latent_tokens * node_mask.unsqueeze(-1).to(dtype=latent_tokens.dtype)
+                latent_tokens = latent_tokens * node_mask.unsqueeze(-1).to(
+                    dtype=latent_tokens.dtype
+                )
         return latent_tokens
 
     def _build_noise_scale(self, x: torch.Tensor) -> torch.Tensor:
@@ -746,7 +789,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             return score_mask
 
         keep_probability = 1.0 - self.sparse_supervision_mask_ratio
-        sparse_mask = (torch.rand_like(input_examples) < keep_probability).to(dtype=input_examples.dtype)
+        sparse_mask = (torch.rand_like(input_examples) < keep_probability).to(
+            dtype=input_examples.dtype
+        )
         sparse_score_mask = score_mask * sparse_mask
         if sparse_score_mask.sum() > 0:
             return sparse_score_mask
@@ -754,7 +799,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         valid_indices = torch.nonzero(score_mask > 0, as_tuple=False)
         if valid_indices.numel() == 0:
             return sparse_score_mask
-        selected = valid_indices[torch.randint(valid_indices.shape[0], (1,), device=valid_indices.device)[0]]
+        selected = valid_indices[
+            torch.randint(valid_indices.shape[0], (1,), device=valid_indices.device)[0]
+        ]
         sparse_score_mask[selected[0], selected[1], selected[2]] = 1.0
         return sparse_score_mask
 
@@ -782,7 +829,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         if self.cfg_condition_dropout_prob <= 0.0:
             return global_condition
         batch_size = global_condition.shape[0]
-        drop_mask = (torch.rand(batch_size, device=global_condition.device) < self.cfg_condition_dropout_prob)
+        drop_mask = (
+            torch.rand(batch_size, device=global_condition.device) < self.cfg_condition_dropout_prob
+        )
         if not torch.any(drop_mask):
             return global_condition
         cond = global_condition.clone()
@@ -800,7 +849,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         *,
         create_graph: bool,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        latent_tokens = self._encode_with_condition(noisy_input, global_condition_vector, node_mask=node_mask)
+        latent_tokens = self._encode_with_condition(
+            noisy_input, global_condition_vector, node_mask=node_mask
+        )
         phi_per_node = self.potential_head(latent_tokens).squeeze(-1)
         if node_mask is not None:
             phi_per_node = phi_per_node * node_mask.to(dtype=phi_per_node.dtype)
@@ -844,27 +895,46 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         loss_node_field = node_field_error.sum() / score_mask.sum().clamp_min(1.0)
 
         denoised = noisy_input + noise_scale.pow(2) * score
-        latent_clean = self._encode_with_condition(denoised, global_condition, node_mask=node_presence_mask)
+        latent_clean = self._encode_with_condition(
+            denoised, global_condition, node_mask=node_presence_mask
+        )
         losses = self._node_structural_losses(
-            latent_clean, loss_node_field, input_examples, node_presence_mask,
-            node_degree_targets, node_label_targets,
+            latent_clean,
+            loss_node_field,
+            input_examples,
+            node_presence_mask,
+            node_degree_targets,
+            node_label_targets,
         )
         mixture = getattr(self, "embedding_mixture", None)
         if mixture is not None:
             mixture_loss = mixture(latent_noisy, input_examples, node_presence_mask)
             losses["embedding_mixture"] = mixture_loss
-            losses["total"] = losses["total"] + self.lambda_embedding_mixture_importance * mixture_loss
+            losses["total"] = (
+                losses["total"] + self.lambda_embedding_mixture_importance * mixture_loss
+            )
         return losses, latent_clean if self.use_locality_supervision else latent_noisy
 
-    def _node_structural_losses(self, latent_clean, loss_node_field, input_examples,
-                                node_presence_mask, node_degree_targets, node_label_targets):
+    def _node_structural_losses(
+        self,
+        latent_clean,
+        loss_node_field,
+        input_examples,
+        node_presence_mask,
+        node_degree_targets,
+        node_label_targets,
+    ):
         logits_deg = self.degree_head(latent_clean)
-        logits_exist = self.exist_head(latent_clean).squeeze(-1) if self.use_existence_head else None
+        logits_exist = (
+            self.exist_head(latent_clean).squeeze(-1) if self.use_existence_head else None
+        )
         logits_label = self.node_label_head(latent_clean) if self.use_node_label_head else None
 
         if self.use_existence_head:
             if node_presence_mask is None:
-                raise RuntimeError("Existence supervision requires explicit node_presence_mask targets.")
+                raise RuntimeError(
+                    "Existence supervision requires explicit node_presence_mask targets."
+                )
             target_exist = node_presence_mask.float()
             exist_loss_map = F.binary_cross_entropy_with_logits(
                 logits_exist,
@@ -900,8 +970,14 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         deg_mask = presence_mask.reshape(-1)
         loss_deg_ce = (deg_loss_map * deg_mask).sum() / deg_mask.sum().clamp_min(1.0)
         if self.use_node_label_head and node_label_targets is not None:
-            label_valid_mask = node_presence_mask if node_presence_mask is not None else torch.ones_like(node_label_targets, dtype=torch.bool)
-            safe_targets = torch.where(label_valid_mask, node_label_targets, torch.zeros_like(node_label_targets))
+            label_valid_mask = (
+                node_presence_mask
+                if node_presence_mask is not None
+                else torch.ones_like(node_label_targets, dtype=torch.bool)
+            )
+            safe_targets = torch.where(
+                label_valid_mask, node_label_targets, torch.zeros_like(node_label_targets)
+            )
             label_loss_map = F.cross_entropy(
                 logits_label.reshape(-1, self.num_node_label_classes),
                 safe_targets.reshape(-1),
@@ -912,23 +988,33 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         else:
             loss_label_ce = input_examples.new_zeros(())
 
-        total_loss = (
-            loss_node_field
-            + self.lambda_degree_importance * loss_deg_ce
-        )
+        total_loss = loss_node_field + self.lambda_degree_importance * loss_deg_ce
         if self.use_existence_head:
             total_loss = total_loss + self.lambda_node_exist_importance * loss_exist
         if self.use_node_label_head:
             total_loss = total_loss + self.lambda_node_label_importance * loss_label_ce
 
         return {
-            "total": total_loss, "node_field": loss_node_field, "exist": loss_exist,
-            "deg_ce": loss_deg_ce, "label_ce": loss_label_ce,
+            "total": total_loss,
+            "node_field": loss_node_field,
+            "exist": loss_exist,
+            "deg_ce": loss_deg_ce,
+            "label_ce": loss_label_ce,
         }
 
-    def _additional_structural_losses(self, total_loss, latent_tokens, global_condition,
-                                      node_presence_mask, edge_idx, edge_labels,
-                                      edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels):
+    def _additional_structural_losses(
+        self,
+        total_loss,
+        latent_tokens,
+        global_condition,
+        node_presence_mask,
+        edge_idx,
+        edge_labels,
+        edge_label_idx,
+        edge_label_targets,
+        aux_edge_idx,
+        aux_edge_labels,
+    ):
         metrics = {}
         if self.use_locality_supervision and edge_idx.numel() > 0:
             b, i, j = edge_idx.unbind(1)
@@ -1018,13 +1104,42 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         )
         if uses_pairwise_supervision:
             if self.use_node_label_head:
-                input_examples, global_condition, edge_idx, edge_labels, edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels, node_presence_mask, node_degree_targets, node_label_targets = batch
+                (
+                    input_examples,
+                    global_condition,
+                    edge_idx,
+                    edge_labels,
+                    edge_label_idx,
+                    edge_label_targets,
+                    aux_edge_idx,
+                    aux_edge_labels,
+                    node_presence_mask,
+                    node_degree_targets,
+                    node_label_targets,
+                ) = batch
             else:
-                input_examples, global_condition, edge_idx, edge_labels, edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels, node_presence_mask, node_degree_targets = batch
+                (
+                    input_examples,
+                    global_condition,
+                    edge_idx,
+                    edge_labels,
+                    edge_label_idx,
+                    edge_label_targets,
+                    aux_edge_idx,
+                    aux_edge_labels,
+                    node_presence_mask,
+                    node_degree_targets,
+                ) = batch
                 node_label_targets = None
         else:
             if self.use_node_label_head:
-                input_examples, global_condition, node_presence_mask, node_degree_targets, node_label_targets = batch
+                (
+                    input_examples,
+                    global_condition,
+                    node_presence_mask,
+                    node_degree_targets,
+                    node_label_targets,
+                ) = batch
             else:
                 input_examples, global_condition, node_presence_mask, node_degree_targets = batch
                 node_label_targets = None
@@ -1047,15 +1162,28 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         total_loss = losses["total"]
 
         total_loss, extra_metrics = self._additional_structural_losses(
-            total_loss, latent_tokens, global_condition, node_presence_mask,
+            total_loss,
+            latent_tokens,
+            global_condition,
+            node_presence_mask,
             edge_idx if uses_pairwise_supervision else None,
             edge_labels if uses_pairwise_supervision else None,
-            edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels,
+            edge_label_idx,
+            edge_label_targets,
+            aux_edge_idx,
+            aux_edge_labels,
         )
         for key, value in extra_metrics.items():
             self.log("train_" + key, value, on_step=False, on_epoch=True, batch_size=batch_size)
 
-        self.log("train_total", total_loss, on_step=False, on_epoch=True, prog_bar=True, batch_size=batch_size)
+        self.log(
+            "train_total",
+            total_loss,
+            on_step=False,
+            on_epoch=True,
+            prog_bar=True,
+            batch_size=batch_size,
+        )
         self.log(
             "train_node_field",
             losses["node_field"],
@@ -1063,13 +1191,29 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             on_epoch=True,
             batch_size=batch_size,
         )
-        self.log("train_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+        self.log(
+            "train_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size
+        )
         if "embedding_mixture" in losses:
-            self.log("train_embedding_mixture", losses["embedding_mixture"], on_step=False, on_epoch=True, batch_size=batch_size)
+            self.log(
+                "train_embedding_mixture",
+                losses["embedding_mixture"],
+                on_step=False,
+                on_epoch=True,
+                batch_size=batch_size,
+            )
         if self.use_existence_head:
-            self.log("train_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size)
+            self.log(
+                "train_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size
+            )
         if self.use_node_label_head:
-            self.log("train_node_label_ce", losses["label_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+            self.log(
+                "train_node_label_ce",
+                losses["label_ce"],
+                on_step=False,
+                on_epoch=True,
+                batch_size=batch_size,
+            )
         if getattr(self, "log_train_every_batch", False):
             progress_owner = getattr(self, "_stream_progress_owner", None)
             progress_prefix = ""
@@ -1081,7 +1225,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                     f"(epoch={int(getattr(progress_owner, 'stream_epoch_training_skipped_', 0)):>7d}) | "
                 )
             trainer = getattr(self, "trainer", None)
-            current_epoch = int(getattr(trainer, "current_epoch", -1)) + 1 if trainer is not None else None
+            current_epoch = (
+                int(getattr(trainer, "current_epoch", -1)) + 1 if trainer is not None else None
+            )
             max_epochs = getattr(trainer, "max_epochs", None) if trainer is not None else None
             epoch_index = int(getattr(trainer, "current_epoch", -1)) if trainer is not None else -1
             if getattr(self, "_batch_timing_epoch_index", None) != epoch_index:
@@ -1089,16 +1235,22 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 self._batch_timing_total_seconds = 0.0
                 self._batch_timing_count = 0
             batch_elapsed_seconds = max(0.0, time.perf_counter() - batch_started_at)
-            self._batch_timing_total_seconds = float(
-                getattr(self, "_batch_timing_total_seconds", 0.0)
-            ) + batch_elapsed_seconds
+            self._batch_timing_total_seconds = (
+                float(getattr(self, "_batch_timing_total_seconds", 0.0)) + batch_elapsed_seconds
+            )
             self._batch_timing_count = int(getattr(self, "_batch_timing_count", 0)) + 1
-            average_batch_seconds = self._batch_timing_total_seconds / max(1, self._batch_timing_count)
+            average_batch_seconds = self._batch_timing_total_seconds / max(
+                1, self._batch_timing_count
+            )
             eta_suffix = ""
-            num_training_batches = getattr(trainer, "num_training_batches", None) if trainer is not None else None
+            num_training_batches = (
+                getattr(trainer, "num_training_batches", None) if trainer is not None else None
+            )
             if isinstance(num_training_batches, int) and num_training_batches > 0:
                 remaining_batches = max(0, num_training_batches - int(batch_idx) - 1)
-                eta_suffix = f" ETA {self._format_duration(average_batch_seconds * remaining_batches)}"
+                eta_suffix = (
+                    f" ETA {self._format_duration(average_batch_seconds * remaining_batches)}"
+                )
             epoch_prefix = ""
             if current_epoch is not None and current_epoch > 0:
                 epoch_prefix = (
@@ -1108,8 +1260,7 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 )
             verbose_log(
                 self,
-                epoch_prefix
-                + "train batch "
+                epoch_prefix + "train batch "
                 f"{batch_idx + 1:>4d}: "
                 f"{progress_prefix}"
                 f"total={float(total_loss.detach().cpu()):>10.4f} "
@@ -1132,20 +1283,55 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             )
             if uses_pairwise_supervision:
                 if self.use_node_label_head:
-                    input_examples, global_condition, edge_idx, edge_labels, edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels, node_presence_mask, node_degree_targets, node_label_targets = batch
+                    (
+                        input_examples,
+                        global_condition,
+                        edge_idx,
+                        edge_labels,
+                        edge_label_idx,
+                        edge_label_targets,
+                        aux_edge_idx,
+                        aux_edge_labels,
+                        node_presence_mask,
+                        node_degree_targets,
+                        node_label_targets,
+                    ) = batch
                 else:
-                    input_examples, global_condition, edge_idx, edge_labels, edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels, node_presence_mask, node_degree_targets = batch
+                    (
+                        input_examples,
+                        global_condition,
+                        edge_idx,
+                        edge_labels,
+                        edge_label_idx,
+                        edge_label_targets,
+                        aux_edge_idx,
+                        aux_edge_labels,
+                        node_presence_mask,
+                        node_degree_targets,
+                    ) = batch
                     node_label_targets = None
             else:
                 if self.use_node_label_head:
-                    input_examples, global_condition, node_presence_mask, node_degree_targets, node_label_targets = batch
+                    (
+                        input_examples,
+                        global_condition,
+                        node_presence_mask,
+                        node_degree_targets,
+                        node_label_targets,
+                    ) = batch
                 else:
-                    input_examples, global_condition, node_presence_mask, node_degree_targets = batch
+                    input_examples, global_condition, node_presence_mask, node_degree_targets = (
+                        batch
+                    )
                     node_label_targets = None
                 edge_label_idx = torch.empty((0, 3), dtype=torch.long, device=input_examples.device)
-                edge_label_targets = torch.empty((0,), dtype=torch.long, device=input_examples.device)
+                edge_label_targets = torch.empty(
+                    (0,), dtype=torch.long, device=input_examples.device
+                )
                 aux_edge_idx = torch.empty((0, 3), dtype=torch.long, device=input_examples.device)
-                aux_edge_labels = torch.empty((0,), dtype=torch.float32, device=input_examples.device)
+                aux_edge_labels = torch.empty(
+                    (0,), dtype=torch.float32, device=input_examples.device
+                )
 
             batch_size = int(node_presence_mask.shape[0])
             losses, latent_tokens = self._node_field_loss(
@@ -1160,15 +1346,28 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             total_loss = losses["total"]
 
             total_loss, extra_metrics = self._additional_structural_losses(
-                total_loss, latent_tokens, global_condition, node_presence_mask,
+                total_loss,
+                latent_tokens,
+                global_condition,
+                node_presence_mask,
                 edge_idx if uses_pairwise_supervision else None,
                 edge_labels if uses_pairwise_supervision else None,
-                edge_label_idx, edge_label_targets, aux_edge_idx, aux_edge_labels,
+                edge_label_idx,
+                edge_label_targets,
+                aux_edge_idx,
+                aux_edge_labels,
             )
             for key, value in extra_metrics.items():
                 self.log("val_" + key, value, on_step=False, on_epoch=True, batch_size=batch_size)
 
-            self.log("val_total", total_loss, on_step=False, on_epoch=True, prog_bar=True, batch_size=batch_size)
+            self.log(
+                "val_total",
+                total_loss,
+                on_step=False,
+                on_epoch=True,
+                prog_bar=True,
+                batch_size=batch_size,
+            )
             self.log(
                 "val_node_field",
                 losses["node_field"],
@@ -1176,13 +1375,33 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 on_epoch=True,
                 batch_size=batch_size,
             )
-            self.log("val_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+            self.log(
+                "val_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size
+            )
             if "embedding_mixture" in losses:
-                self.log("val_embedding_mixture", losses["embedding_mixture"], on_step=False, on_epoch=True, batch_size=batch_size)
+                self.log(
+                    "val_embedding_mixture",
+                    losses["embedding_mixture"],
+                    on_step=False,
+                    on_epoch=True,
+                    batch_size=batch_size,
+                )
             if self.use_existence_head:
-                self.log("val_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size)
+                self.log(
+                    "val_exist",
+                    losses["exist"],
+                    on_step=False,
+                    on_epoch=True,
+                    batch_size=batch_size,
+                )
             if self.use_node_label_head:
-                self.log("val_node_label_ce", losses["label_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+                self.log(
+                    "val_node_label_ce",
+                    losses["label_ce"],
+                    on_step=False,
+                    on_epoch=True,
+                    batch_size=batch_size,
+                )
         return total_loss.detach()
 
     def configure_optimizers(self):
@@ -1221,14 +1440,29 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         joint_guidance=None,
     ) -> torch.Tensor:
         if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
-            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None or initial_node_mask is not None or joint_score_model is not None or additive_sum_target is not None or additive_feature_indices is not None or joint_guidance is not None:
-                raise ValueError("Explicit initial embeddings/refinement overrides require baseline node-field mode.")
+            if (
+                initial_embeddings is not None
+                or refinement_step_size is not None
+                or refinement_noise_scale is not None
+                or initial_node_mask is not None
+                or joint_score_model is not None
+                or additive_sum_target is not None
+                or additive_feature_indices is not None
+                or joint_guidance is not None
+            ):
+                raise ValueError(
+                    "Explicit initial embeddings/refinement overrides require baseline node-field mode."
+                )
             return self.generate_recurrent(
-                global_condition, total_steps=total_steps, desired_target=desired_target,
+                global_condition,
+                total_steps=total_steps,
+                desired_target=desired_target,
                 guidance_scale=guidance_scale,
                 global_condition_unconditional=global_condition_unconditional,
-                classifier_guidance_fn=classifier_guidance_fn, classifier_scale=classifier_scale,
-                use_heads_projection=use_heads_projection, exist_threshold=exist_threshold,
+                classifier_guidance_fn=classifier_guidance_fn,
+                classifier_scale=classifier_scale,
+                use_heads_projection=use_heads_projection,
+                exist_threshold=exist_threshold,
             )
         del desired_target
         if guidance_scale < 0:
@@ -1236,18 +1470,30 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         if classifier_scale < 0:
             raise ValueError(f"classifier_scale must be >= 0 (got {classifier_scale}).")
         self.eval()
-        score_model=self if joint_score_model is None else joint_score_model
+        score_model = self if joint_score_model is None else joint_score_model
         if joint_score_model is not None:
             if initial_node_mask is None:
-                raise ValueError("A proposal-aware joint score model requires an explicit population mask.")
-            if (score_model.input_feature_dimension!=self.input_feature_dimension
-                    or score_model.condition_feature_dimension!=self.condition_feature_dimension
-                    or score_model.number_of_rows_per_example!=self.number_of_rows_per_example):
+                raise ValueError(
+                    "A proposal-aware joint score model requires an explicit population mask."
+                )
+            if (
+                score_model.input_feature_dimension != self.input_feature_dimension
+                or score_model.condition_feature_dimension != self.condition_feature_dimension
+                or score_model.number_of_rows_per_example != self.number_of_rows_per_example
+            ):
                 raise ValueError("Joint score model dimensions must match the fitted field.")
-            score_model=score_model.to(device=global_condition.device,dtype=global_condition.dtype).eval()
+            score_model = score_model.to(
+                device=global_condition.device, dtype=global_condition.dtype
+            ).eval()
         steps = int(total_steps if total_steps is not None else self.sampling_steps)
-        eta = self.sampling_step_size if refinement_step_size is None else float(refinement_step_size)
-        noise_scale = self.langevin_noise_scale if refinement_noise_scale is None else float(refinement_noise_scale)
+        eta = (
+            self.sampling_step_size if refinement_step_size is None else float(refinement_step_size)
+        )
+        noise_scale = (
+            self.langevin_noise_scale
+            if refinement_noise_scale is None
+            else float(refinement_noise_scale)
+        )
         if not math.isfinite(eta) or eta <= 0:
             raise ValueError("refinement_step_size must be finite and positive.")
         if not math.isfinite(noise_scale) or noise_scale < 0:
@@ -1282,54 +1528,80 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         node_mask = None
         shape = (batch_size, self.number_of_rows_per_example, self.input_feature_dimension)
         if initial_node_mask is not None:
-            if (not isinstance(initial_node_mask, torch.Tensor)
-                    or initial_node_mask.dtype != torch.bool
-                    or tuple(initial_node_mask.shape) != shape[:2]
-                    or not torch.all(initial_node_mask.any(dim=1))):
-                raise ValueError("initial_node_mask must be a Boolean (batch, slots) mask with a present node per graph.")
+            if (
+                not isinstance(initial_node_mask, torch.Tensor)
+                or initial_node_mask.dtype != torch.bool
+                or tuple(initial_node_mask.shape) != shape[:2]
+                or not torch.all(initial_node_mask.any(dim=1))
+            ):
+                raise ValueError(
+                    "initial_node_mask must be a Boolean (batch, slots) mask with a present node per graph."
+                )
             # The mask can come from a learned size-conditioned proposal. It
             # is not an extra target supplied by the caller.
             node_mask = initial_node_mask.to(device=device).clone()
         if initial_embeddings is None:
             x = torch.randn(*shape, device=device)
         else:
-            if not isinstance(initial_embeddings, torch.Tensor) or tuple(initial_embeddings.shape) != shape:
+            if (
+                not isinstance(initial_embeddings, torch.Tensor)
+                or tuple(initial_embeddings.shape) != shape
+            ):
                 raise ValueError(f"initial_embeddings must be a tensor with shape {shape}.")
-            if not initial_embeddings.is_floating_point() or not torch.isfinite(initial_embeddings).all():
+            if (
+                not initial_embeddings.is_floating_point()
+                or not torch.isfinite(initial_embeddings).all()
+            ):
                 raise ValueError("initial_embeddings must contain finite floating-point values.")
             # The initializer and the score field use exactly the same scaled
             # coordinates. Clone to avoid mutating the caller's proposals.
             x = initial_embeddings.detach().to(device=device, dtype=global_condition.dtype).clone()
 
-        if (additive_feature_indices is None)!=(additive_sum_target is None):
+        if (additive_feature_indices is None) != (additive_sum_target is None):
             raise ValueError("Additive feature indices and a sum target must be provided together.")
-        project_sum=None
+        project_sum = None
         if additive_sum_target is not None:
             if node_mask is None:
                 raise ValueError("An additive sum constraint requires an explicit population mask.")
-            indices=torch.as_tensor(additive_feature_indices,device=device)
-            if (indices.ndim!=1 or not len(indices) or indices.dtype not in (torch.int32,torch.int64)
-                    or torch.any(indices<0) or torch.any(indices>=shape[-1])
-                    or len(torch.unique(indices))!=len(indices)):
-                raise ValueError("Additive feature indices must be distinct valid coordinate indices.")
-            indices=indices.long()
-            target=torch.as_tensor(additive_sum_target,device=device,dtype=global_condition.dtype)
-            if target.shape!=(batch_size,len(indices)) or not torch.isfinite(target).all():
-                raise ValueError("Additive sum target must be finite with shape (batch, additive coordinates).")
-            count=node_mask.sum(1,keepdim=True).to(dtype=global_condition.dtype)
+            indices = torch.as_tensor(additive_feature_indices, device=device)
+            if (
+                indices.ndim != 1
+                or not len(indices)
+                or indices.dtype not in (torch.int32, torch.int64)
+                or torch.any(indices < 0)
+                or torch.any(indices >= shape[-1])
+                or len(torch.unique(indices)) != len(indices)
+            ):
+                raise ValueError(
+                    "Additive feature indices must be distinct valid coordinate indices."
+                )
+            indices = indices.long()
+            target = torch.as_tensor(
+                additive_sum_target, device=device, dtype=global_condition.dtype
+            )
+            if target.shape != (batch_size, len(indices)) or not torch.isfinite(target).all():
+                raise ValueError(
+                    "Additive sum target must be finite with shape (batch, additive coordinates)."
+                )
+            count = node_mask.sum(1, keepdim=True).to(dtype=global_condition.dtype)
+
             def project_sum(values):
                 # Orthogonal affine projection on sum_i x_i = target in the
                 # selected scaled coordinates. The remaining coordinates and
                 # inactive rows are unchanged. Applying after every update
                 # projects the field's score onto the constraint tangent.
-                component=values.index_select(-1,indices)
-                correction=(target-component.masked_fill(~node_mask[...,None],0.).sum(1))/count
-                values=values.clone()
-                values[...,indices]=component+correction[:,None,:]*node_mask[...,None]
+                component = values.index_select(-1, indices)
+                correction = (
+                    target - component.masked_fill(~node_mask[..., None], 0.0).sum(1)
+                ) / count
+                values = values.clone()
+                values[..., indices] = component + correction[:, None, :] * node_mask[..., None]
                 return values
+
         if node_mask is not None:
-            x = torch.where(node_mask[..., None], x, 0.)
-        if project_sum is not None:x=project_sum(x)
+            x = torch.where(node_mask[..., None], x, 0.0)
+        if project_sum is not None:
+            x = project_sum(x)
         for _ in range(steps):
             x = x.detach().requires_grad_(True)
             with torch.enable_grad():
@@ -1352,15 +1624,18 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 if use_classifier_guidance:
                     score = score + classifier_scale * classifier_guidance_fn(x)
                 if joint_guidance is not None:
-                    score=joint_guidance(x,global_condition,node_mask,score)
-                    if score.shape!=x.shape or not torch.isfinite(score).all():
-                        raise ValueError("Joint guidance must return a finite score with the node embedding shape.")
+                    score = joint_guidance(x, global_condition, node_mask, score)
+                    if score.shape != x.shape or not torch.isfinite(score).all():
+                        raise ValueError(
+                            "Joint guidance must return a finite score with the node embedding shape."
+                        )
             x = (x + eta * score).detach()
             if noise_scale > 0:
                 x = x + np.sqrt(2.0 * eta) * noise_scale * torch.randn_like(x)
             if node_mask is not None:
-                x = torch.where(node_mask[..., None], x, 0.)
-            if project_sum is not None:x=project_sum(x)
+                x = torch.where(node_mask[..., None], x, 0.0)
+            if project_sum is not None:
+                x = project_sum(x)
 
         if use_heads_projection:
             with torch.enable_grad():
@@ -1383,7 +1658,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         batch_size = latent_tokens.shape[0]
         with torch.no_grad():
             logits_deg = self.degree_head(latent_tokens)
-            logits_exist = self.exist_head(latent_tokens).squeeze(-1) if self.use_existence_head else None
+            logits_exist = (
+                self.exist_head(latent_tokens).squeeze(-1) if self.use_existence_head else None
+            )
             logits_label = self.node_label_head(latent_tokens) if self.use_node_label_head else None
 
         if self.use_existence_head:
@@ -1418,9 +1695,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         if self.use_edge_label_head:
             edge_label_logits = self._compute_edge_label_logits(latent_tokens)
             self._last_edge_label_logits = edge_label_logits.detach().cpu()
-            self._last_edge_label_probabilities = torch.softmax(edge_label_logits, dim=-1).detach().cpu()
+            self._last_edge_label_probabilities = (
+                torch.softmax(edge_label_logits, dim=-1).detach().cpu()
+            )
             edge_label_classes = torch.argmax(edge_label_logits, dim=-1)
             self._last_edge_label_matrices = edge_label_classes.detach().cpu()
-
-
-

@@ -174,12 +174,18 @@ class EncodingPipeline:
 
     def raw_node_encode(self, graphs: List[nx.Graph]) -> List[Any]:
         if int(self.verbose) >= 3:
-            verbose_log(self, f"Converting nodes to numeric features for {len(graphs):,} graphs.", level=3)
+            verbose_log(
+                self, f"Converting nodes to numeric features for {len(graphs):,} graphs.", level=3
+            )
         return self.node_graph_vectorizer.transform(graphs)
 
     def raw_graph_encode(self, graphs: List[nx.Graph]):
         if int(self.verbose) >= 3:
-            verbose_log(self, f"Converting complete graphs to numeric features for {len(graphs):,} graphs.", level=3)
+            verbose_log(
+                self,
+                f"Converting complete graphs to numeric features for {len(graphs):,} graphs.",
+                level=3,
+            )
         return self.graph_vectorizer.transform(graphs)
 
     def fit_single_embedding_svd(self, matrix, requested_dimension: int, label: str):

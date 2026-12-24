@@ -4,13 +4,21 @@ Only load artifacts you trust: pickle can execute arbitrary Python code.
 New artifacts use canonical installed module names. The migration is confined
 to deserialization, rather than adding a second runtime package namespace.
 """
+
 from __future__ import annotations
 
 import pickle
 from typing import BinaryIO, Any
 
 
-_MOVED_MODULES = {'cached_local_node_encoding': 'cached_node_encoding', 'molecular_fast_nsppk': 'nsppk_features', 'graph_condition_predictor': 'nsppk_graph_embedding', 'molecular_nsppk_features': 'domains.molecular_features', 'molecular_additive_nsppk': 'domains.molecular_additive_nsppk'}
+_MOVED_MODULES = {
+    "cached_local_node_encoding": "cached_node_encoding",
+    "molecular_fast_nsppk": "nsppk_features",
+    "graph_condition_predictor": "nsppk_graph_embedding",
+    "molecular_nsppk_features": "domains.molecular_features",
+    "molecular_additive_nsppk": "domains.molecular_additive_nsppk",
+}
+
 
 class _ArchivedArtifactUnpickler(pickle.Unpickler):
     def find_class(self, module: str, name: str) -> Any:

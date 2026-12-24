@@ -9,6 +9,8 @@ from typing import Any, FrozenSet, List, Optional, Sequence
 import warnings
 
 import numpy as np
+import networkx as nx
+from .node_batches import GeneratedNodeBatch, GraphConditioningBatch
 
 from .decode_preparation import (
     build_masked_prob_matrix,

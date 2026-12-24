@@ -82,7 +82,9 @@ def stress(out,device_name='mps',sizes=(16,32,64,128,256),batch=8,repeats=6,nega
             for mode in (False,True) if rep%2==0 else (True,False):
                 ms,alloc,pairs=run(mode);results.append(dict(n=n,batch=batch,variant='sampled' if mode else 'exact_upper',rep=rep,step_ms=ms,post_forward_live_mib=alloc,pair_slots=pairs,device=device_name))
         print('Finished synthetic size',n,flush=True)
-        del net,opt,q,goal,counts,ns,es,slots,x,labels,adj
+        # Drop the closure and tensors before the next size benchmark.
+        del run
+        net=opt=q=goal=counts=ns=es=slots=x=labels=adj=None
         if device_name=='mps':torch.mps.empty_cache()
     df=pd.DataFrame(results);df.to_csv(out/'sampled_stress.csv',index=False);s=df.groupby(['n','variant']).median(numeric_only=True).reset_index();s.to_csv(out/'sampled_stress_summary.csv',index=False);print(s.to_string(index=False),flush=True)
 if __name__=='__main__':
