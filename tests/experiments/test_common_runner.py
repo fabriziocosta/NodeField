@@ -228,3 +228,73 @@ def test_direct_nodefield_fit_save_load_and_progress(tmp_path, capsys):
     assert read_evaluation(run)["requests"] == 0
     # Existing experiment notebooks can also read new direct-model archives.
     assert load_run(run).config == cfg
+
+
+def test_nodefield_restores_best_head_before_node_and_best_node_at_end(monkeypatch):
+    import torch
+    from dataclasses import replace
+    pytest.importorskip("nsppk")
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.experiments.runner import prepare_experiment, prepare_validation_batches
+    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
+    cfg = replace(config("early-stop", "linear"),
+                  training=TrainingSettings(head_steps=10, node_steps=10, patience=2,
+                                            validation_interval=1, min_delta=0.))
+    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
+    val = prepare_validation_batches(model.domain_adapter, corpus, cfg)
+    real = model._validation_loss
+    # The real validation uses the independent batch factory and restores mode.
+    model.head.train()
+    assert np.isfinite(real("head", val))
+    assert model.head.training
+    saved = {}
+    checks = {"head": 0, "node": 0}
+
+    def controlled(stage, validation_batches):
+        checks[stage] += 1
+        i = checks[stage]
+        network = model.head if stage == "head" else model.backbone
+        if stage == "node":
+            assert all(torch.equal(v, saved["head"][k]) for k,v in model.head.state_dict().items())
+        if i == 2:
+            saved[stage] = {k:v.detach().clone() for k,v in network.state_dict().items()}
+        return [1., .5, .6, .7][i - 1]
+
+    monkeypatch.setattr(model, "_validation_loss", controlled)
+    history = model.fit(batches, validation_batches=val)
+    assert checks == {"head": 4, "node": 4}
+    assert len(history) == 8
+    for stage, network in (("head", model.head), ("node", model.backbone)):
+        rows = [r for r in history if r["stage"]==stage]
+        assert rows[-1]["stopped_early"] and rows[-1]["restored_best"]
+        assert rows[-1]["best_step"] == 2 and rows[-1]["best_validation_loss"] == .5
+        assert all(torch.equal(v, saved[stage][k]) for k,v in network.state_dict().items())
+    # Early stopping without an independent validation source must fail.
+    with pytest.raises(ValueError, match="validation_batches"):
+        model.fit(batches)
+
+
+def test_molecular_validation_partition_is_disjoint_and_test_is_unchanged(tmp_path):
+    import csv
+    pytest.importorskip("rdkit")
+    pytest.importorskip("nsppk")
+    from nodefield.domains.molecular.study import molecular_corpus
+    from rdkit import Chem
+    from rdkit.Chem.Scaffolds import MurckoScaffold
+    path = tmp_path/"zinc.csv"
+    smiles = ["C"*n for n in range(6, 20)] + ["C1"+"C"*n+"1" for n in range(5,18)]
+    smiles += ["C1"+"C"*n+"1C" for n in range(5,17)]
+    with path.open("w", newline="") as f:
+        writer=csv.writer(f);writer.writerow(["smiles"]);writer.writerows([[s] for s in smiles])
+    settings = dict(train_count=10000, heldout_count=100, min_size=6,max_size=20,streaming=False)
+    baseline = molecular_corpus(path,**settings)
+    corpus = molecular_corpus(path,validation_count=100,validation_fraction=.35,**settings)
+    train,val,test = list(corpus.train()),list(corpus.validation()),list(corpus.heldout())
+    assert train and val and test
+    groups = [{MurckoScaffold.MurckoScaffoldSmiles(smiles=c.smiles) for c in cases
+               if "1" in c.smiles} for cases in (train,val,test)]
+    assert not (groups[0]&groups[1] or groups[0]&groups[2] or groups[1]&groups[2])
+    sets = [{c.smiles for c in cases} for cases in (train,val,test)]
+    assert not (sets[0]&sets[1] or sets[0]&sets[2] or sets[1]&sets[2])
+    assert sets[2] == {c.smiles for c in baseline.heldout()}
+    assert corpus.provenance["validation_count"] == len(val)

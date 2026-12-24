@@ -60,6 +60,7 @@ class Corpus:
     train: Callable[[], Iterable[Any]]
     heldout: Callable[[], Iterable[Any]]
     provenance: dict
+    validation: Callable[[], Iterable[Any]] | None = None
 
 
 @dataclass(frozen=True)
@@ -238,10 +239,23 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig):
     return field,batches
 
 
+def prepare_validation_batches(domain, corpus: Corpus, config: ExperimentConfig):
+    """Encode an independent validation partition using the already-fitted domain."""
+    if corpus.validation is None:
+        return None
+    batches = [_batch(domain, examples, config) for examples in
+               _chunks(corpus.validation(), config.batch_size)]
+    if not batches:
+        raise ValueError("No eligible validation graphs")
+    corpus.provenance["validation_count"] = sum(len(batch.q) for batch in batches)
+    return lambda: iter(batches)
+
+
 def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
     field,batches=prepare_experiment(domain,corpus,config)
+    validation_batches=prepare_validation_batches(domain,corpus,config)
     start=time.perf_counter()
-    history=field.fit(batches)
+    history=field.fit(batches,validation_batches=validation_batches)
     seconds=time.perf_counter()-start
     return FittedExperiment(config,domain,field,history,json.loads(json.dumps(corpus.provenance)),seconds),history,seconds
 

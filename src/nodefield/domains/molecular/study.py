@@ -30,7 +30,7 @@ def project_integer_counts(values, total):
     return counts
 
 
-def _cases(path, count, heldout, seed, min_size, max_size):
+def _cases(path, count, heldout, seed, min_size, max_size, *, validation=False, validation_fraction=0.):
     seen = set()
     accepted = 0
     with Path(path).open(newline="") as stream:
@@ -53,6 +53,13 @@ def _cases(path, count, heldout, seed, min_size, max_size):
             key = hashlib.blake2b(f"{seed}:{scaffold}".encode(), digest_size=8).digest()
             if (int.from_bytes(key, "little") % 5 == 0) != heldout:
                 continue
+            # Keep the original held-out partition unchanged. Draw validation
+            # groups only from the remaining scaffold groups, never by molecule.
+            if not heldout and validation_fraction:
+                val_key = hashlib.blake2b(f"{seed}:validation:{scaffold}".encode(), digest_size=8).digest()
+                is_validation = int.from_bytes(val_key, "little") / 2**64 < validation_fraction
+                if is_validation != validation:
+                    continue
             seen.add(case.smiles)
             yield case
             accepted += 1
@@ -62,18 +69,27 @@ def _cases(path, count, heldout, seed, min_size, max_size):
 
 
 def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
-                     min_size=6, max_size=20, streaming=True):
+                     min_size=6, max_size=20, streaming=True,
+                     validation_count=0, validation_fraction=.15):
     if not 1 <= min_size <= max_size:
         raise ValueError("Require 1 <= min_size <= max_size")
     if min(train_count, heldout_count) < 1:
         raise ValueError("Training and held-out counts must be positive")
+    if validation_count < 0 or (validation_count and not 0 < validation_fraction < 1):
+        raise ValueError("Invalid validation count or fraction")
     args = dict(path=Path(path).resolve(), seed=seed, min_size=min_size, max_size=max_size)
-    train = partial(_cases, count=train_count, heldout=False, **args)
+    fraction = validation_fraction if validation_count else 0.
+    train = partial(_cases, count=train_count, heldout=False, validation_fraction=fraction, **args)
     heldout = partial(_cases, count=heldout_count, heldout=True, **args)
+    validation = (partial(_cases, count=validation_count, heldout=False,
+                          validation=True, validation_fraction=fraction, **args)
+                  if validation_count else None)
     provenance = dict(domain="molecular", path=str(args["path"]),
                       split="scaffold-disjoint; unlabeled connectivity hash for acyclic molecules",
                       seed=seed, train_count=train_count, heldout_count=heldout_count,
                       requested_train_count=train_count, requested_heldout_count=heldout_count,
+                      validation_count=validation_count, requested_validation_count=validation_count,
+                      validation_fraction=fraction,
                       min_size=min_size, max_size=max_size, streaming=streaming)
     if not streaming:
         training_cases, heldout_cases = list(train()), list(heldout())
@@ -84,7 +100,13 @@ def molecular_corpus(path, *, train_count=10000, heldout_count=100, seed=914,
         provenance.update(train_count=len(training_cases), heldout_count=len(heldout_cases))
         train = partial(iter, training_cases)
         heldout = partial(iter, heldout_cases)
-    return Corpus(train, heldout, provenance)
+        if validation is not None:
+            validation_cases = list(validation())
+            if not validation_cases:
+                raise ValueError("No eligible validation molecules; widen the size range or adjust validation_fraction")
+            provenance["validation_count"] = len(validation_cases)
+            validation = partial(iter, validation_cases)
+    return Corpus(train, heldout, provenance, validation)
 
 
 class MolecularStudy:

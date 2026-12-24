@@ -20,17 +20,42 @@ def _examples(classes, per_class, seed):
             yield training_graph(classes[i], rng)
 
 
-def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, seed=211):
+def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, seed=211, *, validation_per_class=0):
+    if validation_per_class < 0:
+        raise ValueError("validation_per_class must be nonnegative")
     classes, held = conditions(protocol)
     train = [c for c in classes if c not in held]
     test = [c for c in classes if c in held]
+    validation = []
+    if validation_per_class:
+        # Separate structural classes; do not reuse evaluation classes.
+        rng = np.random.default_rng(seed + 2)
+        keep = set(train)
+        for index in rng.permutation(len(train)):
+            if len(validation) >= max(1, len(train)//5) or len(keep) <= 2:
+                break
+            candidate = train[index]
+            remaining = keep - {candidate}
+            if protocol != "simple" and not all(
+                any((o.node_count,o.edge_count)==(t.node_count,t.edge_count) for o in remaining)
+                for t in test
+            ):
+                continue
+            validation.append(candidate)
+            keep.remove(candidate)
+        if not validation:
+            raise ValueError("No available independent validation class")
+        train = [c for c in train if c in keep]
     return Corpus(partial(_examples, train, train_per_class, seed),
                   partial(_examples, test, heldout_per_class, seed + 1),
                   dict(domain="artificial", split="condition-disjoint", seed=seed,
                        protocol=protocol, train_classes=[c.vector[:4] for c in train],
                        heldout_classes=[c.vector[:4] for c in test],
                        train_count=len(train)*train_per_class,
-                       heldout_count=len(test)*heldout_per_class))
+                       heldout_count=len(test)*heldout_per_class,
+                       validation_classes=[c.vector[:4] for c in validation],
+                       validation_count=len(validation)*validation_per_class),
+                  partial(_examples, validation, validation_per_class, seed+3) if validation else None)
 
 
 class ArtificialStudy:

@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Protocol
 from pathlib import Path
 import hashlib
+import math
 import json
 import uuid
 import numpy as np
@@ -25,6 +26,7 @@ from nodefield.context.context_reconstruction import (
 from nodefield.generation.joint_generation import predict_joint_packets
 from nodefield.generation.joint_set import ConditionalJointSet, graph_balanced_mse
 from nodefield.training.node_matching import align_node_sets
+from nodefield.training.early_stopping import EarlyStopping
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead, typed_loss
 
 
@@ -108,8 +110,16 @@ class TrainingSettings:
     type_weight: float = 0.0
     gradient_clip: float = 2.0
     seed: int = 914
+    patience: int | None = None
+    validation_interval: int = 50
+    min_delta: float = 1e-4
+    restore_best: bool = True
 
     def __post_init__(self):
+        if self.patience is not None and self.patience < 1:
+            raise ValueError("patience must be positive or None")
+        if self.validation_interval < 1 or not math.isfinite(self.min_delta) or self.min_delta < 0:
+            raise ValueError("Invalid validation interval or minimum improvement")
         if min(self.head_steps, self.node_steps) < 0 or self.learning_rate <= 0:
             raise ValueError("Invalid training schedule")
         if (
@@ -317,16 +327,50 @@ class NodeField:
             return legacy
         raise TypeError("Archive does not contain a NodeField model")
 
-    def fit(self, batches: Callable[[], Iterable[EncodedBatch]], *, verbose: int = 0) -> list[dict]:
-        """Train on a re-iterable batch factory; no domain-specific loss code."""
+    def fit(
+        self, batches: Callable[[], Iterable[EncodedBatch]], *,
+        validation_batches: Callable[[], Iterable[EncodedBatch]] | None = None,
+        verbose: int = 0,
+    ) -> list[dict]:
+        """Train on repeatable batches, optionally using a distinct validation set."""
+        if self.settings.training.patience is not None and validation_batches is None:
+            raise ValueError("Early stopping requires separate validation_batches")
         flags = [p.requires_grad for p in self.head.parameters()]
         try:
-            return self._fit_batches(batches, verbose=verbose)
+            return self._fit_batches(batches, validation_batches=validation_batches, verbose=verbose)
         finally:
             for parameter, flag in zip(self.head.parameters(), flags):
                 parameter.requires_grad_(flag)
 
-    def _fit_batches(self, batches, *, verbose=0):
+    def _stage_loss(self, stage, batch):
+        if stage == "head":
+            nodes = batch.nodes if self.head_transform is None else self.head_transform(batch.nodes)
+            return typed_loss(self.head, nodes, batch.q, batch.mask, batch.labels, batch.adjacency)
+        return joint_training_loss(
+            self.backbone, self.head, batch, settings=self.settings.training,
+            context=self.context, head_transform=self.head_transform,
+        ).total
+
+    @torch.no_grad()
+    def _validation_loss(self, stage, validation_batches):
+        """Evaluate the identical stage objective, with dropout disabled."""
+        flags = self.backbone.training, self.head.training
+        self.backbone.eval()
+        self.head.eval()
+        total, count = 0., 0
+        try:
+            for batch in validation_batches():
+                n = len(batch.q)
+                total += float(self._stage_loss(stage, batch).detach().cpu()) * n
+                count += n
+        finally:
+            self.backbone.train(flags[0])
+            self.head.train(flags[1])
+        if not count:
+            raise ValueError("Validation batch factory is empty")
+        return total / count
+
+    def _fit_batches(self, batches, *, validation_batches=None, verbose=0):
         from tqdm.auto import tqdm
         settings = self.settings.training
         torch.manual_seed(settings.seed)
@@ -337,6 +381,7 @@ class NodeField:
         ):
             if not steps:
                 continue
+            stopper = EarlyStopping(settings.patience, settings.min_delta) if validation_batches is not None else None
             model.train()
             if stage == "head":
                 self.head.requires_grad_(True)
@@ -345,38 +390,51 @@ class NodeField:
                 self.head.requires_grad_(False)
             optimizer = torch.optim.AdamW(model.parameters(), lr=settings.learning_rate)
             stream = iter(batches())
+            stopped = False
             with tqdm(range(steps), desc=f"Train {stage}", unit="step", disable=not verbose) as progress:
                 for step in progress:
                     try:
-                        b = next(stream)
+                        batch = next(stream)
                     except StopIteration:
                         stream = iter(batches())
                         try:
-                            b = next(stream)
+                            batch = next(stream)
                         except StopIteration as exc:
                             raise ValueError("Training batch factory is empty") from exc
                     optimizer.zero_grad(set_to_none=True)
-                    if stage == "head":
-                        nodes = b.nodes if self.head_transform is None else self.head_transform(b.nodes)
-                        total = typed_loss(self.head, nodes, b.q, b.mask, b.labels, b.adjacency)
-                    else:
-                        losses = joint_training_loss(
-                            self.backbone,
-                            self.head,
-                            b,
-                            settings=settings,
-                            context=self.context,
-                            head_transform=self.head_transform,
-                        )
-                        total = losses.total
+                    total = self._stage_loss(stage, batch)
                     total.backward()
                     torch.nn.utils.clip_grad_norm_(model.parameters(), settings.gradient_clip)
                     optimizer.step()
-                    history.append(
-                        {"stage": stage, "step": step + 1, "loss": float(total.detach().cpu())}
+                    row = {"stage": stage, "step": step + 1, "loss": float(total.detach().cpu())}
+                    history.append(row)
+                    check = stopper is not None and (
+                        (step + 1) % settings.validation_interval == 0 or step + 1 == steps
                     )
-                    if verbose and (verbose > 1 or step % max(1, steps // 100) == 0 or step + 1 == steps):
-                        progress.set_postfix(loss=f"{history[-1]['loss']:.5f}")
+                    if check:
+                        val = self._validation_loss(stage, validation_batches)
+                        stopped = stopper.observe(model, val, step + 1) and step + 1 < steps
+                        row.update(validation_loss=val, best_validation_loss=stopper.best_loss,
+                                   best_step=stopper.best_step, stale_checks=stopper.stale_checks)
+                    if verbose and (check or verbose > 1 or step % max(1, steps // 100) == 0 or step + 1 == steps):
+                        status = {"loss": f"{row['loss']:.5f}"}
+                        if stopper is not None and stopper.best_step is not None:
+                            status.update(best_val=f"{stopper.best_loss:.5f}", wait=stopper.stale_checks)
+                            if check:
+                                status["val"] = f"{row['validation_loss']:.5f}"
+                        progress.set_postfix(**status)
+                    if stopped:
+                        break
+            if stopper is not None:
+                if settings.restore_best:
+                    stopper.restore(model)
+                history[-1].update(best_step=stopper.best_step, best_validation_loss=stopper.best_loss,
+                                   stopped_early=stopped, restored_best=settings.restore_best)
+                if verbose:
+                    action = "restored" if settings.restore_best else "selected"
+                    tqdm.write(f"{stage}: {action} best step {stopper.best_step}, "
+                               f"validation loss {stopper.best_loss:.5f}"
+                               + (" (early stop)" if stopped else ""))
         self.backbone.eval()
         self.head.eval()
         return history

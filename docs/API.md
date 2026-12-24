@@ -140,3 +140,27 @@ or nonlinear reconstruction. Both have a single training path.
 The run directory stores a versioned manifest, model checksum, training
 history and actual decoded graphs/metrics. The in-memory option caches encoded
 training examples; streaming reads batches from a repeatable source.
+
+
+### Validation and early stopping
+
+Pass a validation batch factory independent of both the training and final
+test partitions. Fit the representation only on training graphs.
+
+```python
+training = TrainingSettings(head_steps=2000, node_steps=10000,
+                            patience=10, validation_interval=100,
+                            min_delta=1e-4, restore_best=True)
+# ... build the model with these settings ...
+history = model.fit(train_batches, validation_batches=validation_batches, verbose=1)
+model.save(model_path)
+```
+
+Patience counts consecutive **validation checks**, not optimizer steps. The
+decoder and node generator each have their own validation tracker and best
+checkpoint. The best decoder is restored before node-set training begins.
+The lowest validation loss is restored also when the step budget is exhausted.
+With `patience=None` the run uses its full step budget; best restoration still
+works if a validation factory is supplied. In molecular experiments, a fixed
+fraction of non-test scaffold groups is reserved for validation. The original
+test assignment is unchanged.
