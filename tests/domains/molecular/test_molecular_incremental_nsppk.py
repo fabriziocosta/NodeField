@@ -3,11 +3,21 @@ import numpy as np
 from nsppk import NSPPK,NodeNSPPK
 from scipy.sparse import vstack
 from sklearn.decomposition import TruncatedSVD
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel,StructuralRootKernel
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform,fast_root_rows,fast_selected_rows
-from conditional_node_field_graph_generator.experiments.molecular_incremental_nsppk import IncrementalMolecularReembedding,affected_root_indices
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_KERNEL,NODE_KERNEL
+from nodefield.domains.molecular.representation import CombinedRootNodeKernel, StructuralRootKernel
+from nodefield.representation.nsppk_features import (
+    fast_graph_transform,
+    fast_root_rows,
+    fast_selected_rows,
+)
+from nodefield.experiments.molecular.molecular_incremental_nsppk import (
+    IncrementalMolecularReembedding,
+    affected_root_indices,
+)
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    GRAPH_KERNEL,
+    NODE_KERNEL,
+)
 
 
 def anchor_graph(n=60):

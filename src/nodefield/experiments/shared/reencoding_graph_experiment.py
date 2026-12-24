@@ -23,14 +23,11 @@ import pandas as pd
 import torch
 from scipy.optimize import linear_sum_assignment
 
-from ...conditional_node_field_generator import (
-    ConditionalNodeFieldGenerator,
-    GraphConditioningBatch,
-)
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from ...conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
-from ...proposal_reconstruction import refine_embedding_adjacency
-from .embedding_mixture_experiment import LocalStructureEmbedding
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator, GraphConditioningBatch
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
+from nodefield.reconstruction.proposal_reconstruction import refine_embedding_adjacency
+from nodefield.experiments.artificial.embedding_mixture_experiment import LocalStructureEmbedding
 
 
 # For each requested size, eight training families and one unseen condition.
@@ -260,7 +257,7 @@ def _array_for_graphs(graphs, n):
 
 def _connected_probability_fallback(p, m):
     """Shared deterministic connected initializer (probabilities/count only)."""
-    from ...direct_graph_decoder import connected_probability_initialization
+    from nodefield.reconstruction.direct_graph_decoder import connected_probability_initialization
     a = connected_probability_initialization(p, int(m)).astype(np.int8, copy=False)
     if not valid_matrix(a, len(p), int(m)):
         raise AssertionError("Shared initializer failed hard graph constraints.")
@@ -579,7 +576,7 @@ def _legacy_search(a, target, c_target, encode, encode_c, budget, seed, conditio
 
 
 def _modular_search(a, target, c_target, encode, encode_c, budget, seed, condition_weight, *, targeting=True):
-    from ...reencoding import reencode_adjacency
+    from nodefield.reconstruction.reencoding import reencode_adjacency
     return reencode_adjacency(
         a,
         target,
@@ -650,7 +647,7 @@ def compare_seed(out, seed, *, budgets=(512, 1536), methods=None):
     out = Path(out)
     d = np.load(out / f"graph_seed_{seed}.npz")
     budgets = tuple(map(int, budgets))
-    from ... import reencoding as core
+    from nodefield.reconstruction import reencoding as core
     core_hash = hashlib.sha256(Path(core.__file__).read_bytes()).hexdigest()
 
     def encode(a):
@@ -795,7 +792,7 @@ def scaling_experiment(out, *, seeds=SEEDS, sizes=(16, 32, 64, 96), budgets=(256
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     rows, examples, encoder_records = [], [], []
-    from ... import reencoding as core
+    from nodefield.reconstruction import reencoding as core
     core_hash = hashlib.sha256(Path(core.__file__).read_bytes()).hexdigest()
     for n, seed in ((n, int(s)) for n in sizes for s in seeds):
         rng = np.random.default_rng(seed + n * 1000)
@@ -917,7 +914,7 @@ def counterfactual_steering(
     """
     out = Path(out)
     records, examples = [], []
-    from ... import reencoding as core
+    from nodefield.reconstruction import reencoding as core
     core_hash = hashlib.sha256(Path(core.__file__).read_bytes()).hexdigest()
     for seed in seeds:
         d = np.load(out / f"graph_seed_{seed}.npz")
@@ -988,7 +985,7 @@ def fast_initializer_experiment(out, *, seeds=SEEDS, budget=512):
     """
     out = Path(out)
     results = []
-    from ... import reencoding as core
+    from nodefield.reconstruction import reencoding as core
     core_hash = hashlib.sha256(Path(core.__file__).read_bytes()).hexdigest()
     for seed in seeds:
         d = np.load(out / f"graph_seed_{seed}.npz")
@@ -1092,7 +1089,7 @@ def exact_catalogue_audit(
     for g in nx.graph_atlas_g():
         if len(g) == n and g.number_of_edges() in by_m and nx.is_connected(g):
             by_m[g.number_of_edges()].append(matrix_for_graph(g))
-    from ... import reencoding as core
+    from nodefield.reconstruction import reencoding as core
     core_hash = hashlib.sha256(Path(core.__file__).read_bytes()).hexdigest()
     scale = np.array([6, 6, 1, 6, 6, *([n] * 7)], dtype=float)
 
@@ -1212,7 +1209,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("action", choices=["prepare", "compare", "scale", "steer", "oracle", "initializers", "aggregate"])
     p.add_argument("--out", default=".artifacts/reencoding_graph_experiment")
-    p.add_argument("--destination", default="docs/experiments/reencoding_graphs")
+    p.add_argument("--destination", default="docs/experiments/shared/reencoding_graphs")
     p.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     p.add_argument("--train-per-family", type=int, default=24)
     p.add_argument("--samples-per-condition", type=int, default=12)

@@ -11,9 +11,9 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
-from .condition_projection import project_set_condition
-from .condition_feedback import PredictedConditionFeedback
-from .node_set_condition import NodeSetConditionEstimator,PooledReverseEstimator
+from nodefield.context.condition_projection import project_set_condition
+from nodefield.context.condition_feedback import PredictedConditionFeedback
+from nodefield.context.node_set_condition import NodeSetConditionEstimator, PooledReverseEstimator
 
 CONTEXT_RECONSTRUCTION_MODES=('sum','linear','nonlinear')
 # "none" is an explicit unconstrained ablation, not a reconstruction model.
@@ -135,7 +135,7 @@ class ContextReconstruction(nn.Module):
         return ((pred-target)/scale).square().mean()
     def correct(self,x,mask,target):
         if self.mode=='sum':
-            from .joint_set import project_root_sum
+            from nodefield.generation.joint_set import project_root_sum
             local=self.local_dim if self.local_dim is not None else x.shape[-1]-target.shape[-1]
             return project_root_sum(x,mask,target,local)
         normalized=self._target(target,mask)

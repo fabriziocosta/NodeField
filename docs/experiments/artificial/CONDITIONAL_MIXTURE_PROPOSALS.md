@@ -57,4 +57,4 @@ Current integration supports baseline stationary mode with vector graph conditio
 
 ## Experiment
 
-See the [reproducible notebook](../../notebooks/experiments/03_conditional_mixture_proposals.ipynb) and [measured results](CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md).
+See the [reproducible notebook](../../../notebooks/experiments/artificial/03_conditional_mixture_proposals.ipynb) and [measured results](CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md).

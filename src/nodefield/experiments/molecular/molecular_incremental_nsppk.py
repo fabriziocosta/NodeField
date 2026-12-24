@@ -17,10 +17,14 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.sparse import csr_matrix, vstack
-from conditional_node_field_graph_generator.nsppk_features import fast_selected_rows, fast_graph_transform
-from conditional_node_field_graph_generator.nsppk_features import fast_root_rows, supports_graph_kernel, supports_local_kernel
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel, StructuralRootKernel
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from nodefield.representation.nsppk_features import fast_selected_rows, fast_graph_transform
+from nodefield.representation.nsppk_features import (
+    fast_root_rows,
+    supports_graph_kernel,
+    supports_local_kernel,
+)
+from nodefield.domains.molecular.representation import CombinedRootNodeKernel, StructuralRootKernel
+from nodefield.domains.molecular.features import typed_graph
 
 
 DEPENDENCY_RADIUS = 7

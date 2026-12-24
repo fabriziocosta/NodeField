@@ -5,18 +5,27 @@ from pathlib import Path
 import numpy as np
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models
-from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, typed_prior_search
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
-from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
-from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
-from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback
-from conditional_node_field_graph_generator.deepsets_cache import CachedDeepSetsInference
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
-from conditional_node_field_graph_generator.reencoding import RewireMoves,MoveContext,_connected
+from nodefield.experiments.artificial.artificial_joint_set_generator import load_models
+from nodefield.generation.joint_generation import predict_joint_packets
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed, typed_prior_search
+from nodefield.experiments.artificial.artificial_joint_set_reconstruction import (
+    encode_from_representation,
+)
+from nodefield.experiments.artificial.artificial_reverse_reconstruction import (
+    load_node_estimators,
+    mean_node_map,
+)
+from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    PredictedConditionFeedback,
+)
+from nodefield.context.deepsets_cache import CachedDeepSetsInference
+from nodefield.domains.artificial.grammar import ArtificialCondition
+from nodefield.reconstruction.reencoding import RewireMoves, MoveContext, _connected
 
 def run(data,out):
     data,out=Path(data),Path(out);torch.set_num_threads(1);rep=load_trusted_artifact(open(data/'representation.pkl','rb'))

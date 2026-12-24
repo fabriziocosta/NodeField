@@ -20,11 +20,13 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 import torch
 
-from ...conditional_node_field_generator import (
-    ConditionalNodeFieldGenerator, GeneratedNodeBatch, GraphConditioningBatch,
+from nodefield.generation.score_field import (
+    ConditionalNodeFieldGenerator,
+    GeneratedNodeBatch,
+    GraphConditioningBatch,
 )
-from ...conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
 
 
 def triangles(g):
@@ -252,7 +254,7 @@ def run_seed(seed, output, *, budget=300, epochs=16, proposal_steps=1000,
             w = 8. if method.startswith("steered") else 0.
             print(f"seed={seed} task={task} method={method} ...", flush=True)
             start = time.perf_counter()
-            from ...experiments.historical_binary_refinement import historical_binary_refinement
+            from nodefield.experiments.shared.historical_binary_refinement import historical_binary_refinement
             refine = (lambda *a, **kw: historical_binary_refinement(gen, *a, **kw)) if method == "legacy" else gen.refine_proposal_graphs
             graphs, reports = refine(
                 initial, batch, graph_conditioning=cond, condition_weight=w,

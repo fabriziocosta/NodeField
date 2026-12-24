@@ -17,13 +17,24 @@ import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import ROOT,load_pipeline,query_targets,infer_queries
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.experiments.molecular_pair_screening import predict_screened,candidate_mask
-from conditional_node_field_graph_generator.experiments.benchmark_molecular_pair_screening import load_ranker
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import (
+    ROOT,
+    load_pipeline,
+    query_targets,
+    infer_queries,
+)
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.experiments.molecular.molecular_pair_screening import (
+    predict_screened,
+    candidate_mask,
+)
+from nodefield.experiments.molecular.benchmark_molecular_pair_screening import load_ranker
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 
 
 def prepare(args):
@@ -71,9 +82,12 @@ def prepare(args):
 
 
 def evaluate_target(task,seconds,budget,seed):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL as ev
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,molecule
-    from conditional_node_field_graph_generator.experiments.benchmark_molecular_decoder_scaling import solver_cost
+    from nodefield.experiments.molecular.molecular_nsppk_worker import _EVAL_MODEL as ev
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+        solve_typed_graph,
+        molecule,
+    )
+    from nodefield.experiments.molecular.benchmark_molecular_decoder_scaling import solver_cost
     p,variants,t,r,refine=task;atoms=p['atoms'];z=p['z'];q=p['q'];dense_a=None;dense_refined=None;records=[]
     u,v=np.triu_indices(len(atoms),1)
     def solve(prob,mask):

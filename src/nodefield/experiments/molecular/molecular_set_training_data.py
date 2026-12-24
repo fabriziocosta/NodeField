@@ -5,13 +5,17 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case,typed_graph,read_json_gz
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    parse_case,
+    typed_graph,
+    read_json_gz,
+)
 
 def encode_block(kernel,node_scaler,smiles,capacity,reference=False):
     if capacity>20:
-        from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+        from nodefield.experiments.molecular.molecular_size_cohort import parse_large
         cases=[parse_large(s,max_size=capacity) for s in smiles]
     else:cases=[parse_case(s) for s in smiles]
     if any(c is None or len(c.atoms)>capacity for c in cases):

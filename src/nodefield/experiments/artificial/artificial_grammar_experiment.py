@@ -18,15 +18,15 @@ import numpy as np
 import torch
 from scipy.optimize import linear_sum_assignment
 
-from ...conditional_node_field_generator import ConditionalNodeFieldGenerator, GraphConditioningBatch
-from ...conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from ...direct_graph_decoder import connected_probability_initialization
-from ...graph_reencoding import reencode_graph
-from ...reencoding import reencode_adjacency
-from ...reencoding_cache import IsomorphicEncoderCache
-from ..synthetic.datasets import generate_cycle_path_star_graph
-from ..synthetic.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator, GraphConditioningBatch
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.reconstruction.direct_graph_decoder import connected_probability_initialization
+from nodefield.reconstruction.graph_reencoding import reencode_graph
+from nodefield.reconstruction.reencoding import reencode_adjacency
+from nodefield.reconstruction.reencoding_cache import IsomorphicEncoderCache
+from nodefield.domains.artificial.datasets import generate_cycle_path_star_graph
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
 
 
 class ParameterVector:
@@ -171,7 +171,7 @@ def grammar_refine(gen,initial,target,checker,budget,seed,*,weight,projected,dir
         cache=IsomorphicEncoderCache(encode,node_groups=labels.tolist(),max_entries=512)
         moves=None
         if directed:
-            from .artificial_grammar_moves import GrammarDirectedMoves
+            from nodefield.experiments.artificial.artificial_grammar_moves import GrammarDirectedMoves
             moves=GrammarDirectedMoves(labels,checker,typed_graph)
         rep=reencode_adjacency(a,target,cache,condition_target=[0.],condition_weight=weight,moves=moves,
             allow_node_reassignment=True,reassignment_groups=labels.tolist(),max_evaluations=budget,
@@ -260,7 +260,7 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
     print(f"{protocol} seed={seed} field {fit_seconds:.1f}s",flush=True)
     now=time.perf_counter()
     if proposal_kind=="motif":
-        from .motif_mixture_proposal import fit_motif_proposal
+        from nodefield.experiments.artificial.motif_mixture_proposal import fit_motif_proposal
         proposal,_=fit_motif_proposal(gen,train,components=48,hidden_dim=64,layers=2,heads=4,
             steps=proposal_steps,batch_size=64,seed=seed+200)
     elif proposal_kind=="whole":
@@ -278,7 +278,7 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
         degree_probability_weight=1.,generator=torch.Generator().manual_seed(seed+500))
     initial=[];decode_failures=[]
     from dataclasses import fields
-    from ...conditional_node_field_generator import GeneratedNodeBatch
+    from nodefield.generation.score_field import GeneratedNodeBatch
     now=time.perf_counter()
     for j,c in enumerate(requests):
         data={}
@@ -350,7 +350,7 @@ def run(seed,protocol,output,*,epochs=24,proposal_steps=1200,head_steps=700,
                 if start is None:variants[name]=(None,0.,0,None)
                 else:
                     if name.endswith("grammar_only"):
-                        from .artificial_grammar_moves import repair_grammar_graph
+                        from nodefield.experiments.artificial.artificial_grammar_moves import repair_grammar_graph
                         refined,rep=repair_grammar_graph(start,checker,typed_graph,budget=budget,seed=seed*1000+j)
                         physical=0
                     else:

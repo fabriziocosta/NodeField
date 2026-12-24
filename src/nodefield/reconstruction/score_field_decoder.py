@@ -10,9 +10,9 @@ import dill as pickle
 import networkx as nx
 import numpy as np
 
-from .conditional_node_field_generator import GeneratedNodeBatch, GraphConditioningBatch
-from . import diagnostics as _shared_diagnostics
-from .decoder_assembly import (
+from nodefield.generation.score_field import GeneratedNodeBatch, GraphConditioningBatch
+from nodefield.utils import diagnostics as _shared_diagnostics
+from nodefield.reconstruction.decoder_assembly import (
     assemble_edge_labels_from_matrix as _assemble_edge_labels_from_matrix_impl,
     assemble_graph as _assemble_graph_impl,
     assemble_graph_star as _assemble_graph_star_impl,
@@ -21,23 +21,26 @@ from .decoder_assembly import (
     validate_edge_label_array as _validate_edge_label_array_impl,
     validate_node_label_array as _validate_node_label_array_impl,
 )
-from .direct_graph_decoder import (
+from nodefield.reconstruction.direct_graph_decoder import (
     adjacency_from_edges as _adjacency_from_selected_edges_impl,
     edge_candidates as _direct_edge_candidates_impl,
     select_by_threshold as _select_direct_edges_by_threshold_impl,
     select_degree_aware as _select_direct_edges_degree_aware_impl,
     select_top_k as _select_direct_edges_top_k_impl,
 )
-from .decode_preparation import (
+from nodefield.reconstruction.decode_preparation import (
     build_masked_prob_matrix as _build_masked_prob_matrix_impl,
     build_single_generated_node_batch as _build_single_generated_node_batch_impl,
     resolve_predicted_edge_labels as _resolve_predicted_edge_labels_impl,
     resolve_predicted_node_labels as _resolve_predicted_node_labels_impl,
 )
-from .graph_decode_utils import _canonicalize_edge, _normalize_violating_edge_sets
-from .parallel_utils import _normalize_n_jobs, _parallel_map
-from .runtime_utils import verbose_log
-from .structural_decoder import AdjacencySolveReport, solve_adjacency
+from nodefield.reconstruction.graph_decode_utils import (
+    _canonicalize_edge,
+    _normalize_violating_edge_sets,
+)
+from nodefield.utils.parallel_utils import _normalize_n_jobs, _parallel_map
+from nodefield.utils.runtime_utils import verbose_log
+from nodefield.reconstruction.structural_decoder import AdjacencySolveReport, solve_adjacency
 
 Edge = Tuple[int, int]
 _DECODER_ARTIFACT_VERSION = 3
@@ -62,7 +65,7 @@ def _try_render_molecular_graph_inline(ax: Any, *, decoded_graph: nx.Graph, titl
 
 def _plot_decoder_diagnostics(**kwargs) -> None:
     generator_module = sys.modules.get(
-        "conditional_node_field_graph_generator.conditional_node_field_graph_generator"
+        "nodefield.generation.score_field_graph"
     )
     patched_plotter = None if generator_module is None else getattr(generator_module, "_plot_decoder_diagnostics", None)
     if callable(patched_plotter) and patched_plotter is not _plot_decoder_diagnostics:
@@ -294,25 +297,29 @@ def sample_oracle_cuts_for_iteration(
     accumulated_cuts: Sequence[FrozenSet[Edge]],
     solve_iteration_idx: int,
 ) -> List[FrozenSet[Edge]]:
-    from .oracle_decode import sample_oracle_cuts_for_iteration as sample_impl
+    from nodefield.reconstruction.oracle_decode import sample_oracle_cuts_for_iteration as sample_impl
 
     return sample_impl(owner, accumulated_cuts, solve_iteration_idx)
 
 
 def _optimize_adjacency_matrix_worker(graph_decoder, args, kwargs) -> np.ndarray:
-    from .oracle_decode import _optimize_adjacency_matrix_worker as worker_impl
+    from nodefield.reconstruction.oracle_decode import (
+        _optimize_adjacency_matrix_worker as worker_impl,
+    )
 
     return worker_impl(graph_decoder, args, kwargs)
 
 
 def _oracle_adjacency_timeout_seconds(owner) -> Optional[float]:
-    from .oracle_decode import oracle_adjacency_timeout_seconds
+    from nodefield.reconstruction.oracle_decode import oracle_adjacency_timeout_seconds
 
     return oracle_adjacency_timeout_seconds(owner)
 
 
 def optimize_oracle_adjacency_matrix(owner, *args, **kwargs) -> np.ndarray:
-    from .oracle_decode import optimize_oracle_adjacency_matrix as optimize_impl
+    from nodefield.reconstruction.oracle_decode import (
+        optimize_oracle_adjacency_matrix as optimize_impl,
+    )
 
     return optimize_impl(owner, *args, **kwargs)
 
@@ -328,7 +335,7 @@ def solve_oracle_relaxed_adjacency(
     edge_violation_prior: Optional[np.ndarray] = None,
     active_node_mask: Optional[np.ndarray] = None,
 ) -> np.ndarray:
-    from .oracle_decode import solve_oracle_relaxed_adjacency as solve_impl
+    from nodefield.reconstruction.oracle_decode import solve_oracle_relaxed_adjacency as solve_impl
 
     return solve_impl(
         owner,
@@ -346,7 +353,7 @@ class ConditionalNodeFieldGraphDecoder(object):
     """Decode node-field predictions into final ``networkx.Graph`` objects.
 
     This is the canonical decoder implementation exported by
-    ``conditional_node_field_graph_generator``. It owns the structural MILP
+    ``nodefield``. It owns the structural MILP
     projection, optional connectivity enforcement, locality-supervision helpers,
     and the final node/edge label attachment used by
     ``ConditionalNodeFieldGraphGenerator``.
@@ -1556,7 +1563,7 @@ def decode_generated_nodes(
         oracle_decode = globals().get("decode_generated_nodes_with_oracle")
         if oracle_decode is None:
             # Be tolerant of partial reload/autoreload states in notebooks.
-            from .conditional_node_field_graph_decoder import (
+            from nodefield.reconstruction.score_field_decoder import (
                 decode_generated_nodes_with_oracle as oracle_decode,
             )
         return oracle_decode(
@@ -1597,7 +1604,9 @@ def decode_generated_nodes_with_oracle(
     generated_nodes: GeneratedNodeBatch,
     graph_conditioning: Optional[GraphConditioningBatch] = None,
 ) -> List[Optional[nx.Graph]]:
-    from .oracle_decode import decode_generated_nodes_with_oracle as decode_impl
+    from nodefield.reconstruction.oracle_decode import (
+        decode_generated_nodes_with_oracle as decode_impl,
+    )
 
     if owner.graph_decoder is None:
         owner.graph_decoder = ConditionalNodeFieldGraphDecoder(

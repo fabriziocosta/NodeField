@@ -4,7 +4,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from conditional_node_field_graph_generator import connected_probability_initialization
+from nodefield import connected_probability_initialization
 
 
 def test_initializer_exact_connectivity_and_reproducibility():

@@ -10,17 +10,17 @@ from __future__ import annotations
 import numpy as np
 import torch
 import networkx as nx
-from ..domains.artificial import ArtificialRequestPlanner, GenericTypedDecoder
-from ..domains.molecular import MolecularDecoder, ELEMENTS
-from ..pipeline import (
+from nodefield.domains.artificial.adapter import ArtificialRequestPlanner, GenericTypedDecoder
+from nodefield.domains.molecular.adapter import MolecularDecoder, ELEMENTS
+from nodefield.pipeline import (
     NodeField,
     PipelineSettings,
     TrainingSettings,
     RequestPlan,
     EncodedBatch,
 )
-from ..joint_set import ConditionalJointSet, slot_labels
-from ..typed_graph_head import TypedGraphHead
+from nodefield.generation.joint_set import ConditionalJointSet, slot_labels
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 
 
 def _batch(q, graphs, plan, n_types, *, additive=False):

@@ -1,8 +1,11 @@
 import numpy as np
 import networkx as nx
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.nsppk_graph_embedding import GraphConditionPredictor,NSPPKGraphEmbedding
-from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback
+from nodefield.representation.nsppk_graph_embedding import (
+    GraphConditionPredictor,
+    NSPPKGraphEmbedding,
+)
+from nodefield.context.condition_feedback import CandidateFeedbackBatch, ConditionFeedback
 
 class ArbitraryEmbedding:
     def transform(self,graphs):return np.array([[len(g),g.number_of_edges()] for g in graphs],float)

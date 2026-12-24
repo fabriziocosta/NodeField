@@ -7,14 +7,26 @@ import torch
 from scipy.optimize import linear_sum_assignment
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,slot_labels,load_frozen
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph
-from conditional_node_field_graph_generator.experiments.run_molecular_nodefield_conditioning import METHODS
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    slot_labels,
+    load_frozen,
+)
+from nodefield.experiments.molecular.molecular_absolute_count_curve import project_integer_counts
+from nodefield.domains.molecular.features import ELEMENTS
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    typed_graph,
+)
+from nodefield.experiments.molecular.run_molecular_nodefield_conditioning import METHODS
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_full_field,
+)
 
 def setup_cases(source,cohort,ev,head,draws,matched,capacity=20):
     if matched:
@@ -33,11 +45,11 @@ def setup_cases(source,cohort,ev,head,draws,matched,capacity=20):
         return cases,int(data['seed'])
     m=read_json_gz(cohort)
     if capacity>20:
-        from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+        from nodefield.experiments.molecular.molecular_size_cohort import parse_large
         targets=[parse_large(s,max_size=capacity) for s in m['targets']]
     else:targets=[parse_case(s) for s in m['targets']]
     if any(t is None for t in targets):raise ValueError('Invalid molecule or target exceeds learned slot capacity')
-    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
+    from nodefield.representation.nsppk_features import fast_graph_transform
     q=fast_graph_transform([typed_graph(t.atoms,t.adjacency) for t in targets],ev.raw.graph_kernel).toarray()
     inv=head.predict(q);cases=[]
     for t,v,p in zip(targets,q,inv):
@@ -59,8 +71,8 @@ def packet(z,case,decoder,qscaled,scale,bias,capacity):
                 edge_target=e,required_edges=e,bonds=case['bonds'],active_n=n,atom_prob=p,atom_inventory=case['counts'])
 
 def load_residual(source,device):
-    from conditional_node_field_graph_generator.experiments.molecular_residual_proposal import ResidualMixtureProposal
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.experiments.molecular.molecular_residual_proposal import ResidualMixtureProposal
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     sd=torch.load(source/'residual_proposal.pt',map_location=device,weights_only=True)
     model=ResidualMixtureProposal(96,2050,components=64,hidden_dim=64,layers=2,heads=4,
         additive_indices=sd['additive_indices'].cpu(),condition_to_sum=sd['condition_to_sum'].cpu(),bias=sd['sum_bias'].cpu(),mean_weight=.5)
@@ -78,7 +90,7 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
     decoder,xs,ys,scale,bias=load_frozen(source,scalers,ev,torch.device('cpu'))
     if decoder_path is not None:decoder.load_state_dict(torch.load(decoder_path,map_location='cpu',weights_only=True),strict=True);decoder.eval()
     if codebook_path is not None:
-        from conditional_node_field_graph_generator.experiments.molecular_joint_set_codebook import support_project
+        from nodefield.experiments.molecular.molecular_joint_set_codebook import support_project
         prototypes=np.load(codebook_path)
         if str(prototypes['training_signature'])!=sig:raise ValueError("Prototype signature mismatch")
         proto=torch.as_tensor(prototypes['prototypes']);proto_labels=torch.as_tensor(prototypes['labels'])
@@ -88,7 +100,7 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
         sd=torch.load(model_dir/f'{name}.pt',map_location='cpu',weights_only=True)
         if sd['training_signature']!=sig:raise ValueError("Checkpoint training signature mismatch.")
         if sd.get('kind')=='raw_allocation':
-            from conditional_node_field_graph_generator.experiments.molecular_joint_raw_allocation import RawAllocationSet
+            from nodefield.experiments.molecular.molecular_joint_raw_allocation import RawAllocationSet
             state=sd['state']
             net=RawAllocationSet(state['root_projection'],state['root_mean'],state['root_scale'],state['q_scale'],**sd['config'])
         else:net=ConditionalJointSet(**sd['config'])
@@ -124,7 +136,7 @@ def run(source,scalers,model_dir,cohort,out,variants,draws,workers,budget,matche
         ev_path=out/'evaluation-model.pkl'
     refiners={}
     if refiner_dir is not None:
-        from conditional_node_field_graph_generator.experiments.molecular_learned_set_refiner import JointResidualRefiner
+        from nodefield.experiments.molecular.molecular_learned_set_refiner import JointResidualRefiner
         summary_path=Path(refiner_dir)/'refiner-summary.json'
         if summary_path.is_file():
             import json

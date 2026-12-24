@@ -13,11 +13,14 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+)
+from nodefield.experiments.molecular.molecular_root_dictionary import match_root_sum
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 
 METHODS=("initial","more_reencoding","alternating_1","alternating_2")
 
@@ -113,7 +116,7 @@ def run(source,out,variants,budget,workers,prior_weight,allow_inventory_alternat
         tasks.append((d["banks"][r["target_id"]],p,t,r,start,budget,d["seed"]+r["target_id"]*d["draws"]+r["draw"],prior_weight,allow_inventory_alternatives))
     import psutil
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(500*1024**2+2*path.stat().st_size))))
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import evaluate_root_alternating
+    from nodefield.experiments.molecular.molecular_nsppk_worker import evaluate_root_alternating
     print(f"Alternating projection on {len(tasks)} requests, {w} workers",flush=True)
     result=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):

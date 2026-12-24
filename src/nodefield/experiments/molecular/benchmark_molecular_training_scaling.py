@@ -13,11 +13,22 @@ from pathlib import Path
 import numpy as np
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,assignment,graph_balanced_mse,crop_training_batch,fitted_inputs,load_frozen
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,typed_loss,typed_loss_dense
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    assignment,
+    graph_balanced_mse,
+    crop_training_batch,
+    fitted_inputs,
+    load_frozen,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import (
+    TypedGraphHead,
+    typed_loss,
+    typed_loss_dense,
+)
+from nodefield.domains.molecular.features import ELEMENTS
 
 
 def synchronize(device):

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import numpy as np
-from ..extensions.synthetic.grammar import ArtificialCondition
-from ..pipeline import RequestPlan
+from nodefield.domains.artificial.grammar import ArtificialCondition
+from nodefield.pipeline import RequestPlan
 
 
 @dataclass(frozen=True)
@@ -25,4 +25,6 @@ class ArtificialRequestPlanner:
 
 
 # Generic decoder re-export; this adapter contributes only the condition planner.
-from ..typed_reconstruction import GenericTypedDecoder as GenericTypedDecoder
+from nodefield.reconstruction.typed_reconstruction import (
+    GenericTypedDecoder as GenericTypedDecoder,
+)

@@ -15,10 +15,10 @@ This is an encouraging improvement in the learned proposal, but not yet reliable
 
 ![Fixed sampled graph pairs](examples.png)
 
-The per-seed archives include actual generated node labels, edges, condition and checker errors. The validation record recomputes the grammar error for all 384 outputs. The [notebook](../../../notebooks/experiments/07_artificial_grammar_generation.ipynb) includes this separate pilot.
+The per-seed archives include actual generated node labels, edges, condition and checker errors. The validation record recomputes the grammar error for all 384 outputs. The [notebook](../../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) includes this separate pilot.
 
 Reproduce either model with:
 ```sh
-python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol grid --output artifact/artificial_grammar_pilot/whole --seeds 101 --epochs 10 --proposal-steps 400 --head-steps 250 --train-per-class 12 --draws 2 --budget 64 --proposal-kind whole --methods initial projected_initial component_initial
-python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol grid --output artifact/artificial_grammar_pilot/motif --seeds 101 --epochs 10 --proposal-steps 400 --head-steps 250 --train-per-class 12 --draws 2 --budget 64 --proposal-kind motif --methods initial projected_initial component_initial
+python -m nodefield.experiments.artificial.artificial_grammar_experiment --protocol grid --output artifact/artificial_grammar_pilot/whole --seeds 101 --epochs 10 --proposal-steps 400 --head-steps 250 --train-per-class 12 --draws 2 --budget 64 --proposal-kind whole --methods initial projected_initial component_initial
+python -m nodefield.experiments.artificial.artificial_grammar_experiment --protocol grid --output artifact/artificial_grammar_pilot/motif --seeds 101 --epochs 10 --proposal-steps 400 --head-steps 250 --train-per-class 12 --draws 2 --budget 64 --proposal-kind motif --methods initial projected_initial component_initial
 ```

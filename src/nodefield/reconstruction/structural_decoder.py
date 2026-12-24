@@ -11,7 +11,7 @@ import networkx as nx
 import numpy as np
 import pulp
 
-from .graph_decode_utils import _normalize_violating_edge_sets
+from nodefield.reconstruction.graph_decode_utils import _normalize_violating_edge_sets
 
 Edge = tuple[int, int]
 _PROBABILITY_EPS = 1e-6

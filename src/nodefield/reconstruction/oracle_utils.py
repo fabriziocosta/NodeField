@@ -7,7 +7,10 @@ from typing import Any, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from .graph_decode_utils import _canonicalize_edge, _normalize_violating_edge_sets
+from nodefield.reconstruction.graph_decode_utils import (
+    _canonicalize_edge,
+    _normalize_violating_edge_sets,
+)
 
 Edge = Tuple[int, int]
 NodeSet = Tuple[int, ...]

@@ -12,9 +12,12 @@ import numpy as np
 import torch
 from torch import nn
 
-from ...conditional_mixture_proposal import (
-    ConditionalMixtureProposal, NodeMixtureProposal, fit_mixture_proposal)
-from ..synthetic.grammar import ArtificialCondition
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    NodeMixtureProposal,
+    fit_mixture_proposal,
+)
+from nodefield.domains.artificial.grammar import ArtificialCondition
 
 
 class MotifConditionalProposal(nn.Module):

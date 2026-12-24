@@ -2,7 +2,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from conditional_node_field_graph_generator.reencoding_cache import IsomorphicEncoderCache
+from nodefield.reconstruction.reencoding_cache import IsomorphicEncoderCache
 
 
 def adjacency(g):
@@ -79,7 +79,7 @@ def test_eviction_and_schema_and_readonly():
 
 
 def test_cache_does_not_change_search_objective():
-    from conditional_node_field_graph_generator.reencoding import reencode_adjacency
+    from nodefield.reconstruction.reencoding import reencode_adjacency
     a = adjacency(nx.path_graph(6))
     target = features(adjacency(nx.star_graph(5))[None])[0][0]
     # Slot-dependent edge priors are allowed in OBJECTIVE even though

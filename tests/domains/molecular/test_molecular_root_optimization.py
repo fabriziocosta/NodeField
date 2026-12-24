@@ -1,6 +1,9 @@
 import numpy as np
 from scipy.sparse import csr_matrix
-from conditional_node_field_graph_generator.experiments.replay_molecular_root_optimization import optimize,raw_residual
+from nodefield.experiments.molecular.replay_molecular_root_optimization import (
+    optimize,
+    raw_residual,
+)
 
 def test_globalized_root_search_never_worsens_and_keeps_counts():
     B=csr_matrix([[1,1,3,0],[1,2,0,2],[1,1,0,4],[1,2,3,0]],dtype=float)

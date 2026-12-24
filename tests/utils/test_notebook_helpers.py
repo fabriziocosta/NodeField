@@ -4,31 +4,31 @@ import json
 import pytest
 from pathlib import Path
 
-from conditional_node_field_graph_generator.notebooks import configure_notebook
+from nodefield.utils.notebooks import configure_notebook
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks"
-SCRIPT_ROOT = PROJECT_ROOT / "src" / "conditional_node_field_graph_generator" / "experiments"
+SCRIPT_ROOT = PROJECT_ROOT / "src" / "nodefield" / "experiments" / "molecular"
 MAINTAINED_NOTEBOOKS = [
-    NOTEBOOK_ROOT / "synthetic/01_train.ipynb",
-    NOTEBOOK_ROOT / "synthetic/04_reconstruct.ipynb",
-    NOTEBOOK_ROOT / "synthetic/03_evaluate_conditioning.ipynb",
+    NOTEBOOK_ROOT / "artificial/01_train.ipynb",
+    NOTEBOOK_ROOT / "artificial/04_reconstruct.ipynb",
+    NOTEBOOK_ROOT / "artificial/03_evaluate_conditioning.ipynb",
     NOTEBOOK_ROOT / "molecular/04_generate.ipynb",
-    NOTEBOOK_ROOT / "experiments/11_target_similarity.ipynb",
+    NOTEBOOK_ROOT / "experiments/molecular/11_target_similarity.ipynb",
     NOTEBOOK_ROOT / "molecular/02_train_zinc.ipynb",
     NOTEBOOK_ROOT / "molecular/03_train_zinc_streaming.ipynb",
-    NOTEBOOK_ROOT / "experiments/10_guidance_cycles.ipynb",
+    NOTEBOOK_ROOT / "experiments/molecular/10_guidance_cycles.ipynb",
     NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
-    NOTEBOOK_ROOT / "experiments/22_tune_zinc.ipynb",
-    NOTEBOOK_ROOT / "experiments/09_zinc_generation.ipynb",
-    NOTEBOOK_ROOT / "synthetic/02_sample.ipynb",
-    NOTEBOOK_ROOT / "validation/01_node_order_equivariance.ipynb",
+    NOTEBOOK_ROOT / "experiments/molecular/22_tune_zinc.ipynb",
+    NOTEBOOK_ROOT / "experiments/molecular/09_zinc_generation.ipynb",
+    NOTEBOOK_ROOT / "artificial/02_sample.ipynb",
+    NOTEBOOK_ROOT / "experiments/shared/01_node_order_equivariance.ipynb",
     NOTEBOOK_ROOT / "molecular/01_prepare_zinc.ipynb",
 ]
 
 
-@pytest.mark.parametrize("folder", ["", "synthetic", "molecular", "experiments", "validation"])
+@pytest.mark.parametrize("folder", ["", "artificial", "molecular", "experiments/shared", "experiments/molecular"])
 def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folder):
     monkeypatch.chdir(NOTEBOOK_ROOT / folder)
 
@@ -36,7 +36,7 @@ def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folde
 
     assert context["REPO_ROOT"] == PROJECT_ROOT
     assert context["ARTIFACT_ROOT"] == PROJECT_ROOT / ".artifacts"
-    assert context["NOTEBOOK_DATA_ROOT"] == NOTEBOOK_ROOT / "datasets"
+    assert context["DATA_ROOT"] == PROJECT_ROOT / ".artifacts" / "datasets"
     assert context["CHECKPOINT_ROOT"] == PROJECT_ROOT / ".artifacts" / "checkpoints" / "node_field"
     assert context["SAVED_GENERATOR_ROOT"] == PROJECT_ROOT / ".artifacts" / "saved_generators"
 
@@ -54,11 +54,11 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
         assert "_repo_root = Path.cwd().resolve()" not in source
         assert "sys.path.insert(0" not in source
         assert "_notebook_bootstrap" not in source
-        assert "from conditional_node_field_graph_generator.notebooks import configure_notebook" in source
+        assert "from nodefield.utils.notebooks import configure_notebook" in source
 
 
 def test_molecule_script_uses_same_config_and_helper_as_notebook():
-    notebook = json.loads((NOTEBOOK_ROOT / "experiments/22_tune_zinc.ipynb").read_text())
+    notebook = json.loads((NOTEBOOK_ROOT / "experiments/molecular/22_tune_zinc.ipynb").read_text())
     notebook_source = "\n".join(
         "".join(cell.get("source", []))
         for cell in notebook["cells"]
@@ -83,7 +83,7 @@ def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
         code_cells = [cell for cell in notebook["cells"] if cell.get("cell_type") == "code"]
         source = "\n".join("".join(cell.get("source", [])) for cell in code_cells)
         assert all(term not in source for term in legacy_terms), notebook_path
-        assert "from conditional_node_field_graph_generator.notebooks import configure_notebook" in source
+        assert "from nodefield.utils.notebooks import configure_notebook" in source
 
 
 def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
@@ -116,10 +116,7 @@ def test_notebook_filenames_follow_reading_order():
 
 def test_shared_molecule_summary_handles_empty_and_labeled_graphs(capsys):
     import networkx as nx
-    from conditional_node_field_graph_generator.extensions.demo.molecular_inspection import (
-        label_counter,
-        summarize_graphs,
-    )
+    from nodefield.experiments.molecular.inspection import label_counter, summarize_graphs
 
     graph = nx.Graph()
     graph.add_node(0, label="C")

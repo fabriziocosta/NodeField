@@ -11,7 +11,7 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
-from .reencoding_graph_experiment import FAMILIES, UNSEEN_FAMILY, Request
+from nodefield.experiments.shared.reencoding_graph_experiment import FAMILIES, UNSEEN_FAMILY, Request
 
 NAMES = {
     "path": "Path",

@@ -25,7 +25,7 @@ def historical_binary_refinement(
     This does not enforce feasibility or chemistry constraints; do not use
     on heterogeneous edge-labelled graphs. Returns (graphs, solve_reports).
     """
-    from ..proposal_reconstruction import refine_embedding_adjacency
+    from nodefield.reconstruction.proposal_reconstruction import refine_embedding_adjacency
 
     self._require_fitted_for_generation()
     field = self.conditional_node_generator_model

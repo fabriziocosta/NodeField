@@ -24,10 +24,7 @@ class NSPPKGraphEmbedding:
         graphs = list(graphs)
         if not self.fast:
             return self.kernel.transform(graphs)
-        from conditional_node_field_graph_generator.nsppk_features import (
-            fast_graph_transform,
-            supports_graph_kernel,
-        )
+        from nodefield.representation.nsppk_features import fast_graph_transform, supports_graph_kernel
 
         # NSPPK hashes discrete labels through str(label) at the primitive
         # hash boundary. Integer-to-string copies produce the identical code
@@ -66,7 +63,7 @@ class NSPPKGraphEmbedding:
         return fast_graph_transform(converted, self.kernel, pair_batch=True)
 
 
-from conditional_node_field_graph_generator.reverse_graph_condition import (
+from nodefield.context.reverse_graph_condition import (
     GraphConditionPredictor,
     ReverseVectorFeedback,
     ReverseCompatibilitySupport,

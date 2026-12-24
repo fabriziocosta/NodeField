@@ -6,15 +6,21 @@ import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.optimize import linear_sum_assignment
-from conditional_node_field_graph_generator.experiments.artificial_joint_data import encode_graphs
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph,flatten_parameter_records
-from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
-from conditional_node_field_graph_generator.graph_denoiser import ConditionalGraphDenoiser
+from nodefield.experiments.artificial.artificial_joint_data import encode_graphs
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    predict_conditions,
+)
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed, solve_generic
+from nodefield.experiments.artificial.artificial_joint_metrics import (
+    score_graph,
+    flatten_parameter_records,
+)
+from nodefield.experiments.artificial.evaluate_node_set_guidance import load_est
+from nodefield.reconstruction.graph_denoiser import ConditionalGraphDenoiser
 
 _CACHE={}
 def worker(spec,rep_path,models_paths,judge_path,independent_paths,anchors,rounds,initial_record=None):
@@ -88,9 +94,11 @@ def worker(spec,rep_path,models_paths,judge_path,independent_paths,anchors,round
 def evaluate(args):
     torch.set_num_threads(2);d=np.load(args.data/f'{args.split}.npz');qs,idx=np.unique(d['q'],axis=0,return_index=True);spec=[]
     if args.learned_slots:
-        from joblib import load
-        from conditional_node_field_graph_generator.experiments.train_learned_inventory_joint_set import load_models as load_inventory_models
-        from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
+        from nodefield.utils.artifact_io import load_trusted_joblib as load
+        from nodefield.experiments.artificial.train_learned_inventory_joint_set import (
+            load_models as load_inventory_models,
+        )
+        from nodefield.generation.joint_generation import predict_joint_packets
         net,head=load_inventory_models(args.models,args.variant,head_variant=args.head_variant);inventory=load(args.inventory);ns=d['n'][idx];es=d['e'][idx];counts=np.stack([inventory.predict_groups(q,int(n)) for q,n in zip(qs,ns)])
         generate=lambda seed:predict_joint_packets(net.set_model,head,qs,ns,es,condition_scale=net.q_scale,inventory_counts=counts,draw_seed=seed)
     else:

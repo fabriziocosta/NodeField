@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict, OrderedDict
 import numpy as np
 from scipy.sparse import csr_matrix
-from conditional_node_field_graph_generator.nsppk_features import (
+from nodefield.representation.nsppk_features import (
     _prepare,
     _edge_signature,
     _pair_signature,

@@ -14,10 +14,15 @@ import numpy as np
 import torch
 from scipy.optimize import linear_sum_assignment
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,graph_balanced_mse
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    fitted_inputs,
+    graph_balanced_mse,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
 
 def structure_assignment_one(pred,true,labels,adj,slot,atom_prob,degree,edge,weight=.20,iterations=2):
     n=len(pred);d=pred.shape[1];floor=1e-7
@@ -94,7 +99,7 @@ def run(source,scalers,training,model_dir,steps,batch_size,device_name):
         z,mask=model(b['q'],b['goal'],b['n'],b['e'],b['counts'],b['slots'])
         if structural:x,l,a,gain=align_structurally(decoder,z,b['q'],mask,b,std,bias,weight)
         else:
-            from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import assignment
+            from nodefield.experiments.molecular.molecular_joint_set_generator import assignment
             x,l,a=assignment(z,b['x'],b['labels'],b['adj'],b['slots'],b['n']);gain=0.
         node=graph_balanced_mse(z,x,mask);graph=typed_loss(decoder,z*std+bias,b['q'],mask,l,a)
         return node+weight*graph,node,graph,gain

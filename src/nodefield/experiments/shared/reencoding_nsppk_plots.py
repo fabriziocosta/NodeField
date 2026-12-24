@@ -9,7 +9,11 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
-from .reencoding_nsppk_experiment import graph_atlas, graph_from_edges, triangles
+from nodefield.experiments.shared.reencoding_nsppk_experiment import (
+    graph_atlas,
+    graph_from_edges,
+    triangles,
+)
 
 
 METHODS = ("initial", "legacy", "optimized", "cached", "steered", "steered_cached")

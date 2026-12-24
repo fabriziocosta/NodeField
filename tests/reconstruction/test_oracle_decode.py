@@ -2,12 +2,10 @@ import numpy as np
 import pytest
 from pathlib import Path
 
-import conditional_node_field_graph_generator.conditional_node_field_graph_generator as cngg_module
-import conditional_node_field_graph_generator.oracle_decode as oracle_decode_module
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
-    ConditionalNodeFieldGraphGenerator,
-)
-from conditional_node_field_graph_generator.oracle_decode import (
+import nodefield.generation.score_field_graph as cngg_module
+import nodefield.reconstruction.oracle_decode as oracle_decode_module
+from nodefield.generation.score_field import ConditionalNodeFieldGraphGenerator
+from nodefield.reconstruction.oracle_decode import (
     sample_oracle_cuts_for_iteration,
     solve_oracle_relaxed_adjacency,
 )

@@ -6,7 +6,7 @@ from typing import List, Optional
 
 import networkx as nx
 
-from .runtime_utils import get_runtime_logger, run_with_fork_timeout, verbose_log
+from nodefield.utils.runtime_utils import get_runtime_logger, run_with_fork_timeout, verbose_log
 
 
 DEFAULT_DUMMY_NODE_LABEL = "__dummy_node_label__"

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from IPython.display import display
 
-from .visualization import show_molecules
+from nodefield.utils.visualization import show_molecules
 
 
 def label_counter(graphs, kind="node"):

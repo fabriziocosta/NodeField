@@ -34,7 +34,7 @@ def refine_proposal_graphs(
     target_loss=0.0,
     encoder_cache_entries=0,
 ):
-    from .graph_reencoding import reencode_graph
+    from nodefield.reconstruction.graph_reencoding import reencode_graph
 
     field._require_proposal_compatible()
     graphs = list(graphs)

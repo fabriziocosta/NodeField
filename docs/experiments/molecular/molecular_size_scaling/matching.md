@@ -69,16 +69,16 @@ The best N512 composed-case speedup is 1.65× on MPS and 1.59× CPU with zero ma
 
 ## Reproducibility and tests
 
-[`matching_results/`](matching_results) stores measured CSVs with stage times, same-configuration medians, complete/row equality, max cost error, cost gaps, candidate fractions and fallbacks. `src/conditional_node_field_graph_generator/experiments/benchmark_molecular_matching_scaling.py` is an isolated benchmark, not a production matching change. The tests verify current production alignment vs the reproduced dense reference, device cost tolerance, dot-cost algebraic cancellation and exact objective, sparse duplicate handling and infeasibility→dense fallback. Matching/generator/ranker tests: 17 passed.
+[`matching_results/`](matching_results) stores measured CSVs with stage times, same-configuration medians, complete/row equality, max cost error, cost gaps, candidate fractions and fallbacks. `src/nodefield/experiments/molecular/benchmark_molecular_matching_scaling.py` is an isolated benchmark, not a production matching change. The tests verify current production alignment vs the reproduced dense reference, device cost tolerance, dot-cost algebraic cancellation and exact objective, sparse duplicate handling and infeasibility→dense fallback. Matching/generator/ranker tests: 17 passed.
 
 ```sh
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device mps --threads 2 --mode real
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device mps --threads 2 --mode synthetic --scenarios independent_gaussian noisy_real_permuted repeated_real_rows
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device mps --threads 2 --mode synthetic --scenarios composed_real_pairs --label _composed
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device cpu --threads 1 --mode real
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device cpu --threads 1 --mode synthetic
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device mps --threads 2 --mode synthetic --dot --label _dot
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling --device cpu --threads 1 --mode synthetic --dot --label _dot
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device mps --threads 2 --mode real
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device mps --threads 2 --mode synthetic --scenarios independent_gaussian noisy_real_permuted repeated_real_rows
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device mps --threads 2 --mode synthetic --scenarios composed_real_pairs --label _composed
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device cpu --threads 1 --mode real
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device cpu --threads 1 --mode synthetic
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device mps --threads 2 --mode synthetic --dot --label _dot
+python -m nodefield.experiments.molecular.benchmark_molecular_matching_scaling --device cpu --threads 1 --mode synthetic --dot --label _dot
 ```
 
 **Conclusion:** keep current NumPy + exact Hungarian alignment by default. Sparse approximation is not a useful general efficiency improvement on realistic node errors. Row/column norm cancellation shows a potentially meaningful algebraic speedup for large, ambiguous sets without changing the vector matching optimum, but tied adjacency supervision remains an unresolved quality tradeoff. The main proven gains in this study are cropped slots and symmetric/optionally sampled typed pair computation, not replacing exact node alignment.

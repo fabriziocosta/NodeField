@@ -14,11 +14,14 @@ import numpy as np
 import torch
 import networkx as nx
 
-from .context_reconstruction import ContextReconstruction, ContextReconstructionSettings
-from .joint_generation import predict_joint_packets
-from .joint_set import ConditionalJointSet, graph_balanced_mse
-from .node_matching import align_node_sets
-from .typed_graph_head import TypedGraphHead, typed_loss
+from nodefield.context.context_reconstruction import (
+    ContextReconstruction,
+    ContextReconstructionSettings,
+)
+from nodefield.generation.joint_generation import predict_joint_packets
+from nodefield.generation.joint_set import ConditionalJointSet, graph_balanced_mse
+from nodefield.training.node_matching import align_node_sets
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead, typed_loss
 
 
 @dataclass(frozen=True)

@@ -12,10 +12,16 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 import torch
-from joblib import Parallel,delayed,parallel_config,load
-from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import worker,get_arms,load_node_estimators,project_draw
-from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
+from joblib import Parallel,delayed,parallel_config
+from nodefield.utils.artifact_io import load_trusted_joblib as load
+from nodefield.experiments.artificial.artificial_reverse_reconstruction import (
+    worker,
+    get_arms,
+    load_node_estimators,
+    project_draw,
+)
+from nodefield.generation.joint_generation import predict_joint_packets
+from nodefield.domains.artificial.grammar import ArtificialCondition
 
 def run(data,model_dir,selected_path,pool,selector,out,variant,head_variant,refine_arm,split,workers,graph_model):
     data,model_dir,out=map(Path,(data,model_dir,out));out.mkdir(parents=True,exist_ok=True);torch.set_num_threads(2)
@@ -24,10 +30,10 @@ def run(data,model_dir,selected_path,pool,selector,out,variant,head_variant,refi
     q=np.unique(np.load(data/f'{split}.npz')['q'],axis=0);cs=[ArtificialCondition.from_vector(x) for x in q]
     ns=[c.node_count for c in cs];es=[c.edge_count for c in cs];qindex={tuple(x):i for i,x in enumerate(q)}
     if json.loads((model_dir/'config.json').read_text()).get('model_type')=='learned_inventory_joint_set':
-        from conditional_node_field_graph_generator.experiments.train_learned_inventory_joint_set import load_models
+        from nodefield.experiments.artificial.train_learned_inventory_joint_set import load_models
         inv=load(data/'learned_inventory.pkl');counts=np.stack([inv.predict_groups(x,n) for x,n in zip(q,ns)])
     else:
-        from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models
+        from nodefield.experiments.artificial.artificial_joint_set_generator import load_models
         counts=None
     net,head=load_models(model_dir,variant=variant,head_variant=head_variant)
     estimators=sorted((data/'node_set_condition').glob('estimator_*.pt'));models=load_node_estimators(estimators)
@@ -35,13 +41,13 @@ def run(data,model_dir,selected_path,pool,selector,out,variant,head_variant,refi
     support_path=data/'node_set_support'/'support.pt';flow_path=data/'node_set_flow'/'flow.pt'
     latent_support=None;flow=None;codebook=None
     if start_arm.projection in ('support_adam','noise_support','flow_support','codebook_support'):
-        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
+        from nodefield.experiments.artificial.train_node_set_support import load_support
         latent_support=load_support(support_path)
     if start_arm.projection.startswith('flow'):
-        from conditional_node_field_graph_generator.experiments.train_artificial_node_set_flow import load_flow
+        from nodefield.experiments.artificial.train_artificial_node_set_flow import load_flow
         flow=load_flow(flow_path)
     if start_arm.projection.startswith('codebook'):
-        from conditional_node_field_graph_generator.node_set_codebook import NodeSetCodebook
+        from nodefield.generation.node_set_codebook import NodeSetCodebook
         tr=np.load(data/'training.npz');codebook=NodeSetCodebook(tr['x'][tr['mask']],scale=models[0].x_std.numpy(),max_vectors=30000)
     packet_cache={};spec=[]
     for r in sel:

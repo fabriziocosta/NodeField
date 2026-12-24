@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 import torch
 
-from conditional_node_field_graph_generator.proposal_reconstruction import (
+from nodefield.reconstruction.proposal_reconstruction import (
     ProposalReconstructionHead,
     calibrate_proposal_noise,
     fit_proposal_reconstruction,
@@ -97,7 +97,7 @@ def test_assignment_option_and_budget():
 
 
 def test_vectorized_demo_matches_networkx():
-    from conditional_node_field_graph_generator.extensions.demo.proposal_decoder_experiment import (
+    from nodefield.experiments.shared.proposal_decoder_experiment import (
         LocalStructureEmbedding,
         diverse_graph_pool,
         edge_array,
@@ -116,15 +116,13 @@ def test_vectorized_demo_matches_networkx():
 
 
 def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
-    from conditional_node_field_graph_generator import (
+    from nodefield import (
         ConditionalNodeFieldGenerator,
         ConditionalNodeFieldGraphDecoder,
         ConditionalNodeFieldGraphGenerator,
     )
-    from conditional_node_field_graph_generator.conditional_node_field_generator import (
-        GeneratedNodeBatch,
-    )
-    from conditional_node_field_graph_generator.extensions.demo.embedding_mixture_experiment import (
+    from nodefield.generation.score_field import GeneratedNodeBatch
+    from nodefield.experiments.artificial.embedding_mixture_experiment import (
         LocalStructureEmbedding,
         graph_pool,
     )
@@ -203,7 +201,9 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
     np.testing.assert_array_equal(joint_batch.node_presence_mask,batch.node_presence_mask)
     assert joint_batch.node_degree_probabilities.shape == b2.node_degree_probabilities.shape
     assert all(h.number_of_nodes()==8 and h.number_of_edges()==8 for h in joint_graphs)
-    from conditional_node_field_graph_generator.experiments.molecular_proposal_refinement import fit_proposal_aware_joint_field
+    from nodefield.experiments.molecular.molecular_proposal_refinement import (
+        fit_proposal_aware_joint_field,
+    )
     refiner,history=fit_proposal_aware_joint_field(g,proposal,graphs,steps=3,batch_size=3,seed=21)
     assert len(history)==3 and np.isfinite(history).all()
     refined_batch=field.predict_with_mixture_proposals(
@@ -214,7 +214,10 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
     assert all(np.isfinite(z).all() for z in refined_batch.node_embeddings_list)
     from types import SimpleNamespace
     from scipy.sparse import csr_matrix
-    from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import prepare_training,fit_typed_decoder
+    from nodefield.experiments.molecular.molecular_typed_graph_head import (
+        prepare_training,
+        fit_typed_decoder,
+    )
     cases=[SimpleNamespace(atoms=np.zeros(len(h),int),adjacency=nx.to_numpy_array(h,dtype=int)) for h in graphs]
     raw_features=SimpleNamespace(graph_rows=lambda cases:csr_matrix(np.array([[1.,len(h.atoms),h.adjacency.sum()] for h in cases])))
     training,_=prepare_training(g,proposal,raw_features,cases,graphs,seed=39,joint_score_model=refiner,
@@ -262,13 +265,9 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
 
 
 def test_categorical_degrees_are_optimized_jointly_with_edges():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import (
-        GeneratedNodeBatch,
-    )
-    from conditional_node_field_graph_generator.conditional_node_field_graph_decoder import (
-        ConditionalNodeFieldGraphDecoder,
-    )
-    from conditional_node_field_graph_generator.structural_decoder import solve_adjacency
+    from nodefield.generation.score_field import GeneratedNodeBatch
+    from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+    from nodefield.reconstruction.structural_decoder import solve_adjacency
 
     p = np.full((5, 5), 0.5)
     np.fill_diagonal(p, 0.0)
@@ -320,11 +319,8 @@ def test_categorical_degrees_are_optimized_jointly_with_edges():
 
 
 def test_experiment_job_level_decode_agrees_with_batch():
-    from conditional_node_field_graph_generator import ConditionalNodeFieldGraphDecoder
-    from conditional_node_field_graph_generator.extensions.demo.proposal_decoder_experiment import (
-        base_batch,
-        decode_arrays,
-    )
+    from nodefield import ConditionalNodeFieldGraphDecoder
+    from nodefield.experiments.shared.proposal_decoder_experiment import base_batch, decode_arrays
 
     p = np.array([[[0, 0.8, 0.3, 0.5], [0.8, 0, 0.8, 0.2], [0.3, 0.8, 0, 0.7], [0.5, 0.2, 0.7, 0]]])
     d = np.array([[1, 2, 2, 1]])

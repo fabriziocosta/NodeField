@@ -6,13 +6,22 @@ import pandas as pd
 from scipy.stats import spearmanr
 from rdkit import DataStructs
 from joblib import Parallel,delayed,parallel_config
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import ROOT,load_critic,profile,structure_error,local_edit,raw_sq,fast_graph_transform,typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,molecule
+from nodefield.experiments.molecular.molecular_condition_critic import (
+    ROOT,
+    load_critic,
+    profile,
+    structure_error,
+    local_edit,
+    raw_sq,
+    fast_graph_transform,
+    typed_graph,
+)
+from nodefield.experiments.molecular.molecular_size_cohort import parse_large
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz, molecule
 
 
 def one(row,crit,morgan,neighbors,seed):
-    from conditional_node_field_graph_generator.experiments.run_molecular_reencoding import FP
+    from nodefield.experiments.molecular.run_molecular_reencoding import FP
     target=parse_large(row['target_smiles']);l=np.asarray(row['atoms'],int);a=np.asarray(row['adjacency'],np.int8)
     q=fast_graph_transform([typed_graph(target.atoms,target.adjacency)],crit.adapter.kernel).toarray()[0].astype(np.float32)
     tp=profile(target.atoms,target.adjacency);fp=FP.GetFingerprint(molecule(target.atoms,target.adjacency));rng=np.random.default_rng(seed+int(row['target_id']));aa=[a]

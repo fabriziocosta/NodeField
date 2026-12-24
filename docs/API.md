@@ -1,18 +1,18 @@
 # NodeField API
 
-Import the maintained pipeline from `conditional_node_field_graph_generator`.
+Import the maintained pipeline from `nodefield`.
 The public API is domain-independent; no graph grammar, chemistry-specific
 feature, or reference graph is required by its neural backbone.
 
 ## Construct a pipeline
 
 ```python
-from conditional_node_field_graph_generator import (
+from nodefield import (
     NodeField, ConditionalJointSet, TypedGraphHead, PipelineSettings,
     TrainingSettings, GenerationSettings, ContextReconstruction,
     ContextReconstructionSettings,
 )
-from conditional_node_field_graph_generator.domains.artificial import (
+from nodefield.domains.artificial.adapter import (
     ArtificialRequestPlanner, GenericTypedDecoder,
 )
 

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import torch
 from torch import nn
-from .joint_set import ConditionalJointSet
+from nodefield.generation.joint_set import ConditionalJointSet
 
 class InventoryConditionalJointSet(nn.Module):
     def __init__(self,capacity,q_scale,node_dim=32,width=96,layers=3,heads=4,dropout=.05,n_types=1):

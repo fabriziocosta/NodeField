@@ -2,7 +2,7 @@
 
 The four-dimensional condition is **not NSPPK**: `(cycle_length, path_length, num_rays, ray_length)`. Node coordinates use the original 32-dimensional local NodeNSPPK representation only. Exact total N/E are legitimately determined by these supplied parameters; in the motif-tagged control three motif populations are also known from q. We never supply actual reference node labels, edge types, adjacency, or a graph NSPPK vector. The generic whole-set control omits motif tags and component-count features entirely. No additive descriptor sum constraint is imposed.
 
-See [Notebook 17](../../../notebooks/experiments/17_artificial_joint_set_conditioning.ipynb) for rendered actual graphs and parameter control plots; [DATA](DATA.md), [TRAINING](TRAINING.md), [reconstruction](reconstruction.md), and [CRITIC](CRITIC.md) for detailed reproducible methods.
+See [Notebook 17](../../../../notebooks/experiments/artificial/17_artificial_joint_set_conditioning.ipynb) for rendered actual graphs and parameter control plots; [DATA](DATA.md), [TRAINING](TRAINING.md), [reconstruction](reconstruction.md), and [CRITIC](CRITIC.md) for detailed reproducible methods.
 
 ## Matched generalization problem
 

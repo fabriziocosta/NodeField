@@ -2,7 +2,7 @@
 import networkx as nx
 import numpy as np
 
-from conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment import (
+from nodefield.experiments.shared.reencoding_graph_experiment import (
     FAMILIES,
     UNSEEN_FAMILY,
     Request,
@@ -59,7 +59,7 @@ def test_conditioning_is_explicit_counts_and_three_stats():
 
 
 def test_fallback_initialization_uses_exact_count_probability_only():
-    from conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment import (
+    from nodefield.experiments.shared.reencoding_graph_experiment import (
         _connected_probability_fallback,
     )
     n, m = 12, 13
@@ -73,7 +73,7 @@ def test_fallback_initialization_uses_exact_count_probability_only():
 
 
 def test_failed_ilp_is_flagged_and_replaced_by_a_feasible_initial_graph():
-    from conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment import _decode_one
+    from nodefield.experiments.shared.reencoding_graph_experiment import _decode_one
 
     class NoFeasibleILP:
         def get_degree_targets(self, degrees, mask, desired_edge_count):
@@ -91,7 +91,7 @@ def test_failed_ilp_is_flagged_and_replaced_by_a_feasible_initial_graph():
 
 
 def test_invalid_sample_remains_in_support_and_condition_denominators():
-    from conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment import graph_metrics
+    from nodefield.experiments.shared.reencoding_graph_experiment import graph_metrics
 
     def must_not_encode(x):
         raise AssertionError("Invalid graphs should not be encoded.")
@@ -107,7 +107,7 @@ def test_invalid_sample_remains_in_support_and_condition_denominators():
 
 
 def test_supported_shape_ids_are_exact_and_permutation_invariant():
-    from conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment import _shape_id
+    from nodefield.experiments.shared.reencoding_graph_experiment import _shape_id
 
     a = nx.to_numpy_array(nx.path_graph(10), dtype=np.int8)
     perm = np.random.default_rng(12).permutation(10)

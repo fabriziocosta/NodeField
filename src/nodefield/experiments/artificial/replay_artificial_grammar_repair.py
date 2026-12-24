@@ -7,10 +7,16 @@ import json
 import time
 from pathlib import Path
 
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar,ERROR_NAMES
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import typed_graph,choose_grammar_initializer
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_moves import repair_grammar_graph,balance_ray_lengths
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_plots import graph_from_row
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
+from nodefield.experiments.artificial.artificial_grammar_experiment import (
+    typed_graph,
+    choose_grammar_initializer,
+)
+from nodefield.experiments.artificial.artificial_grammar_moves import (
+    repair_grammar_graph,
+    balance_ray_lengths,
+)
+from nodefield.experiments.artificial.artificial_grammar_plots import graph_from_row
 
 
 def append_balance(data):

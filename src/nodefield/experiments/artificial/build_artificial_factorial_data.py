@@ -12,11 +12,14 @@ from collections import Counter
 import numpy as np
 from joblib import Parallel, delayed, parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import conditions,training_graph
-from conditional_node_field_graph_generator.experiments.artificial_joint_data import pack
+from nodefield.domains.artificial.grammar import ArtificialCondition
+from nodefield.experiments.artificial.artificial_grammar_experiment import (
+    conditions,
+    training_graph,
+)
+from nodefield.experiments.artificial.artificial_joint_data import pack
 
 def split_classes(seed=707):
     universe=list(itertools.product(range(3,7),range(1,5),range(2,6),range(1,5)))

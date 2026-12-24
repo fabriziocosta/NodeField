@@ -1,5 +1,5 @@
 import numpy as np
-from conditional_node_field_graph_generator.reencoding import _SparseMissingPairs,RewireMoves,MoveContext
+from nodefield.reconstruction.reencoding import _SparseMissingPairs, RewireMoves, MoveContext
 
 
 def graph(n,seed=123):

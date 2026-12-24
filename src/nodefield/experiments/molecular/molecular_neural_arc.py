@@ -8,18 +8,33 @@ from scipy.optimize import linear_sum_assignment
 from scipy.sparse import vstack
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 from rdkit import Chem
-from conditional_node_field_graph_generator.experiments.molecular_arc_interpolation import choose_arcs,make_conditions,progress,graph_chunk
-from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import relative,cosine
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory,ELEMENTS
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph,molecule,solve_typed_graph
-from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
-from conditional_node_field_graph_generator.conditional_mixture_proposal import ConditionalMixtureProposal
+from nodefield.experiments.molecular.molecular_arc_interpolation import (
+    choose_arcs,
+    make_conditions,
+    progress,
+    graph_chunk,
+)
+from nodefield.experiments.molecular.molecular_interpolated_conditions import relative, cosine
+from nodefield.experiments.molecular.molecular_inventory_prediction import inventory, ELEMENTS
+from nodefield.experiments.molecular.molecular_absolute_count_curve import (
+    CountHead,
+    project_integer_counts,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import TypedGraphHead
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    typed_graph,
+    molecule,
+    solve_typed_graph,
+)
+from nodefield.generation.score_field import ConditionalNodeFieldModule
+from nodefield.generation.conditional_mixture_proposal import ConditionalMixtureProposal
 
 _EV=None
 def init(path):
@@ -29,7 +44,7 @@ def init(path):
     with open(path,'rb') as f:_EV=load_trusted_artifact(f)
 
 def evaluate(c,p,budget,seed,draw,variant,ends):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL
+    from nodefield.experiments.molecular.molecular_nsppk_worker import _EVAL_MODEL
     ev=_EVAL_MODEL;v=c['q'];r={k:x for k,x in c.items() if k!='q'}
     r.update(draw=draw,generator=variant,valid=False,novel=False,smiles=None)
     atoms,z,prob,degree,bonds=p

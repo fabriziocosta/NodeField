@@ -11,7 +11,7 @@ import time
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 import torch
-from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+from nodefield.generation.score_field import ConditionalNodeFieldModule
 
 def aligned_clean(clean,proposal,presence):
     """Match clean node vectors to generated slots, excluding padding."""

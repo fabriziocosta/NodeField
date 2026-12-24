@@ -9,4 +9,4 @@ Fresh scaffold-heldout challenge with targets not used in the original learning 
 | 16,000 | joint_set_structural | Node + raw NSPPK + feasibility | 95/96 | 0.866 | 0.473 | 99.0% | 99.0% | 99.0% | 0.21 | 3.65 |
 | 16,000 | joint_set_structural | Initial | 95/96 | 0.837 | 0.558 | 99.0% | 99.0% | 99.0% | 0.21 | 12.39 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

@@ -6,9 +6,9 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import typed_graph
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import typed_graph
 
 def run(source,dest):
     source,dest=Path(source),Path(dest);dest.mkdir(parents=True,exist_ok=True)

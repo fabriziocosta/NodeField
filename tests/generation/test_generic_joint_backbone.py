@@ -1,10 +1,14 @@
 import numpy as np
 import torch
 import pytest
-from conditional_node_field_graph_generator.joint_set import ConditionalJointSet,slot_labels,project_root_sum
-from conditional_node_field_graph_generator.typed_graph_head import TypedGraphHead,typed_loss
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet as MolecularJointSet
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead as MolecularTypedHead
+from nodefield.generation.joint_set import ConditionalJointSet, slot_labels, project_root_sum
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead, typed_loss
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet as MolecularJointSet,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import (
+    TypedGraphHead as MolecularTypedHead,
+)
 
 
 def inputs():

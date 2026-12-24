@@ -17,10 +17,16 @@ from rdkit import Chem,DataStructs
 from rdkit.Chem import Draw
 from nsppk import NSPPK
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    GRAPH_KERNEL,read_json_gz,write_json_gz,parse_case,molecule,scaffold_group,FP,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    GRAPH_KERNEL,
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    molecule,
+    scaffold_group,
+    FP,
 )
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+from nodefield.domains.molecular.features import typed_graph
 
 BASE_METHODS=("native","node_reembedding","graph_conditioned","graph_plus_feasibility")
 METHODS=(*BASE_METHODS,"graph_raw_conditioned","graph_raw_plus_feasibility","graph_raw_only_feasibility","nearest_training")
@@ -248,7 +254,7 @@ def archive(source,dest):
                      f"{r.predicted_size_mae:.2f} | {r.violations_valid:.2f} |")
     lines+=["","The all-request cosine score assigns 0 to invalid outputs; validity and valid-only similarity are also reported separately. A high NSPPK cosine does not establish molecular identity. The nearest-training baseline is retrieval, not generation. Chemical validity is RDKit sanitization plus the stated domain, not a guarantee of stability, synthesis or biological utility.","",
             "## Drawings and detailed results","",
-            "See the [executed notebook](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb) for learning curves, oracle diagnostics and fixed-ID molecule galleries. Visuals regenerate locally, with saved outputs embedded in the notebook.","",
+            "See the [executed notebook](../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb) for learning curves, oracle diagnostics and fixed-ID molecule galleries. Visuals regenerate locally, with saved outputs embedded in the notebook.","",
             "- [Summary metrics](summary.csv.gz)","- [Per-query statistics](by_target.csv.gz)",
             "- [Independent validation of complete runs](validation.json)",
             "- [Nested scaffold-disjoint cohort manifest](cohort.json.gz)",
@@ -262,5 +268,5 @@ def archive(source,dest):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",type=Path,default=Path(".artifacts/molecular_nsppk_conditioning"))
-    p.add_argument("--destination",type=Path,default=Path("docs/experiments/molecular_nsppk_conditioning"))
+    p.add_argument("--destination",type=Path,default=Path("docs/experiments/molecular/molecular_nsppk_conditioning"))
     a=p.parse_args();raise SystemExit(0 if archive(a.source,a.destination) else 2)

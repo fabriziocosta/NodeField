@@ -5,8 +5,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import networkx as nx
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar,ERROR_NAMES
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS,parameter_summary
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
+from nodefield.experiments.artificial.artificial_parameter_control import (
+    realized_parameters,
+    PARAMETERS,
+    parameter_summary,
+)
 
 
 def graph_from_arrays(labels,adj,edge_types=None):

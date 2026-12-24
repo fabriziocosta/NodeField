@@ -13,15 +13,15 @@ import argparse,json,time
 from pathlib import Path
 import numpy as np
 
-from conditional_node_field_graph_generator.experiments import benchmark_molecular_decoder_scaling as b
-from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import construct_typed_graph
+from nodefield.experiments.molecular import benchmark_molecular_decoder_scaling as b
+from nodefield.experiments.molecular.molecular_constructive_decoder import construct_typed_graph
 
 
 def score(p,a):
-    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-    from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
+    from nodefield.domains.molecular.features import typed_graph
+    from nodefield.representation.nsppk_features import fast_graph_transform
+    from nodefield.experiments.molecular.molecular_fast_feasibility import molecular_violations
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import molecule
     if a is None or molecule(p["atoms"],a,allow_aromatic=True) is None:
         return dict(valid=False,exact_counts=False,cosine=None,raw_l2=None,violations=None)
     g=typed_graph(p["atoms"],a);q=fast_graph_transform([g],b._EV.raw.graph_kernel).toarray()[0]
@@ -32,11 +32,11 @@ def score(p,a):
 
 
 def measures(smiles,bin_name,index,budget,limit,screened,restarts):
-    from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
-    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-    from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
+    from nodefield.experiments.molecular.molecular_size_cohort import parse_large
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import solve_typed_graph
+    from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_search_result
+    from nodefield.domains.molecular.features import typed_graph
+    from nodefield.experiments.molecular.molecular_fast_feasibility import molecular_violations
     b.init()
     case=parse_large(smiles,max_size=128)
     if case is None:raise ValueError(f"Invalid NCI test case: {smiles}")

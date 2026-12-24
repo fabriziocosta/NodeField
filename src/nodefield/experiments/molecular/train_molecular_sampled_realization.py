@@ -12,13 +12,26 @@ import numpy as np
 import pandas as pd
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch,graph_balanced_mse,slot_labels
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
-from conditional_node_field_graph_generator.experiments.molecular_sampled_realization import typed_loss_sampled
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    fitted_inputs,
+    assignment,
+    crop_training_batch,
+    graph_balanced_mse,
+    slot_labels,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.molecular.molecular_sampled_realization import typed_loss_sampled
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import (
+    SOURCE,
+    SCALERS,
+    ROOT,
+    synchronize,
+)
+from nodefield.domains.molecular.features import ELEMENTS
 
 def train(model_dir,steps=1200,batch_size=64,negatives=4,device_name='mps',seed=1914):
     model_dir=Path(model_dir);device=torch.device(device_name);torch.set_num_threads(2)

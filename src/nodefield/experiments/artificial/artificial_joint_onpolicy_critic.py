@@ -7,11 +7,21 @@ from joblib import Parallel,delayed,parallel_config
 import cloudpickle
 from threadpoolctl import threadpool_limits
 from sklearn.ensemble import HistGradientBoostingRegressor
-from conditional_node_field_graph_generator.experiments.artificial_joint_critic import ArtificialCritic,features,_perturb,build_examples,evaluate,load_critic
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
-from conditional_node_field_graph_generator.typed_reconstruction import solve_generic
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import graph_from_arrays
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar
+from nodefield.experiments.artificial.artificial_joint_critic import (
+    ArtificialCritic,
+    features,
+    _perturb,
+    build_examples,
+    evaluate,
+    load_critic,
+)
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    predict_conditions,
+)
+from nodefield.reconstruction.typed_reconstruction import solve_generic
+from nodefield.experiments.artificial.artificial_joint_metrics import graph_from_arrays
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
 
 
 def acquire_one(p,q,seed,neighbors):

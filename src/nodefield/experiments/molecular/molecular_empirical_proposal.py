@@ -6,8 +6,11 @@ import torch
 from torch.nn import functional as F
 from sklearn.cluster import MiniBatchKMeans
 from sklearn.metrics import pairwise_distances_argmin
-from conditional_node_field_graph_generator.conditional_mixture_proposal import (
-    ConditionalMixtureProposal, NodeMixtureProposal, _random, _categorical,
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    NodeMixtureProposal,
+    _random,
+    _categorical,
 )
 
 

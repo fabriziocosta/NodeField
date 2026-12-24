@@ -2,13 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from conditional_node_field_graph_generator.conditional_node_field_graph_generator import (
-    _interpolate_integer_series,
-)
-from conditional_node_field_graph_generator.conditional_node_field_generator import GraphConditioningBatch
-from conditional_node_field_graph_generator.extensions.demo.visualization import (
-    sample_positive_endpoint_pair,
-)
+from nodefield.generation.score_field_graph import _interpolate_integer_series
+from nodefield.generation.score_field import GraphConditioningBatch
+from nodefield.utils.visualization import sample_positive_endpoint_pair
 
 
 class _FakeGraphGenerator:

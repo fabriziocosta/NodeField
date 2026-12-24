@@ -4,7 +4,7 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from .conditional_node_field_generator import GeneratedNodeBatch
+from nodefield.generation.score_field import GeneratedNodeBatch
 
 
 def build_masked_prob_matrix(
@@ -145,7 +145,7 @@ def resolve_predicted_edge_labels(
 
 def decode_generated_nodes(*args, **kwargs):
     """Compatibility adapter for the public decode dispatcher."""
-    from .conditional_node_field_graph_decoder import decode_generated_nodes as decode_impl
+    from nodefield.reconstruction.score_field_decoder import decode_generated_nodes as decode_impl
 
     return decode_impl(*args, **kwargs)
 

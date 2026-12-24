@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 import torch
 
-from conditional_node_field_graph_generator import ConditionalMixtureProposal
-from conditional_node_field_graph_generator.conditional_mixture_proposal import fit_mixture_proposal
+from nodefield import ConditionalMixtureProposal
+from nodefield.generation.conditional_mixture_proposal import fit_mixture_proposal
 
 
 @pytest.fixture
@@ -100,7 +100,7 @@ def test_sequential_feedback_is_used(toy, monkeypatch):
 
 
 def test_low_level_field_warm_start_and_head_projection():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     m = ConditionalNodeFieldModule(
         number_of_rows_per_example=3, input_feature_dimension=3, condition_feature_dimension=2,
         latent_embedding_dimension=8, number_of_transformer_layers=1,
@@ -122,8 +122,10 @@ def test_low_level_field_warm_start_and_head_projection():
 
 
 def test_wrapper_scales_proposals_and_reuses_existing_heads():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import (
-        ConditionalNodeFieldGenerator, GraphConditioningBatch, NodeGenerationBatch,
+    from nodefield.generation.score_field import (
+        ConditionalNodeFieldGenerator,
+        GraphConditioningBatch,
+        NodeGenerationBatch,
     )
     g = ConditionalNodeFieldGenerator(latent_embedding_dimension=8, number_of_transformer_layers=1,
                                       transformer_attention_head_count=2, sampling_steps=2, verbose=False)
@@ -173,7 +175,7 @@ def test_wrapper_scales_proposals_and_reuses_existing_heads():
 
 
 def test_synthetic_metrics_reject_incoherent_sets():
-    from conditional_node_field_graph_generator.extensions.demo.conditional_mixture_experiment import make_sets, evaluate
+    from nodefield.experiments.artificial.conditional_mixture_experiment import make_sets, evaluate
     x, c, _ = make_sets(1024, 17)
     assert evaluate(x, c)["valid_set"] > 0.89
     # Shuffle nodes between graphs of the same condition: preserve marginals,
@@ -200,7 +202,7 @@ def test_warm_start_preserves_active_proposals_and_noise_is_reproducible(toy):
 
 
 def test_set_geometry_metric_is_permutation_invariant():
-    from conditional_node_field_graph_generator.extensions.demo.conditional_mixture_experiment import make_sets, evaluate
+    from nodefield.experiments.artificial.conditional_mixture_experiment import make_sets, evaluate
     x, c, _ = make_sets(128, 12)
     a, b = evaluate(x,c), evaluate(x[:,torch.tensor([3,1,4,2,0,5])],c)
     assert a["set_projection_w1"] == pytest.approx(b["set_projection_w1"], abs=1e-7)
@@ -210,10 +212,11 @@ def test_set_geometry_metric_is_permutation_invariant():
 def test_exhaustive_small_catalogue_and_embedding_assignment():
     import networkx as nx
     from sklearn.preprocessing import MinMaxScaler
-    from conditional_node_field_graph_generator.extensions.demo.conditional_mixture_graph_diagnostic import (
-        unicyclic_catalogue, nearest_embedding_graph,
+    from nodefield.experiments.artificial.conditional_mixture_graph_diagnostic import (
+        unicyclic_catalogue,
+        nearest_embedding_graph,
     )
-    from conditional_node_field_graph_generator.extensions.demo.embedding_mixture_experiment import LocalStructureEmbedding
+    from nodefield.experiments.artificial.embedding_mixture_experiment import LocalStructureEmbedding
     catalogue = unicyclic_catalogue(5)
     assert all(len(g)==5 and g.number_of_edges()==5 and nx.is_connected(g) for g in catalogue)
     assert {len(nx.cycle_basis(g)[0]) for g in catalogue} == {3,4,5}
@@ -227,7 +230,7 @@ def test_exhaustive_small_catalogue_and_embedding_assignment():
 
 
 def test_refinement_override_does_not_change_normal_sampler():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     m = ConditionalNodeFieldModule(
         number_of_rows_per_example=3,input_feature_dimension=3,condition_feature_dimension=2,
         latent_embedding_dimension=8,number_of_transformer_layers=1,
@@ -244,7 +247,7 @@ def test_refinement_override_does_not_change_normal_sampler():
 
 
 def test_masked_joint_refinement_ignores_padding_and_keeps_population():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     m = ConditionalNodeFieldModule(
         number_of_rows_per_example=3,input_feature_dimension=3,condition_feature_dimension=2,
         latent_embedding_dimension=8,number_of_transformer_layers=1,
@@ -264,7 +267,7 @@ def test_masked_joint_refinement_ignores_padding_and_keeps_population():
 
 
 def test_absolute_node_coordinates_can_affect_field_energy():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     torch.manual_seed(23)
     kwargs=dict(number_of_rows_per_example=3,input_feature_dimension=5,condition_feature_dimension=2,
                 latent_embedding_dimension=8,number_of_transformer_layers=1,transformer_attention_head_count=2,max_degree=3)
@@ -283,7 +286,7 @@ def test_absolute_node_coordinates_can_affect_field_energy():
 
 
 def test_proposal_aware_joint_score_uses_same_condition_and_active_mask():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     class Score(torch.nn.Module):
         input_feature_dimension=3
         condition_feature_dimension=2
@@ -307,7 +310,7 @@ def test_proposal_aware_joint_score_uses_same_condition_and_active_mask():
 
 
 def test_joint_alignment_is_permutation_invariant():
-    from conditional_node_field_graph_generator.experiments.molecular_proposal_refinement import aligned_clean
+    from nodefield.experiments.molecular.molecular_proposal_refinement import aligned_clean
     x=np.array([[[1.,2.],[3.,4.],[8.,7.],[0.,0.]]])
     z=x[:,[2,0,1,3]];mask=np.array([[1,1,1,0]],bool)
     np.testing.assert_array_equal(aligned_clean(x,z,mask),z)
@@ -315,7 +318,7 @@ def test_joint_alignment_is_permutation_invariant():
 
 
 def test_additive_condition_is_preserved_through_joint_dynamics():
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     g=ConditionalNodeFieldModule(number_of_rows_per_example=3,input_feature_dimension=4,
         condition_feature_dimension=2,latent_embedding_dimension=8,number_of_transformer_layers=1,
         transformer_attention_head_count=2,max_degree=2)

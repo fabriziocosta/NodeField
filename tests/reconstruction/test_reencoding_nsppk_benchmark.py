@@ -2,8 +2,12 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from conditional_node_field_graph_generator.extensions.demo.reencoding_nsppk_experiment import (
-    condition_batch, graph_atlas, graph_id_function, split_catalogue, triangles,
+from nodefield.experiments.shared.reencoding_nsppk_experiment import (
+    condition_batch,
+    graph_atlas,
+    graph_id_function,
+    split_catalogue,
+    triangles,
 )
 
 
@@ -35,7 +39,7 @@ def test_atlas_lookup_exact_despite_vertex_relabeling():
 
 def test_actual_nsppk_cache_small_replay():
     pytest.importorskip("nsppk")
-    from conditional_node_field_graph_generator.extensions.demo.reencoding_cache_experiment import benchmark
+    from nodefield.experiments.shared.reencoding_cache_experiment import benchmark
     rows = benchmark(seed=31, n=7, n_shapes=3, repetitions=3, timing_repeats=1)
     repeated, unique = rows
     assert repeated["requested"] == 9 and repeated["encoded"] == 3
@@ -44,7 +48,7 @@ def test_actual_nsppk_cache_small_replay():
 
 
 def test_bounded_stress_beyond_legacy_limit():
-    from conditional_node_field_graph_generator.extensions.demo.reencoding_large_stress import stress
+    from nodefield.experiments.shared.reencoding_large_stress import stress
     row = stress(7, 70, evaluations=16)
     assert row["nodes"] == 70 and row["evaluated"] <= 16
     assert row["final_loss"] <= row["initial_loss"]
@@ -52,7 +56,7 @@ def test_bounded_stress_beyond_legacy_limit():
 
 @pytest.mark.parametrize("n", [97, 129, 257])
 def test_large_packed_connectivity_matches_networkx(n):
-    from conditional_node_field_graph_generator.reencoding import _connected
+    from nodefield.reconstruction.reencoding import _connected
     rng = np.random.default_rng(8)
     graph = nx.from_prufer_sequence(rng.integers(0, n, n - 2))
     a = nx.to_numpy_array(graph, dtype=int, weight=None)

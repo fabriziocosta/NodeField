@@ -1,8 +1,12 @@
 """Generic artificial reconstruction doesn’t require any motif-specific moves."""
 import numpy as np
 import networkx as nx
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import solve_generic,graph_from_typed,CriticRankedMoves
-from conditional_node_field_graph_generator.reencoding import MoveContext
+from nodefield.experiments.artificial.artificial_joint_set_reconstruction import (
+    solve_generic,
+    graph_from_typed,
+    CriticRankedMoves,
+)
+from nodefield.reconstruction.reencoding import MoveContext
 
 def test_generic_typed_solver_exact_connected_counts():
     n=8;e=9

@@ -9,9 +9,9 @@ import numpy as np
 import pandas as pd
 import torch
 
-from ...conditional_node_field_generator import ConditionalNodeFieldGenerator
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from ...conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
 
 
 class SizeOnlyCondition:

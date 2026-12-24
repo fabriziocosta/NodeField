@@ -18,17 +18,33 @@ from scipy.optimize import linear_sum_assignment
 from scipy.sparse import csr_matrix
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from threadpoolctl import threadpool_limits
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    parse_case,read_json_gz,write_json_gz,RawFeatures,executor_map,scaffold_group,
-    ELEMENTS,GRAPH_KERNEL,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    parse_case,
+    read_json_gz,
+    write_json_gz,
+    RawFeatures,
+    executor_map,
+    scaffold_group,
+    ELEMENTS,
+    GRAPH_KERNEL,
 )
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_ablation
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import (
+    RawAugmentedRepresentations,
+    RawAugmentedGenerator,
+)
+from nodefield.experiments.molecular.molecular_inventory_prediction import (
+    InventoryHead,
+    inventory,
+    discrete_inventory,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_ablation,
+)
 
 VARIANTS=("raw_baseline","learned_inventory","local_support","inventory_support",
           "joint_size_inventory_support","retrieval_seed")

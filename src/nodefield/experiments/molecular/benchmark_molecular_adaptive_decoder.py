@@ -7,20 +7,22 @@ the solver cannot produce a chemically valid exact-count adjacency. Both
 initializers get the same optimized-v2 64-evaluation node+raw search.
 """
 from __future__ import annotations
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 import argparse,json,time
 from collections import Counter
 from pathlib import Path
 import numpy as np
-from conditional_node_field_graph_generator.experiments import benchmark_molecular_decoder_scaling as baseline
-from conditional_node_field_graph_generator.experiments.benchmark_molecular_constructive import score
-from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import solve_adaptive_typed_graph
+from nodefield.experiments.molecular import benchmark_molecular_decoder_scaling as baseline
+from nodefield.experiments.molecular.benchmark_molecular_constructive import score
+from nodefield.experiments.molecular.molecular_constructive_decoder import (
+    solve_adaptive_typed_graph,
+)
 
 
 def one(p,r,budget,limit,screened,threshold,restarts):
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import solve_typed_graph
+    from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_search_result
     baseline.init()
     seed=914+int(r["target_id"])
     args=(p["atoms"],p["prob"],p["degree"],p["edge_target"])
@@ -63,7 +65,9 @@ def main():
     from joblib import Parallel,delayed,parallel_config
     import cloudpickle
     import pandas as pd
-    from conditional_node_field_graph_generator.experiments.summarize_molecular_decoder_scaling import initializer_summary
+    from nodefield.experiments.molecular.summarize_molecular_decoder_scaling import (
+        initializer_summary,
+    )
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--packets",type=Path,default=Path(".artifacts/molecular_size_scaling/generation_expanded_frozen/proposal-packets.pkl"))
     p.add_argument("--output",type=Path,default=Path(".artifacts/molecular_size_scaling/decoder/adaptive"))

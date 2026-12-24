@@ -7,7 +7,7 @@ from typing import Any, Optional, Tuple
 
 import numpy as np
 
-from .conditional_node_field_generator import GraphConditioningBatch
+from nodefield.generation.score_field import GraphConditioningBatch
 
 
 @dataclass

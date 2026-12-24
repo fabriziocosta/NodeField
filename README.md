@@ -18,18 +18,18 @@ Python 3.12 is the tested research environment.
 
 ```bash
 python -m pip install -r requirements/research.txt '.[dev,training,synthetic]'
-python -m conditional_node_field_graph_generator.experiments.shared_pipeline_smoke
+python -m nodefield.experiments.shared.shared_pipeline_smoke
 ```
 
 For local development, install the package in editable mode (`pip install -e .`).
-All Python implementation lives in `src/conditional_node_field_graph_generator`.
+All Python implementation lives in `src/nodefield`.
 The smoke check trains and generates artificial and molecular graphs without
 any datasets or saved weights.
 
 ## Use
 
 ```python
-from conditional_node_field_graph_generator import NodeField
+from nodefield import NodeField
 
 # Construct the pipeline with a fitted representation, request planner,
 # joint node generator, graph head and decoder. See the API guide.
@@ -43,9 +43,9 @@ graphs = model.generate(conditions)
 - [API](docs/API.md): settings, typed inputs, training and generation.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
-Start with [Notebook 21](notebooks/experiments/21_shared_pipeline.ipynb) for the
-unified API and rendered artificial/molecular graphs. [Notebook 19](notebooks/experiments/19_general_reverse_conditioning_artificial.ipynb)
-and [Notebook 20](notebooks/experiments/20_general_reverse_conditioning_molecular.ipynb)
+Start with [Notebook 01](notebooks/01_shared_pipeline.ipynb) for the
+unified API and rendered artificial/molecular graphs. [Notebook 02](notebooks/02_artificial_conditioning.ipynb)
+and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
 give the detailed general-conditioning experiments.
 
 ## Verify

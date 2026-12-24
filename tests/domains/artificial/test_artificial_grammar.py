@@ -2,8 +2,8 @@ import itertools
 import networkx as nx
 import pytest
 
-from conditional_node_field_graph_generator.extensions.synthetic.datasets import generate_cycle_path_star_graph
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition, ArtificialGrammar
+from nodefield.domains.artificial.datasets import generate_cycle_path_star_graph
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
 
 
 def sample(c,seed=1,**kwargs):

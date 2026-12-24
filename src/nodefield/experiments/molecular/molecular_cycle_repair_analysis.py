@@ -8,9 +8,16 @@ import matplotlib.pyplot as plt
 from rdkit import Chem
 from rdkit.Chem import Draw
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,parse_case,molecule,GRAPH_KERNEL,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import cycle_rank
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    parse_case,
+    molecule,
+    GRAPH_KERNEL,
+    GRAPH_WEIGHT,
+    FEASIBILITY_WEIGHT,
+)
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.molecular_cycle_rank import cycle_rank
 
 METHODS=("initial","fixed_edges","variable_edges","variable_edges_rank")
 LABELS=dict(initial="Initial",fixed_edges="Fixed edge count",variable_edges="Variable edge count",variable_edges_rank="Variable + predicted rank")
@@ -100,5 +107,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--source",type=Path,default=Path(".artifacts/molecular_cycle_repair/cycle-repair.json.gz"))
     p.add_argument("--cohort",type=Path,default=Path(".artifacts/molecular_nsppk_conditioning/cohort.json.gz"))
-    p.add_argument("--dest",type=Path,default=Path("docs/experiments/molecular_cycle_repair"))
+    p.add_argument("--dest",type=Path,default=Path("docs/experiments/molecular/molecular_cycle_repair"))
     a=p.parse_args();analyze(a.source,a.cohort,a.dest)

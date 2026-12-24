@@ -30,8 +30,9 @@ from rdkit import Chem, RDConfig, DataStructs, rdBase
 from rdkit.Chem import rdFingerprintGenerator
 import torch
 
-from conditional_node_field_graph_generator.conditional_mixture_proposal import (
-    ConditionalMixtureProposal, fit_mixture_proposal,
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    fit_mixture_proposal,
 )
 
 # Neutral main-group heavy atoms. H is implicit. Excludes stereo/isotopic/charged
@@ -41,7 +42,7 @@ ELEMENTS = ("C", "N", "O", "F")
 MAX_VALENCE = np.array([4, 3, 2, 1], dtype=int)
 BOND_TYPES = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE}
 FP = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
-DEFAULT_OUTPUT = Path("artifact/molecular_reencoding")
+DEFAULT_OUTPUT = Path(".artifacts/molecular_reencoding")
 
 
 @dataclass
@@ -514,7 +515,7 @@ def row_metrics(atoms, a, requested, z, encoder, target, train_set, *, allow_aro
 
 
 def optimize(atoms, a, z, cond, encoder, weight, budget, seed, *, targeting=True, allow_aromatic=False, use_cache=False):
-    from conditional_node_field_graph_generator.reencoding import reencode_adjacency
+    from nodefield.reconstruction.reencoding import reencode_adjacency
     # Atom labels are immutable. This callback checks valence and full RDKit
     # sanitize (including graph domain). Connectivity is enforced by the core.
     def valid(candidate):
@@ -535,7 +536,7 @@ def optimize(atoms, a, z, cond, encoder, weight, budget, seed, *, targeting=True
                       encode_conditions=branches,condition_weight=weight)
     encode=lambda b:encoder.encode(atoms,b)
     if use_cache:
-        from conditional_node_field_graph_generator.reencoding_cache import IsomorphicEncoderCache
+        from nodefield.reconstruction.reencoding_cache import IsomorphicEncoderCache
         cache=IsomorphicEncoderCache(encode,node_groups=atoms,max_entries=256)
         optimized=reencode_adjacency(a,z,cache,**kwargs)
         return replace(optimized,encoder_cache_info=cache.cache_info())
@@ -566,7 +567,7 @@ def run(output=DEFAULT_OUTPUT, *, seeds=(41,73,109), source=None, steps=1500,
     train_set={x.smiles for x in train}
     unseen_topologies=classify_unseen_topologies(train,test)
     unseen_topologies.update({x.smiles:True for x in large})  # larger than any training graph
-    from conditional_node_field_graph_generator import reencoding
+    from nodefield.reconstruction import reencoding
     core_hash=hashlib.sha256(Path(reencoding.__file__).read_bytes()).hexdigest()
     if encoder_name=="molecular_features":
         encoder=MolecularEncoder(train)

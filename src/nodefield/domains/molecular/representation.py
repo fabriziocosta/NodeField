@@ -14,8 +14,8 @@ from scipy.sparse import csr_matrix, vstack
 from sklearn.decomposition import TruncatedSVD
 from joblib import Parallel, delayed, parallel_config
 from nsppk import NSPPK, NodeNSPPK, get_structural_node_vectors
-from .molecular_features import GRAPH_KERNEL, NODE_KERNEL, typed_graph
-from conditional_node_field_graph_generator.nsppk_features import (
+from nodefield.domains.molecular.features import GRAPH_KERNEL, NODE_KERNEL, typed_graph
+from nodefield.representation.nsppk_features import (
     fast_local_and_root_rows,
     fast_root_rows,
     fast_graph_transform,

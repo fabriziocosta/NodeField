@@ -6,7 +6,7 @@ import time
 import numpy as np
 import networkx as nx
 from scipy.optimize import Bounds
-from .direct_graph_decoder import connected_probability_initialization
+from nodefield.reconstruction.direct_graph_decoder import connected_probability_initialization
 
 
 def solve_generic(
@@ -69,7 +69,7 @@ def solve_generic(
         for (u, v), count in pair_counts.items():
             ix = np.flatnonzero((left == u) & (right == v))
             add(ix, np.ones(len(ix)), count, count)
-    from .connected_milp import solve_connected_milp
+    from nodefield.reconstruction.connected_milp import solve_connected_milp
 
     result = solve_connected_milp(
         i=i,
@@ -131,7 +131,7 @@ class CriticRankedMoves:
         prior_weight=0.0,
         critic_weight=1.0,
     ):
-        from conditional_node_field_graph_generator.reencoding import RewireMoves
+        from nodefield.reconstruction.reencoding import RewireMoves
 
         self.critic = critic
         self.labels = labels
@@ -149,7 +149,7 @@ class CriticRankedMoves:
         self.critic_weight = critic_weight
 
     def __call__(self, a, ctx):
-        from conditional_node_field_graph_generator.reencoding import MoveContext, _connected
+        from nodefield.reconstruction.reencoding import MoveContext, _connected
         import math
 
         wider = MoveContext(ctx.node_errors, ctx.rng, ctx.limit * self.factor, ctx.edge_probability)
@@ -224,7 +224,7 @@ def typed_prior_search(
     per requested edge. The head's score is defined on the original slots,
     including same-label node reassignment alternatives.
     """
-    from conditional_node_field_graph_generator.reencoding import (
+    from nodefield.reconstruction.reencoding import (
         EmbeddingObjective,
         ObjectiveEvaluation,
         ScoredState,
@@ -301,7 +301,7 @@ def typed_prior_search(
 
 
 from dataclasses import dataclass
-from .pipeline import NodeProposal, GraphCandidate
+from nodefield.pipeline import NodeProposal, GraphCandidate
 
 
 @dataclass(frozen=True)

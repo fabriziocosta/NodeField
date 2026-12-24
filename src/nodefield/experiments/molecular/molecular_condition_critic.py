@@ -13,14 +13,14 @@ from scipy.stats import spearmanr
 from sklearn.metrics import mean_absolute_error
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from threadpoolctl import threadpool_limits
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,MAX_VALENCE
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule,read_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
-from conditional_node_field_graph_generator.experiments.learned_condition_critic import fit_critic
+from nodefield.domains.molecular.features import typed_graph, MAX_VALENCE
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import molecule, read_json_gz
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.experiments.shared.learned_condition_critic import fit_critic
 
 ROOT=Path('.artifacts/molecular_size_scaling')
 SOURCE=Path('.artifacts/molecular_nsppk_additive_fresh_16k')
@@ -165,7 +165,7 @@ def train(out,packed=ROOT/'packed_100k_data',workers=4,train_molecules=4000,dev_
     adapter=MolecularFeatures(ev.raw.graph_kernel,ev.raw.node_kernel.root_svd.components_)
     # Only appended training pool, excludes inherited old-heldout conflicts.
     rng=np.random.default_rng(seed);idx=rng.choice(np.arange(16084,len(ds)),train_molecules+dev_molecules,replace=False)
-    from conditional_node_field_graph_generator.experiments.molecular_size_cohort import case_group
+    from nodefield.experiments.molecular.molecular_size_cohort import case_group
     manifest=read_json_gz(ROOT/'packed_100k_cohort.json.gz');heldout=[]
     for name in ('cohort.json.gz','confirmation_cohort.json.gz','throughput_100_cohort.json.gz'):
         heldout.extend(read_json_gz(ROOT/name)['targets'])

@@ -1,15 +1,12 @@
 import numpy as np
 import pytest
 
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
-    GeneratedNodeBatch,
-    GraphConditioningBatch,
-)
-from conditional_node_field_graph_generator.conditional_node_field_graph_generator import (
+from nodefield.generation.score_field import GeneratedNodeBatch, GraphConditioningBatch
+from nodefield.generation.score_field_graph import (
     ConditionalNodeFieldGraphGenerator,
     DEFAULT_DUMMY_NODE_LABEL,
 )
-from conditional_node_field_graph_generator.decode_preparation import (
+from nodefield.reconstruction.decode_preparation import (
     build_single_generated_node_batch,
     decode_generated_nodes,
     resolve_predicted_edge_labels,

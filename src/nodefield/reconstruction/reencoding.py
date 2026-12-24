@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Protocol, Sequenc
 import numpy as np
 
 if TYPE_CHECKING:
-    from .reencoding_cache import EncoderCacheInfo
+    from nodefield.reconstruction.reencoding_cache import EncoderCacheInfo
 
 
 Matrix = np.ndarray

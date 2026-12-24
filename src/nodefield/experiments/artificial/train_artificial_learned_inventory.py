@@ -3,7 +3,7 @@ import argparse,json
 from pathlib import Path
 import numpy as np
 from joblib import dump
-from conditional_node_field_graph_generator.learned_inventory import LearnedLabelInventory
+from nodefield.generation.learned_inventory import LearnedLabelInventory
 
 def run(data):
     train=np.load(data/'training.npz')

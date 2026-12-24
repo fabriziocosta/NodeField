@@ -9,7 +9,7 @@ import time
 import networkx as nx
 import numpy as np
 
-from ... import connected_probability_initialization, reencode_adjacency
+from nodefield import connected_probability_initialization, reencode_adjacency
 
 
 def encode(matrices):

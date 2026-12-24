@@ -247,7 +247,7 @@ def molecular_violations(feasibility, graphs, *, specialize=None):
         return np.zeros(len(graphs), dtype=float)
     try:
         from abstractgraph_ml.feasibility import FeasibilityEstimatorFeatureCannotExist
-        from conditional_node_field_graph_generator.extensions.demo.pipeline import FeasibilityEstimator
+        from nodefield.experiments.shared.workflows import FeasibilityEstimator
     except ImportError:
         return np.asarray(feasibility.number_of_violations(graphs), dtype=float)
     if type(feasibility) is not FeasibilityEstimator:

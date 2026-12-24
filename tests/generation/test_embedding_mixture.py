@@ -1,10 +1,11 @@
 import pytest
 import torch
 
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
-    ConditionalNodeFieldGenerator, ConditionalNodeFieldModule,
+from nodefield.generation.score_field import (
+    ConditionalNodeFieldGenerator,
+    ConditionalNodeFieldModule,
 )
-from conditional_node_field_graph_generator.embedding_mixture import DirectionalEmbeddingMixture
+from nodefield.generation.embedding_mixture import DirectionalEmbeddingMixture
 
 
 def module(weight=0):
@@ -69,7 +70,7 @@ def test_invalid_configuration():
 
 
 def test_synthetic_condition_and_metrics():
-    from conditional_node_field_graph_generator.extensions.demo.embedding_mixture_experiment import graph_pool, summarize
+    from nodefield.experiments.artificial.embedding_mixture_experiment import graph_pool, summarize
     graphs = graph_pool(20, 31)
     results = summarize(graphs, 20)
     assert results["support_rate"] == 1

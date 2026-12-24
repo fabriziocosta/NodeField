@@ -12,17 +12,22 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,typed_graph,parse_case
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
-from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    typed_graph,
+    parse_case,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
+from nodefield.generation.score_field import ConditionalNodeFieldModule
 
 METHODS=("initial","feedback_search")
 VARIANTS=("field_feedback_raw_only","field_feedback_current_nodes","field_feedback_projection","field_feedback_5","field_feedback_20")
 
 def evaluate(start,z,q,target,req,budget,seed,train):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL as ev
+    from nodefield.experiments.molecular.molecular_nsppk_worker import _EVAL_MODEL as ev
     atoms=np.asarray(start["atoms"],int);a=np.asarray(start["adjacency"],int)
     method="graph_raw_only_feasibility" if req["variant"]==VARIANTS[0] else "graph_raw_plus_feasibility"
     score=lambda r:2*r["raw_relative_l2"]**2+.25*r["violations"]/r["realized_n"] if r["valid"] else np.inf

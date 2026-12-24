@@ -1,8 +1,16 @@
 import numpy as np
 import torch
 import pytest
-from conditional_node_field_graph_generator import ContextReconstruction,ContextReconstructionSettings,LinearContextEstimator,NodeSetConditionEstimator,ConditionalJointSet,predict_joint_packets,TypedGraphHead
-from conditional_node_field_graph_generator.context_reconstruction import checkpoint_context_mode,load_context_estimator
+from nodefield import (
+    ContextReconstruction,
+    ContextReconstructionSettings,
+    LinearContextEstimator,
+    NodeSetConditionEstimator,
+    ConditionalJointSet,
+    predict_joint_packets,
+    TypedGraphHead,
+)
+from nodefield.context.context_reconstruction import checkpoint_context_mode, load_context_estimator
 
 def test_linear_learns_general_sum_and_size():
     torch.manual_seed(2);x=torch.randn(100,7,5);n=torch.arange(100)%6+1;mask=torch.arange(7)[None]<n[:,None];w=torch.randn(5,3)

@@ -3,7 +3,7 @@ import time
 
 import logging
 
-from conditional_node_field_graph_generator.runtime_utils import _verbosity_level, timeit
+from nodefield.utils.runtime_utils import _verbosity_level, timeit
 
 
 class _Worker:

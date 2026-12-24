@@ -1,11 +1,11 @@
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.learned_inventory import LearnedLabelInventory
-from conditional_node_field_graph_generator.joint_set import ConditionalJointSet
-from conditional_node_field_graph_generator.typed_graph_head import TypedGraphHead
-from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
-from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator
-from conditional_node_field_graph_generator.node_set_support import NodeSetSupportEstimator
+from nodefield.generation.learned_inventory import LearnedLabelInventory
+from nodefield.generation.joint_set import ConditionalJointSet
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead
+from nodefield.generation.joint_generation import predict_joint_packets
+from nodefield.context.node_set_condition import NodeSetConditionEstimator
+from nodefield.context.node_set_support import NodeSetSupportEstimator
 
 def test_learned_inventory_discovers_arbitrary_category_groups():
     rng=np.random.default_rng(9);qs=[];labs=[];masks=[]
@@ -46,7 +46,7 @@ def test_support_invariant_and_differentiable():
 
 
 def test_conditional_node_flow_equivariance_and_padding():
-    from conditional_node_field_graph_generator.node_set_flow import ConditionalNodeSetFlow
+    from nodefield.generation.node_set_flow import ConditionalNodeSetFlow
     torch.manual_seed(3)
     flow=ConditionalNodeSetFlow(6,3,width=16,layers=1,heads=2,dropout=0).eval()
     template=torch.randn(2,5,6);q=torch.randn(2,3)
@@ -59,7 +59,7 @@ def test_conditional_node_flow_equivariance_and_padding():
     assert torch.all(y[~mask]==0)
 
 def test_cached_deepsets_matches_full_model():
-    from conditional_node_field_graph_generator.deepsets_cache import CachedDeepSetsInference
+    from nodefield.context.deepsets_cache import CachedDeepSetsInference
     torch.manual_seed(9)
     model=NodeSetConditionEstimator(5,3,width=16,layers=0,heads=2).eval()
     x=torch.randn(3,7,5);x[1,:4]=x[0,:4];x[2,:5]=x[0,:5]
@@ -69,8 +69,8 @@ def test_cached_deepsets_matches_full_model():
     assert c.hits>0 and c.misses>0
 
 def test_condition_guided_moves_uses_generic_gradient_and_budget():
-    from conditional_node_field_graph_generator.condition_guided_moves import ConditionGuidedMoves
-    from conditional_node_field_graph_generator.reencoding import MoveContext,_connected
+    from nodefield.context.condition_guided_moves import ConditionGuidedMoves
+    from nodefield.reconstruction.reencoding import MoveContext, _connected
     n=6;a=np.zeros((n,n),np.int8)
     for u,v in zip(range(n-1),range(1,n)):a[u,v]=a[v,u]=1
     # Any generic node feature extractor and differentiable sum map.

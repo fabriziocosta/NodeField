@@ -7,11 +7,16 @@ import pytest
 import torch
 from rdkit import Chem
 
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph, ELEMENTS
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    parse_case, molecule, scaffold_group, RawFeatures, VectorOnlyGenerator, pair_features,
+from nodefield.domains.molecular.features import typed_graph, ELEMENTS
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    parse_case,
+    molecule,
+    scaffold_group,
+    RawFeatures,
+    VectorOnlyGenerator,
+    pair_features,
 )
-from conditional_node_field_graph_generator.conditional_mixture_proposal import NodeMixtureProposal
+from nodefield.generation.conditional_mixture_proposal import NodeMixtureProposal
 
 
 @pytest.mark.parametrize("smiles",["CCOC(=O)C","COc1ccccc1Cl","CCS(=O)(=O)C","Brc1ccccc1"])
@@ -95,7 +100,10 @@ def test_pair_features_are_symmetric():
 
 
 def test_typed_decoder_can_enforce_inferred_cycle_rank():
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,molecule
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+        solve_typed_graph,
+        molecule,
+    )
     n=6;atoms=np.zeros(n,dtype=int)
     # Pair scores prefer a tree, but the inferred rank requires one cycle.
     i,j=np.triu_indices(n,1);p=np.tile([.94,.05,.009,.001],(len(i),1))
@@ -106,8 +114,12 @@ def test_typed_decoder_can_enforce_inferred_cycle_rank():
 
 
 def test_typed_decoder_respects_possible_hard_neighbor_degree_profile():
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,parse_case,molecule
-    from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import node_neighbor_inventory
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+        solve_typed_graph,
+        parse_case,
+        molecule,
+    )
+    from nodefield.experiments.molecular.molecular_root_dictionary import node_neighbor_inventory
     case=parse_case("CC1CCCCC1")
     n=len(case.atoms);edges=np.count_nonzero(np.triu(case.adjacency,1))
     deg=(case.adjacency>0).sum(1);neighbors=node_neighbor_inventory(case)

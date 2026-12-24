@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
+from nodefield.generation.score_field import (
     ConditionalNodeFieldGenerator,
     ConditionalNodeFieldModule,
 )

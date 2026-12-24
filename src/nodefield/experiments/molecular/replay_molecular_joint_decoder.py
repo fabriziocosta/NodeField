@@ -8,11 +8,17 @@ import argparse,time,os
 from pathlib import Path
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nodefield_conditioning import evaluate_field_request,METHODS
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import write_json_gz
+from nodefield.experiments.molecular.run_molecular_nodefield_conditioning import (
+    evaluate_field_request,
+    METHODS,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_full_field,
+)
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import write_json_gz
 
 def run(source,out,variants,budget,workers):
     source,out=Path(source),Path(out);out.mkdir(parents=True,exist_ok=True)

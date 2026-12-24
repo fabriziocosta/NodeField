@@ -3,12 +3,12 @@
 from __future__ import annotations
 import numpy as np
 import torch
-from .joint_set import slot_labels
+from nodefield.generation.joint_set import slot_labels
 
 from dataclasses import dataclass
 import time
 from collections.abc import Callable
-from .context_reconstruction import ContextReconstruction, context_mode
+from nodefield.context.context_reconstruction import ContextReconstruction, context_mode
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ def infer_joint_batch(
             raise ValueError("Node perturbation must be nonnegative")
         z = (z + torch.randn_like(z) * latent_noise) * mask[..., None]
         if selected == "sum":
-            from .joint_set import project_root_sum
+            from nodefield.generation.joint_set import project_root_sum
 
             z = project_root_sum(z, mask, goal, backbone.local_dim)
     if selected in ("linear", "nonlinear"):

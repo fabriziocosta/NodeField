@@ -1,6 +1,6 @@
 """Compatibility imports for artificial graph feasibility helpers."""
 
-from .artificial import (
+from nodefield.domains.artificial.rendering import (
     ARTIFICIAL_PARTS,
     artificial_feasibility_titles,
     artificial_part_decomposition,

@@ -17,22 +17,33 @@ import torch.nn.functional as F
 from sklearn.preprocessing import MinMaxScaler
 from torch.utils.data import DataLoader, Dataset, IterableDataset, TensorDataset
 
-from .naming_utils import sanitize_model_token
-from .runtime_utils import get_runtime_logger, verbose_log
-from .graph_generator_state import CheckpointPolicy, MetricsPolicy, TrainingPolicy
-from .metrics_collection import MetricsLogger
-from .embedding_mixture import DirectionalEmbeddingMixture, validate_embedding_mixture
-from .stream_fit import _StreamBatchTimeoutError
+from nodefield.utils.naming_utils import sanitize_model_token
+from nodefield.utils.runtime_utils import get_runtime_logger, verbose_log
+from nodefield.utils.graph_generator_state import CheckpointPolicy, MetricsPolicy, TrainingPolicy
+from nodefield.training.metrics_collection import MetricsLogger
+from nodefield.generation.embedding_mixture import (
+    DirectionalEmbeddingMixture,
+    validate_embedding_mixture,
+)
+from nodefield.training.stream_fit import _StreamBatchTimeoutError
 
 # Compatibility exports for archived fitted models and existing callers.
-from .node_batches import (
-    GraphConditioningBatch, NodeGenerationBatch, GeneratedNodeBatch,
-    ConditionalNodeFieldGraphDataset, ConditionalNodeFieldGraphWithEdgesDataset,
-    PrebuiltBatchIterableDataset, collate_conditional_node_field_graph_with_edges,
+from nodefield.training.node_batches import (
+    GraphConditioningBatch,
+    NodeGenerationBatch,
+    GeneratedNodeBatch,
+    ConditionalNodeFieldGraphDataset,
+    ConditionalNodeFieldGraphWithEdgesDataset,
+    PrebuiltBatchIterableDataset,
+    collate_conditional_node_field_graph_with_edges,
 )
-from .node_field_module import (
-    ConditionalNodeFieldModule, GuidancePredictorMLP, CrossTransformerEncoderLayer,
-    EdgeMLP, _PYTORCH_LIGHTNING_IMPORT_ERROR, pl,
+from nodefield.generation.score_field_model import (
+    ConditionalNodeFieldModule,
+    GuidancePredictorMLP,
+    CrossTransformerEncoderLayer,
+    EdgeMLP,
+    _PYTORCH_LIGHTNING_IMPORT_ERROR,
+    pl,
 )
 
 logger = get_runtime_logger(__name__)
@@ -128,7 +139,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
     def _ensure_training_coordinator(self):
         self._require_training_dependencies()
         if self.training_coordinator_ is None:
-            from .training_coordinator import TrainingCoordinator
+            from nodefield.training.training_coordinator import TrainingCoordinator
 
             self.training_coordinator_ = TrainingCoordinator(self)
         return self.training_coordinator_
@@ -206,8 +217,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self.early_stopping_ema_alpha = float(early_stopping_ema_alpha)
         self.restore_best_checkpoint = bool(restore_best_checkpoint)
         if artifact_root_dir is None:
-            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            artifact_root_dir = os.path.join(repo_root, ".artifacts")
+            from nodefield.utils.runtime_paths import resolve_artifact_root
+            artifact_root_dir = str(resolve_artifact_root())
         self.artifact_root_dir = str(artifact_root_dir)
         if checkpoint_root_dir is None:
             checkpoint_root_dir = os.path.join(self.artifact_root_dir, "checkpoints", "node_field")
@@ -1698,7 +1709,10 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         those requires training a new proposal model. The score model is not
         retrained or modified.
         """
-        from .conditional_mixture_proposal import ConditionalMixtureProposal, fit_mixture_proposal
+        from nodefield.generation.conditional_mixture_proposal import (
+            ConditionalMixtureProposal,
+            fit_mixture_proposal,
+        )
 
         self._require_proposal_compatible()
         device = next(self.model.parameters()).device
@@ -2032,7 +2046,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         if self.model is None:
             logger.info("Model is not fitted yet.")
             return
-        from .metrics_visualization import plot_metrics
+        from nodefield.training.metrics_visualization import plot_metrics
 
         train_metrics, val_metrics = self._collect_metric_histories()
         plot_metrics(
@@ -2073,7 +2087,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         if self.model is None:
             logger.info("Model is not fitted yet.")
             return None
-        from .metrics_visualization import save_metrics_pdf
+        from nodefield.training.metrics_visualization import save_metrics_pdf
 
         train_metrics, val_metrics = self._collect_metric_histories()
         return save_metrics_pdf(
@@ -2088,7 +2102,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
 def __getattr__(name: str):
     """Lazily expose the graph generator from the node-generator module."""
     if name == "ConditionalNodeFieldGraphGenerator":
-        from .conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
+        from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
 
         return ConditionalNodeFieldGraphGenerator
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

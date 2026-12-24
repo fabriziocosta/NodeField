@@ -1,6 +1,10 @@
 import numpy as np
-from conditional_node_field_graph_generator.experiments.artificial_joint_critic import ArtificialCritic,features,_perturb
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialGrammar
+from nodefield.experiments.artificial.artificial_joint_critic import (
+    ArtificialCritic,
+    features,
+    _perturb,
+)
+from nodefield.domains.artificial.grammar import ArtificialGrammar
 
 class DummyModel:
     def predict(self,x):return x[:,0]*0+1.

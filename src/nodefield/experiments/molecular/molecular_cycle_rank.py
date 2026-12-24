@@ -16,10 +16,21 @@ from sklearn.ensemble import ExtraTreesClassifier
 from sklearn.model_selection import GroupShuffleSplit
 from joblib import Parallel,delayed,parallel_config
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,GRAPH_KERNEL
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,encode_graph_chunk,ELEMENTS
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_vector_statistics
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import InventoryHead,inventory,discrete_predictions
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    scaffold_group,
+    executor_map,
+    GRAPH_KERNEL,
+)
+from nodefield.domains.molecular.features import typed_graph, encode_graph_chunk, ELEMENTS
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_vector_statistics
+from nodefield.experiments.molecular.molecular_inventory_prediction import (
+    InventoryHead,
+    inventory,
+    discrete_predictions,
+)
 
 MODES=("direction_ridge","raw_ridge","raw_logistic","raw_forest")
 

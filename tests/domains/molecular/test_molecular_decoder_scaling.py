@@ -1,8 +1,13 @@
 """Sparse typed constraints and exact optimized raw-search objective."""
 import numpy as np
 import pytest
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph, molecule, _incident_pair_indices, _screen_typed_pairs
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    solve_typed_graph,
+    molecule,
+    _incident_pair_indices,
+    _screen_typed_pairs,
+)
+from nodefield.domains.molecular.features import ELEMENTS
 
 
 def test_sparse_candidate_graph_includes_every_node_and_is_connected():
@@ -23,7 +28,7 @@ def test_sparse_candidate_graph_includes_every_node_and_is_connected():
 
 @pytest.mark.parametrize("candidate_limit",[None,1,3,6])
 def test_decoder_respects_hard_counts_chemistry_and_degrees(candidate_limit):
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import parse_case
     # Include a monovalent halogen, for which higher order bond variables
     # must be fixed to zero without changing feasibility.
     c=parse_case("ClCC1CCCC1")
@@ -42,8 +47,8 @@ def test_decoder_respects_hard_counts_chemistry_and_degrees(candidate_limit):
 
 
 def test_constructive_decoder_valid_exact_edge_count_and_deterministic():
-    from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import construct_typed_graph
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case
+    from nodefield.experiments.molecular.molecular_constructive_decoder import construct_typed_graph
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import parse_case
     c=parse_case("CC1CCC(Cl)CC1")
     n=len(c.atoms);i,j=np.triu_indices(n,1)
     e=np.count_nonzero(c.adjacency[i,j])
@@ -57,7 +62,7 @@ def test_constructive_decoder_valid_exact_edge_count_and_deterministic():
 
 
 def test_constructive_decoder_never_relaxes_impossible_edge_count():
-    from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import construct_typed_graph
+    from nodefield.experiments.molecular.molecular_constructive_decoder import construct_typed_graph
     atoms=np.full(6,ELEMENTS.index("F"),int)
     prob=np.ones((15,4))/4
     _,a=construct_typed_graph(atoms,prob,np.ones(6),5,required_edge_count=5)
@@ -67,10 +72,13 @@ def test_constructive_decoder_never_relaxes_impossible_edge_count():
 def test_optimized_raw_search_preserves_exact_trajectory_without_artifacts():
     from scipy.sparse import vstack
     from sklearn.preprocessing import StandardScaler
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case
-    from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import AdditiveRawFeatures
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result, encode_raw_search_batch
-    from conditional_node_field_graph_generator.experiments.run_molecular_nodefield_conditioning import FieldEvaluation
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import parse_case
+    from nodefield.domains.molecular.representation import AdditiveRawFeatures
+    from nodefield.experiments.molecular.molecular_nsppk_raw_condition import (
+        raw_search_result,
+        encode_raw_search_batch,
+    )
+    from nodefield.experiments.molecular.run_molecular_nodefield_conditioning import FieldEvaluation
     train=list(map(parse_case,["CCCCCC","CCCCC(C)C","CCOC(=O)C","CC1CCCC1","C1CCCCC1","CC(C)CC(C)C"]))
     assert all(c is not None for c in train)
     raw=AdditiveRawFeatures(train,1,local_dim=4,root_dim=4)
@@ -116,8 +124,8 @@ def test_explicit_candidate_mask_never_uses_omitted_edges_or_hidden_fallback():
 
 @pytest.mark.parametrize("n",[6,22])
 def test_adaptive_keeps_milp_valid_outcome_and_records_mode(monkeypatch,n):
-    from conditional_node_field_graph_generator.experiments import run_molecular_nsppk_conditioning as molecular
-    from conditional_node_field_graph_generator.experiments import molecular_constructive_decoder as decoder
+    from nodefield.experiments.molecular import run_molecular_nsppk_conditioning as molecular
+    from nodefield.experiments.molecular import molecular_constructive_decoder as decoder
     atoms=np.zeros(n,int);i,j=np.triu_indices(n,1);p=np.full((len(i),4),.25)
     a=np.zeros((n,n),np.int8);a[np.arange(n-1),np.arange(1,n)]=1;a+=a.T
     calls=[]
@@ -137,8 +145,10 @@ def test_adaptive_keeps_milp_valid_outcome_and_records_mode(monkeypatch,n):
 
 
 def test_adaptive_only_falls_back_on_solver_failure(monkeypatch):
-    from conditional_node_field_graph_generator.experiments import run_molecular_nsppk_conditioning as molecular
-    from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import solve_adaptive_typed_graph
+    from nodefield.experiments.molecular import run_molecular_nsppk_conditioning as molecular
+    from nodefield.experiments.molecular.molecular_constructive_decoder import (
+        solve_adaptive_typed_graph,
+    )
     n=22;atoms=np.zeros(n,int);i,j=np.triu_indices(n,1)
     p=np.random.default_rng(8).dirichlet([5,1,1,1],len(i))
     def fail(*args,**kw):

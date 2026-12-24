@@ -31,17 +31,17 @@ Realization loss produces much lower frozen-head proxy loss, especially with kno
 ## Reproducibility
 
 - [`training/`](training) contains saved numerical JSON summaries; large checkpoints and arrays are `.artifacts/artificial_joint_set/wide/`.
-- `src/conditional_node_field_graph_generator/experiments/artificial_joint_set_generator.py` exposes `load_models(...)` and `predict_conditions(net,head,raw_q,device,draw_seed)` for condition-only generation. `head_variant='generic_head_adapted'` explicitly selects the optional learned adaptation.
-- `src/conditional_node_field_graph_generator/experiments/train_artificial_joint_decoder.py` runs the proposal-adapted head.
-- `tests/test_artificial_joint_set_generator.py` tests q-only output and exact legitimate N/E, no hidden sum, whole mode invariance to motif tags, typed alignment, and gradients of generic head to generated node features. Combined generator/head tests: 19 passed.
+- `src/nodefield/experiments/artificial/artificial_joint_set_generator.py` exposes `load_models(...)` and `predict_conditions(net,head,raw_q,device,draw_seed)` for condition-only generation. `head_variant='generic_head_adapted'` explicitly selects the optional learned adaptation.
+- `src/nodefield/experiments/artificial/train_artificial_joint_decoder.py` runs the proposal-adapted head.
+- `tests/domains/artificial/test_artificial_joint_set_generator.py` tests q-only output and exact legitimate N/E, no hidden sum, whole mode invariance to motif tags, typed alignment, and gradients of generic head to generated node features. Combined generator/head tests: 19 passed.
 
 ```sh
-python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_generator --device cpu --threads 3 --head-steps 800 --base-steps 1000 --extra-steps 800 --width 96 --realization-weight .035
+python -m nodefield.experiments.artificial.artificial_joint_set_generator --device cpu --threads 3 --head-steps 800 --base-steps 1000 --extra-steps 800 --width 96 --realization-weight .035
 mkdir -p .artifacts/artificial_joint_set/wide/models_whole
 cp .artifacts/artificial_joint_set/wide/models/generic_head.pt .artifacts/artificial_joint_set/wide/models_whole/generic_head.pt
-python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_generator --device cpu --threads 3 --head-steps 800 --base-steps 1000 --extra-steps 800 --width 96 --realization-weight .035 --whole-set --resume-head --output .artifacts/artificial_joint_set/wide/models_whole
-python -m conditional_node_field_graph_generator.experiments.artificial_joint_set_generator --device cpu --threads 3 --head-steps 800 --base-steps 1000 --extra-steps 800 --width 96 --realization-weight .035 --data .artifacts/artificial_joint_set/wide/original_12_per_class --output .artifacts/artificial_joint_set/wide/original_12_per_class/models
-python -m conditional_node_field_graph_generator.experiments.train_artificial_joint_decoder --steps 600 --threads 2
+python -m nodefield.experiments.artificial.artificial_joint_set_generator --device cpu --threads 3 --head-steps 800 --base-steps 1000 --extra-steps 800 --width 96 --realization-weight .035 --whole-set --resume-head --output .artifacts/artificial_joint_set/wide/models_whole
+python -m nodefield.experiments.artificial.artificial_joint_set_generator --device cpu --threads 3 --head-steps 800 --base-steps 1000 --extra-steps 800 --width 96 --realization-weight .035 --data .artifacts/artificial_joint_set/wide/original_12_per_class --output .artifacts/artificial_joint_set/wide/original_12_per_class/models
+python -m nodefield.experiments.artificial.train_artificial_joint_decoder --steps 600 --threads 2
 ```
 
 ## Follow-up: balance node fidelity and learning from actual generated proposals
@@ -60,10 +60,10 @@ The .035 graph-loss weight is large relative to a MinMax node MSE of ~.009–.01
 Both new frozen arms use the same base and equal continuation steps (a small different seed/scheduler setup in this pilot); .005 improves both metrics relative to .035. Adapting the head to actual matching-only generated proposals recovers a significantly lower graph proxy without sacrificing node-vector fidelity. The joint-balanced arm preserves this tradeoff. Its MPS 1,200-step fine-tune took 39.7 s; each frozen lower-weight arm took ~30.5 s CPU while running in parallel. All actual structural evaluations are kept separate, and outcome-based conclusions require the measured graph class/parameter correlations, not these losses. Matching-adapted native initial decode achieved 7/32 exact (vs 5/32 frozen matching); pure node reembedding still reduced exact count to 0/32, while adding the learned head prior during budget-96 search preserved 6/32. Thus node fidelity and learned graph likelihood are complementary, but neither alone guarantees structural class.
 
 ```sh
-python -m conditional_node_field_graph_generator.experiments.train_artificial_joint_variants --name joint_realizable_w005 --weight .005 --steps 800 --threads 2
-python -m conditional_node_field_graph_generator.experiments.train_artificial_joint_variants --name joint_realizable_w015 --weight .015 --steps 800 --threads 2
-python -m conditional_node_field_graph_generator.experiments.train_artificial_joint_decoder --variant joint_matched --head-output generic_head_matched_adapted --summary-name matched_adapted_head_summary --steps 600 --threads 2
-python -m conditional_node_field_graph_generator.experiments.train_artificial_joint_variants --mode joint --name joint_joint_balanced --weight .01 --steps 1200 --device mps --threads 2
+python -m nodefield.experiments.artificial.train_artificial_joint_variants --name joint_realizable_w005 --weight .005 --steps 800 --threads 2
+python -m nodefield.experiments.artificial.train_artificial_joint_variants --name joint_realizable_w015 --weight .015 --steps 800 --threads 2
+python -m nodefield.experiments.artificial.train_artificial_joint_decoder --variant joint_matched --head-output generic_head_matched_adapted --summary-name matched_adapted_head_summary --steps 600 --threads 2
+python -m nodefield.experiments.artificial.train_artificial_joint_variants --mode joint --name joint_joint_balanced --weight .01 --steps 1200 --device mps --threads 2
 ```
 
 ### Actual follow-up outcomes (32 held-out draws each)

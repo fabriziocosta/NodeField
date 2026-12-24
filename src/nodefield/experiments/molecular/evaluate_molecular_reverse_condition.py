@@ -14,20 +14,38 @@ import torch
 from torch import nn
 from scipy.optimize import linear_sum_assignment
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from joblib import Parallel,delayed,parallel_config
-from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,DATA,WARM,ROOT,load_reverse,rel_sq,TrainingContext
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
-from conditional_node_field_graph_generator.joint_set import project_root_sum
-from conditional_node_field_graph_generator.context_reconstruction import checkpoint_context_mode
-from conditional_node_field_graph_generator.node_set_condition import refine_node_conditions
-from conditional_node_field_graph_generator.condition_projection import project_set_condition
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from nodefield.experiments.molecular.molecular_reverse_condition import (
+    OUT,
+    DATA,
+    WARM,
+    ROOT,
+    load_reverse,
+    rel_sq,
+    TrainingContext,
+)
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import SOURCE, SCALERS
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    slot_labels,
+)
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.generation.joint_set import project_root_sum
+from nodefield.context.context_reconstruction import checkpoint_context_mode
+from nodefield.context.node_set_condition import refine_node_conditions
+from nodefield.context.condition_projection import project_set_condition
+from nodefield.domains.molecular.features import ELEMENTS, typed_graph
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_full_field,
+)
 
 QUERY=ROOT/"throughput_100k_model"
 
@@ -213,7 +231,7 @@ def run_latent(args):
 
 
 def summarize_graphs(rows,out):
-    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import profile,structure_error
+    from nodefield.experiments.molecular.molecular_condition_critic import profile, structure_error
     frame=pd.DataFrame(rows)
     frame["cosine_all"]=frame.graph_cosine.fillna(0);frame["valid_novel"]=frame.valid & frame.novel.eq(True)
     frame["exact_ne"]=frame.valid & (frame.realized_n==frame.target_n) & (frame.realized_edges==frame.target_n-1+frame.predicted_cycle_rank)

@@ -14,15 +14,15 @@ import threading
 import time
 import pulp
 import dill as pickle
-from .runtime_utils import get_runtime_logger, timeit, verbose_log
+from nodefield.utils.runtime_utils import get_runtime_logger, timeit, verbose_log
 from typing import List, Tuple, Optional, Any, Sequence, Dict, Union, FrozenSet, Iterable, Callable
-from .conditional_node_field_generator import (
+from nodefield.generation.score_field import (
     ConditionalNodeGeneratorBase,
     GeneratedNodeBatch,
     GraphConditioningBatch,
     NodeGenerationBatch,
 )
-from .conditional_node_field_graph_decoder import (
+from nodefield.reconstruction.score_field_decoder import (
     ConditionalNodeFieldGraphDecoder,
     _assemble_graph_job,
     _assemble_graph_job_star,
@@ -37,15 +37,21 @@ from .conditional_node_field_graph_decoder import (
     resolve_predicted_edge_labels as _resolve_predicted_edge_labels,
     resolve_predicted_node_labels as _resolve_predicted_node_labels,
 )
-from .oracle_decode import (
+from nodefield.reconstruction.oracle_decode import (
     sample_oracle_cuts_for_iteration as _sample_oracle_cuts_for_iteration,
     solve_oracle_relaxed_adjacency as _solve_oracle_relaxed_adjacency,
 )
-from . import diagnostics as _shared_diagnostics
-from .graph_decode_utils import _canonicalize_edge, _normalize_violating_edge_sets
-from .input_sources import estimate_source_instance_count, iter_selected_source_graphs
-from .naming_utils import sanitize_model_token
-from .graph_generator_state import (
+from nodefield.utils import diagnostics as _shared_diagnostics
+from nodefield.reconstruction.graph_decode_utils import (
+    _canonicalize_edge,
+    _normalize_violating_edge_sets,
+)
+from nodefield.utils.input_sources import (
+    estimate_source_instance_count,
+    iter_selected_source_graphs,
+)
+from nodefield.utils.naming_utils import sanitize_model_token
+from nodefield.utils.graph_generator_state import (
     DecodePolicy,
     FeasibilityConfig,
     LocalityConfig,
@@ -53,24 +59,28 @@ from .graph_generator_state import (
     StreamFitStats,
     TrainingProgressSamplingConfig,
 )
-from .decode_service import DecodeService
-from .conditioning_sampler import ConditioningSampler
-from .encoding_pipeline import EncodingPipeline, EncodingSettings, EmbeddingState
-from .fit_artifacts import _format_minutes_seconds, build_fit_artifacts
-from .feasibility_effort import (
+from nodefield.reconstruction.decode_service import DecodeService
+from nodefield.generation.conditioning_sampler import ConditioningSampler
+from nodefield.representation.encoding_pipeline import (
+    EncodingPipeline,
+    EncodingSettings,
+    EmbeddingState,
+)
+from nodefield.training.fit_artifacts import _format_minutes_seconds, build_fit_artifacts
+from nodefield.reconstruction.feasibility_effort import (
     DEFAULT_FEASIBILITY_EFFORT_PROFILE,
     feasibility_effort_map as _feasibility_effort_map,
     resolve_feasibility_effort,
 )
-from .node_batch_builder import NodeBatchBuilder
-from .stream_fit import (
+from nodefield.training.node_batch_builder import NodeBatchBuilder
+from nodefield.training.stream_fit import (
     StreamFitService,
     _StreamBatchTimeoutError,
     _StreamSupervisionError,
     _StreamTransformError,
 )
-from .supervision import SupervisionChannelPlan, SupervisionPlan, SupervisionPlanner
-from .decode_pipeline import (
+from nodefield.training.supervision import SupervisionChannelPlan, SupervisionPlan, SupervisionPlanner
+from nodefield.reconstruction.decode_pipeline import (
     accept_feasible_candidates_by_slot as _accept_feasible_candidates_by_slot,
     decode_with_feasibility_slots_core as _decode_with_feasibility_slots_core,
     finalize_feasibility_graphs as _finalize_feasibility_graphs,
@@ -79,12 +89,12 @@ from .decode_pipeline import (
     score_feasible_rate as _score_feasible_rate,
     should_apply_feasibility_filtering as _should_apply_feasibility_filtering,
 )
-from .interpolation_utils import (
+from nodefield.utils.interpolation_utils import (
     interpolate_integer_series as _interpolate_integer_series,
     scaled_slerp,
     scaled_slerp_average,
 )
-from .oracle_utils import (
+from nodefield.reconstruction.oracle_utils import (
     Edge,
     ForbiddenEdgeLabelAssignment,
     ForbiddenNodeLabelAssignment,
@@ -130,7 +140,7 @@ class DecodeStageVariants(dict):
 
     def __contains__(self, key: object) -> bool:
         return dict.__contains__(self, self._alias_key(key))
-from .parallel_utils import _normalize_n_jobs, _parallel_map
+from nodefield.utils.parallel_utils import _normalize_n_jobs, _parallel_map
 
 DEFAULT_DUMMY_NODE_LABEL = "__dummy_node_label__"
 logger = get_runtime_logger(__name__)
@@ -2171,8 +2181,8 @@ class ConditionalNodeFieldGraphGenerator(object):
             None,
         )
         if artifact_root is None:
-            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            artifact_root = os.path.join(repo_root, ".artifacts")
+            from nodefield.utils.runtime_paths import resolve_artifact_root
+            artifact_root = str(resolve_artifact_root())
         name = self.model_name or self.__class__.__name__
         sample_dir = os.path.join(str(artifact_root), "samples", sanitize_model_token(str(name)))
         return os.path.join(sample_dir, "training_samples.pdf")
@@ -3120,7 +3130,7 @@ class ConditionalNodeFieldGraphGenerator(object):
         their scalers are not retrained. Returns (head, losses, noise_scale).
         """
         import torch
-        from .proposal_reconstruction import (
+        from nodefield.reconstruction.proposal_reconstruction import (
             ProposalReconstructionHead,
             calibrate_proposal_noise,
             fit_proposal_reconstruction,
@@ -3326,7 +3336,7 @@ class ConditionalNodeFieldGraphGenerator(object):
         represented by None are passed through.
         This method does not alter ordinary decode(), sample(), or trained models.
         """
-        from .proposal_refinement_service import refine_proposal_graphs
+        from nodefield.reconstruction.proposal_refinement_service import refine_proposal_graphs
         self._require_fitted_for_generation()
         return refine_proposal_graphs(
             self.conditional_node_generator_model, self.node_encode, self.graph_encode,

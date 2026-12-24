@@ -37,7 +37,7 @@ The all-request cosine score assigns 0 to invalid outputs; validity and valid-on
 
 ## Drawings and detailed results
 
-See the [executed notebook](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb) for learning curves, oracle diagnostics and fixed-ID molecule galleries. Visuals regenerate locally, with saved outputs embedded in the notebook.
+See the [executed notebook](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb) for learning curves, oracle diagnostics and fixed-ID molecule galleries. Visuals regenerate locally, with saved outputs embedded in the notebook.
 
 - [Summary metrics](summary.csv.gz)
 - [Per-query statistics](by_target.csv.gz)

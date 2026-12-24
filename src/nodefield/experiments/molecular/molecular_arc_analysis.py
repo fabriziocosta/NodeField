@@ -8,9 +8,15 @@ from scipy.stats import spearmanr
 from rdkit import Chem,DataStructs
 from rdkit.Chem import Draw,rdFingerprintGenerator
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_KERNEL,parse_case,typed_graph,molecule,read_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_arc_interpolation import make_conditions,progress
-from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import cosine,relative
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    GRAPH_KERNEL,
+    parse_case,
+    typed_graph,
+    molecule,
+    read_json_gz,
+)
+from nodefield.experiments.molecular.molecular_arc_interpolation import make_conditions, progress
+from nodefield.experiments.molecular.molecular_interpolated_conditions import cosine, relative
 FP=rdFingerprintGenerator.GetMorganGenerator(radius=2,fpSize=1024)
 
 def analyze(source,cohort,dest):

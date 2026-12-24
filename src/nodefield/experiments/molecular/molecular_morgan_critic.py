@@ -6,14 +6,22 @@ from rdkit import DataStructs
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
 from threadpoolctl import threadpool_limits
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import (ROOT,SOURCE,load_critic,packed_case,local_edit,choose_partners,diagnostics)
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
-from conditional_node_field_graph_generator.experiments.learned_condition_critic import fit_critic
+from nodefield.experiments.molecular.molecular_condition_critic import (
+    ROOT,
+    SOURCE,
+    load_critic,
+    packed_case,
+    local_edit,
+    choose_partners,
+    diagnostics,
+)
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import molecule
+from nodefield.experiments.shared.learned_condition_critic import fit_critic
 
 
 def fingerprint(l,a):
-    from conditional_node_field_graph_generator.experiments.run_molecular_reencoding import FP
+    from nodefield.experiments.molecular.run_molecular_reencoding import FP
     m=molecule(l,a)
     if m is None:raise ValueError('Expected valid chemistry for supervised fingerprint label')
     return FP.GetFingerprint(m)

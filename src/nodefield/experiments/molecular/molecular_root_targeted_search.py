@@ -9,11 +9,21 @@ objective also uses square-root count distance to downweight common bins.
 """
 from __future__ import annotations
 import numpy as np
-from conditional_node_field_graph_generator.reencoding import (
-    GraphConstraints,GraphReencoder,RewireMoves,SearchConfig,ScoredState,ObjectiveEvaluation)
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import StructuralRootKernel
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
+from nodefield.reconstruction.reencoding import (
+    GraphConstraints,
+    GraphReencoder,
+    RewireMoves,
+    SearchConfig,
+    ScoredState,
+    ObjectiveEvaluation,
+)
+from nodefield.domains.molecular.representation import StructuralRootKernel
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    molecule,
+    GRAPH_WEIGHT,
+    FEASIBILITY_WEIGHT,
+)
 
 class RootResidualObjective:
     def __init__(self,atoms,q,gen,*,sqrt_weight=0.,targeting=True,node_prior=None,node_weight=0.):

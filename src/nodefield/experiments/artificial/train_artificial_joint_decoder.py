@@ -10,8 +10,13 @@ import argparse,json,time
 from pathlib import Path
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,load_data,batch,align
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    load_data,
+    batch,
+    align,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
 
 
 def train(args):

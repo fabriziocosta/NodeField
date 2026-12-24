@@ -1,6 +1,6 @@
 # Common node-set backbone and graph realization head
 
-The shared implementation now lives in `src/conditional_node_field_graph_generator/joint_set.py` and `typed_graph_head.py`. Neither module imports a molecular featurizer, artificial grammar, NSPPK, solver, or critic. Inputs are a domain-adapter-provided arbitrary conditioning vector, active node/edge counts, optional type-count priors and slot type tags. The shared generator produces all active node vectors jointly with self-attention. The typed graph head predicts node category, degree, edge existence and configurable edge categories; legacy tensor names (`atom`, `bond`, etc.) remain unchanged to preserve checkpoints and call signatures.
+The shared implementation now lives in `src/nodefield/generation/joint_set.py` and `typed_graph_head.py`. Neither module imports a molecular featurizer, artificial grammar, NSPPK, solver, or critic. Inputs are a domain-adapter-provided arbitrary conditioning vector, active node/edge counts, optional type-count priors and slot type tags. The shared generator produces all active node vectors jointly with self-attention. The typed graph head predicts node category, degree, edge existence and configurable edge categories; legacy tensor names (`atom`, `bond`, etc.) remain unchanged to preserve checkpoints and call signatures.
 
 Three distinct mechanisms must not be conflated:
 
@@ -11,8 +11,8 @@ Three distinct mechanisms must not be conflated:
 For example:
 
 ```python
-from conditional_node_field_graph_generator.joint_set import ConditionalJointSet
-from conditional_node_field_graph_generator.typed_graph_head import TypedGraphHead
+from nodefield.generation.joint_set import ConditionalJointSet
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 
 # Parameter-only model: no additive node coordinate projection.
 set_model = ConditionalJointSet(q_dim=4, node_dim=32, n_types=3)
@@ -25,7 +25,7 @@ projected, mask = trained_set_model(q, goal, n, e, counts, slots)
 raw, mask = trained_set_model(q, goal, n, e, counts, slots, context_reconstruction="none")
 ```
 
-Molecular wrappers retain historical defaults, constructor argument order, module aliases and state-dict keys (`conditional_node_field_graph_generator.experiments.molecular_joint_set_generator.ConditionalJointSet`, `conditional_node_field_graph_generator.experiments.molecular_typed_graph_head.TypedGraphHead`). Artificial models now import the common implementation directly; existing no-projection artificial checkpoint configs and learned tensors remain unchanged. Generic graph-head edge category count defaults to three for compatibility, and may be explicitly changed for a new model. Chemistry and grammar-specific logic remains in domain adapters, not the shared head.
+Molecular wrappers retain historical defaults, constructor argument order, module aliases and state-dict keys (`nodefield.experiments.molecular.molecular_joint_set_generator.ConditionalJointSet`, `nodefield.experiments.molecular.molecular_typed_graph_head.TypedGraphHead`). Artificial models now import the common implementation directly; existing no-projection artificial checkpoint configs and learned tensors remain unchanged. Generic graph-head edge category count defaults to three for compatibility, and may be explicitly changed for a new model. Chemistry and grammar-specific logic remains in domain adapters, not the shared head.
 
 ## Compatibility checks
 

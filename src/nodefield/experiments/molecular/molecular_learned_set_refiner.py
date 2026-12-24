@@ -14,12 +14,18 @@ import numpy as np
 import torch
 from torch import nn
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,assignment,
-                                                       graph_balanced_mse,project_root_sum)
-from conditional_node_field_graph_generator.experiments.molecular_residual_proposal import ResidualMixtureProposal
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    fitted_inputs,
+    assignment,
+    graph_balanced_mse,
+    project_root_sum,
+)
+from nodefield.experiments.molecular.molecular_residual_proposal import ResidualMixtureProposal
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
 
 class JointResidualRefiner(nn.Module):
     def __init__(self,q_dim=2048,node_dim=96,local_dim=32,width=128,layers=3,heads=4,dropout=.05):

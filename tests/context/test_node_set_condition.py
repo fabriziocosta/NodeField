@@ -1,5 +1,5 @@
 import torch
-from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,refine_node_conditions
+from nodefield.context.node_set_condition import NodeSetConditionEstimator, refine_node_conditions
 
 def test_mask_and_permutation_invariance():
  torch.manual_seed(5);m=NodeSetConditionEstimator(6,4,width=16,layers=1).eval();x=torch.randn(3,8,6);mask=torch.arange(8)[None]<torch.tensor([4,6,8])[:,None];p=m(x,mask);ix=torch.randperm(8);q=m(x[:,ix],mask[:,ix]);torch.testing.assert_close(p,q,atol=3e-6,rtol=1e-5)

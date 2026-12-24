@@ -2,14 +2,14 @@ import types
 
 import torch
 
-import conditional_node_field_graph_generator.training_coordinator as tc_module
-from conditional_node_field_graph_generator.graph_generator_state import (
+import nodefield.training.training_coordinator as tc_module
+from nodefield.utils.graph_generator_state import (
     CheckpointPolicy,
     MetricsPolicy,
     TrainingPolicy,
     TrainingProgressSamplingConfig,
 )
-from conditional_node_field_graph_generator.training_coordinator import TrainingCoordinator
+from nodefield.training.training_coordinator import TrainingCoordinator
 
 
 class _Owner:
@@ -203,7 +203,7 @@ def test_training_coordinator_uses_prefetch_for_streamed_batches(monkeypatch):
             self.batch_iter_factory = batch_iter_factory
 
     monkeypatch.setattr(
-        __import__("conditional_node_field_graph_generator.conditional_node_field_generator", fromlist=["PrebuiltBatchIterableDataset"]),
+        __import__("nodefield.generation.score_field", fromlist=["PrebuiltBatchIterableDataset"]),
         "PrebuiltBatchIterableDataset",
         _FakeIterableDataset,
     )

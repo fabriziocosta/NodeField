@@ -2,8 +2,14 @@ import numpy as np
 import torch
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse import csr_matrix
-from conditional_node_field_graph_generator.experiments.molecular_pair_screening import LowRankPairRanker,candidate_mask,predict_screened,ranking_loss,valid_pairs
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead
+from nodefield.experiments.molecular.molecular_pair_screening import (
+    LowRankPairRanker,
+    candidate_mask,
+    predict_screened,
+    ranking_loss,
+    valid_pairs,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import TypedGraphHead
 
 
 def test_low_rank_affinity_is_symmetric_and_equivariant():
@@ -40,7 +46,7 @@ def test_row_ranking_loss_has_finite_gradients_for_masked_nodes():
 
 
 def test_packed_connect_only_screening_retains_topk_and_exact_pair_scores():
-    from conditional_node_field_graph_generator.experiments.molecular_pair_screening import packed_candidates
+    from nodefield.experiments.molecular.molecular_pair_screening import packed_candidates
     torch.manual_seed(29);decoder=TypedGraphHead(8,12,hidden_dim=16,layers=1,heads=4).eval();ranker=LowRankPairRanker(24,rank=5,hidden=16)
     x=torch.randn(2,15,8);q=torch.randn(2,12);mask=torch.arange(15)[None]<torch.tensor([8,15])[:,None]
     h=decoder.node_context(x,q,mask);s=ranker(h);keep,b,u,v=packed_candidates(s,mask,3)

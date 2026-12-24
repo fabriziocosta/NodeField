@@ -9,4 +9,4 @@ Fresh scaffold-heldout challenge with targets not used in the original learning 
 | 16,000 | oracle_nodes_typed_decoder | Node + raw NSPPK + feasibility | 48/48 | 0.964 | 0.163 | 100.0% | 100.0% | 100.0% | 0.29 | 0.60 |
 | 16,000 | oracle_nodes_typed_decoder | Raw NSPPK + feasibility only | 48/48 | 0.954 | 0.207 | 100.0% | 100.0% | 100.0% | 0.29 | 0.44 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

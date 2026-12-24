@@ -10,8 +10,11 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from .embedding_mixture import DirectionalEmbeddingMixture, validate_embedding_mixture
-from .runtime_utils import verbose_log
+from nodefield.generation.embedding_mixture import (
+    DirectionalEmbeddingMixture,
+    validate_embedding_mixture,
+)
+from nodefield.utils.runtime_utils import verbose_log
 
 try:
     import pytorch_lightning as pl
@@ -299,8 +302,8 @@ class ConditionalNodeFieldModule(pl.LightningModule):
         self.early_stopping_ema_alpha = float(early_stopping_ema_alpha)
         self.restore_best_checkpoint = bool(restore_best_checkpoint)
         if artifact_root_dir is None:
-            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            artifact_root_dir = os.path.join(repo_root, ".artifacts")
+            from nodefield.utils.runtime_paths import resolve_artifact_root
+            artifact_root_dir = str(resolve_artifact_root())
         self.artifact_root_dir = str(artifact_root_dir)
         if checkpoint_root_dir is None:
             checkpoint_root_dir = os.path.join(self.artifact_root_dir, "checkpoints", "node_field")

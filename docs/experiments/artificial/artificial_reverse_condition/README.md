@@ -57,12 +57,12 @@ On 481 unique actual classdev final graphs from the factorial reverse reconstruc
 `GraphConditionPredictor` is a domain-independent artifact containing the graph embedding adapter, multioutput estimator and training condition scales. `predict_graphs(graphs)`, `predict_embeddings(X)`, continuous `predict(...)`, `score_candidates(graphs, condition)` and scalar/vector `feedback_term(...)` interfaces support optional shared already-computed raw descriptors in the exact fitted schema. Contrastive `ReverseCompatibilitySupport` exposes `predict_support`, `score_candidates` (negative log support) and the same feedback-term protocol. Three focused tests cover arbitrary condition dimensions, scalar/vector feedback equivalence and exact typed integer-label graph encoding. No method generates graph topology or knows the requested grammar.
 
 ```sh
-python -m conditional_node_field_graph_generator.experiments.artificial_reverse_condition --workers 4
-python -m conditional_node_field_graph_generator.experiments.artificial_reverse_condition --data .artifacts/artificial_joint_set/factorial_reverse --out .artifacts/artificial_joint_set/reverse_condition_factorial --workers 4 --quick
-python -m conditional_node_field_graph_generator.experiments.artificial_reverse_support --data .artifacts/artificial_joint_set/factorial_reverse --reverse .artifacts/artificial_joint_set/reverse_condition_factorial --out .artifacts/artificial_joint_set/reverse_condition_factorial --workers 4 --per-class 16
-python -m conditional_node_field_graph_generator.experiments.cached_reverse_rbf .artifacts/artificial_joint_set/reverse_condition_factorial
-python -m conditional_node_field_graph_generator.experiments.landmark_reverse_condition --workers 4
-python -m conditional_node_field_graph_generator.experiments.evaluate_reverse_classdev_selection --workers 2
+python -m nodefield.experiments.artificial.artificial_reverse_condition --workers 4
+python -m nodefield.experiments.artificial.artificial_reverse_condition --data .artifacts/artificial_joint_set/factorial_reverse --out .artifacts/artificial_joint_set/reverse_condition_factorial --workers 4 --quick
+python -m nodefield.experiments.artificial.artificial_reverse_support --data .artifacts/artificial_joint_set/factorial_reverse --reverse .artifacts/artificial_joint_set/reverse_condition_factorial --out .artifacts/artificial_joint_set/reverse_condition_factorial --workers 4 --per-class 16
+python -m nodefield.experiments.artificial.cached_reverse_rbf .artifacts/artificial_joint_set/reverse_condition_factorial
+python -m nodefield.experiments.artificial.landmark_reverse_condition --workers 4
+python -m nodefield.experiments.artificial.evaluate_reverse_classdev_selection --workers 2
 ```
 
 Original wide and expanded artifacts in `.artifacts/artificial_joint_set/reverse_condition/` and `reverse_condition_factorial/` include `model.pkl`, `model_cached.pkl`, `support.pkl`, `metadata.json`, `inner_model_selection.csv`, `per_parameter.csv`, `reverse_summary.csv`, `predictions.csv`, `within_ne_parameter_correlations.csv`, `support-summary.json`, and separate `generated_diagnostics/`, `landmark/`, and `classdev_selection/` outputs. All primary, approximate and support artifacts are separate, and original trained model files remain unchanged.

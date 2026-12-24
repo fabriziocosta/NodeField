@@ -11,16 +11,27 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic, typed_prior_search
-from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
-from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
-from conditional_node_field_graph_generator.experiments.train_artificial_graph_denoiser import pack
-from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback
-from conditional_node_field_graph_generator.condition_guided_moves import ConditionGuidedMoves
-from conditional_node_field_graph_generator.reencoding import RewireMoves
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    predict_conditions,
+)
+from nodefield.reconstruction.typed_reconstruction import (
+    graph_from_typed,
+    solve_generic,
+    typed_prior_search,
+)
+from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
+from nodefield.experiments.artificial.evaluate_node_set_guidance import load_est
+from nodefield.experiments.artificial.train_artificial_graph_denoiser import pack
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    PredictedConditionFeedback,
+)
+from nodefield.context.condition_guided_moves import ConditionGuidedMoves
+from nodefield.reconstruction.reencoding import RewireMoves
 
 _CACHE={}
 def teacher(task,rep_path,est_paths,budget):

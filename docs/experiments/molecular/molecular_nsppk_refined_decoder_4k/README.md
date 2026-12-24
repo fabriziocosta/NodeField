@@ -27,4 +27,4 @@ Maintained NodeField comparison on the fixed learning-curve targets.
 | 4,000 | typed_refined_additive_proposal_aware_5_exact_rank | Node + raw NSPPK + feasibility | 32/32 | 0.829 | 0.570 | 100.0% | 100.0% | 100.0% | 0.62 | 4.53 |
 | 4,000 | typed_refined_additive_proposal_aware_5_exact_rank | Initial | 32/32 | 0.805 | 0.615 | 100.0% | 100.0% | 100.0% | 0.62 | 13.81 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

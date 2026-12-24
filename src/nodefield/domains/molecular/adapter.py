@@ -10,8 +10,8 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.optimize import Bounds, linear_sum_assignment
 from rdkit import Chem, rdBase
-from .molecular_features import ELEMENTS, MAX_VALENCE, typed_graph
-from ..pipeline import RequestPlan, GraphCandidate, NodeProposal
+from nodefield.domains.molecular.features import ELEMENTS, MAX_VALENCE, typed_graph
+from nodefield.pipeline import RequestPlan, GraphCandidate, NodeProposal
 
 BOND_TYPES = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE}
 
@@ -339,7 +339,7 @@ def solve_typed_graph(
         ],
     )
     integrality = np.r_[np.ones(m * 3), np.zeros(n + 1 + extra + len(stub_specs))]
-    from conditional_node_field_graph_generator.connected_milp import solve_connected_milp
+    from nodefield.reconstruction.connected_milp import solve_connected_milp
 
     result = solve_connected_milp(
         i=i,

@@ -14,17 +14,27 @@ import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.optimize import linear_sum_assignment
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,slot_labels,load_frozen
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import exact_graph_counts
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from nodefield.experiments.molecular.molecular_size_cohort import parse_large
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    slot_labels,
+    load_frozen,
+)
+from nodefield.experiments.molecular.molecular_absolute_count_curve import project_integer_counts
+from nodefield.domains.molecular.features import ELEMENTS, typed_graph
+from nodefield.domains.molecular.representation import exact_graph_counts
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_full_field,
+)
 
 SOURCE=Path('.artifacts/molecular_nsppk_additive_fresh_16k')
 SCALERS=Path('.artifacts/molecular_field_energy_16k/scalers.pkl')
@@ -90,7 +100,7 @@ def infer_batch(net,decoder,scale,bias,qscale,device,q,ns,es,counts,bonds,goal,w
     nt=torch.as_tensor(ns,dtype=torch.long,device=device);et=torch.as_tensor(es,dtype=torch.float32,device=device)
     ct=torch.as_tensor(counts,dtype=torch.float32,device=device);gt=torch.as_tensor(goal,dtype=torch.float32,device=device)
     slots=torch.as_tensor(slot_labels(counts,width),device=device)
-    from conditional_node_field_graph_generator.joint_generation import infer_joint_batch
+    from nodefield.generation.joint_generation import infer_joint_batch
     prediction=infer_joint_batch(net,decoder,qscaled,nt,et,ct,slots,gt,
         head_transform=lambda z:z*scale+bias,use_upper=use_upper,
         synchronize=lambda:synchronize(device))
@@ -164,7 +174,7 @@ def benchmark(model_dir,checkpoint,cohort,out,device='cpu',repeats=5,threads=2):
     (out/'proposal_equivalence.json').write_text(json.dumps(artifact,indent=2)+'\n');print(summary.to_string(),flush=True);print(artifact,flush=True)
 
 def evaluate(model_dir,checkpoint,cohort,out,device='cpu',limit_per_bin=4,budget=64,workers=4,old_manifest=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'),decoder_path=None,decode_policy='all_pairs',method='both',feedback_mode='direct',feedback_critic=None,feedback_scale=None,feedback_direct_fraction=.5):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import resolve_feedback_config
+    from nodefield.experiments.molecular.molecular_nsppk_raw_condition import resolve_feedback_config
     feedback=resolve_feedback_config(feedback_mode,feedback_critic,feedback_scale,feedback_direct_fraction)
     torch.set_num_threads(2);out=Path(out);out.mkdir(parents=True,exist_ok=True)
     pipe=load_pipeline(model_dir,checkpoint,device,decoder_path=decoder_path);ev,inv,net,*_=pipe

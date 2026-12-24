@@ -5,7 +5,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from conditional_node_field_graph_generator import (
+from nodefield import (
     EdgeMove,
     EmbeddingObjective,
     FunctionalObjective,
@@ -439,10 +439,8 @@ def test_networkx_typed_codec_and_grouped_reconstruction_with_cache():
 
 
 def test_public_fitted_facade_typed_slots_and_constraint():
-    from conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
-    from conditional_node_field_graph_generator.conditional_node_field_generator import (
-        GeneratedNodeBatch, GraphConditioningBatch,
-    )
+    from nodefield import ConditionalNodeFieldGraphGenerator
+    from nodefield.generation.score_field import GeneratedNodeBatch, GraphConditioningBatch
 
     class Identity:
         def transform(self, x):
@@ -508,7 +506,7 @@ def test_public_fitted_facade_typed_slots_and_constraint():
     assert reports[0].final_loss == 0
     assert refined[0].edges[4, 6]["bond"] == 2
     assert refined[0].edges[0, 2]["bond"] == 1
-    from conditional_node_field_graph_generator.experiments.historical_binary_refinement import historical_binary_refinement
+    from nodefield.experiments.shared.historical_binary_refinement import historical_binary_refinement
     with pytest.raises(ValueError, match="homogeneous"):
         historical_binary_refinement(generator, [graph], generated)
     with pytest.raises(TypeError, match="algorithm"):
@@ -598,7 +596,7 @@ def test_random_typed_search_reports_exactly_reencodable_valid_best(seed):
 
 def test_opt_in_edge_count_changes_can_recover_cycle():
     """Default search cannot add a missing cycle; opt-in can."""
-    from conditional_node_field_graph_generator.reencoding import reencode_adjacency,GraphConstraints
+    from nodefield.reconstruction.reencoding import reencode_adjacency, GraphConstraints
     initial=np.zeros((4,4),dtype=int)
     for u,v in ((0,1),(1,2),(2,3)):initial[u,v]=initial[v,u]=1
     desired=initial.copy();desired[0,3]=desired[3,0]=1

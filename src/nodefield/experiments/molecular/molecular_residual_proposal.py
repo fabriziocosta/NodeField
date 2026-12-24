@@ -10,7 +10,10 @@ from __future__ import annotations
 import numpy as np
 import torch
 from torch import nn
-from conditional_node_field_graph_generator.conditional_mixture_proposal import ConditionalMixtureProposal,fit_mixture_proposal
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    fit_mixture_proposal,
+)
 
 class ResidualMixtureProposal(ConditionalMixtureProposal):
     def __init__(self,*args,additive_indices,condition_to_sum,bias,mean_weight=.5,**kwargs):

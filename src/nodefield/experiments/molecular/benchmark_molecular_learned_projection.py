@@ -12,12 +12,12 @@ import numpy as np
 import pandas as pd
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,load_reverse
-from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import QUERY
-from conditional_node_field_graph_generator.condition_projection import project_set_condition
-from conditional_node_field_graph_generator.joint_set import project_root_sum
+from nodefield.experiments.molecular.molecular_reverse_condition import OUT, load_reverse
+from nodefield.experiments.molecular.evaluate_molecular_reverse_condition import QUERY
+from nodefield.context.condition_projection import project_set_condition
+from nodefield.generation.joint_set import project_root_sum
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--query",type=Path,default=QUERY)

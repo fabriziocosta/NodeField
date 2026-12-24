@@ -1,6 +1,10 @@
 import numpy as np
-from conditional_node_field_graph_generator.interpolation_utils import scaled_slerp
-from conditional_node_field_graph_generator.experiments.molecular_arc_interpolation import progress,make_conditions,choose_arcs
+from nodefield.utils.interpolation_utils import scaled_slerp
+from nodefield.experiments.molecular.molecular_arc_interpolation import (
+    progress,
+    make_conditions,
+    choose_arcs,
+)
 
 def test_spherical_progress_and_unmodified_count_coordinates():
     q=np.array([[8.,16.,4.,8.,0.],[8.,16.,20.,0.,8.]])

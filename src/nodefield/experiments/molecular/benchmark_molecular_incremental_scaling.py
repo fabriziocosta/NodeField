@@ -15,18 +15,31 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.sparse import csr_matrix
 from threadpoolctl import threadpool_limits
 from rdkit import Chem, RDConfig, rdBase
 
-from conditional_node_field_graph_generator.reencoding import RewireMoves, MoveContext
-from conditional_node_field_graph_generator.experiments.benchmark_molecular_feature_scaling import graph_features,reconstruction_features,time_one,sparse_max_abs,dense_max_abs
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform, clear_hash_caches
-from conditional_node_field_graph_generator.experiments.molecular_incremental_nsppk import IncrementalMolecularReembedding, affected_root_indices
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz, typed_graph, molecule
+from nodefield.reconstruction.reencoding import RewireMoves, MoveContext
+from nodefield.experiments.molecular.benchmark_molecular_feature_scaling import (
+    graph_features,
+    reconstruction_features,
+    time_one,
+    sparse_max_abs,
+    dense_max_abs,
+)
+from nodefield.representation.nsppk_features import fast_graph_transform, clear_hash_caches
+from nodefield.experiments.molecular.molecular_incremental_nsppk import (
+    IncrementalMolecularReembedding,
+    affected_root_indices,
+)
+from nodefield.experiments.molecular.molecular_size_cohort import parse_large
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    typed_graph,
+    molecule,
+)
 
 
 def valid_moves(c,anchor,count,seed,exclude):

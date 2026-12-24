@@ -4,9 +4,9 @@
 
 ## Architecture
 
-`src/conditional_node_field_graph_generator/joint_set.py` and `typed_graph_head.py` now contain the shared conditional set generator and generic typed graph head. The existing molecular and artificial adapters retain their own data and condition semantics. The molecular checkpoint supplies an additive root-sum goal; the artificial model has ordinary non-additive output coordinates. An explicit `context_reconstruction="none"` diagnostic bypasses the projection while retaining the same checkpoint conditioning features. That is a controlled ablation, not a model trained without the constraint.
+`src/nodefield/generation/joint_set.py` and `typed_graph_head.py` now contain the shared conditional set generator and generic typed graph head. The existing molecular and artificial adapters retain their own data and condition semantics. The molecular checkpoint supplies an additive root-sum goal; the artificial model has ordinary non-additive output coordinates. An explicit `context_reconstruction="none"` diagnostic bypasses the projection while retaining the same checkpoint conditioning features. That is a controlled ablation, not a model trained without the constraint.
 
-`src/conditional_node_field_graph_generator/condition_feedback.py` composes independently defined feedback terms over a candidate batch:
+`src/nodefield/context/condition_feedback.py` composes independently defined feedback terms over a candidate batch:
 
 - `DirectDescriptorFeedback`: compare the actual candidate descriptor against the supplied descriptor.
 - `ScalarErrorFeedback`: score a candidate with a nonnegative learned (or exact scalar) conditional error. Its squared residual encodes the actual scalar loss, not the square of that loss.
@@ -34,7 +34,7 @@ All three have 100 distinct valid novel outputs. Compared with direct, the criti
 
 **Key modular distinction:** exact additive node constraints can be retained across all three feedback modes, as they are in this matched test; a critic-only search does not imply a no-additive trained generator. For arbitrary semantic conditions, the same generic set architecture and scalar error interface work without an exact descriptor/sum constraint, as demonstrated previously by the four-parameter artificial benchmark.
 
-Reproducibility: see [PROTOCOL](PROTOCOL.md), [BACKBONE](BACKBONE.md), and the rendered [Notebook 18](../../../notebooks/experiments/18_modular_condition_feedback.ipynb). Local artifacts live in `.artifacts/molecular_hybrid_feedback/` and `.artifacts/molecular_size_scaling/molecular_critic/`. To fit the molecular critic run `python -m conditional_node_field_graph_generator.experiments.molecular_condition_critic`. In the molecular pipeline add `--feedback-mode hybrid --feedback-critic .artifacts/molecular_size_scaling/molecular_critic/critic.pkl --feedback-direct-fraction .5`; the scale is loaded from the frozen train-dev summary. `direct` remains the exact legacy default.
+Reproducibility: see [PROTOCOL](PROTOCOL.md), [BACKBONE](BACKBONE.md), and the rendered [Notebook 18](../../../../notebooks/experiments/shared/18_modular_condition_feedback.ipynb). Local artifacts live in `.artifacts/molecular_hybrid_feedback/` and `.artifacts/molecular_size_scaling/molecular_critic/`. To fit the molecular critic run `python -m nodefield.experiments.molecular.molecular_condition_critic`. In the molecular pipeline add `--feedback-mode hybrid --feedback-critic .artifacts/molecular_size_scaling/molecular_critic/critic.pkl --feedback-direct-fraction .5`; the scale is loaded from the frozen train-dev summary. `direct` remains the exact legacy default.
 
 ## Sensitivity, alternative supervision and on-policy refinement
 
@@ -60,7 +60,7 @@ The generated-pool diagnostics reinforce the distinction: on 100 actual generate
 ## Example public and production API
 
 ```python
-from conditional_node_field_graph_generator import (
+from nodefield import (
     ConditionalJointSet, TypedGraphHead, ConditionFeedback,
     CandidateFeedbackBatch, DirectDescriptorFeedback, ScalarErrorFeedback,
 )
@@ -75,7 +75,7 @@ feedback = ConditionFeedback([
 # feedback.search_kwargs() returns the matched target and feature weights.
 ```
 
-For molecular generation set `--feedback-mode direct`, `critic`, or `hybrid` in `conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline evaluate`. For critic/hybrid supply `--feedback-critic PATH`; `--feedback-scale` optionally overrides the calibrated artifact's scale, and `--feedback-direct-fraction` explicitly sets the direct share of conditional weight. The feasibility and node-set terms remain independent. The fitted critic is loaded once per worker from an artifact path. Old scripts/checkpoints remain import-compatible.
+For molecular generation set `--feedback-mode direct`, `critic`, or `hybrid` in `nodefield.experiments.molecular.molecular_size_scaling_pipeline evaluate`. For critic/hybrid supply `--feedback-critic PATH`; `--feedback-scale` optionally overrides the calibrated artifact's scale, and `--feedback-direct-fraction` explicitly sets the direct share of conditional weight. The feasibility and node-set terms remain independent. The fitted critic is loaded once per worker from an artifact path. Old scripts/checkpoints remain import-compatible.
 
 ## Verification and deliverables
 

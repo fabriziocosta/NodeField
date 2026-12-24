@@ -13,14 +13,29 @@ from pathlib import Path
 from collections import Counter
 import numpy as np
 import networkx as nx
-from joblib import Parallel, delayed, parallel_config, load
+from joblib import Parallel, delayed, parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact, load_trusted_joblib as load
 
-from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,PredictedConditionFeedback
-from conditional_node_field_graph_generator.reencoding import RewireMoves, MoveContext, EdgeMove, _connected
-from conditional_node_field_graph_generator.typed_reconstruction import solve_generic, graph_from_typed, typed_prior_search
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    PredictedConditionFeedback,
+)
+from nodefield.reconstruction.reencoding import (
+    RewireMoves,
+    MoveContext,
+    EdgeMove,
+    _connected,
+)
+from nodefield.reconstruction.typed_reconstruction import (
+    solve_generic,
+    graph_from_typed,
+    typed_prior_search,
+)
+from nodefield.experiments.artificial.artificial_joint_set_reconstruction import (
+    encode_from_representation,
+)
 
 @dataclass(frozen=True)
 class Arm:
@@ -118,7 +133,7 @@ def get_arms():
     return {x.name:x for x in a}
 
 def load_node_estimators(paths):
-    from conditional_node_field_graph_generator.context_reconstruction import load_context_estimator
+    from nodefield.context.context_reconstruction import load_context_estimator
     return [load_context_estimator(p) for p in paths]
 
 def mean_node_map(models):
@@ -128,8 +143,8 @@ def mean_node_map(models):
 def project_packet(packet,q,head,q_scale,models,mode,radius,noise=0.,seed=914,node_support=None,codebook=None):
     start=time.perf_counter()
     import torch
-    from conditional_node_field_graph_generator.condition_projection import project_set_condition
-    from conditional_node_field_graph_generator.node_set_condition import refine_node_conditions
+    from nodefield.context.condition_projection import project_set_condition
+    from nodefield.context.node_set_condition import refine_node_conditions
     z=torch.as_tensor(packet['z'],dtype=torch.float32)[None];m=torch.ones(z.shape[:2],dtype=torch.bool)
     qt=torch.as_tensor(q,dtype=torch.float32)[None];f=mean_node_map(models);scale=models[0].q_std
     with torch.no_grad():before=float(((f(z,m)-qt)/scale).square().mean().sqrt())
@@ -138,7 +153,11 @@ def project_packet(packet,q,head,q_scale,models,mode,radius,noise=0.,seed=914,no
         g=torch.Generator().manual_seed(int(seed));perturb=torch.randn(z.shape,generator=g)*noise
         z=z+perturb
     if mode in ('gn','noise_gn'):
-        from conditional_node_field_graph_generator.context_reconstruction import ContextReconstruction,ContextReconstructionSettings,estimator_mode
+        from nodefield.context.context_reconstruction import (
+            ContextReconstruction,
+            ContextReconstructionSettings,
+            estimator_mode,
+        )
         new=ContextReconstruction(ContextReconstructionSettings(estimator_mode(models[0]),steps=6,damping=.01,max_rmse=radius),models).correct(z,m,qt)
     elif mode in ('support_adam','noise_support'):
         new=refine_node_conditions(models,z,m,qt,steps=30,anchor=2.,radius=.5,
@@ -164,8 +183,8 @@ def project_draw(packets,q,head,q_scale,models,mode,radius,noise=0.,seed=914,nod
         return [project_packet(p,c,head,q_scale,models,mode,radius,noise,seed+i,node_support,codebook)
                 for i,(p,c) in enumerate(zip(packets,q))]
     import torch
-    from conditional_node_field_graph_generator.condition_projection import project_set_condition
-    from conditional_node_field_graph_generator.node_set_condition import refine_node_conditions
+    from nodefield.context.condition_projection import project_set_condition
+    from nodefield.context.node_set_condition import refine_node_conditions
     result=[None]*len(packets);f=mean_node_map(models);scale=models[0].q_std
     sizes=np.array([len(p['z']) for p in packets])
     for n in np.unique(sizes):
@@ -182,7 +201,11 @@ def project_draw(packets,q,head,q_scale,models,mode,radius,noise=0.,seed=914,nod
             elif mode=='flow_support':
                 new=refine_node_conditions(models,new,m,qt,steps=30,anchor=2.,radius=.5,support_loss=node_support.nonnegative_error,support_weight=.2)
         elif mode in ('gn','noise_gn'):
-            from conditional_node_field_graph_generator.context_reconstruction import ContextReconstruction,ContextReconstructionSettings,estimator_mode
+            from nodefield.context.context_reconstruction import (
+                ContextReconstruction,
+                ContextReconstructionSettings,
+                estimator_mode,
+            )
             new=ContextReconstruction(ContextReconstructionSettings(estimator_mode(models[0]),steps=6,damping=.01,max_rmse=radius),models).correct(z,m,qt)
         elif mode in ('support_adam','noise_support'):
             new=refine_node_conditions(models,z,m,qt,steps=30,anchor=2.,radius=.5,
@@ -294,7 +317,7 @@ def worker(spec,paths):
         support=_CACHE[key]
     node_support=None
     if arm.node_support_weight:
-        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
+        from nodefield.experiments.artificial.train_node_set_support import load_support
         key=str(paths['node_support'])
         if key not in _CACHE:_CACHE[key]=load_support(key)
         node_support=_CACHE[key]
@@ -329,7 +352,7 @@ def worker(spec,paths):
     terms=[]
     if models:
         f=mean_node_map(models)
-        from conditional_node_field_graph_generator.deepsets_cache import CachedDeepSetsInference
+        from nodefield.context.deepsets_cache import CachedDeepSetsInference
         cached_maps=[CachedDeepSetsInference(model) if hasattr(model,"context") and model.context is None and paths.get("cached_deepsets",False) else model for model in models]
         @torch.no_grad()
         def node_prediction(b):
@@ -340,7 +363,7 @@ def worker(spec,paths):
     if graph_model and arm.graph_weight:
         terms.append(PredictedConditionFeedback(q,lambda b:graph_model.predict_graphs(b.graphs),graph_model.condition_scale,weight=arm.graph_weight,name='graph_reverse'))
     if node_support is not None:
-        from conditional_node_field_graph_generator.condition_feedback import ScalarErrorFeedback
+        from nodefield.context.condition_feedback import ScalarErrorFeedback
         @torch.no_grad()
         def local_support(b):
             x=torch.as_tensor(b.extras['node_embeddings'],dtype=torch.float32);m=torch.ones(x.shape[:2],dtype=torch.bool)
@@ -348,10 +371,10 @@ def worker(spec,paths):
             return node_support.nonnegative_error(x,m,qt).numpy()
         terms.append(ScalarErrorFeedback(local_support,weight=arm.node_support_weight,name='node_support'))
     if support:
-        from conditional_node_field_graph_generator.condition_feedback import ScalarErrorFeedback
+        from nodefield.context.condition_feedback import ScalarErrorFeedback
         terms.append(ScalarErrorFeedback(lambda b:support.score_candidates(b.graphs,b.condition),weight=arm.support_weight,name='support'))
     feedback=ConditionFeedback(terms) if terms else None
-    from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
+    from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
     cached_encoder=CachedLocalNodeEncoder(rep) if paths.get('cached_node',True) and isinstance(rep,dict) else None
     node_cache={};archive={}
     def extract(batch,graphs=None):
@@ -373,7 +396,7 @@ def worker(spec,paths):
         return nodes,feedback.encode(CandidateFeedbackBatch(np.asarray(q),graphs,batch,labels,extras={'node_embeddings':nodes}))
     guided=None
     if arm.gradient_mix:
-        from conditional_node_field_graph_generator.condition_guided_moves import ConditionGuidedMoves
+        from nodefield.context.condition_guided_moves import ConditionGuidedMoves
         ii,jj=np.triu_indices(n,1);ln=-np.log(np.maximum(prob[ii,jj],1e-9))
         def extra(matrix,nodes):
             match=((nodes-z[None])**2).mean((1,2))*arm.embedding_weight
@@ -421,8 +444,8 @@ def worker(spec,paths):
     if guided is not None:stats.update(gradient_calls=guided.gradient_calls,screened_encodes=guided.screened,screened_proposals=guided.generated)
     elapsed=time.perf_counter()-t
     # Evaluation-only boundary. No condition grammar calls above this line.
-    from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar,ERROR_NAMES
-    from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters
+    from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
+    from nodefield.experiments.artificial.artificial_parameter_control import realized_parameters
     truth=ArtificialCondition.from_vector(q);checker=ArtificialGrammar(truth)
     def record(ad,stage):
         g=graph_from_typed(ad,labels);err=checker.error(g)
@@ -436,13 +459,13 @@ def worker(spec,paths):
 
 def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,support_path=None,cached_node=True,node_support_path=None,flow_path=None,cached_deepsets=False,context_reconstruction=None):
     import torch
-    from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models
-    from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
-    from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
+    from nodefield.experiments.artificial.artificial_joint_set_generator import load_models
+    from nodefield.generation.joint_generation import predict_joint_packets
+    from nodefield.domains.artificial.grammar import ArtificialCondition
     data,model_dir,out=map(Path,(data,model_dir,out));out.mkdir(parents=True,exist_ok=True)
     learned_slots=json.loads((model_dir/'config.json').read_text()).get('model_type')=='learned_inventory_joint_set'
     if learned_slots:
-        from conditional_node_field_graph_generator.experiments.train_learned_inventory_joint_set import load_models
+        from nodefield.experiments.artificial.train_learned_inventory_joint_set import load_models
         slot_inventory=load(data/'learned_inventory.pkl')
     d=np.load(data/f'{split}.npz');q=np.unique(d['q'],axis=0)
     # The dataset supplies size for each q, just like any external graph-size
@@ -451,19 +474,19 @@ def run(data,model_dir,out,arms,split,draws,workers,node_paths,graph_path=None,s
     ns=[c.node_count for c in conditions];es=[c.edge_count for c in conditions]
     torch.set_num_threads(2);models=load_node_estimators(node_paths) if any(a.projection!='none' for a in arms) else []
     if context_reconstruction is not None and node_paths:
-        from conditional_node_field_graph_generator.context_reconstruction import estimator_mode
+        from nodefield.context.context_reconstruction import estimator_mode
         check=models if models else load_node_estimators(node_paths)
         if any(estimator_mode(m)!=context_reconstruction for m in check):
             raise ValueError('Reverse estimator does not match context_reconstruction setting')
     latent_support=None;codebook=None;flow=None
     if any(a.projection.startswith('flow') for a in arms):
-        from conditional_node_field_graph_generator.experiments.train_artificial_node_set_flow import load_flow
+        from nodefield.experiments.artificial.train_artificial_node_set_flow import load_flow
         flow=load_flow(flow_path)
     if any(a.projection in ('support_adam','noise_support','codebook_support','flow_support') for a in arms):
-        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
+        from nodefield.experiments.artificial.train_node_set_support import load_support
         latent_support=load_support(node_support_path)
     if any(a.projection.startswith('codebook') for a in arms):
-        from conditional_node_field_graph_generator.node_set_codebook import NodeSetCodebook
+        from nodefield.generation.node_set_codebook import NodeSetCodebook
         tr=np.load(data/'training.npz');codebook=NodeSetCodebook(tr['x'][tr['mask']],scale=models[0].x_std.numpy(),max_vectors=30000)
     paths=dict(rep=str(data/'representation.pkl'),inventory=str(data/'learned_inventory.pkl'),nodes=list(map(str,node_paths)),graph=str(graph_path) if graph_path else None,support=str(support_path) if support_path else None,cached_node=cached_node,cached_deepsets=cached_deepsets,node_support=str(node_support_path) if node_support_path else None)
     packets={};t=time.perf_counter();tasks=[]

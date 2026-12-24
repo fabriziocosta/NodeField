@@ -4,19 +4,23 @@ import argparse,hashlib,json,time
 from pathlib import Path
 import numpy as np
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from joblib import Parallel,delayed,parallel_config
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,molecule,fingerprint_similarity
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import profile,structure_error
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    molecule,
+    fingerprint_similarity,
+)
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.molecular_condition_critic import profile, structure_error
 
 _MODEL=_CRITIC=None
 
 
 def init(source,critic):
     global _MODEL,_CRITIC
-    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import load_critic
+    from nodefield.experiments.molecular.molecular_condition_critic import load_critic
     with (Path(source)/"evaluation-model.pkl").open("rb") as f:_MODEL=load_trusted_artifact(f)
     _CRITIC=load_critic(critic)
 
@@ -65,7 +69,10 @@ def main():
         assert row["target_smiles"]==t.smiles
         if row["method"]!="initial":assert row["evaluated"]<=meta["requested_budget"]
     t=time.perf_counter()
-    from conditional_node_field_graph_generator.experiments.validate_molecular_condition_feedback import validate as worker_validate,init as worker_init
+    from nodefield.experiments.molecular.validate_molecular_condition_feedback import (
+        validate as worker_validate,
+        init as worker_init,
+    )
     with parallel_config(backend="loky",inner_max_num_threads=1):
         checks=Parallel(n_jobs=a.workers,batch_size=4,initializer=worker_init,initargs=(str(source),meta["critic"]))(
             delayed(worker_validate)(r,*lookup[r["target_id"]],str(source),meta["critic"]) for r in rows)

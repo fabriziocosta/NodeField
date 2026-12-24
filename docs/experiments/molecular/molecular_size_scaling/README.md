@@ -2,7 +2,7 @@
 
 **Result:** full conditioning-only generation was extended from 20 to 38 heavy-atom slots. Exact feature extraction, training and reconstruction-search optimizations make this substantially cheaper. The remaining large-size bottlenecks are the all-pair graph initializer, the quadratic neural interactions, and the cost of finding a good discrete graph under a finite search budget. We measured them separately rather than inferring end-to-end scaling from transformer forward time.
 
-The main rendered view is [Notebook 16 — molecular size scaling](../../../notebooks/experiments/16_molecular_size_scaling.ipynb). Companion reports: [features](features.md), [training](training.md), [decoder](decoder.md), [learned pair screening](pair_screening.md), [matching](matching.md).
+The main rendered view is [Notebook 16 — molecular size scaling](../../../../notebooks/05_molecular_scaling.ipynb). Companion reports: [features](features.md), [training](training.md), [decoder](decoder.md), [learned pair screening](pair_screening.md), [matching](matching.md).
 
 ## 1. Cohort and actual learned model
 
@@ -127,17 +127,17 @@ Run from the repository in py312. Local results live at `.artifacts/molecular_si
 Representative commands:
 
 ```bash
-python -m conditional_node_field_graph_generator.experiments.molecular_size_cohort
-python -m conditional_node_field_graph_generator.experiments.molecular_set_training_data --source .artifacts/molecular_nsppk_additive_fresh_16k --cohort .artifacts/molecular_size_scaling/cohort.json.gz --out .artifacts/molecular_size_scaling/expanded_model --size 16084 --capacity 38 --workers 6
-python -m conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline expand
-python -m conditional_node_field_graph_generator.experiments.molecular_joint_set_generator --source .artifacts/molecular_nsppk_additive_fresh_16k --scaler-path .artifacts/molecular_field_energy_16k/scalers.pkl --dataset .artifacts/molecular_size_scaling/expanded_model --output .artifacts/molecular_size_scaling/expanded_model --width 256 --layers 4 --heads 8 --batch-size 64 --base-steps 1600 --extra-steps 1600 --device mps --warm-start .artifacts/molecular_size_scaling/expanded-warm-start.pt
-python -m conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline benchmark --model-dir .artifacts/molecular_size_scaling/expanded_model --out .artifacts/molecular_size_scaling/expanded_model_benchmark
-python -m conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline evaluate --model-dir .artifacts/molecular_size_scaling/expanded_model --out .artifacts/molecular_size_scaling/generation_expanded_adaptive --limit-per-bin 12 --workers 6 --budget 64 --decode-policy adaptive
-python -m conditional_node_field_graph_generator.experiments.validate_molecular_size_generation .artifacts/molecular_size_scaling/generation_expanded_adaptive
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_budget_scaling --per-bin 4 --baseline-per-bin 2
+python -m nodefield.experiments.molecular.molecular_size_cohort
+python -m nodefield.experiments.molecular.molecular_set_training_data --source .artifacts/molecular_nsppk_additive_fresh_16k --cohort .artifacts/molecular_size_scaling/cohort.json.gz --out .artifacts/molecular_size_scaling/expanded_model --size 16084 --capacity 38 --workers 6
+python -m nodefield.experiments.molecular.molecular_size_scaling_pipeline expand
+python -m nodefield.experiments.molecular.molecular_joint_set_generator --source .artifacts/molecular_nsppk_additive_fresh_16k --scaler-path .artifacts/molecular_field_energy_16k/scalers.pkl --dataset .artifacts/molecular_size_scaling/expanded_model --output .artifacts/molecular_size_scaling/expanded_model --width 256 --layers 4 --heads 8 --batch-size 64 --base-steps 1600 --extra-steps 1600 --device mps --warm-start .artifacts/molecular_size_scaling/expanded-warm-start.pt
+python -m nodefield.experiments.molecular.molecular_size_scaling_pipeline benchmark --model-dir .artifacts/molecular_size_scaling/expanded_model --out .artifacts/molecular_size_scaling/expanded_model_benchmark
+python -m nodefield.experiments.molecular.molecular_size_scaling_pipeline evaluate --model-dir .artifacts/molecular_size_scaling/expanded_model --out .artifacts/molecular_size_scaling/generation_expanded_adaptive --limit-per-bin 12 --workers 6 --budget 64 --decode-policy adaptive
+python -m nodefield.experiments.molecular.validate_molecular_size_generation .artifacts/molecular_size_scaling/generation_expanded_adaptive
+python -m nodefield.experiments.molecular.benchmark_molecular_budget_scaling --per-bin 4 --baseline-per-bin 2
 ```
 
-For stochastic multiple draws, the maintained `conditional_node_field_graph_generator.experiments.evaluate_molecular_joint_set` accepts expanded checkpoint capacity, optional `--crop-inference`, an explicit `--decode-policy adaptive`, and a warm-start training cohort for correct novelty. The previous cap20 fixed-shape stochastic residual/refinement controls retain their historical shape. The deterministic scaling pipeline batches requests by equal active size.
+For stochastic multiple draws, the maintained `nodefield.experiments.molecular.evaluate_molecular_joint_set` accepts expanded checkpoint capacity, optional `--crop-inference`, an explicit `--decode-policy adaptive`, and a warm-start training cohort for correct novelty. The previous cap20 fixed-shape stochastic residual/refinement controls retain their historical shape. The deterministic scaling pipeline batches requests by equal active size.
 
 ### Dataset size extrapolation (fixed mean molecule size and epochs)
 

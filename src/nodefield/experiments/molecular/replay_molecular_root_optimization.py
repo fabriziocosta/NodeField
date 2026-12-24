@@ -12,14 +12,20 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.sparse import csr_matrix,eye,hstack,vstack
 from scipy.optimize import milp,Bounds,LinearConstraint
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
-from conditional_node_field_graph_generator.experiments.replay_molecular_root_neighbors import find_bank_rows
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import eval_root_dictionary
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_root_dictionary
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+)
+from nodefield.experiments.molecular.replay_molecular_root_neighbors import find_bank_rows
+from nodefield.experiments.molecular.molecular_root_dictionary import eval_root_dictionary
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_root_dictionary,
+)
 
 def raw_residual(B,sel,q):
     return np.asarray(B[sel].sum(0)).ravel()-q

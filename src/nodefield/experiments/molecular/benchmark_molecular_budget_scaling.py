@@ -11,16 +11,16 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_search_result
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 
 def run_task(packet,request,initial,budgets,baseline):
-    from conditional_node_field_graph_generator.experiments import molecular_nsppk_worker as worker
+    from nodefield.experiments.molecular import molecular_nsppk_worker as worker
     ev=worker._EVAL_MODEL
     if ev is None:raise RuntimeError('Evaluation worker not initialized')
     a=np.asarray(initial['adjacency'],int);atoms=packet['atoms'];z=packet['z'];q=packet['q'];seed=914+request['target_id'];rows=[];results={}

@@ -59,7 +59,7 @@ class GraphConditionPredictor:
         return self.score_candidates(batch.graphs,batch.condition,actual_descriptor=batch.actual_descriptor if use_preencoded else None)
 
     def feedback_term(self,condition,weight=1.,scale=1.,name='learned_reverse_condition',use_preencoded=False):
-        from conditional_node_field_graph_generator.condition_feedback import ScalarErrorFeedback
+        from nodefield.context.condition_feedback import ScalarErrorFeedback
         # By default re-embed to guarantee our fitted descriptor schema; callers
         # may explicitly share a previously computed matching raw descriptor.
         def pred(batch):
@@ -78,7 +78,7 @@ class GraphConditionPredictor:
 
 
 def load_predictor(path):
-    from .artifact_io import load_trusted_artifact
+    from nodefield.utils.artifact_io import load_trusted_artifact
     with Path(path).open('rb') as f:return load_trusted_artifact(f)
 
 
@@ -123,6 +123,6 @@ class ReverseCompatibilitySupport:
         return -np.log(p)
 
     def feedback_term(self,condition,weight=1.,scale=1.,name='learned_pair_support',use_preencoded=False):
-        from conditional_node_field_graph_generator.condition_feedback import ScalarErrorFeedback
+        from nodefield.context.condition_feedback import ScalarErrorFeedback
         def pred(batch):return self.score_candidates(batch.graphs,condition,actual_descriptor=batch.actual_descriptor if use_preencoded else None)
         return ScalarErrorFeedback(pred,weight=float(weight),scale=float(scale),name=name)

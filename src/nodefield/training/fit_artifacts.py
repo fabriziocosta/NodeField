@@ -8,8 +8,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 import networkx as nx
 import numpy as np
 
-from .conditional_node_field_generator import GraphConditioningBatch
-from .runtime_utils import verbose_log
+from nodefield.generation.score_field import GraphConditioningBatch
+from nodefield.utils.runtime_utils import verbose_log
 
 
 def _format_minutes_seconds(elapsed_seconds: float) -> str:

@@ -46,25 +46,22 @@ except ModuleNotFoundError:
     WithinRangeFeasibilityEstimatorFromNumericalFunction = None
     filter_graphs_without_node_and_edge_label_attribute = None
 
-from ...conditional_node_field_generator import ConditionalNodeFieldGenerator
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from ...conditional_node_field_graph_generator import (
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.generation.score_field_graph import (
     ConditionalNodeFieldGraphGenerator,
     GeneratedGuidanceBatch,
 )
-from ...persistence import save_graph_generator
-from ...runtime_paths import ensure_local_nsppk_on_syspath, resolve_pubchem_data_root, resolve_zinc_data_root
-from ..synthetic import ArtificialGraphDatasetConstructor
-from .storage import describe_resume_checkpoint, find_latest_checkpoint
-from .visualization import offset_neg_graphs, plot_networkx_graphs, select_pos_neg
+from nodefield.utils.persistence import save_graph_generator
+from nodefield.utils.runtime_paths import (
+    resolve_pubchem_data_root,
+    resolve_zinc_data_root,
+)
+from nodefield.domains.artificial import ArtificialGraphDatasetConstructor
+from nodefield.utils.storage import describe_resume_checkpoint, find_latest_checkpoint
+from nodefield.utils.visualization import offset_neg_graphs, plot_networkx_graphs, select_pos_neg
 
-try:
-    from nsppk import NSPPK, NodeNSPPK
-except ModuleNotFoundError as exc:
-    if exc.name != "nsppk":
-        raise
-    ensure_local_nsppk_on_syspath()
-    from nsppk import NSPPK, NodeNSPPK
+from nsppk import NSPPK, NodeNSPPK
 
 
 def _require_chem_extra(feature_name: str) -> None:

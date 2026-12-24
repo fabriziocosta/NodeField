@@ -8,12 +8,17 @@ import pandas as pd
 import torch
 import networkx as nx
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators
-from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
+from nodefield.experiments.artificial.artificial_reverse_reconstruction import (
+    load_node_estimators,
+)
+from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
+from nodefield.experiments.artificial.artificial_parameter_control import (
+    realized_parameters,
+    PARAMETERS,
+)
 
 def graph(r):
     g=nx.Graph();g.add_nodes_from((int(i),dict(label=int(l))) for i,l in r['nodes']);g.add_edges_from((int(u),int(v),dict(label=int(l))) for u,v,l in r['edges']);return g

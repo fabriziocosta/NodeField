@@ -11,7 +11,7 @@ import pickle
 import queue
 from functools import wraps
 
-_PACKAGE_LOGGER_NAME = "conditional_node_field_graph_generator"
+_PACKAGE_LOGGER_NAME = "nodefield"
 
 
 def _verbosity_level(instance) -> int:

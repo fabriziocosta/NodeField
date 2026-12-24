@@ -1,6 +1,10 @@
 import numpy as np
-from conditional_node_field_graph_generator.experiments.learned_condition_critic import LearnedConditionCritic
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import MolecularFeatures,profile,structure_error
+from nodefield.experiments.shared.learned_condition_critic import LearnedConditionCritic
+from nodefield.experiments.molecular.molecular_condition_critic import (
+    MolecularFeatures,
+    profile,
+    structure_error,
+)
 
 class Adapter:
     def transform(self,x):return np.asarray(x)[:,None]

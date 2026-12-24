@@ -5,14 +5,14 @@ import numpy as np
 import pytest
 import torch
 
-from conditional_node_field_graph_generator.decode_pipeline import (
+from nodefield.reconstruction.decode_pipeline import (
     accept_feasible_candidates_by_slot,
     decode_with_feasibility_slots_core,
     score_feasible_rate,
     should_apply_feasibility_filtering,
 )
-import conditional_node_field_graph_generator.metrics_collection as metrics_collection
-from conditional_node_field_graph_generator.metrics_collection import MetricsLogger
+import nodefield.training.metrics_collection as metrics_collection
+from nodefield.training.metrics_collection import MetricsLogger
 
 
 def test_decode_pipeline_accepts_feasible_candidates_by_slot(monkeypatch):

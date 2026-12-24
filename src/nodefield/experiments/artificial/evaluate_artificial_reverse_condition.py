@@ -13,12 +13,12 @@ import pandas as pd
 import networkx as nx
 from scipy.stats import spearmanr
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from threadpoolctl import threadpool_limits
-from conditional_node_field_graph_generator.nsppk_graph_embedding import load_predictor
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import PARAMETERS
+from nodefield.representation.nsppk_graph_embedding import load_predictor
+from nodefield.experiments.artificial.artificial_joint_metrics import score_graph
+from nodefield.experiments.artificial.artificial_parameter_control import PARAMETERS
 
 
 def load_archives(paths):

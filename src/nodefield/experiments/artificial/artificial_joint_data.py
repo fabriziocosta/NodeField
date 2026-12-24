@@ -10,9 +10,15 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import MinMaxScaler
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import conditions,training_graph
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialGrammar
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
+from nodefield.experiments.artificial.artificial_grammar_experiment import (
+    conditions,
+    training_graph,
+)
+from nodefield.domains.artificial.grammar import ArtificialGrammar
+from nodefield.experiments.artificial.artificial_parameter_control import (
+    realized_parameters,
+    PARAMETERS,
+)
 
 
 def encode_graphs(representation,graphs):
@@ -26,7 +32,7 @@ def encode_chunk(graphs,kernel):return kernel.transform(graphs)
 def pack(graphs,rows,rep,capacity):
     n=len(graphs);d=32;q=np.zeros((n,4),np.float32);x=np.zeros((n,capacity,d),np.float32)
     ns=np.zeros(n,np.int64);es=ns.copy();labels=np.zeros((n,capacity),np.int64);adj=np.zeros((n,capacity,capacity),np.int8);edge_types=adj.copy();counts=np.zeros((n,3),np.float32);slots=labels.copy();mask=np.zeros((n,capacity),bool)
-    from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
+    from nodefield.domains.artificial.grammar import ArtificialCondition
     for i,(g,r) in enumerate(zip(graphs,rows)):
         c=ArtificialCondition.from_vector(g.graph['training_condition']);q[i]=c.vector[:4];k=c.node_count
         ns[i]=k;es[i]=c.edge_count;counts[i]=c.component_counts;slots[i,:k]=np.repeat(np.arange(3),c.component_counts);mask[i,:k]=1

@@ -6,12 +6,16 @@ import numpy as np
 from scipy.sparse import vstack
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import MinMaxScaler
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
-from conditional_node_field_graph_generator.experiments.multiscale_node_representation import MultiscaleNodeRepresentation,discrete_string_graph,fast_root_rows
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed
+from nodefield.experiments.artificial.multiscale_node_representation import (
+    MultiscaleNodeRepresentation,
+    discrete_string_graph,
+    fast_root_rows,
+)
 
 def block(labels,edge_types,ns):
     gs=[discrete_string_graph(graph_from_typed(a[:n,:n],l[:n])) for a,l,n in zip(edge_types,labels,ns)]

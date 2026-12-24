@@ -47,7 +47,7 @@ outside this checker.
 ## API
 
 ```python
-from conditional_node_field_graph_generator.extensions.synthetic import (
+from nodefield.domains.artificial import (
     ArtificialCondition, ArtificialGrammar, generate_cycle_path_star_graph,
 )
 
@@ -78,7 +78,7 @@ compared within the same condition and checker settings.
 
 ## Conditional-generation experiment
 
-See the dedicated [notebook](../../notebooks/experiments/07_artificial_grammar_generation.ipynb)
+See the dedicated [notebook](../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb)
 and the [measured experiment](ARTIFICIAL_GRAMMAR_EXPERIMENT.md). We deliberately
 keep free learned generation distinct from hard motif count projection and
 explicit grammar-aware postprocessing; using the grammar to steer the

@@ -14,16 +14,29 @@ import pandas as pd
 from scipy.sparse import vstack,csr_matrix
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 from rdkit import Chem
-from conditional_node_field_graph_generator.interpolation_utils import scaled_slerp,interpolate_integer_series
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,typed_graph,molecule,scaffold_group
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory,ELEMENTS
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum,node_neighbor_inventory
-from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import cosine,relative
+from nodefield.utils.interpolation_utils import scaled_slerp, interpolate_integer_series
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    typed_graph,
+    molecule,
+    scaffold_group,
+)
+from nodefield.experiments.molecular.molecular_inventory_prediction import inventory, ELEMENTS
+from nodefield.experiments.molecular.molecular_absolute_count_curve import (
+    CountHead,
+    project_integer_counts,
+)
+from nodefield.experiments.molecular.molecular_root_dictionary import (
+    match_root_sum,
+    node_neighbor_inventory,
+)
+from nodefield.experiments.molecular.molecular_interpolated_conditions import cosine, relative
 
 def choose_arcs(q,per_class=4):
     """Select disjoint endpoint pairs using only count and angular strata."""
@@ -85,7 +98,7 @@ def initialize(path):
     with open(path,'rb') as f:_ARC_GEN=load_trusted_artifact(f)
 
 def evaluate(condition,bank,draw,seed,budget,endpoint_vectors):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL
+    from nodefield.experiments.molecular.molecular_nsppk_worker import _EVAL_MODEL
     gen=_EVAL_MODEL;q=condition['q'];n,e=condition['n'],condition['e']
     r={k:v for k,v in condition.items() if k!='q'}
     r.update(draw=draw,valid=False,novel=False,smiles=None)

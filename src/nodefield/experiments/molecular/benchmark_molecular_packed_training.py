@@ -5,11 +5,14 @@ from pathlib import Path
 import numpy as np
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import fitted_inputs,crop_training_batch
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    fitted_inputs,
+    crop_training_batch,
+)
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import SOURCE, SCALERS, ROOT
 
 def rss():
     try:

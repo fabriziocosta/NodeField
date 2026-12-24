@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 import networkx as nx
 import numpy as np
 
-from .runtime_utils import verbose_log
+from nodefield.utils.runtime_utils import verbose_log
 
 
 @dataclass(frozen=True)

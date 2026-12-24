@@ -12,10 +12,10 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+from nodefield.domains.molecular.features import ELEMENTS
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
 
 MANIFEST='packed-manifest.json'
 
@@ -84,7 +84,7 @@ class PackedMolecularDataset:
         return np.c_[n,count,bond,e-n+1]
     def prepare_conditions(self,ev,ys,head,chunk_size=1024):
         """Precompute only small goals/inventory arrays; q and node/edge data remain mapped."""
-        from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
+        from nodefield.experiments.molecular.molecular_absolute_count_curve import project_integer_counts
         local=ev.raw.node_kernel.local_svd.components_.shape[0];self.goal=np.empty((self.size,self.node_dim-local),np.float32);self.counts=np.empty((self.size,len(ELEMENTS)),np.float32)
         self.qscale=np.maximum(np.abs(ys.data_min_[:-2]),np.abs(ys.data_max_[:-2]));self.qscale=np.where(self.qscale>0,self.qscale,1.)
         for start in range(0,self.size,chunk_size):
@@ -123,7 +123,7 @@ def convert_dense(source,out,block=512):
 
 
 def prepare_packed(source,cohort,out,size,workers=6,capacity=38):
-    from conditional_node_field_graph_generator.experiments.molecular_set_training_data import encode_block
+    from nodefield.experiments.molecular.molecular_set_training_data import encode_block
     source,cohort,out=map(Path,(source,cohort,out));m=read_json_gz(cohort);smiles=m['train'][:size];assert size>0 and workers>0 and len(smiles)==size
     sig=hashlib.sha256('\n'.join(smiles).encode()).hexdigest()
     with (source/'evaluation-model.pkl').open('rb') as f:ev=load_trusted_artifact(f)

@@ -1,5 +1,5 @@
 import pandas as pd
-from conditional_node_field_graph_generator.experiments.molecular_candidate_selection import select
+from nodefield.experiments.molecular.molecular_candidate_selection import select
 
 def test_candidate_selection_depends_on_condition_error_not_target_identity():
     rows=pd.DataFrame([

@@ -4,11 +4,14 @@ import argparse,time,os
 from pathlib import Path
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_root_targeted_search import root_targeted_refine
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,write_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.molecular_root_targeted_search import root_targeted_refine
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    solve_typed_graph,
+    write_json_gz,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 
 METHODS=("initial","graph_raw_only_feasibility","root_uniform","root_targeted","root_targeted_sqrt","root_targeted_node")
 
@@ -36,7 +39,7 @@ def run(source,out,variants,budget,workers):
     if set(variants)!=set(r["variant"] for p,t,r in tasks):raise ValueError("Missing requested replay variants.")
     import psutil
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(450*1024**2+2*path.stat().st_size))))
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import evaluate_root_search_packet
+    from nodefield.experiments.molecular.molecular_nsppk_worker import evaluate_root_search_packet
     print(f"Root-residual search {len(tasks)} matched starts in {w} workers",flush=True)
     rows=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):

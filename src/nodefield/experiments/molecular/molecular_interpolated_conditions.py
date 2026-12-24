@@ -5,14 +5,20 @@ from pathlib import Path
 import numpy as np
 from scipy.sparse import vstack
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from rdkit import Chem
 from rdkit.Chem import Draw
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,molecule,parse_case,typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import exact_graph_counts
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    molecule,
+    parse_case,
+    typed_graph,
+)
+from nodefield.experiments.molecular.molecular_absolute_count_curve import project_integer_counts
+from nodefield.experiments.molecular.molecular_root_dictionary import match_root_sum
+from nodefield.domains.molecular.representation import exact_graph_counts
 
 def relative(v,q):return float(np.linalg.norm(v-q)/np.linalg.norm(q))
 def cosine(v,q):return float(v@q/(np.linalg.norm(v)*np.linalg.norm(q)))

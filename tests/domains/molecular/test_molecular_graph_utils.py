@@ -14,8 +14,8 @@ from abstractgraph_graphicalizer.chem import (
     smiles_to_graph,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-PUBCHEM_DATA_ROOT = PROJECT_ROOT / "notebooks" / "datasets" / "PUBCHEM"
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PUBCHEM_DATA_ROOT = PROJECT_ROOT / ".artifacts" / "datasets" / "PUBCHEM"
 
 
 def _require_pubchem_bundle() -> None:

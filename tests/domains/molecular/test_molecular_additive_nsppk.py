@@ -3,10 +3,10 @@ import networkx as nx
 from scipy.sparse import csr_matrix
 import torch
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_KERNEL
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import StructuralRootKernel,exact_graph_counts
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import match_root_sum
-from conditional_node_field_graph_generator.experiments.molecular_residual_proposal import ResidualMixtureProposal
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import GRAPH_KERNEL
+from nodefield.domains.molecular.representation import StructuralRootKernel, exact_graph_counts
+from nodefield.experiments.molecular.molecular_root_dictionary import match_root_sum
+from nodefield.experiments.molecular.molecular_residual_proposal import ResidualMixtureProposal
 
 def test_structural_root_rows_sum_to_actual_graph_descriptor():
     gs=[nx.path_graph(7),nx.cycle_graph(8),nx.complete_graph(4)]
@@ -41,7 +41,7 @@ def test_residual_proposal_only_uses_visible_nodes():
 
 
 def test_tangent_projection_keeps_nonadditive_coordinates_unchanged():
-    from conditional_node_field_graph_generator.experiments.molecular_proposal_refinement import project_sum_tangent
+    from nodefield.experiments.molecular.molecular_proposal_refinement import project_sum_tangent
     x=torch.randn(2,4,5);m=torch.tensor([[1,1,0,0],[1,1,1,1]],dtype=torch.bool)
     p=project_sum_tangent(x,m,[2,4])
     torch.testing.assert_close(p[:,:,[2,4]].sum(1),torch.zeros(2,2),atol=1e-6,rtol=0)
@@ -50,10 +50,13 @@ def test_tangent_projection_keeps_nonadditive_coordinates_unchanged():
 
 
 def test_typed_root_stubs_have_exact_handshake_balance():
-    from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import root_handshake_metadata,handshake_violation
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case
-    from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory
-    from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+    from nodefield.experiments.molecular.molecular_root_dictionary import (
+        root_handshake_metadata,
+        handshake_violation,
+    )
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import parse_case
+    from nodefield.experiments.molecular.molecular_inventory_prediction import inventory
+    from nodefield.domains.molecular.features import ELEMENTS
     c=parse_case("CC1=CC=CC=C1O")
     neighbors,balance,same,stubs=root_handshake_metadata([c])
     assert np.count_nonzero(balance.sum(0))==0

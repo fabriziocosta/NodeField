@@ -24,27 +24,55 @@ from sklearn.preprocessing import StandardScaler
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    RawFeatures,VectorOnlyGenerator,read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
-    solve_typed_graph,typed_graph,ELEMENTS,GRAPH_KERNEL,score_candidate,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    RawFeatures,
+    VectorOnlyGenerator,
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    scaffold_group,
+    executor_map,
+    solve_typed_graph,
+    typed_graph,
+    ELEMENTS,
+    GRAPH_KERNEL,
+    score_candidate,
 )
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory,round_count_distribution
-from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import CycleRankHead,cycle_rank
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import AdditiveRawFeatures,exact_graph_counts
-from conditional_node_field_graph_generator.experiments.molecular_residual_proposal import fit_residual_proposal
-from conditional_node_field_graph_generator.experiments.molecular_joint_decoder import solve_joint_typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import field_root_proposal
-from conditional_node_field_graph_generator.experiments.molecular_root_surrogate import fit_root_surrogate,RootSumGuidance
-from conditional_node_field_graph_generator.experiments.molecular_proposal_refinement import fit_proposal_aware_joint_field
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import prepare_training,fit_typed_decoder,predict_typed
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedGenerator
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
-    ConditionalNodeFieldGenerator,GraphConditioningBatch,
+from nodefield.experiments.molecular.molecular_inventory_prediction import (
+    InventoryHead,
+    inventory,
+    discrete_inventory,
+    round_count_distribution,
 )
-from conditional_node_field_graph_generator.conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
-from conditional_node_field_graph_generator.conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_full_field
+from nodefield.experiments.molecular.molecular_cycle_rank import CycleRankHead, cycle_rank
+from nodefield.experiments.molecular.molecular_absolute_count_curve import (
+    CountHead,
+    project_integer_counts,
+)
+from nodefield.domains.molecular.representation import AdditiveRawFeatures, exact_graph_counts
+from nodefield.experiments.molecular.molecular_residual_proposal import fit_residual_proposal
+from nodefield.experiments.molecular.molecular_joint_decoder import solve_joint_typed_graph
+from nodefield.experiments.molecular.molecular_root_dictionary import field_root_proposal
+from nodefield.experiments.molecular.molecular_root_surrogate import (
+    fit_root_surrogate,
+    RootSumGuidance,
+)
+from nodefield.experiments.molecular.molecular_proposal_refinement import (
+    fit_proposal_aware_joint_field,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import (
+    prepare_training,
+    fit_typed_decoder,
+    predict_typed,
+)
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import RawAugmentedGenerator
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator, GraphConditioningBatch
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_full_field,
+)
 
 VARIANTS=("score_field","direct_mixture_head","mixture_warm_start")
 METHODS=("initial","graph_raw_plus_feasibility","graph_raw_only_feasibility")
@@ -138,7 +166,9 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
     if decode_policy=="adaptive":
         if proposal.get("joint_decode_mode") is not None:
             raise ValueError("Adaptive fixed-inventory decoding is not a joint atom decoder.")
-        from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import solve_adaptive_typed_graph
+        from nodefield.experiments.molecular.molecular_constructive_decoder import (
+            solve_adaptive_typed_graph,
+        )
         decode_diagnostics={}
         atoms,a=solve_adaptive_typed_graph(atoms,proposal["prob"],proposal["degree"],proposal["edge_target"],
             bond_count_prior=proposal["bonds"],required_edge_count=proposal.get("required_edges"),
@@ -164,7 +194,10 @@ def evaluate_field_request(ev,proposal,target,request,budget,seed):
         if a is None:b,e=None,0
         elif feedback_mode=="direct":b,e=ev.refine(atoms,a,z,q,method,budget,seed)
         else:
-            from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result,load_feedback_critic
+            from nodefield.experiments.molecular.molecular_nsppk_raw_condition import (
+                raw_search_result,
+                load_feedback_critic,
+            )
             critic=load_feedback_critic(proposal["feedback_critic"])
             rep=raw_search_result(ev,atoms,a,z,q,method,budget,seed,feedback_mode=feedback_mode,critic=critic,
                                   critic_scale=proposal["feedback_scale"],direct_fraction=proposal.get("feedback_direct_fraction",.5))
@@ -221,8 +254,8 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
     schema=dict(train_size=size,seed=seed,node_dim=node_dim,additive_node_dim=additive_node_dim,
                 graph_dim=graph_dim,field_sigma=field_sigma,normalize_node_inputs=normalize_node_inputs,digest=digest.hexdigest())
     if reuse_components is not None:
-        from conditional_node_field_graph_generator.conditional_mixture_proposal import ConditionalMixtureProposal
-        from conditional_node_field_graph_generator.proposal_reconstruction import ProposalReconstructionHead
+        from nodefield.generation.conditional_mixture_proposal import ConditionalMixtureProposal
+        from nodefield.reconstruction.proposal_reconstruction import ProposalReconstructionHead
         prior=Path(reuse_components)
         if json.loads((prior/"component-schema.json").read_text())!=schema:
             raise ValueError("Saved components have a different training/scaler representation schema.")
@@ -515,7 +548,7 @@ def run(cohort,output,*,size,targets,draws,budget,epochs,proposal_steps,head_ste
                 exact=dict(packed,joint_decode_mode=mode,required_edges=packed["edge_target"])
                 tasks.append((exact,query[i],dict(req,variant=variant+"_joint_"+mode+"_exact_rank")))
     # Same fitted feasibility stack as in the direct-proposal benchmark.
-    from conditional_node_field_graph_generator.extensions.demo.pipeline import build_graph_generator
+    from nodefield.experiments.shared.workflows import build_graph_generator
     fe=build_graph_generator(maximum_epochs=1,feasibility_parallel=True,
         feasibility_backend="loky",feasibility_n_jobs=workers,decoder_n_jobs=1,verbose=0).feasibility_estimator
     if fe is None:raise RuntimeError("Existing feasibility stack unavailable")

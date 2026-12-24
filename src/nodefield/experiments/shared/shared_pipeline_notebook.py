@@ -5,7 +5,7 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import networkx as nx
 from rdkit.Chem import Draw
-from ..domains.molecular import ELEMENTS, molecule
+from nodefield.domains.molecular.adapter import ELEMENTS, molecule
 import numpy as np
 
 

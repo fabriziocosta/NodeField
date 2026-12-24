@@ -10,8 +10,8 @@ import numpy as np
 from scipy import sparse
 from sklearn.decomposition import TruncatedSVD
 
-from .conditional_node_field_generator import GraphConditioningBatch
-from .runtime_utils import verbose_log
+from nodefield.generation.score_field import GraphConditioningBatch
+from nodefield.utils.runtime_utils import verbose_log
 
 
 @dataclass

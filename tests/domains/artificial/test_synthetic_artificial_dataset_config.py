@@ -2,7 +2,7 @@ import re
 
 import networkx as nx
 
-from conditional_node_field_graph_generator.extensions.synthetic import (
+from nodefield.domains.artificial import (
     artificial_node_label_colors,
     generate_artificial_dataset,
     generate_cycle_path_star_graph,

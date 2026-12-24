@@ -10,22 +10,46 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    RawFeatures,read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    RawFeatures,
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    scaffold_group,
+    executor_map,
 )
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import InventoryHead,inventory,discrete_inventory
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_ablations import (
-    choose_challenge,assign_predicted_inventory,project_nodes,evaluate_ablation_request,METHODS,
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import (
+    RawAugmentedRepresentations,
+    RawAugmentedGenerator,
 )
-from conditional_node_field_graph_generator.experiments.molecular_empirical_proposal import EmpiricalProposal,empirical_codebook,fit_empirical
-from conditional_node_field_graph_generator.conditional_mixture_proposal import (
-    ConditionalMixtureProposal,fit_mixture_proposal,
+from nodefield.experiments.molecular.molecular_inventory_prediction import (
+    InventoryHead,
+    inventory,
+    discrete_inventory,
 )
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_ablation
+from nodefield.experiments.molecular.run_molecular_nsppk_ablations import (
+    choose_challenge,
+    assign_predicted_inventory,
+    project_nodes,
+    evaluate_ablation_request,
+    METHODS,
+)
+from nodefield.experiments.molecular.molecular_empirical_proposal import (
+    EmpiricalProposal,
+    empirical_codebook,
+    fit_empirical,
+)
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    fit_mixture_proposal,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_ablation,
+)
 
 VARIANTS=("mixture_64","mixture_256","empirical_codebook","conditional_codebook","retrieval_seed")
 

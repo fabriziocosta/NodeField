@@ -7,21 +7,25 @@ fixed-budget searches from saved expanded-model initial graphs; candidate
 trajectory must remain identical, not merely similar final NSPPK vectors.
 """
 from __future__ import annotations
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 import argparse,json,time
 from collections import Counter
 from pathlib import Path
 import numpy as np
-from conditional_node_field_graph_generator.experiments import benchmark_molecular_decoder_scaling as b
+from nodefield.experiments.molecular import benchmark_molecular_decoder_scaling as b
 
 
 def graph_validation(output):
     import pandas as pd
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
-    from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
-    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-    from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import forbidden_count_direct,forbidden_count_specialized,molecular_violations
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
+    from nodefield.experiments.molecular.molecular_size_cohort import parse_large
+    from nodefield.domains.molecular.features import typed_graph
+    from nodefield.experiments.molecular.molecular_fast_feasibility import (
+        forbidden_count_direct,
+        forbidden_count_specialized,
+        molecular_violations,
+    )
     b.init()
     by_group={}
     d=read_json_gz(".artifacts/molecular_size_scaling/generation_expanded_frozen/generation.json.gz")
@@ -51,7 +55,7 @@ def graph_validation(output):
 
 
 def replay(p,r,initial,budget):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
+    from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_search_result
     b.init();atoms,z,q=p["atoms"],p["z"],p["q"];a=np.asarray(initial["adjacency"],np.int8)
     assert np.array_equal(atoms,initial["atoms"])
     request=int(r["target_id"]);rows=[]
@@ -77,7 +81,7 @@ def main():
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
     import cloudpickle
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output",type=Path,default=Path(".artifacts/molecular_size_scaling/decoder/v2"))
     ap.add_argument("--workers",type=int,default=2)

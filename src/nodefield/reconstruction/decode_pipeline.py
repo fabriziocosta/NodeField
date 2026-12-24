@@ -8,8 +8,8 @@ from typing import Any, Callable, Optional, Sequence
 import networkx as nx
 import numpy as np
 
-from .feasibility_utils import format_feasibility_attempt_status
-from .runtime_utils import verbose_log
+from nodefield.reconstruction.feasibility_utils import format_feasibility_attempt_status
+from nodefield.utils.runtime_utils import verbose_log
 
 
 def should_apply_feasibility_filtering(

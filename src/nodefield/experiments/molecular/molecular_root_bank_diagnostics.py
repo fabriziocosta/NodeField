@@ -5,9 +5,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
 
 def bounds(bank):
     q=np.asarray(bank["q"],float);B=bank["bank"];labels=bank["labels"]

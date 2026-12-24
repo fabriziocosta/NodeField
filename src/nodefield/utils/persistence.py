@@ -12,16 +12,18 @@ from contextlib import nullcontext
 import dill as pickle
 import torch
 
-from .encoding_pipeline import EncodingPipeline
-from .conditioning_sampler import ConditioningSampler
-from .decode_service import DecodeService
-from .naming_utils import sanitize_model_token
-from .node_batch_builder import NodeBatchBuilder
-from .feasibility_effort import DEFAULT_FEASIBILITY_EFFORT_PROFILE
-from .runtime_paths import resolve_saved_generator_dir as _resolve_saved_generator_dir
-from .runtime_utils import get_runtime_logger, run_with_fork_timeout
-from .stream_fit import StreamFitService
-from .supervision import SupervisionPlanner
+from nodefield.representation.encoding_pipeline import EncodingPipeline
+from nodefield.generation.conditioning_sampler import ConditioningSampler
+from nodefield.reconstruction.decode_service import DecodeService
+from nodefield.utils.naming_utils import sanitize_model_token
+from nodefield.training.node_batch_builder import NodeBatchBuilder
+from nodefield.reconstruction.feasibility_effort import DEFAULT_FEASIBILITY_EFFORT_PROFILE
+from nodefield.utils.runtime_paths import (
+    resolve_saved_generator_dir as _resolve_saved_generator_dir,
+)
+from nodefield.utils.runtime_utils import get_runtime_logger, run_with_fork_timeout
+from nodefield.training.stream_fit import StreamFitService
+from nodefield.training.supervision import SupervisionPlanner
 
 
 GRAPH_GENERATOR_PERSISTENCE_VERSION = 3
@@ -508,7 +510,8 @@ def load_graph_generator(model_name, model_dir=None):
         )
     path = candidates[0]
     with open(path, "rb") as handle:
-        graph_generator = pickle.load(handle)
+        from nodefield.utils.artifact_io import load_trusted_dill
+        graph_generator = load_trusted_dill(handle)
     schema_version = int(getattr(graph_generator, "_persistence_schema_version", 0))
     if schema_version != GRAPH_GENERATOR_PERSISTENCE_VERSION:
         raise RuntimeError(
@@ -520,7 +523,7 @@ def load_graph_generator(model_name, model_dir=None):
     _restore_loaded_vectorizer_fit_state(graph_generator)
     _restore_loaded_generator_runtime_defaults(graph_generator)
     try:
-        from .extensions.demo.pipeline import ensure_demo_feasibility_estimator
+        from nodefield.experiments.shared.workflows import ensure_demo_feasibility_estimator
     except Exception:
         ensure_demo_feasibility_estimator = None
     if ensure_demo_feasibility_estimator is not None and hasattr(graph_generator, "feasibility_estimator"):

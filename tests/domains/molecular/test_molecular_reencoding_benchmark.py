@@ -7,9 +7,16 @@ pytest.importorskip("torch")
 from rdkit import Chem
 from sklearn.preprocessing import StandardScaler
 
-from conditional_node_field_graph_generator.experiments.run_molecular_reencoding import (
-    MoleculeCase, MolecularEncoder, TypedInitializer, assignment_rmse,
-    case_from_mol, condition_vector, molecule, optimize, raw_embeddings,
+from nodefield.experiments.molecular.run_molecular_reencoding import (
+    MoleculeCase,
+    MolecularEncoder,
+    TypedInitializer,
+    assignment_rmse,
+    case_from_mol,
+    condition_vector,
+    molecule,
+    optimize,
+    raw_embeddings,
 )
 
 
@@ -104,8 +111,8 @@ def test_aromatic_kekule_roundtrip_and_constraints():
 
 def test_public_networkx_adapter_with_heterogeneous_bonds(cases):
     import networkx as nx
-    from conditional_node_field_graph_generator.experiments.run_molecular_reencoding import ELEMENTS
-    from conditional_node_field_graph_generator.graph_reencoding import reencode_graph
+    from nodefield.experiments.molecular.run_molecular_reencoding import ELEMENTS
+    from nodefield.reconstruction.graph_reencoding import reencode_graph
     initial=case_from_mol(Chem.MolFromSmiles("CCCOC=O"))
     target=case_from_mol(Chem.MolFromSmiles("CCOC(C)=O"))
     assert initial is not None and target is not None
@@ -145,8 +152,8 @@ def test_public_networkx_adapter_with_heterogeneous_bonds(cases):
 
 def test_optional_real_nsppk_encoder_labels_equivariance_and_cache(cases):
     pytest.importorskip("nsppk")
-    from conditional_node_field_graph_generator.experiments.run_molecular_reencoding import NSPPKMolecularEncoder
-    from conditional_node_field_graph_generator.reencoding_cache import IsomorphicEncoderCache
+    from nodefield.experiments.molecular.run_molecular_reencoding import NSPPKMolecularEncoder
+    from nodefield.reconstruction.reencoding_cache import IsomorphicEncoderCache
     encoder=NSPPKMolecularEncoder(cases)
     case=cases[-3]  # heterogeneous single/double bond graph
     atoms,a=case.atoms,case.adjacency

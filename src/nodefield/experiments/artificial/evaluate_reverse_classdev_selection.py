@@ -8,15 +8,20 @@ import pandas as pd
 import networkx as nx
 from scipy.stats import spearmanr
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from threadpoolctl import threadpool_limits
 import torch
-from conditional_node_field_graph_generator.nsppk_graph_embedding import load_predictor
-from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph
-from conditional_node_field_graph_generator.experiments.evaluate_artificial_reverse_condition import pair_accuracy
+from nodefield.representation.nsppk_graph_embedding import load_predictor
+from nodefield.experiments.artificial.artificial_reverse_reconstruction import (
+    load_node_estimators,
+    mean_node_map,
+)
+from nodefield.experiments.artificial.artificial_joint_set_reconstruction import (
+    encode_from_representation,
+)
+from nodefield.experiments.artificial.artificial_joint_metrics import score_graph
+from nodefield.experiments.artificial.evaluate_artificial_reverse_condition import pair_accuracy
 
 
 def run(data,archive,reverse,out,workers=2):

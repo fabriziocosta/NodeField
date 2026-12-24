@@ -4,11 +4,23 @@ import numpy as np
 from nsppk import NSPPK, NodeNSPPK, get_structural_node_vectors
 from scipy.sparse import vstack
 from sklearn.decomposition import TruncatedSVD
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel, StructuralRootKernel
-from conditional_node_field_graph_generator.nsppk_features import (fast_graph_transform, fast_local_and_root_rows,
-    fast_local_rows, fast_root_rows, supports_local_kernel, supports_graph_kernel,
-    clear_hash_caches, hash_cache_info)
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_KERNEL, NODE_KERNEL, parse_case, typed_graph
+from nodefield.domains.molecular.representation import CombinedRootNodeKernel, StructuralRootKernel
+from nodefield.representation.nsppk_features import (
+    fast_graph_transform,
+    fast_local_and_root_rows,
+    fast_local_rows,
+    fast_root_rows,
+    supports_local_kernel,
+    supports_graph_kernel,
+    clear_hash_caches,
+    hash_cache_info,
+)
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    GRAPH_KERNEL,
+    NODE_KERNEL,
+    parse_case,
+    typed_graph,
+)
 
 
 def reference_graph_and_node_kernels(graphs):

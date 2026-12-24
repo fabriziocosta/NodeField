@@ -13,12 +13,16 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.sparse import vstack
 from sklearn.preprocessing import MinMaxScaler
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,parse_case,typed_graph
-from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    parse_case,
+    typed_graph,
+)
+from nodefield.domains.molecular.representation import CombinedRootNodeKernel
 
 def block_extrema(kernel,smiles):
     cases=[parse_case(s) for s in smiles]
@@ -79,7 +83,7 @@ def batch_energy(model,xs,ys,ev,rows,conditions,bs=32):
 
 def run(source,cohort,results,dest,workers):
     import torch
-    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     torch.set_num_threads(1)
     source,dest=Path(source),Path(dest);dest.mkdir(parents=True,exist_ok=True)
     path=source/"evaluation-model.pkl"

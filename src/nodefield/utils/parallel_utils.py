@@ -9,7 +9,7 @@ import signal
 import time
 from typing import Optional
 
-from .runtime_utils import get_runtime_logger
+from nodefield.utils.runtime_utils import get_runtime_logger
 
 logger = get_runtime_logger(__name__)
 

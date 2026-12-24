@@ -3,12 +3,14 @@ import argparse,json,time
 from pathlib import Path
 import numpy as np
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import encode_from_representation
-from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
-from conditional_node_field_graph_generator.reencoding import RewireMoves,MoveContext,_connected
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed
+from nodefield.experiments.artificial.artificial_joint_set_reconstruction import (
+    encode_from_representation,
+)
+from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
+from nodefield.reconstruction.reencoding import RewireMoves, MoveContext, _connected
 
 def run(data,out):
     data,out=Path(data),Path(out)

@@ -11,26 +11,26 @@ from typing import Any, Mapping
 import numpy as np
 import pandas as pd
 
-from ...feasibility_effort import resolve_feasibility_effort
-from ...runtime_paths import (
+from nodefield.reconstruction.feasibility_effort import resolve_feasibility_effort
+from nodefield.utils.runtime_paths import (
     make_timestamped_run_dir,
-    resolve_experiment_artifact_root,
+    resolve_artifact_root,
     resolve_repo_root,
 )
-from .pipeline import (
+from nodefield.experiments.shared.workflows import (
     build_graph_generator,
     build_zinc_dataset,
     fit_graph_generator,
     sample_hyperparameter_configuration,
 )
-from .trial_scoring import (
+from nodefield.experiments.shared.trial_scoring import (
     TRIAL_SORT_ASCENDING,
     TRIAL_SORT_COLUMNS,
     mean_graph_embedding,
     score_generated_graphs,
     trial_sort_key,
 )
-from .trial_snapshots import save_trial_graph_generator_snapshot
+from nodefield.experiments.shared.trial_snapshots import save_trial_graph_generator_snapshot
 
 
 _REQUIRED_TOP_LEVEL_SECTIONS = ("experiment", "dataset", "model", "generation", "outputs")
@@ -146,7 +146,7 @@ def _resolve_experiment_base_from_config(
 ) -> Path:
     repo_root = resolve_repo_root(notebook_context.get("REPO_ROOT", Path.cwd()))
     configured_root = output_config.get("artifact_root")
-    return resolve_experiment_artifact_root(configured_root, repo_root=repo_root)
+    return resolve_artifact_root(configured_root, repo_root=repo_root)
 
 
 def _parse_run_timestamp(value: Any) -> datetime | None:
@@ -181,8 +181,8 @@ def run_zinc_hyperparameter_optimization(
     artifact_base = _resolve_experiment_base_from_config(output_config, notebook_context)
     notebook_data_root = _context_path(
         notebook_context,
-        "NOTEBOOK_DATA_ROOT",
-        Path("notebooks") / "datasets",
+        "DATA_ROOT",
+        Path(".artifacts") / "datasets",
     )
     if output_config.get("run_dir"):
         artifact_root = Path(str(output_config["run_dir"])).expanduser().resolve()

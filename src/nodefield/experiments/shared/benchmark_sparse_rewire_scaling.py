@@ -4,8 +4,8 @@ import argparse,time,tracemalloc
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from conditional_node_field_graph_generator.reencoding import RewireMoves,MoveContext
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
+from nodefield.reconstruction.reencoding import RewireMoves, MoveContext
+from nodefield.experiments.molecular.molecular_size_cohort import parse_large
 
 def sparse_case(n):
     rng=np.random.default_rng(914+n);a=np.zeros((n,n),np.int8)

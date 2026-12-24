@@ -3,10 +3,18 @@ from pathlib import Path
 import argparse,json,shutil,time
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,load_data,batch,align
-from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
-from conditional_node_field_graph_generator.joint_set import graph_balanced_mse
-from conditional_node_field_graph_generator.context_reconstruction import ContextReconstruction,ContextReconstructionSettings
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    load_data,
+    batch,
+    align,
+)
+from nodefield.experiments.artificial.evaluate_node_set_guidance import load_est
+from nodefield.generation.joint_set import graph_balanced_mse
+from nodefield.context.context_reconstruction import (
+    ContextReconstruction,
+    ContextReconstructionSettings,
+)
 
 def run(args):
  torch.set_num_threads(args.threads);dev=torch.device(args.device);args.output.mkdir(exist_ok=True,parents=True)
@@ -18,7 +26,7 @@ def run(args):
  train=load_data(args.data/'training.npz');validation=load_data(args.data/f'{args.validation_split}.npz');tests={k:load_data(args.data/f'{k}.npz') for k in args.test_splits};assert all(not set(map(tuple,train['q'].tolist()))&set(map(tuple,v['q'].tolist())) for v in tests.values())
  state={k:v.detach().cpu().clone() for k,v in net.state_dict().items()};n=train['n'].numpy();buckets=[np.flatnonzero(n==i) for i in np.unique(n)];weights=np.array([len(x) for x in buckets],float)/len(n)
  def losses(b):
-  from conditional_node_field_graph_generator.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
+  from nodefield.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
   counts=torch.zeros_like(b['counts']);counts[:,0]=b['n'];slots=torch.zeros_like(b['slots'])
   batch=EncodedBatch(b['q']/net.q_scale,b['x'],b['labels'],b['adj'],b['n'],b['e'],counts,slots,
                      reverse_target=b['q'])

@@ -10,8 +10,8 @@ import pytest
 import torch
 import warnings
 
-import conditional_node_field_graph_generator as graphgen
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
+import nodefield as graphgen
+from nodefield.generation.score_field import (
     GeneratedNodeBatch,
     ConditionalNodeFieldGenerator,
     ConditionalNodeFieldModule,
@@ -20,26 +20,21 @@ from conditional_node_field_graph_generator.conditional_node_field_generator imp
     NodeGenerationBatch,
     _StreamBatchTimeoutError,
 )
-from conditional_node_field_graph_generator.metrics_collection import (
+from nodefield.training.metrics_collection import (
     GraphGeneratorBatchAndEpochSnapshotCallback,
     GraphGeneratorEpochSnapshotCallback,
     GraphGeneratorTrainingSampleCallback,
 )
-from conditional_node_field_graph_generator.extensions.demo.pipeline import fit_graph_generator
-from conditional_node_field_graph_generator.extensions.demo.storage import find_latest_checkpoint
-from conditional_node_field_graph_generator.metrics_visualization import (
-    _build_metrics_figure,
-    plot_metrics,
-)
-from conditional_node_field_graph_generator.persistence import (
+from nodefield.experiments.shared.workflows import fit_graph_generator
+from nodefield.utils.storage import find_latest_checkpoint
+from nodefield.training.metrics_visualization import _build_metrics_figure, plot_metrics
+from nodefield.utils.persistence import (
     GRAPH_GENERATOR_PERSISTENCE_VERSION,
     load_graph_generator,
     save_graph_generator,
 )
-from conditional_node_field_graph_generator.runtime_utils import run_trainer_fit
-from conditional_node_field_graph_generator.training_policy import (
-    format_restored_checkpoint_summary,
-)
+from nodefield.utils.runtime_utils import run_trainer_fit
+from nodefield.training.training_policy import format_restored_checkpoint_summary
 
 
 def test_graph_conditioning_batch_len():
@@ -183,7 +178,7 @@ def test_stream_batch_timeout_skips_immediately_without_in_process_retry(monkeyp
     generator._prepare_stream_training_batch = _unexpected_retry
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.stream_fit.run_with_fork_timeout",
+        "nodefield.training.stream_fit.run_with_fork_timeout",
         lambda worker, *args, timeout_seconds=None: (_ for _ in ()).throw(TimeoutError("timed out")),
     )
 
@@ -345,15 +340,15 @@ def test_save_graph_generator_cpu_fallback_handles_forked_cuda_init_error(monkey
         output_path.write_bytes(b"snapshot")
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence.run_with_fork_timeout",
+        "nodefield.utils.persistence.run_with_fork_timeout",
         fake_run_with_fork_timeout,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence._module_device",
+        "nodefield.utils.persistence._module_device",
         fake_module_device,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence._atomic_pickle_dump",
+        "nodefield.utils.persistence._atomic_pickle_dump",
         fake_atomic_pickle_dump,
     )
 
@@ -533,7 +528,7 @@ def test_graph_generator_epoch_snapshot_callback_saves_epoch_version(monkeypatch
         return "saved.pkl"
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence.save_graph_generator",
+        "nodefield.utils.persistence.save_graph_generator",
         fake_save_graph_generator,
     )
 
@@ -580,7 +575,7 @@ def test_graph_generator_epoch_snapshot_callback_saves_loss_pdf_on_configured_in
         return "saved.pkl"
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence.save_graph_generator",
+        "nodefield.utils.persistence.save_graph_generator",
         fake_save_graph_generator,
     )
 
@@ -615,12 +610,12 @@ def test_graph_generator_epoch_snapshot_callback_logs_complete_epoch_time(monkey
         return "saved.pkl"
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence.save_graph_generator",
+        "nodefield.utils.persistence.save_graph_generator",
         fake_save_graph_generator,
     )
     times = [103.0, 108.5]
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.metrics_collection.time.time",
+        "nodefield.training.metrics_collection.time.time",
         lambda: times.pop(0) if times else 108.5,
     )
 
@@ -639,7 +634,7 @@ def test_graph_generator_epoch_snapshot_callback_logs_complete_epoch_time(monkey
     class _Module:
         _epoch_started_at = 100.0
 
-    caplog.set_level(logging.INFO, logger="conditional_node_field_graph_generator")
+    caplog.set_level(logging.INFO, logger="nodefield")
 
     callback = GraphGeneratorEpochSnapshotCallback(_Owner())
     pl_module = _Module()
@@ -681,7 +676,7 @@ def test_graph_generator_batch_and_epoch_snapshot_callback_saves_epoch_version(m
         return "saved.pkl"
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.persistence.save_graph_generator",
+        "nodefield.utils.persistence.save_graph_generator",
         fake_save_graph_generator,
     )
 

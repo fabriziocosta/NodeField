@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import display,Image,Markdown
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir());A=ROOT/'.artifacts/artificial_joint_set/wide';D=ROOT/'docs/experiments/artificial_joint_set'
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'nodefield').is_dir());A=ROOT/'.artifacts/artificial_joint_set/wide';D=ROOT/'docs/experiments/artificial/artificial_joint_set'
 plt.style.use('seaborn-v0_8-whitegrid');plt.rcParams.update({'figure.dpi':105,'axes.spines.top':False,'axes.spines.right':False})
 def csv(p):
  f=A/p;return pd.read_csv(f) if f.exists() else pd.DataFrame()
@@ -111,4 +111,4 @@ md('''## 7. Interpretation
 The transferable part of NodeField is conditional learning of unordered node vectors and a learned realization model. The graph-level objective is **not** interchangeable between a raw NSPPK condition and an arbitrary semantic condition. With a semantic condition, a learned inverse-condition/feasibility scorer must provide information about whether the reconstructed graph belongs to the requested parameter class; minimizing node-vector error alone does not establish this.
 
 The motif-tagged model uses an informative prior available in this special grammar. A generic whole-set model is the stricter flexibility test. Compare exact class success, unconditional parameter recovery, and measured coverage before concluding that the model learns the condition. The on-policy condition critic + learned typed-head feedback + screened candidate pool achieved 11/32 exact classes; the strict whole-set/no-motif branch remained poor. The strongest reported arm is exploratory because multiple alternatives were evaluated on the same held-out 16 classes; independent new class combinations are required for a confirmed generalization claim.''')
-path=Path('notebooks/experiments/17_artificial_joint_set_conditioning.ipynb');n=nb.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3 (py312)','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.12'}});nb.write(n,path);print(path,len(cells))
+path=Path('notebooks/experiments/artificial/17_artificial_joint_set_conditioning.ipynb');n=nb.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3 (py312)','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.12'}});nb.write(n,path);print(path,len(cells))

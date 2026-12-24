@@ -21,7 +21,7 @@ The graph-space bar uses feature-only assignment in the original and diverse tes
 
 ## Question
 
-The previous [conditional mixture experiment](CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md)
+The previous [conditional mixture experiment](../artificial/CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md)
 showed that a sequential proposal distribution preserved graph family much
 better than independent node sampling or score-field sampling. An exhaustive
 tiny-graph embedding-assignment diagnostic recovered 99.4% target-family
@@ -109,7 +109,7 @@ Mean re-embedding RMSE is measured in the same fitted scaled coordinates.
 A high family support alone is insufficient: mapping all samples to just
 one target family can score well on support and poorly on distribution.
 
-The notebook [runs these experiments or loads recorded results](../../notebooks/experiments/04_proposal_reconstruction.ipynb).
+The notebook [runs these experiments or loads recorded results](../../../notebooks/experiments/artificial/04_proposal_reconstruction.ipynb).
 All per-seed rows and configuration metadata are in
 [experiments/proposal_reconstruction](proposal_reconstruction).
 The benchmark is a small controlled demonstration, not an evaluation of

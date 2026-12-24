@@ -9,7 +9,10 @@ import numpy as np
 import torch
 from torch import nn
 
-from ...conditional_mixture_proposal import ConditionalMixtureProposal, fit_mixture_proposal
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    fit_mixture_proposal,
+)
 
 NOISE = 0.05
 NODES = 6
@@ -123,7 +126,7 @@ def held_out_nll(model, x, c, p, seed, independent=False):
 
 
 def build_score(width=32, sigma=.15, steps=60):
-    from ...conditional_node_field_generator import ConditionalNodeFieldModule
+    from nodefield.generation.score_field import ConditionalNodeFieldModule
     # The actual NodeField stationary scalar potential. Its raw LayerNorm is
     # deliberately disabled for this 2D geometric toy: it loses magnitude and
     # much of the directional information in two dimensions.

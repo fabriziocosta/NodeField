@@ -16,11 +16,16 @@ from sklearn.model_selection import GroupShuffleSplit
 from joblib import Parallel,delayed,parallel_config
 from nsppk import NSPPK
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    GRAPH_KERNEL,read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    GRAPH_KERNEL,
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    scaffold_group,
+    executor_map,
 )
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_vector_statistics
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph,encode_graph_chunk
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_vector_statistics
+from nodefield.domains.molecular.features import ELEMENTS, typed_graph, encode_graph_chunk
 
 TARGETS=("size",*ELEMENTS,"single","double","triple")
 MODES=("direction_forest","raw_forest","raw_ridge","raw_neighbor","absolute_ridge")

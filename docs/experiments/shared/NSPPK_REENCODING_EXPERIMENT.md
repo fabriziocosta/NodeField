@@ -1,7 +1,7 @@
 # Re-encoding with the actual NSPPK representation
 
-This experiment complements the [graph-family](../../notebooks/experiments/05_reencoding_graphs.ipynb)
-and [molecular](../../notebooks/experiments/08_molecular_reencoding.ipynb)
+This experiment complements the [graph-family](../../../notebooks/experiments/shared/05_reencoding_graphs.ipynb)
+and [molecular](../../../notebooks/experiments/molecular/08_molecular_reencoding.ipynb)
 benchmarks. It uses NodeField's maintained fitted graph-generator facade
 and actual [NSPPK 3.7.1](https://github.com/fabriziocosta/NSPPK/tree/d4cd995628a799a6106e416963e28801a8cd67e0)
 node features, rather than an invented degree/triangle feature vector.
@@ -49,7 +49,7 @@ node features, rather than an invented degree/triangle feature vector.
   counts and wall time. Timings are CPU observations and dependent on
   encoder, graph size, contention and budget.
 
-The [notebook](../../notebooks/experiments/06_reencoding_nsppk.ipynb) displays
+The [notebook](../../../notebooks/experiments/shared/06_reencoding_nsppk.ipynb) displays
 the archived rows and figures by default, and provides the reproducible
 rerun commands. Raw results and plots are under
 [experiments/nsppk_reencoding](nsppk_reencoding).
@@ -150,7 +150,7 @@ comparison against the old released 64-node re-encoder.
 Reproduce the final stress run:
 
 ```bash
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_large_stress \
+python -m nodefield.experiments.shared.reencoding_large_stress \
   --output artifact/reencoding_large_stress.json
 ```
 

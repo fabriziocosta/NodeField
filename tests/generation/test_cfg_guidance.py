@@ -5,17 +5,12 @@ import numpy as np
 import pytest
 import torch
 
-from conditional_node_field_graph_generator.conditional_node_field_graph_generator import (
-    ConditionalNodeFieldGraphGenerator,
-)
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
+from nodefield.generation.score_field import (
     ConditionalNodeFieldGenerator,
     ConditionalNodeFieldModule,
 )
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
-    GeneratedNodeBatch,
-    GraphConditioningBatch,
-)
+from nodefield.generation.score_field import GeneratedNodeBatch, GraphConditioningBatch
 
 
 class _GraphVectorizer:

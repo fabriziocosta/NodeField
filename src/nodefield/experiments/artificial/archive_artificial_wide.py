@@ -6,10 +6,12 @@ import gzip
 import json
 from pathlib import Path
 
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_plots import (
-    METHOD_LABELS, plot_generated, summary as grammar_summary,
+from nodefield.experiments.artificial.artificial_grammar_plots import (
+    METHOD_LABELS,
+    plot_generated,
+    summary as grammar_summary,
 )
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import analyze_wide_archive
+from nodefield.experiments.artificial.artificial_parameter_control import analyze_wide_archive
 
 
 def archive_complete(source, destination):
@@ -67,7 +69,7 @@ def archive_complete(source, destination):
     for r in stats[stats.split=="all"].itertuples():
         lines.append(f"| {r.study} | {METHOD_LABELS[r.method]} | {r.parameter} | {r.measurable}/{r.draws} ({r.coverage:.0%}) | "
                      f"{fmt(r.pearson)} | {fmt(r.spearman)} | {fmt(r.mean_absolute_error)} | {r.exact_rate:.1%} |")
-    lines+=["","The [executed notebook section 12](../../../notebooks/experiments/07_artificial_grammar_generation.ipynb) contains the plots and actual held-out graph renders.",
+    lines+=["","The [executed notebook section 12](../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) contains the plots and actual held-out graph renders.",
             "The PNG is generated locally; compressed numerical tables and raw graph archives are committed.",
             "",
             "- [Parameter summary including held-out splits](parameter_summary.csv.gz)",
@@ -77,9 +79,9 @@ def archive_complete(source, destination):
             "",
             "## Reproduce",""]
     for (study,seed),m in sorted(metadata.items()):
-        lines.append(f"`python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/{study} --seeds {seed} --epochs {m['epochs']} --proposal-steps {m['proposal_steps']} --head-steps {m['head_steps']} --train-per-class {m['train_per_class']} --draws {m['draws']} --budget {m['budget']} --proposal-kind {m['proposal_kind']} --methods {' '.join(m['methods'])}`")
+        lines.append(f"`python -m nodefield.experiments.artificial.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/{study} --seeds {seed} --epochs {m['epochs']} --proposal-steps {m['proposal_steps']} --head-steps {m['head_steps']} --train-per-class {m['train_per_class']} --draws {m['draws']} --budget {m['budget']} --proposal-kind {m['proposal_kind']} --methods {' '.join(m['methods'])}`")
         lines.append("")
-    lines.append("After the runs complete, execute `python -m conditional_node_field_graph_generator.experiments.archive_artificial_wide` and rerun section 12.")
+    lines.append("After the runs complete, execute `python -m nodefield.experiments.artificial.archive_artificial_wide` and rerun section 12.")
     (destination/"README.md").write_text("\n".join(lines)+"\n")
     for study in sorted(rows.study.unique()):
         fig=plot_generated(rows,study,heldout_only=True,max_classes=4)
@@ -93,6 +95,6 @@ def archive_complete(source, destination):
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source",type=Path,default=Path(".artifacts/artificial_grammar_wide"))
-    parser.add_argument("--destination",type=Path,default=Path("docs/experiments/artificial_grammar_wide"))
+    parser.add_argument("--destination",type=Path,default=Path("docs/experiments/artificial/artificial_grammar_wide"))
     args=parser.parse_args()
     raise SystemExit(0 if archive_complete(args.source,args.destination) else 2)

@@ -1,6 +1,6 @@
 import torch
-from conditional_node_field_graph_generator.condition_projection import project_set_condition
-from conditional_node_field_graph_generator.joint_set import project_root_sum
+from nodefield.context.condition_projection import project_set_condition
+from nodefield.generation.joint_set import project_root_sum
 
 def test_linear_sum_is_exact_special_case():
     torch.manual_seed(8)

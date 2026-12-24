@@ -8,7 +8,7 @@ from dataclasses import replace
 import networkx as nx
 import numpy as np
 
-from .reencoding import _matrix, reencode_adjacency
+from nodefield.reconstruction.reencoding import _matrix, reencode_adjacency
 
 
 def _attributes_equal(a, b):
@@ -196,7 +196,7 @@ def reencode_graph(
 
     cache = None
     if encoder_cache_entries:
-        from .reencoding_cache import IsomorphicEncoderCache
+        from nodefield.reconstruction.reencoding_cache import IsomorphicEncoderCache
 
         cache = IsomorphicEncoderCache(
             encode,

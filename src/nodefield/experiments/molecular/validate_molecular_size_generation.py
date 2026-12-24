@@ -5,12 +5,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from rdkit import Chem
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import parse_large
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule,read_json_gz
+from nodefield.experiments.molecular.molecular_size_cohort import parse_large
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import molecule, read_json_gz
 
 def validate(root):
     root=Path(root);d=read_json_gz(root/'generation.json.gz');rows=d['rows']

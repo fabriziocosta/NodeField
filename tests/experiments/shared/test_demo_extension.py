@@ -9,11 +9,9 @@ import pandas as pd
 import pytest
 import torch
 
-from conditional_node_field_graph_generator.extensions.demo import (
-    trial_scoring,
-    zinc_hyperparameter_optimization as zinc_hopt,
-)
-from conditional_node_field_graph_generator.extensions.demo.pipeline import (
+from nodefield.experiments.shared import trial_scoring
+from nodefield.experiments.molecular import hyperparameter_optimization as zinc_hopt
+from nodefield.experiments.shared.workflows import (
     FeasibilityEstimator,
     FeasibilityEstimatorFeatureCannotExist,
     WithinRangeFeasibilityEstimatorFromNumericalFunction,
@@ -32,7 +30,7 @@ from conditional_node_field_graph_generator.extensions.demo.pipeline import (
     score_graph_generator_feasible_rate,
     unlabel,
 )
-from conditional_node_field_graph_generator.extensions.demo.visualization import (
+from nodefield.utils.visualization import (
     _temporary_decoder_n_jobs,
     compare_real_vs_generated,
     infer_display_mode,
@@ -40,7 +38,7 @@ from conditional_node_field_graph_generator.extensions.demo.visualization import
     select_pos_neg,
     show_molecules,
 )
-from conditional_node_field_graph_generator.extensions.synthetic import ArtificialGraphDatasetConstructor
+from nodefield.domains.artificial import ArtificialGraphDatasetConstructor
 
 
 def _labeled_graph(label):
@@ -156,11 +154,11 @@ def test_build_zinc_dataset_uses_compact_size_interface(monkeypatch, tmp_path):
             return graphs, metadata
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.download_zinc_dataset",
+        "nodefield.experiments.shared.workflows.download_zinc_dataset",
         fake_download,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.ZINCLoader",
+        "nodefield.experiments.shared.workflows.ZINCLoader",
         _FakeZINCLoader,
     )
 
@@ -213,7 +211,7 @@ def test_prepare_zinc_data_split_builds_targets_and_debug_subsets(monkeypatch, t
         return list(graphs), metadata.copy(), dict(manifest)
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.build_zinc_dataset",
+        "nodefield.experiments.shared.workflows.build_zinc_dataset",
         fake_build_zinc_dataset,
     )
 
@@ -379,23 +377,23 @@ def test_build_graph_generator_sets_oracle_budget_and_forwards_overrides():
 
 def test_build_graph_generator_disables_feasibility_when_optional_dependencies_are_missing(monkeypatch):
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.compose",
+        "nodefield.experiments.shared.workflows.compose",
         None,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.cycle",
+        "nodefield.experiments.shared.workflows.cycle",
         None,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.neighborhood",
+        "nodefield.experiments.shared.workflows.neighborhood",
         None,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.unlabel",
+        "nodefield.experiments.shared.workflows.unlabel",
         None,
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline.combination",
+        "nodefield.experiments.shared.workflows.combination",
         None,
     )
 
@@ -408,7 +406,7 @@ def test_build_graph_generator_disables_feasibility_when_optional_dependencies_a
 
 def test_ensure_demo_feasibility_estimator_names_aromatic_level(monkeypatch):
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.pipeline._AbstractGraphFeasibilityEstimator",
+        "nodefield.experiments.shared.workflows._AbstractGraphFeasibilityEstimator",
         object,
     )
     children = [type("_Leaf", (), {"parallel": True})() for _ in range(5)]
@@ -655,7 +653,7 @@ def test_run_zinc_hyperparameter_optimization_ranks_product_score(
         config,
         notebook_context={
             "ARTIFACT_ROOT": tmp_path / "artifacts",
-            "NOTEBOOK_DATA_ROOT": tmp_path / "datasets",
+            "DATA_ROOT": tmp_path / "datasets",
         },
     )
 
@@ -840,11 +838,11 @@ def test_compare_real_vs_generated_raises_when_no_feasible_outputs():
 def test_compare_real_vs_generated_returns_summary_tables(monkeypatch):
     displayed = []
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.visualization.display",
+        "nodefield.utils.visualization.display",
         lambda obj: displayed.append(obj),
     )
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.extensions.demo.visualization.plt.show",
+        "nodefield.utils.visualization.plt.show",
         lambda: None,
     )
 

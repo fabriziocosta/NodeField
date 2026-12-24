@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ...persistence import load_graph_generator, save_graph_generator
+from nodefield.utils.persistence import load_graph_generator, save_graph_generator
 
 
 TRIAL_GENERATOR_MODEL_NAME = "graph_generator"

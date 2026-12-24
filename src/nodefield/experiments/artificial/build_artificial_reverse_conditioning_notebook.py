@@ -18,8 +18,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import networkx as nx
 from IPython.display import display, Markdown
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir())
-D=ROOT/'docs/experiments/condition_reverse_mapping'
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'nodefield').is_dir())
+D=ROOT/'docs/experiments/shared/condition_reverse_mapping'
 plt.style.use('seaborn-v0_8-whitegrid')
 plt.rcParams.update({'figure.dpi':110,'axes.spines.top':False,'axes.spines.right':False})
 def read_json(name):return json.loads((D/name).read_text())
@@ -136,7 +136,7 @@ md("""## 8. Interpretation
 A learned reverse map unifies training, latent correction and actual graph feedback in a domain-neutral interface. It does not assure realizability, especially when generated rows deviate from real node sets. Combine the training-time inverse residual with a proposal-aware decoder and independent verification of the reconstructed graph. Optional learned counts and pair inventories should only be hardened if training data demonstrate stable, predictable constraints; continuous q may not have repeated conditioning populations.
 
 Model fitting and selection, stochastic proposals, clean reverse accuracy, actual graph outcomes and computational cost are separate measurements. See the detailed report and fixed fresh protocol in this repository. Notebook 20 treats known analytical NSPPK sums as a special case and compares learned/analytic feedback on molecules.""")
-p=Path('notebooks/experiments/19_general_reverse_conditioning_artificial.ipynb')
+p=Path('notebooks/02_artificial_conditioning.ipynb')
 obj=nb.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3 (py312)','language':'python','name':'python3'}})
 p.parent.mkdir(parents=True,exist_ok=True);nb.write(obj,p)
 print(p)

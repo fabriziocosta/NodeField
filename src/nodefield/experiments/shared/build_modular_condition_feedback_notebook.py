@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from IPython.display import display,Markdown,Image
 from rdkit import Chem
 from rdkit.Chem import Draw
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir());A=ROOT/'.artifacts/molecular_hybrid_feedback';C=ROOT/'.artifacts/molecular_size_scaling/molecular_critic';D=ROOT/'docs/experiments/modular_condition_feedback'
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'nodefield').is_dir());A=ROOT/'.artifacts/molecular_hybrid_feedback';C=ROOT/'.artifacts/molecular_size_scaling/molecular_critic';D=ROOT/'docs/experiments/shared/modular_condition_feedback'
 plt.style.use('seaborn-v0_8-whitegrid');plt.rcParams.update({'figure.dpi':105,'axes.spines.top':False,'axes.spines.right':False})
 def j(p):return json.loads(p.read_text()) if p.exists() else {}
 def csv(p):return pd.read_csv(p) if p.exists() else pd.DataFrame()
@@ -33,7 +33,7 @@ md('''## 1. One architecture, separate feedback policies
 The generator can constrain an additive subset of node coordinates if the supplied conditioning representation has an exact additive decomposition. For semantic or other non-additive inputs the projection is disabled. Both are distinct from what the reconstruction search minimizes. The latter can compose exact descriptor mismatch, learned conditional error and other independently defined score terms, such as feasibility.
 
 For a molecular graph G and raw query q, the direct part is squared relative NSPPK L2, while the critic estimates actual structural profile mismatch conditioned on q. The two signals are not statistically independent: they are related to the same true graph, but may rank candidate structures differently. The hybrid weight and critic scale are fixed before evaluating held-out queries. The generator and decoder are unchanged across search arms.''')
-code('''from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,DirectDescriptorFeedback,ScalarErrorFeedback,ConditionFeedback
+code('''from nodefield.context.condition_feedback import CandidateFeedbackBatch,DirectDescriptorFeedback,ScalarErrorFeedback,ConditionFeedback
 q=np.array([2.,1.]);r=np.array([[2.,1.],[1.,2.]])
 b=CandidateFeedbackBatch(condition=q,graphs=[None,None],actual_descriptor=r)
 f=ConditionFeedback([DirectDescriptorFeedback(q,weight=.5),ScalarErrorFeedback(lambda batch:np.array([.3,.1]),weight=.5,name='learned_error')]);show(pd.DataFrame(f.discrepancies(b)));print('The search objective receives generic numeric residuals, targets and weights. The learned term uses sqrt(error) so the squared-residual objective is linear in its estimated nonnegative error.')
@@ -94,4 +94,4 @@ code('''for label,path in [('Structural weight sensitivity',A/'sensitivity'),('A
 md('''## 6. Interpretation and limitations
 
 Exact descriptor feedback gives a precise numerical measure in the requested representation. A learned critic can favor different structural matches or improve search ordering, but any benefit is an empirical question, especially because the critic is trained on finite valid perturbations and mismatches rather than every generated graph. Report held-out paired comparisons rather than tuning on the evaluation set. The on-policy critic produces a small real target-specific improvement (mean true structure error .11575 → .11401 for 50/50 hybrid) while worsening actual raw L2 (.46518 → .47061). All 100 outputs are valid and novel in each arm. Direct remains default for NSPPK-conditioned reconstruction; choose a separate learned score only to optimize a separately established structural or semantic goal. A conditional critic is an optional generic surrogate, not a replacement for an available stronger exact scoring function by default.''')
-p=Path('notebooks/experiments/18_modular_condition_feedback.ipynb');n=nb.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3 (py312)','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.12'}});nb.write(n,p);print(p,len(cells))
+p=Path('notebooks/experiments/shared/18_modular_condition_feedback.ipynb');n=nb.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3 (py312)','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.12'}});nb.write(n,p);print(p,len(cells))

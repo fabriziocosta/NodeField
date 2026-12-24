@@ -11,13 +11,21 @@ import json
 import numpy as np
 from scipy.sparse import csr_matrix, vstack
 from sklearn.preprocessing import StandardScaler
-from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-from conditional_node_field_graph_generator.condition_feedback import (CandidateFeedbackBatch,
-    ConditionFeedback,DirectDescriptorFeedback,ScalarErrorFeedback)
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    FittedRepresentations,VectorOnlyGenerator,score_candidate,molecule,
-    GRAPH_WEIGHT,FEASIBILITY_WEIGHT,
+from nodefield.reconstruction.reencoding import reencode_adjacency
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    DirectDescriptorFeedback,
+    ScalarErrorFeedback,
+)
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    FittedRepresentations,
+    VectorOnlyGenerator,
+    score_candidate,
+    molecule,
+    GRAPH_WEIGHT,
+    FEASIBILITY_WEIGHT,
 )
 
 
@@ -53,9 +61,9 @@ def encode_raw_search_batch(generator, atoms, batch, z_dim, norm, *, graph_only,
                 violations = (np.zeros(len(graphs)) if generator.feasibility is None else
                               generator.feasibility.number_of_violations(graphs))
     else:
-        from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform, supports_graph_kernel
-        from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
-        from conditional_node_field_graph_generator.domains.molecular_additive_nsppk import CombinedRootNodeKernel, StructuralRootKernel
+        from nodefield.representation.nsppk_features import fast_graph_transform, supports_graph_kernel
+        from nodefield.experiments.molecular.molecular_fast_feasibility import molecular_violations
+        from nodefield.domains.molecular.representation import CombinedRootNodeKernel, StructuralRootKernel
         if graph_only:
             node_z = np.zeros((len(batch), len(atoms), z_dim), np.float32)
             raw_graph = fast_graph_transform(graphs, rep.raw.graph_kernel, pair_batch=pair_batch, aggregate_graph=aggregate_graph)
@@ -92,7 +100,7 @@ def encode_raw_search_batch(generator, atoms, batch, z_dim, norm, *, graph_only,
 @lru_cache(maxsize=4)
 def load_feedback_critic(path):
     """Worker-local cache: only a path is carried with proposal packets."""
-    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import load_critic
+    from nodefield.experiments.molecular.molecular_condition_critic import load_critic
     return load_critic(Path(path))
 
 

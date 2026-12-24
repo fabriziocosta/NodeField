@@ -3,10 +3,12 @@ import networkx as nx
 import pandas as pd
 import pytest
 
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import (
-    realized_parameters, measure_rows, parameter_summary,
+from nodefield.experiments.artificial.artificial_parameter_control import (
+    realized_parameters,
+    measure_rows,
+    parameter_summary,
 )
-from conditional_node_field_graph_generator.extensions.synthetic.datasets import generate_cycle_path_star_graph
+from nodefield.domains.artificial.datasets import generate_cycle_path_star_graph
 
 
 def example(cycle=5,path=2,arms=3,length=2):

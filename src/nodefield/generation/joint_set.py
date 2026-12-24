@@ -42,7 +42,7 @@ class ConditionalJointSet(nn.Module):
         super().__init__()
         local_dim=node_dim if local_dim is None else local_dim
         if not 0<=local_dim<=node_dim:raise ValueError("local_dim must be within node dimensions")
-        from .context_reconstruction import context_mode
+        from nodefield.context.context_reconstruction import context_mode
         self.context_reconstruction=context_mode(context_reconstruction,node_dim-local_dim)
         self.node_dim=node_dim
         self.config=dict(q_dim=q_dim,node_dim=node_dim,local_dim=local_dim,capacity=capacity,width=width,
@@ -76,7 +76,7 @@ class ConditionalJointSet(nn.Module):
         h=self.context_norm(self.slot[None,:active_width]+self.atom(slots)+self.condition(c)[:,None])
         h=self.self_attention(h,src_key_padding_mask=~mask)
         z=self.output(h)
-        from .context_reconstruction import context_mode
+        from nodefield.context.context_reconstruction import context_mode
         mode=context_mode(self.context_reconstruction if context_reconstruction is None else context_reconstruction,additive_dim)
         if mode=='sum' and not additive_dim:
             raise ValueError('Exact sum requires an additive coordinate subspace')

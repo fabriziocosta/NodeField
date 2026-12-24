@@ -3,9 +3,9 @@
 import io
 import pickle
 import numpy as np
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
-from conditional_node_field_graph_generator.experiments.shared_pipeline_smoke import run_smoke
-from conditional_node_field_graph_generator.domains.molecular import MoleculeCase
+from nodefield.utils.artifact_io import load_trusted_artifact
+from nodefield.experiments.shared.shared_pipeline_smoke import run_smoke
+from nodefield.domains.molecular.adapter import MoleculeCase
 
 
 def test_public_fit_generate_in_both_domains_without_artifacts():

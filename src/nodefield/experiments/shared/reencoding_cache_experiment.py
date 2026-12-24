@@ -12,8 +12,8 @@ import numpy as np
 from scipy import sparse
 from sklearn.decomposition import TruncatedSVD
 
-from ...reencoding_cache import IsomorphicEncoderCache
-from .reencoding_nsppk_experiment import graph_atlas
+from nodefield.reconstruction.reencoding_cache import IsomorphicEncoderCache
+from nodefield.experiments.shared.reencoding_nsppk_experiment import graph_atlas
 
 
 def random_connected_graph(n, rng):

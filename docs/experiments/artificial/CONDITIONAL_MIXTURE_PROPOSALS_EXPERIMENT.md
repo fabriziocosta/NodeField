@@ -1,6 +1,6 @@
 # Conditional mixture proposals: experimental results (23 December 2026)
 
-[Notebook](../../notebooks/experiments/03_conditional_mixture_proposals.ipynb) ·
+[Notebook](../../../notebooks/experiments/artificial/03_conditional_mixture_proposals.ipynb) ·
 [Architecture and API](CONDITIONAL_MIXTURE_PROPOSALS.md) ·
 [Raw per-seed tables](conditional_mixture_proposals)
 

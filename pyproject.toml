@@ -71,7 +71,7 @@ full = [
 [tool.setuptools.packages.find]
 where = ["src"]
 include = [
-  "conditional_node_field_graph_generator*"
+  "nodefield*"
 ]
 exclude = ["tests*", "docs*", "notebooks*", "*.egg-info"]
 

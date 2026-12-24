@@ -11,7 +11,7 @@ try:
 except Exception:  # pragma: no cover
     plt = None
 
-from .graph_decode_utils import _normalize_violating_edge_sets
+from nodefield.reconstruction.graph_decode_utils import _normalize_violating_edge_sets
 
 
 def _is_molecule_like_graph(graph: nx.Graph) -> bool:

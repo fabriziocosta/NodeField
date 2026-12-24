@@ -10,21 +10,21 @@ import warnings
 
 import numpy as np
 import networkx as nx
-from .node_batches import GeneratedNodeBatch, GraphConditioningBatch
+from nodefield.training.node_batches import GeneratedNodeBatch, GraphConditioningBatch
 
-from .decode_preparation import (
+from nodefield.reconstruction.decode_preparation import (
     build_masked_prob_matrix,
     build_single_generated_node_batch,
     resolve_predicted_edge_labels,
     resolve_predicted_node_labels,
 )
-from .decoder_assembly import (
+from nodefield.reconstruction.decoder_assembly import (
     assemble_graph,
     edge_label_list_to_matrix,
     edge_label_matrix_to_list,
 )
-from .diagnostics import _plot_decoder_diagnostics
-from .runtime_utils import run_with_fork_timeout, verbose_log
+from nodefield.utils.diagnostics import _plot_decoder_diagnostics
+from nodefield.utils.runtime_utils import run_with_fork_timeout, verbose_log
 
 Edge = tuple[int, int]
 
@@ -206,7 +206,7 @@ def solve_oracle_relaxed_adjacency(
     edge_violation_prior: Optional[np.ndarray] = None,
     active_node_mask: Optional[np.ndarray] = None,
 ) -> np.ndarray:
-    from .oracle_utils import apply_oracle_edge_memory_penalty
+    from nodefield.reconstruction.oracle_utils import apply_oracle_edge_memory_penalty
 
     solve_prob_matrix = np.asarray(masked_prob_matrix, dtype=float)
     if edge_violation_prior is not None and owner.oracle_edge_memory_penalty > 0.0:
@@ -267,7 +267,7 @@ def decode_generated_nodes_with_oracle(
     graph_conditioning: Optional[GraphConditioningBatch] = None,
 ) -> List[Optional[nx.Graph]]:
     """Decode one generated batch using the feasibility oracle, label repairs, and structural cuts."""
-    from .oracle_utils import (
+    from nodefield.reconstruction.oracle_utils import (
         enumerate_localized_edge_addition_proposals,
         update_oracle_edge_memory,
     )

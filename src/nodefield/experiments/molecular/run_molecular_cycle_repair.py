@@ -15,12 +15,25 @@ from joblib import Parallel,delayed,parallel_config
 import cloudpickle
 from rdkit import Chem
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,
-    GRAPH_KERNEL,GRAPH_WEIGHT,FEASIBILITY_WEIGHT,molecule,fingerprint_similarity)
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,encode_graph_chunk
-from conditional_node_field_graph_generator.experiments.molecular_cycle_rank import CycleRankHead,cycle_rank
-from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_cycle_repair
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    scaffold_group,
+    executor_map,
+    GRAPH_KERNEL,
+    GRAPH_WEIGHT,
+    FEASIBILITY_WEIGHT,
+    molecule,
+    fingerprint_similarity,
+)
+from nodefield.domains.molecular.features import typed_graph, encode_graph_chunk
+from nodefield.experiments.molecular.molecular_cycle_rank import CycleRankHead, cycle_rank
+from nodefield.reconstruction.reencoding import reencode_adjacency
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_cycle_repair,
+)
 
 METHODS=("initial","fixed_edges","variable_edges","variable_edges_rank")
 def refine(gen,atoms,a,q,budget,seed,*,variable=False,rank=None):
@@ -86,7 +99,7 @@ def run(cohort,source,rank_result,output,workers,budget,seed,variants):
     head=CycleRankHead(model,seed,workers).fit(qtrain,np.array([cycle_rank(c) for c in train]))
     qs=kernel.transform([typed_graph(c.atoms,c.adjacency) for c in targets]).toarray()
     ranks=head.predict(qs)
-    from conditional_node_field_graph_generator.extensions.demo.pipeline import build_graph_generator
+    from nodefield.experiments.shared.workflows import build_graph_generator
     fe=build_graph_generator(maximum_epochs=1,feasibility_parallel=True,feasibility_backend="loky",
       feasibility_n_jobs=workers,decoder_n_jobs=1,verbose=0).feasibility_estimator
     with parallel_config(backend="loky",inner_max_num_threads=1):fe.fit([typed_graph(c.atoms,c.adjacency) for c in train])

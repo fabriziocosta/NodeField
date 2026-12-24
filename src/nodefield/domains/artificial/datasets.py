@@ -9,8 +9,8 @@ import networkx as nx
 import numpy as np
 from toolz import curry
 
-from ...naming_utils import sanitize_model_token
-from .primitives import make_graph_generator
+from nodefield.utils.naming_utils import sanitize_model_token
+from nodefield.domains.artificial.primitives import make_graph_generator
 
 
 def _normalize_hash_value(value):

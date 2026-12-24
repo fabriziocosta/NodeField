@@ -12,10 +12,10 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from ...conditional_node_field_generator import ConditionalNodeFieldGenerator, GeneratedNodeBatch
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from ...conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
-from .embedding_mixture_experiment import (
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator, GeneratedNodeBatch
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
+from nodefield.experiments.artificial.embedding_mixture_experiment import (
     LocalStructureEmbedding,
     SizeOnlyCondition,
     graph_pool,
@@ -347,7 +347,7 @@ def compare_decoders(
     summary=summarize,
     experiment="original",
 ):
-    from ...proposal_reconstruction import (
+    from nodefield.reconstruction.proposal_reconstruction import (
         ProposalReconstructionHead,
         calibrate_proposal_noise,
         fit_proposal_reconstruction,
@@ -598,7 +598,7 @@ def summarize_diverse(graphs, requested, *, expected_edges):
 
 def compare_hybrid_heads(output, *, seed, summary=summarize, experiment="original"):
     """Hold one original head constant at a time; use the exact same draws."""
-    from ...proposal_reconstruction import ProposalReconstructionHead
+    from nodefield.reconstruction.proposal_reconstruction import ProposalReconstructionHead
 
     out = Path(output)
     data = np.load(out / f"seed_{seed}.npz")
@@ -706,7 +706,7 @@ def run_heldout_size_experiment(
     Uses the actual public generator fit and decode APIs. The validation of
     conditional generation and clean reconstruction are reported separately.
     """
-    from ...proposal_reconstruction import refine_embedding_adjacency
+    from nodefield.reconstruction.proposal_reconstruction import refine_embedding_adjacency
 
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -863,7 +863,10 @@ def compare_degree_likelihood(
     output, *, seed, summary=summarize, experiment="original", refinement_evaluations=1500
 ):
     """Categorical degree likelihood versus the earlier point-degree objective."""
-    from ...proposal_reconstruction import ProposalReconstructionHead, refine_embedding_adjacency
+    from nodefield.reconstruction.proposal_reconstruction import (
+        ProposalReconstructionHead,
+        refine_embedding_adjacency,
+    )
 
     out = Path(output)
     data = np.load(out / f"seed_{seed}.npz")
@@ -954,7 +957,10 @@ def run_heldout_proposal_probe(
     training graph pools. This is a separate larger draw of the proposal.
     """
     from sklearn.preprocessing import MinMaxScaler
-    from ...conditional_mixture_proposal import ConditionalMixtureProposal, fit_mixture_proposal
+    from nodefield.generation.conditional_mixture_proposal import (
+        ConditionalMixtureProposal,
+        fit_mixture_proposal,
+    )
 
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -1037,7 +1043,10 @@ def compare_refinement_only(
     The initial graphs are recomputed with the same projected-degree ILP.
     Cache them once so refinement can be resumed without retraining.
     """
-    from ...proposal_reconstruction import ProposalReconstructionHead, refine_embedding_adjacency
+    from nodefield.reconstruction.proposal_reconstruction import (
+        ProposalReconstructionHead,
+        refine_embedding_adjacency,
+    )
 
     out = Path(output)
     d = np.load(out / f"seed_{seed}.npz")
@@ -1181,7 +1190,9 @@ def probe_original_catalogue(output, *, seed):
     decoder or graph-space search.
     """
     from scipy.optimize import linear_sum_assignment
-    from .conditional_mixture_graph_diagnostic import unicyclic_catalogue
+    from nodefield.experiments.artificial.conditional_mixture_graph_diagnostic import (
+        unicyclic_catalogue,
+    )
 
     out = Path(output)
     data = np.load(out / f"seed_{seed}.npz")
@@ -1221,8 +1232,10 @@ def probe_original_catalogue(output, *, seed):
 def verify_original_optimality(output, *, seed, refinement_evaluations=1500):
     """Compare local feature-only loss with exhaustive shape loss per sample."""
     from scipy.optimize import linear_sum_assignment
-    from .conditional_mixture_graph_diagnostic import unicyclic_catalogue
-    from ...proposal_reconstruction import refine_embedding_adjacency
+    from nodefield.experiments.artificial.conditional_mixture_graph_diagnostic import (
+        unicyclic_catalogue,
+    )
+    from nodefield.reconstruction.proposal_reconstruction import refine_embedding_adjacency
 
     out = Path(output)
     data = np.load(out / f"seed_{seed}.npz")

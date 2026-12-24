@@ -56,7 +56,7 @@ Rendered figure: notebook section 11 (also generated locally as `grid_two_seed.p
 The repository ignores PNG and plain CSV artifacts. Compressed tables and raw measurements are committed, and the two main plots are embedded in the notebook. Reproduce all local PNGs and plain CSVs from the repository root without training:
 
 ```sh
-python -m conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control
+python -m nodefield.experiments.artificial.artificial_parameter_control
 ```
 
-The [experiment notebook](../../../notebooks/experiments/07_artificial_grammar_generation.ipynb) section 11 includes the plots and tables.
+The [experiment notebook](../../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) section 11 includes the plots and tables.

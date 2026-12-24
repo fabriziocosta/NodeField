@@ -6,13 +6,29 @@ import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
 from threadpoolctl import threadpool_limits
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import ROOT,load_critic,packed_case,profile,structure_error,local_edit,raw_sq,typed_graph,fast_graph_transform,diagnostics
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import load_pipeline,infer_queries
-from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import solve_adaptive_typed_graph
-from conditional_node_field_graph_generator.experiments.learned_condition_critic import fit_critic
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import case_group
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,molecule
+from nodefield.experiments.molecular.molecular_condition_critic import (
+    ROOT,
+    load_critic,
+    packed_case,
+    profile,
+    structure_error,
+    local_edit,
+    raw_sq,
+    typed_graph,
+    fast_graph_transform,
+    diagnostics,
+)
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import (
+    load_pipeline,
+    infer_queries,
+)
+from nodefield.experiments.molecular.molecular_constructive_decoder import (
+    solve_adaptive_typed_graph,
+)
+from nodefield.experiments.shared.learned_condition_critic import fit_critic
+from nodefield.experiments.molecular.molecular_size_cohort import case_group
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz, molecule
 
 
 def one(p,i,packed,adapter,neighbors,seed):

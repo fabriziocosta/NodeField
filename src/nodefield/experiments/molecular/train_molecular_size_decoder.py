@@ -11,11 +11,22 @@ import numpy as np
 import pandas as pd
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import (ConditionalJointSet,load_frozen,fitted_inputs,assignment,crop_training_batch)
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS,ROOT,synchronize
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    fitted_inputs,
+    assignment,
+    crop_training_batch,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import (
+    SOURCE,
+    SCALERS,
+    ROOT,
+    synchronize,
+)
 
 def train(model_dir,checkpoint,steps=1600,batch_size=64,device_name='mps',seed=914):
     model_dir=Path(model_dir);out=model_dir/'typed_proposal_expanded.pt';device=torch.device(device_name);torch.set_num_threads(2);torch.manual_seed(seed)

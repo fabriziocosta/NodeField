@@ -13,11 +13,17 @@ from rdkit import Chem, DataStructs
 from rdkit.Chem import Draw
 from nsppk import NSPPK
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    read_json_gz,parse_case,molecule,GRAPH_KERNEL,scaffold_group,FP,executor_map,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    parse_case,
+    molecule,
+    GRAPH_KERNEL,
+    scaffold_group,
+    FP,
+    executor_map,
 )
-from conditional_node_field_graph_generator.experiments.molecular_inventory_prediction import inventory
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,ELEMENTS
+from nodefield.experiments.molecular.molecular_inventory_prediction import inventory
+from nodefield.domains.molecular.features import typed_graph, ELEMENTS
 
 METHODS=("initial","graph_raw_plus_feasibility","graph_raw_only_feasibility")
 METHOD_LABELS={"initial":"Initial","graph_raw_plus_feasibility":"Node + raw NSPPK + feasibility",
@@ -247,7 +253,7 @@ def archive(source,dest,cohort,*,fresh=False):
            "|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for r in stats.itertuples():
         lines.append(f"| {r.train_size:,} | {VARIANT_LABELS.get(r.variant,r.variant)} | {METHOD_LABELS.get(r.method,r.method)} | {r.valid_count}/{r.requests} | {r.cosine_all:.3f} | {r.relative_l2_valid:.3f} | {r.novel_all:.1%} | {r.both_counts_exact_all:.1%} | {r.cycle_rank_exact_all:.1%} | {r.atom_l1:.2f} | {r.violations_valid:.2f} |")
-    lines+=["","[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb)."]
+    lines+=["","[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb)."]
     (dest/"README.md").write_text("\n".join(lines)+"\n")
     print(f"Archived and independently verified {len(rows):,} variant outcomes",flush=True)
     return True

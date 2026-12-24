@@ -6,7 +6,7 @@ feasibility, generic moves, seed, exact N/E and candidate budget are identical.
 The target molecule is used only for post-generation independent evaluation.
 """
 from __future__ import annotations
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 import argparse,ast,hashlib,json,time,subprocess,os
 from pathlib import Path
@@ -26,8 +26,8 @@ def init(source,critic_path):
     if _EV is not None:return
     import cloudpickle
     from threadpoolctl import threadpool_limits
-    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import load_critic
-    from conditional_node_field_graph_generator.experiments import molecular_nsppk_raw_condition as module
+    from nodefield.experiments.molecular.molecular_condition_critic import load_critic
+    from nodefield.experiments.molecular import molecular_nsppk_raw_condition as module
     threadpool_limits(limits=1)
     with (Path(source)/"evaluation-model.pkl").open("rb") as f:_EV=load_trusted_artifact(f)
     _CRITIC=load_critic(critic_path)
@@ -39,9 +39,9 @@ def init(source,critic_path):
 
 
 def score(p,target,r,a,method,elapsed,evaluated):
-    from conditional_node_field_graph_generator.experiments.molecular_condition_critic import profile, structure_error
-    from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-    from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
+    from nodefield.experiments.molecular.molecular_condition_critic import profile, structure_error
+    from nodefield.representation.nsppk_features import fast_graph_transform
+    from nodefield.domains.molecular.features import typed_graph
     atoms,z,q=p["atoms"],p["z"],p["q"]
     rec=_EV.score(atoms,a,z,q,target,method,elapsed,evaluated,r)
     rec.update(critic_score=None,structural_profile_error=None,exact_ne=False)
@@ -59,7 +59,7 @@ def run_case(spec,source,critic_path,scale,budget,seed,legacy_ids,arms_spec):
     first_task=_EV is None;loaded=time.perf_counter()
     init(source,critic_path)
     worker_initialization_s=time.perf_counter()-loaded if first_task else 0.
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result
+    from nodefield.experiments.molecular.molecular_nsppk_raw_condition import raw_search_result
     p,target,r,initial,prior_direct=spec
     idx=int(r["target_id"]);s=seed+idx
     a=np.asarray(initial["adjacency"],np.int8) if initial["valid"] else None
@@ -150,7 +150,10 @@ def main():
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
     import cloudpickle
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+        read_json_gz,
+        write_json_gz,
+    )
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",type=Path,default=SOURCE);p.add_argument("--critic",type=Path,default=CRITIC)
     p.add_argument("--output",type=Path,default=OUT);p.add_argument("--workers",type=int,default=6)
@@ -178,7 +181,9 @@ def main():
     # script is launched as __main__. Loky then retains the fitted objects
     # in each worker process across all assigned requests (rather than
     # serializing __main__ globals afresh for every job).
-    from conditional_node_field_graph_generator.experiments.benchmark_molecular_condition_feedback import run_case as worker_case
+    from nodefield.experiments.molecular.benchmark_molecular_condition_feedback import (
+        run_case as worker_case,
+    )
     rows=[];checks=[];start=time.perf_counter()
     with (a.output/"partial.jsonl").open("w") as f,parallel_config(backend="loky",inner_max_num_threads=1):
         stream=Parallel(n_jobs=a.workers,batch_size=1,return_as="generator_unordered")(

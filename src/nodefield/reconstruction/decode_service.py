@@ -9,14 +9,14 @@ from typing import Any, Optional, Sequence, Union
 import networkx as nx
 import numpy as np
 
-from .conditional_node_field_generator import GeneratedNodeBatch, GraphConditioningBatch
-from .conditional_node_field_graph_decoder import decode_generated_nodes
-from .decode_pipeline import (
+from nodefield.generation.score_field import GeneratedNodeBatch, GraphConditioningBatch
+from nodefield.reconstruction.score_field_decoder import decode_generated_nodes
+from nodefield.reconstruction.decode_pipeline import (
     decode_with_feasibility_slots_core,
     finalize_feasibility_graphs,
     should_apply_feasibility_filtering,
 )
-from .runtime_utils import verbose_log
+from nodefield.utils.runtime_utils import verbose_log
 
 
 @dataclass

@@ -1,8 +1,11 @@
 """Shared direct/scalar/hybrid feedback numerical contract."""
 import numpy as np
 import pytest
-from conditional_node_field_graph_generator.condition_feedback import (
-    CandidateFeedbackBatch,ConditionFeedback,DirectDescriptorFeedback,ScalarErrorFeedback,
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    DirectDescriptorFeedback,
+    ScalarErrorFeedback,
 )
 
 
@@ -40,8 +43,11 @@ def test_direct_feedback_reproduces_legacy_vector_and_feasibility_exactly():
 
 
 def test_learned_vector_feedback_reuses_node_set_and_scales():
-    from conditional_node_field_graph_generator.condition_feedback import (
-        PredictedConditionFeedback, CandidateFeedbackBatch, ConditionFeedback)
+    from nodefield.context.condition_feedback import (
+        PredictedConditionFeedback,
+        CandidateFeedbackBatch,
+        ConditionFeedback,
+    )
     import numpy as np
     q=np.array([2.,4.]);scale=np.array([2.,4.])
     rows=np.array([[[1.,3.],[2.,5.]],[[3.,6.],[5.,10.]]])

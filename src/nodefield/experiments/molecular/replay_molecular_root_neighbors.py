@@ -11,11 +11,20 @@ from pathlib import Path
 import numpy as np
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import write_json_gz,read_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_root_dictionary import eval_root_dictionary,handshake_violation
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_root_dictionary
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    write_json_gz,
+    read_json_gz,
+)
+from nodefield.experiments.molecular.molecular_root_dictionary import (
+    eval_root_dictionary,
+    handshake_violation,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import (
+    initialize_model,
+    evaluate_root_dictionary,
+)
 
 def find_bank_rows(embeddings,bank,labels,degrees):
     b=bank["embeddings"];a=bank["labels"];d=np.asarray(bank["bank"][:,1].toarray()).ravel()

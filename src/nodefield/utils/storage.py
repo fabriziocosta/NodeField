@@ -8,7 +8,7 @@ from typing import Optional
 
 import pandas as pd
 
-from ...runtime_paths import resolve_checkpoint_root
+from nodefield.utils.runtime_paths import resolve_checkpoint_root
 
 try:
     from IPython.display import display

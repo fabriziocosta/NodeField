@@ -6,17 +6,23 @@ import pandas as pd
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,refine_node_conditions
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_reconstruction import evaluate_packet, encode_from_representation
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import PARAMETERS
+from nodefield.context.node_set_condition import NodeSetConditionEstimator, refine_node_conditions
+from nodefield.domains.artificial.grammar import ArtificialCondition
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    predict_conditions,
+)
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed
+from nodefield.experiments.artificial.artificial_joint_set_reconstruction import (
+    evaluate_packet,
+    encode_from_representation,
+)
+from nodefield.experiments.artificial.artificial_parameter_control import PARAMETERS
 
 def load_est(path):
- from conditional_node_field_graph_generator.context_reconstruction import load_context_estimator
+ from nodefield.context.context_reconstruction import load_context_estimator
  return load_context_estimator(path)
 def evaluate(task,data,budget,estimator_paths):
  packet,q,method,seed,draw,i,local=task

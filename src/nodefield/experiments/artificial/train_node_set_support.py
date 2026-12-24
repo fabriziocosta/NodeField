@@ -7,15 +7,17 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from sklearn.metrics import roc_auc_score,average_precision_score
-from conditional_node_field_graph_generator.experiments.artificial_reverse_support import edit_graph,choose_sources
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed
-from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
-from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators
-from conditional_node_field_graph_generator.node_set_support import NodeSetSupportEstimator
-from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator
+from nodefield.experiments.artificial.artificial_reverse_support import edit_graph, choose_sources
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed
+from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
+from nodefield.experiments.artificial.artificial_reverse_reconstruction import (
+    load_node_estimators,
+)
+from nodefield.context.node_set_support import NodeSetSupportEstimator
+from nodefield.context.node_set_condition import NodeSetConditionEstimator
 
 def build_edit_block(path,rep_path,indices,edits,seed):
     d=dict(np.load(path));rep=load_trusted_artifact(open(rep_path,'rb'));cache=CachedLocalNodeEncoder(rep)

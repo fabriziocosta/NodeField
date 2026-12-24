@@ -7,7 +7,7 @@ available for archived studies. Every exported name has one owning module.
 from importlib import import_module
 
 _EXPORT_GROUPS = {
-    "condition_feedback": (
+    "context.condition_feedback": (
         "CandidateFeedbackBatch",
         "ConditionFeedback",
         "FeedbackTerm",
@@ -15,48 +15,48 @@ _EXPORT_GROUPS = {
         "ScalarErrorFeedback",
         "PredictedConditionFeedback",
     ),
-    "condition_guided_moves": ("ConditionGuidedMoves",),
-    "condition_projection": (
+    "context.condition_guided_moves": ("ConditionGuidedMoves",),
+    "context.condition_projection": (
         "ConditionProjectionResult",
         "project_set_condition",
     ),
-    "conditional_candidate_selection": ("rank_conditioned_candidates",),
-    "conditional_mixture_proposal": (
+    "context.conditional_candidate_selection": ("rank_conditioned_candidates",),
+    "generation.conditional_mixture_proposal": (
         "ConditionalMixtureProposal",
         "NodeMixtureProposal",
     ),
-    "conditional_node_field_generator": ("ConditionalNodeFieldGenerator",),
-    "conditional_node_field_graph_decoder": ("ConditionalNodeFieldGraphDecoder",),
-    "conditional_node_field_graph_generator": ("ConditionalNodeFieldGraphGenerator",),
-    "context_reconstruction": (
+    "generation.score_field": ("ConditionalNodeFieldGenerator",),
+    "reconstruction.score_field_decoder": ("ConditionalNodeFieldGraphDecoder",),
+    "generation.score_field_graph": ("ConditionalNodeFieldGraphGenerator",),
+    "context.context_reconstruction": (
         "ContextReconstruction",
         "ContextReconstructionSettings",
         "LinearContextEstimator",
         "load_context_estimator",
     ),
-    "deepsets_cache": ("CachedDeepSetsInference",),
-    "direct_graph_decoder": ("connected_probability_initialization",),
-    "feasibility_effort": (
+    "context.deepsets_cache": ("CachedDeepSetsInference",),
+    "reconstruction.direct_graph_decoder": ("connected_probability_initialization",),
+    "reconstruction.feasibility_effort": (
         "feasibility_effort_map",
         "resolve_feasibility_effort",
     ),
-    "graph_denoiser": ("ConditionalGraphDenoiser",),
-    "graph_reencoding": (
+    "reconstruction.graph_denoiser": ("ConditionalGraphDenoiser",),
+    "reconstruction.graph_reencoding": (
         "reencode_graph",
         "GraphMatrixCodec",
     ),
-    "inventory_joint_set": ("InventoryConditionalJointSet",),
-    "joint_generation": ("predict_joint_packets",),
-    "joint_set": ("ConditionalJointSet",),
-    "learned_inventory": ("LearnedLabelInventory",),
-    "node_set_codebook": ("NodeSetCodebook",),
-    "node_set_condition": (
+    "generation.inventory_joint_set": ("InventoryConditionalJointSet",),
+    "generation.joint_generation": ("predict_joint_packets",),
+    "generation.joint_set": ("ConditionalJointSet",),
+    "generation.learned_inventory": ("LearnedLabelInventory",),
+    "generation.node_set_codebook": ("NodeSetCodebook",),
+    "context.node_set_condition": (
         "NodeSetConditionEstimator",
         "PooledReverseEstimator",
         "refine_node_conditions",
     ),
-    "node_set_flow": ("ConditionalNodeSetFlow",),
-    "node_set_support": ("NodeSetSupportEstimator",),
+    "generation.node_set_flow": ("ConditionalNodeSetFlow",),
+    "context.node_set_support": ("NodeSetSupportEstimator",),
     "pipeline": (
         "NodeField",
         "PipelineSettings",
@@ -67,15 +67,15 @@ _EXPORT_GROUPS = {
         "NodeProposal",
         "GraphCandidate",
     ),
-    "pipeline_feedback": (
+    "reconstruction.pipeline_feedback": (
         "ReembeddingScorer",
         "DenoisingRefiner",
     ),
-    "proposal_reconstruction": (
+    "reconstruction.proposal_reconstruction": (
         "ProposalReconstructionHead",
         "refine_embedding_adjacency",
     ),
-    "reencoding": (
+    "reconstruction.reencoding": (
         "reencode_adjacency",
         "GraphReencoder",
         "GraphConstraints",
@@ -91,15 +91,15 @@ _EXPORT_GROUPS = {
         "ReencodingStats",
         "ReencodingTrace",
     ),
-    "reencoding_cache": (
+    "reconstruction.reencoding_cache": (
         "IsomorphicEncoderCache",
         "EncoderCacheInfo",
     ),
-    "reverse_graph_condition": (
+    "context.reverse_graph_condition": (
         "GraphConditionPredictor",
         "ReverseCompatibilitySupport",
     ),
-    "typed_graph_head": ("TypedGraphHead",),
+    "reconstruction.typed_graph_head": ("TypedGraphHead",),
 }
 _EXPORTS = {name: module for module, names in _EXPORT_GROUPS.items() for name in names}
 __all__ = list(_EXPORTS)

@@ -14,13 +14,18 @@ import numpy as np
 import torch
 from torch import nn
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator,PooledReverseEstimator
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import SOURCE,SCALERS
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,assignment,graph_balanced_mse
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.context.node_set_condition import NodeSetConditionEstimator, PooledReverseEstimator
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import SOURCE, SCALERS
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    assignment,
+    graph_balanced_mse,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
 
 ROOT=Path(".artifacts/molecular_size_scaling")
 DATA=ROOT/"packed_16k_data"
@@ -208,7 +213,7 @@ def train_projected_reverse(ctx,out,seed=914):
     print("LEARNED PROJECTED COMPLETE",report,flush=True)
 
 
-from conditional_node_field_graph_generator.context_reconstruction import load_context_estimator as load_reverse
+from nodefield.context.context_reconstruction import load_context_estimator as load_reverse
 
 
 ARMS=("exact","unprojected","learned","exact_learned")
@@ -225,7 +230,7 @@ def train_generators(ctx,reverse,out,steps=1200,batch_size=64,seed=914,reverse_w
     summary_path=out/"generator_continuation_summary.json"
     summaries=json.loads(summary_path.read_text()) if summary_path.exists() else {}
     def loss(b,reconstruction,learned_weight,pw):
-        from conditional_node_field_graph_generator.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
+        from nodefield.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
         batch=EncodedBatch(b["q"],b["x"],b["labels"],b["adj"],b["n"],b["e"],b["counts"],b["slots"],b["goal"])
         base=joint_training_loss(model,ctx.decoder,batch,settings=TrainingSettings(graph_weight=.20,type_weight=.10),
             context_mode_override=reconstruction,head_transform=lambda z:z*ctx.scale+ctx.bias)

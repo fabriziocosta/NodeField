@@ -10,7 +10,7 @@ from typing import Any, Mapping, Sequence
 import networkx as nx
 import numpy as np
 
-from ...conditional_node_field_generator import GraphConditioningBatch
+from nodefield.generation.score_field import GraphConditioningBatch
 
 
 RECONSTRUCTION_ERROR_METRICS = (

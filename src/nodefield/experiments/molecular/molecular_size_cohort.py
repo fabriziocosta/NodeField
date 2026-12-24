@@ -10,7 +10,12 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 from rdkit import Chem,rdBase
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import case_from_mol,scaffold_group,read_json_gz,write_json_gz
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    case_from_mol,
+    scaffold_group,
+    read_json_gz,
+    write_json_gz,
+)
 
 BINS=((6,12),(13,16),(17,20),(21,24),(25,28),(29,32),(33,36),(37,38))
 TOKEN=re.compile(r'\[[^\]]+\]|Br|Cl|[BCNOPSFIbcnops]')
@@ -86,7 +91,7 @@ def build(source,old,output,seed=914,test_per_bin=12,large_train_per_bin=(3000,3
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--source',type=Path,default=Path('notebooks/datasets/zinc/zinc_250k.csv'))
+    p.add_argument('--source',type=Path,default=Path('.artifacts/datasets/zinc/zinc_250k.csv'))
     p.add_argument('--old',type=Path,default=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'))
     p.add_argument('--output',type=Path,default=Path('.artifacts/molecular_size_scaling/cohort.json.gz'))
     p.add_argument('--seed',type=int,default=914);p.add_argument('--test-per-bin',type=int,default=12)

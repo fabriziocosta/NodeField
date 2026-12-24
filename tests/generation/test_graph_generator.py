@@ -15,41 +15,34 @@ import torch
 from scipy import sparse
 from sklearn.preprocessing import MinMaxScaler
 
-import conditional_node_field_graph_generator.conditional_node_field_graph_generator as cngg_module
-import conditional_node_field_graph_generator.conditional_node_field_graph_decoder as decoder_module
-import conditional_node_field_graph_generator.oracle_decode as oracle_decode_module
-import conditional_node_field_graph_generator.parallel_utils as parallel_utils
-import conditional_node_field_graph_generator.structural_decoder as structural_decoder
-from conditional_node_field_graph_generator.persistence import (
-    load_graph_generator,
-    save_graph_generator,
-)
-from conditional_node_field_graph_generator.encoding_pipeline import EncodingPipeline
-from conditional_node_field_graph_generator.conditioning_sampler import ConditioningSampler
-from conditional_node_field_graph_generator.node_batch_builder import NodeBatchBuilder
-from conditional_node_field_graph_generator.stream_fit import StreamFitService
-from conditional_node_field_graph_generator.supervision import SupervisionPlanner
-from conditional_node_field_graph_generator.conditional_node_field_graph_generator import (
+import nodefield.generation.score_field_graph as cngg_module
+import nodefield.reconstruction.score_field_decoder as decoder_module
+import nodefield.reconstruction.oracle_decode as oracle_decode_module
+import nodefield.utils.parallel_utils as parallel_utils
+import nodefield.reconstruction.structural_decoder as structural_decoder
+from nodefield.utils.persistence import load_graph_generator, save_graph_generator
+from nodefield.representation.encoding_pipeline import EncodingPipeline
+from nodefield.generation.conditioning_sampler import ConditioningSampler
+from nodefield.training.node_batch_builder import NodeBatchBuilder
+from nodefield.training.stream_fit import StreamFitService
+from nodefield.training.supervision import SupervisionPlanner
+from nodefield.generation.score_field_graph import (
     DEFAULT_DUMMY_NODE_LABEL,
     ConditionalNodeFieldGraphDecoder,
     ConditionalNodeFieldGraphGenerator,
     GeneratedGuidanceBatch,
 )
-from conditional_node_field_graph_generator.conditional_node_field_generator import (
+from nodefield.generation.score_field import (
     ConditionalNodeFieldGenerator,
     GeneratedNodeBatch,
     GraphConditioningBatch,
 )
-from conditional_node_field_graph_generator.conditional_node_field_graph_decoder import (
-    build_single_generated_node_batch,
-)
-from conditional_node_field_graph_generator.feasibility_effort import (
+from nodefield.reconstruction.score_field_decoder import build_single_generated_node_batch
+from nodefield.reconstruction.feasibility_effort import (
     feasibility_effort_map,
     resolve_feasibility_effort,
 )
-from conditional_node_field_graph_generator.oracle_utils import (
-    enumerate_localized_edge_addition_proposals,
-)
+from nodefield.reconstruction.oracle_utils import enumerate_localized_edge_addition_proposals
 
 
 def _sleep_and_return(job):
@@ -892,7 +885,7 @@ def test_fit_from_stream_accepts_smiles_csv_source(tmp_path):
 
 
 def test_graph_generator_logs_model_name_when_verbose(caplog):
-    with caplog.at_level("INFO", logger="conditional_node_field_graph_generator"):
+    with caplog.at_level("INFO", logger="nodefield"):
         ConditionalNodeFieldGraphGenerator(
             verbose=1,
             model_name="demo-artificial-n100-size8",
@@ -914,7 +907,7 @@ def test_fit_logs_model_name_when_configured(caplog):
     )
 
     caplog.clear()
-    with caplog.at_level("INFO", logger="conditional_node_field_graph_generator"):
+    with caplog.at_level("INFO", logger="nodefield"):
         generator.fit([_labeled_graph()], train_node_generator=False)
 
     assert "Training target: model 'demo-artificial-n100-size8'" in caplog.text

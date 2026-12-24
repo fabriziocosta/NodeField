@@ -7,8 +7,13 @@ from pathlib import Path
 import hashlib
 import numpy as np
 import pandas as pd
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import (
-    read_json_gz,write_json_gz,parse_case,scaffold_group,executor_map,DEFAULT_SOURCE,
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    scaffold_group,
+    executor_map,
+    DEFAULT_SOURCE,
 )
 
 

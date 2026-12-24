@@ -2,8 +2,14 @@
 from __future__ import annotations
 import argparse
 from pathlib import Path
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,scaffold_group,parse_case,executor_map
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_ablations import choose_challenge
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    scaffold_group,
+    parse_case,
+    executor_map,
+)
+from nodefield.experiments.molecular.run_molecular_nsppk_ablations import choose_challenge
 
 def run(cohort,exclusions,output,targets,workers,seed):
     manifest=read_json_gz(cohort)

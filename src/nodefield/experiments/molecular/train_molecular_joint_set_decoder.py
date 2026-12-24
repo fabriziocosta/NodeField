@@ -11,10 +11,16 @@ from pathlib import Path
 import numpy as np
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,fitted_inputs,assignment,project_root_sum
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    fitted_inputs,
+    assignment,
+    project_root_sum,
+)
+from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss
 
 def run(source,scalers,training,model_dir,out,model_name,steps,batch_size,device_name,seed):
     source,model_dir,training,out=map(Path,(source,model_dir,training,out));out.mkdir(parents=True,exist_ok=True)

@@ -11,9 +11,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from conditional_node_field_graph_generator.experiments.molecular_pair_screening import LowRankPairRanker,predict_screened,candidate_mask,valid_pairs
-from conditional_node_field_graph_generator.experiments.train_molecular_pair_screening import frozen_models
-from conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline import ROOT,synchronize
+from nodefield.experiments.molecular.molecular_pair_screening import (
+    LowRankPairRanker,
+    predict_screened,
+    candidate_mask,
+    valid_pairs,
+)
+from nodefield.experiments.molecular.train_molecular_pair_screening import frozen_models
+from nodefield.experiments.molecular.molecular_size_scaling_pipeline import ROOT, synchronize
 
 
 def load_ranker(path,device,model_dir=None):

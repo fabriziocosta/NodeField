@@ -1,7 +1,14 @@
 import numpy as np
 from nsppk import NSPPK
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_KERNEL,parse_case,typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_root_targeted_search import RootResidualObjective,root_targeted_refine
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    GRAPH_KERNEL,
+    parse_case,
+    typed_graph,
+)
+from nodefield.experiments.molecular.molecular_root_targeted_search import (
+    RootResidualObjective,
+    root_targeted_refine,
+)
 
 def test_root_residual_objective_matches_real_raw_descriptor():
     class Feasible:

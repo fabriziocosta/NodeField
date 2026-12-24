@@ -4,7 +4,7 @@
 
 Improve the learned conditional generator itself, rather than exploiting arbitrary reconstruction tricks. Given only an NSPPK graph descriptor, its exact N/E coordinates and training-only inferred atom/bond quotas, generate an unordered collection of rooted node vectors that can be realized as a molecular graph. Use the same fixed node representation, typed decoder, chemistry constraints and 64-evaluation graph re-embedding budget in the main comparisons. Test latent node-set errors separately from the actual graph descriptor error.
 
-Notebook: [15 — Molecular joint set realizability](../../notebooks/experiments/15_molecular_joint_set_realizability.ipynb).
+Notebook: [15 — Molecular joint set realizability](../../../notebooks/experiments/molecular/15_molecular_joint_set_realizability.ipynb).
 
 ## Architecture and training
 

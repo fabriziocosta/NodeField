@@ -8,7 +8,7 @@ first-order approximation before expensive full conditional evaluation.
 from __future__ import annotations
 import numpy as np
 import torch
-from .reencoding import RewireMoves,MoveContext,_connected
+from nodefield.reconstruction.reencoding import RewireMoves, MoveContext, _connected
 
 class ConditionGuidedMoves:
     def __init__(self,encode_nodes,condition_map,target,scale,*,base=None,validity=None,

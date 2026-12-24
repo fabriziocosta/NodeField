@@ -5,15 +5,19 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from joblib import Parallel,delayed,parallel_config
-from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT
-from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import QUERY
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import profile,structure_error
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,molecule,fingerprint_similarity
+from nodefield.experiments.molecular.molecular_reverse_condition import OUT
+from nodefield.experiments.molecular.evaluate_molecular_reverse_condition import QUERY
+from nodefield.experiments.molecular.molecular_condition_critic import profile, structure_error
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    molecule,
+    fingerprint_similarity,
+)
 
 _EV=_TARGETS=None
 
@@ -86,7 +90,9 @@ def main():
     graph_dir=root/"graph_feedback"
     if (graph_dir/"generation.json.gz").exists():dirs.append(graph_dir)
     frames=[];validation={}
-    from conditional_node_field_graph_generator.experiments.summarize_molecular_reverse_condition import verify_row as worker
+    from nodefield.experiments.molecular.summarize_molecular_reverse_condition import (
+        verify_row as worker,
+    )
     for d in dirs:
         file=read_json_gz(d/"generation.json.gz");rows=file["rows"];meta=file["metadata"]
         f=pd.DataFrame(rows);assert not f.duplicated(["target_id","variant","method"]).any()

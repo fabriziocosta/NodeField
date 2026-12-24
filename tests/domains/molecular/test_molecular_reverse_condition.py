@@ -1,8 +1,8 @@
 """Focused tests for the learned pooled molecular reverse maps."""
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import PooledReverseEstimator
-from conditional_node_field_graph_generator.condition_projection import project_set_condition
+from nodefield.experiments.molecular.molecular_reverse_condition import PooledReverseEstimator
+from nodefield.context.condition_projection import project_set_condition
 
 
 def test_pooled_reverse_is_invariant_to_order_and_padding_and_differentiable():

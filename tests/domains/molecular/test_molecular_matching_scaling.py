@@ -1,7 +1,13 @@
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import assignment
-from conditional_node_field_graph_generator.experiments.benchmark_molecular_matching_scaling import numpy_cost,device_cost,solve_dense,solve_sparse_union,apply_orders
+from nodefield.experiments.molecular.molecular_joint_set_generator import assignment
+from nodefield.experiments.molecular.benchmark_molecular_matching_scaling import (
+    numpy_cost,
+    device_cost,
+    solve_dense,
+    solve_sparse_union,
+    apply_orders,
+)
 
 
 def test_batched_device_cost_and_production_matching_reference():

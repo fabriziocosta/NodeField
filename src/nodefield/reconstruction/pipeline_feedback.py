@@ -8,9 +8,9 @@ import numpy as np
 import networkx as nx
 import torch
 
-from .condition_feedback import CandidateFeedbackBatch, ConditionFeedback
-from .pipeline import GraphCandidate, GraphDecoder, CandidateScorer
-from .graph_denoiser import ConditionalGraphDenoiser
+from nodefield.context.condition_feedback import CandidateFeedbackBatch, ConditionFeedback
+from nodefield.pipeline import GraphCandidate, GraphDecoder, CandidateScorer
+from nodefield.reconstruction.graph_denoiser import ConditionalGraphDenoiser
 
 
 @dataclass(frozen=True)

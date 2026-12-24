@@ -1,8 +1,15 @@
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,fit_typed_decoder,typed_loss
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts,joint_discrete
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from nodefield.experiments.molecular.molecular_typed_graph_head import (
+    TypedGraphHead,
+    fit_typed_decoder,
+    typed_loss,
+)
+from nodefield.experiments.molecular.molecular_absolute_count_curve import (
+    project_integer_counts,
+    joint_discrete,
+)
+from nodefield.domains.molecular.features import ELEMENTS
 
 def test_typed_head_is_permutation_equivariant_and_symmetric():
     torch.manual_seed(31)
@@ -42,7 +49,7 @@ def test_coherent_integer_inventory_projection_has_correct_totals():
 
 
 def test_upper_triangle_objective_matches_dense_value_and_gradients():
-    from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import typed_loss_dense
+    from nodefield.experiments.molecular.molecular_typed_graph_head import typed_loss_dense
     torch.manual_seed(794)
     model=TypedGraphHead(8,11,hidden_dim=32,layers=2,heads=4).eval()
     x=torch.randn(3,12,8,requires_grad=True);q=torch.randn(3,11)

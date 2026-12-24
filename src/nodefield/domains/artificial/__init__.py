@@ -1,7 +1,7 @@
 """Synthetic-graph helpers for demos and artificial datasets."""
 
-from .composition import make_combined_graphs
-from .datasets import (
+from nodefield.domains.artificial.composition import make_combined_graphs
+from nodefield.domains.artificial.datasets import (
     ArtificialGraphConstructor,
     ArtificialGraphDatasetConstructor,
     AttributeGenerator,
@@ -15,8 +15,8 @@ from .datasets import (
     make_graphs_classification_dataset,
     make_two_types_graphs_classification_dataset,
 )
-from .grammar import ArtificialCondition, ArtificialGrammar, GrammarError
-from .primitives import (
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, GrammarError
+from nodefield.domains.artificial.primitives import (
     RandomGraphConstructor,
     make_graph_generator,
     random_cycle_graph,
@@ -53,3 +53,6 @@ __all__ = [
     "random_regular_graph",
     "random_tree_graph",
 ]
+
+from .adapter import ArtificialRequestPlanner, GenericTypedDecoder
+__all__ += ["ArtificialRequestPlanner", "GenericTypedDecoder"]

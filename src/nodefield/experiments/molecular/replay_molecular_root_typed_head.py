@@ -15,13 +15,19 @@ from scipy.sparse import vstack
 from sklearn.preprocessing import MaxAbsScaler
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,parse_case,executor_map,solve_typed_graph
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,ELEMENTS
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import fit_typed_decoder
-from conditional_node_field_graph_generator.experiments.replay_molecular_root_neighbors import find_bank_rows
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    parse_case,
+    executor_map,
+    solve_typed_graph,
+)
+from nodefield.domains.molecular.features import typed_graph, ELEMENTS
+from nodefield.experiments.molecular.molecular_typed_graph_head import fit_typed_decoder
+from nodefield.experiments.molecular.replay_molecular_root_neighbors import find_bank_rows
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
 from scipy.sparse import csr_matrix
 
 def encode_training_chunk(cases,kernel):
@@ -111,7 +117,7 @@ def run(source,cohort,out,workers,steps,budget,variants,seed):
     import gc,psutil;gc.collect()
     if device=="mps":torch.mps.empty_cache()
     w=max(1,min(workers,len(tasks),int(max(1,psutil.virtual_memory().available-2*1024**3)//(500*1024**2+2*modelpath.stat().st_size))))
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import evaluate_typed_root_replay
+    from nodefield.experiments.molecular.molecular_nsppk_worker import evaluate_typed_root_replay
     print(f"Typed root replay in {w} CPU processes",flush=True)
     result=[];now=time.perf_counter()
     with parallel_config(backend="loky",inner_max_num_threads=1):

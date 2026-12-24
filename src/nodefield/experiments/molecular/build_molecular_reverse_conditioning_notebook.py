@@ -2,7 +2,7 @@
 from pathlib import Path
 import nbformat as nbf
 
-OUT=Path("notebooks/experiments/20_general_reverse_conditioning_molecular.ipynb")
+OUT=Path("notebooks/03_molecular_conditioning.ipynb")
 nb=nbf.v4.new_notebook()
 cells=[]
 md=lambda s:cells.append(nbf.v4.new_markdown_cell(s))
@@ -23,7 +23,7 @@ import json, gzip
 import numpy as np, pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import display
-ROOT=next(x for x in [Path.cwd(),*Path.cwd().parents] if (x/'.artifacts').exists() and (x/'src'/'conditional_node_field_graph_generator'/'experiments').exists())
+ROOT=next(x for x in [Path.cwd(),*Path.cwd().parents] if (x/'.artifacts').exists() and (x/'src'/'nodefield'/'experiments').exists())
 A=ROOT/'.artifacts/molecular_reverse_condition'
 F=A/'final_summary'
 pd.set_option('display.max_rows',100)

@@ -62,16 +62,16 @@ the hidden target.
 | Component | Source module |
 |---|---|
 | Public orchestration and typed contracts | `pipeline.py` |
-| Joint node generation and exact matching | `joint_set.py`, `joint_generation.py`, `node_matching.py` |
-| Reverse context map and correction | `context_reconstruction.py`, `node_set_condition.py`, `condition_projection.py` |
-| Typed graph head and shared solver | `typed_graph_head.py`, `connected_milp.py`, `typed_reconstruction.py` |
-| Feedback and denoising | `condition_feedback.py`, `pipeline_feedback.py`, `graph_denoiser.py` |
+| Joint node generation and exact matching | `generation/`, `training/node_matching.py` |
+| Reverse context map and correction | `context/` |
+| Typed graph head and shared solver | `reconstruction/` |
+| Feedback and denoising | `context/condition_feedback.py`, `reconstruction/pipeline_feedback.py`, `reconstruction/graph_denoiser.py` |
 | Domain input and feasibility | `domains/` |
 | Experiment entry points and reporting | `experiments/` |
 
 Every stage has explicit inputs and outputs. The generation pipeline does
 not hand its mutable state to the domain adapters. All modules are installed
-from `src/conditional_node_field_graph_generator/`.
+from `src/nodefield/`. Encoders are in `representation/`, fit and batching in `training/`, and I/O in `utils/`.
 
 ## Reproducibility
 
@@ -82,11 +82,11 @@ bitwise-identical embeddings, edge probabilities and typed adjacencies on
 eight artificial and eight molecular requests.
 
 ```bash
-python -m conditional_node_field_graph_generator.experiments.refactor_replay --baseline f05538b --count 8
+python -m nodefield.experiments.shared.refactor_replay --baseline f05538b --count 8
 ```
 
 This optional regression uses local saved models; see its
-[verification manifest](experiments/shared_pipeline_refactor/manifest.json).
+[verification manifest](experiments/shared/shared_pipeline_refactor/manifest.json).
 The original stationary model remains available to support established
 experiments; the autonomous campaign and recurrent-energy branch are retired.
 Their source and reports remain in the pre-retirement

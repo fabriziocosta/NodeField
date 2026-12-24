@@ -3,8 +3,8 @@ from pathlib import Path
 import argparse,json,time
 import numpy as np
 import torch
-from conditional_node_field_graph_generator.node_set_condition import NodeSetConditionEstimator
-from conditional_node_field_graph_generator.context_reconstruction import LinearContextEstimator
+from nodefield.context.node_set_condition import NodeSetConditionEstimator
+from nodefield.context.context_reconstruction import LinearContextEstimator
 
 def data(path):
     d=np.load(path);return torch.tensor(d['x']),torch.tensor(d['mask']).bool(),torch.tensor(d['q']).float()

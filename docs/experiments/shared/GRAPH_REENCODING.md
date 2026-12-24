@@ -111,7 +111,7 @@ jointly encoding both avoids duplicate work.
 ```python
 import networkx as nx
 import numpy as np
-from conditional_node_field_graph_generator import reencode_adjacency
+from nodefield import reencode_adjacency
 
 def encode(matrices):
     a = (matrices != 0).astype(float)
@@ -211,7 +211,7 @@ combined feature/condition objectives.
 Use `reencode_graph` when node and edge attributes matter:
 
 ```python
-from conditional_node_field_graph_generator import reencode_graph
+from nodefield import reencode_graph
 
 refined, report = reencode_graph(
     initial_graph, target_vectors, encode_graphs,
@@ -302,9 +302,9 @@ small-graph tests.
 
 ## Experiments
 
-- Graph families: [report](REENCODING_GRAPH_EXPERIMENT.md) · [notebook](../../notebooks/experiments/05_reencoding_graphs.ipynb)
-- Real molecules: [report](MOLECULAR_REENCODING.md) · [notebook](../../notebooks/experiments/08_molecular_reencoding.ipynb)
-- Actual NSPPK/Graph Atlas and encoder cache: [report](NSPPK_REENCODING_EXPERIMENT.md) · [notebook](../../notebooks/experiments/06_reencoding_nsppk.ipynb)
+- Graph families: [report](REENCODING_GRAPH_EXPERIMENT.md) · [notebook](../../../notebooks/experiments/shared/05_reencoding_graphs.ipynb)
+- Real molecules: [report](../molecular/MOLECULAR_REENCODING.md) · [notebook](../../../notebooks/experiments/molecular/08_molecular_reencoding.ipynb)
+- Actual NSPPK/Graph Atlas and encoder cache: [report](NSPPK_REENCODING_EXPERIMENT.md) · [notebook](../../../notebooks/experiments/shared/06_reencoding_nsppk.ipynb)
 
 The default generator path is not silently changed: call the refinement explicitly after proposal decoding. Each separates actual generation from reconstruction of known held-out
 embeddings. Re-encoding can improve fidelity and conditional compliance,

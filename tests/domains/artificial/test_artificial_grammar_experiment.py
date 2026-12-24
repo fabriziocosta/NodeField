@@ -3,11 +3,16 @@ import networkx as nx
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition, ArtificialGrammar
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import (
-    conditions,project_labels,request_batch,training_graph,typed_graph)
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_moves import GrammarDirectedMoves
-from conditional_node_field_graph_generator.reencoding import MoveContext, reencode_adjacency
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
+from nodefield.experiments.artificial.artificial_grammar_experiment import (
+    conditions,
+    project_labels,
+    request_batch,
+    training_graph,
+    typed_graph,
+)
+from nodefield.experiments.artificial.artificial_grammar_moves import GrammarDirectedMoves
+from nodefield.reconstruction.reencoding import MoveContext, reencode_adjacency
 
 
 def test_condition_grid_holds_out_parameter_combinations_at_seen_sizes():
@@ -63,7 +68,7 @@ def test_directional_prior_is_independent_from_target_adjacency():
 
 
 def test_component_scaffold_does_not_need_reference_adjacency():
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import component_scaffold
+    from nodefield.experiments.artificial.artificial_grammar_experiment import component_scaffold
     c=ArtificialCondition(5,2,3,2)
     labels=np.repeat([0,3,6],c.component_counts)
     rng=np.random.default_rng(33);p=rng.random((len(labels),len(labels)))
@@ -79,8 +84,8 @@ def test_component_scaffold_does_not_need_reference_adjacency():
 def test_motif_proposal_uses_requested_group_counts_and_preserves_mask():
     import torch
     from torch import nn
-    from conditional_node_field_graph_generator.conditional_mixture_proposal import NodeMixtureProposal
-    from conditional_node_field_graph_generator.extensions.demo.motif_mixture_proposal import MotifConditionalProposal
+    from nodefield.generation.conditional_mixture_proposal import NodeMixtureProposal
+    from nodefield.experiments.artificial.motif_mixture_proposal import MotifConditionalProposal
     class Dummy(nn.Module):
         embedding_dim=2
         condition_dim=9
@@ -101,8 +106,8 @@ def test_motif_proposal_uses_requested_group_counts_and_preserves_mask():
 
 
 def test_grammar_only_repair_is_exact_and_bounded():
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import component_scaffold
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_moves import repair_grammar_graph
+    from nodefield.experiments.artificial.artificial_grammar_experiment import component_scaffold
+    from nodefield.experiments.artificial.artificial_grammar_moves import repair_grammar_graph
     c=ArtificialCondition(5,2,3,1)
     labels=np.repeat([0,3,6],c.component_counts)
     p=np.random.default_rng(12).random((c.node_count,c.node_count))
@@ -123,7 +128,9 @@ def test_explicit_condition_batch_is_safe_to_parse():
 
 
 def test_adaptive_gate_does_not_refine_exact_initializer():
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import choose_grammar_initializer
+    from nodefield.experiments.artificial.artificial_grammar_experiment import (
+        choose_grammar_initializer,
+    )
     c=ArtificialCondition(4,2,3,1);checker=ArtificialGrammar(c)
     exact=training_graph(c,np.random.default_rng(7));bad=exact.copy()
     bad.remove_edge(*next(iter(bad.edges())))
@@ -134,7 +141,7 @@ def test_adaptive_gate_does_not_refine_exact_initializer():
 
 
 def test_equal_ray_repair_fixes_exact_topology_tie():
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_moves import balance_ray_lengths
+    from nodefield.experiments.artificial.artificial_grammar_moves import balance_ray_lengths
     c=ArtificialCondition(4,2,3,2);checker=ArtificialGrammar(c)
     g=training_graph(c,np.random.default_rng(8))
     star={v for v,d in g.nodes(data=True) if d["label"]//3==2}
@@ -152,7 +159,7 @@ def test_equal_ray_repair_fixes_exact_topology_tie():
 def test_wide_protocol_has_four_levels_and_balanced_heldout_design():
     from collections import Counter
     from itertools import combinations
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import conditions
+    from nodefield.experiments.artificial.artificial_grammar_experiment import conditions
     classes, held = conditions("wide")
     training = [c for c in classes if c not in held]
     assert len(classes) == 64 and len(training) == 48 and len(held) == 16

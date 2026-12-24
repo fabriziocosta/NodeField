@@ -56,7 +56,7 @@ Pearson/Spearman correlation and MAE apply only where the component is structura
 | whole | Component scaffold | num_rays | 63/128 (49%) | 0.291 | 0.320 | 1.444 | 14.8% |
 | whole | Component scaffold | ray_length | 63/128 (49%) | 0.093 | 0.212 | 1.051 | 9.4% |
 
-The [executed notebook section 12](../../../notebooks/experiments/07_artificial_grammar_generation.ipynb) contains the plots and actual held-out graph renders.
+The [executed notebook section 12](../../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) contains the plots and actual held-out graph renders.
 The PNG is generated locally; compressed numerical tables and raw graph archives are committed.
 
 - [Parameter summary including held-out splits](parameter_summary.csv.gz)
@@ -66,8 +66,8 @@ The PNG is generated locally; compressed numerical tables and raw graph archives
 
 ## Reproduce
 
-`python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/motif --seeds 211 --epochs 12 --proposal-steps 600 --head-steps 350 --train-per-class 12 --draws 2 --budget 96 --proposal-kind motif --methods initial projected_initial component_initial component_directed`
+`python -m nodefield.experiments.artificial.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/motif --seeds 211 --epochs 12 --proposal-steps 600 --head-steps 350 --train-per-class 12 --draws 2 --budget 96 --proposal-kind motif --methods initial projected_initial component_initial component_directed`
 
-`python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/whole --seeds 211 --epochs 12 --proposal-steps 600 --head-steps 350 --train-per-class 12 --draws 2 --budget 96 --proposal-kind whole --methods initial projected_initial component_initial`
+`python -m nodefield.experiments.artificial.artificial_grammar_experiment --protocol wide --output .artifacts/artificial_grammar_wide/whole --seeds 211 --epochs 12 --proposal-steps 600 --head-steps 350 --train-per-class 12 --draws 2 --budget 96 --proposal-kind whole --methods initial projected_initial component_initial`
 
-After the runs complete, execute `python src/conditional_node_field_graph_generator/experiments/archive_artificial_wide.py` and rerun section 12.
+After the runs complete, execute `python src/nodefield/experiments/artificial/archive_artificial_wide.py` and rerun section 12.

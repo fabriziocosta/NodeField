@@ -4,8 +4,11 @@ import argparse,json
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_plots import graph_from_row
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph,flatten_parameter_records
+from nodefield.experiments.artificial.artificial_grammar_plots import graph_from_row
+from nodefield.experiments.artificial.artificial_joint_metrics import (
+    score_graph,
+    flatten_parameter_records,
+)
 
 
 def verify(path):

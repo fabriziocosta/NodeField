@@ -11,18 +11,28 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from sklearn.linear_model import Ridge
-from conditional_node_field_graph_generator.joint_set import project_root_sum
-from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import TrainingContext,OUT,load_reverse,WARM
-from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import packet_from_latent,QUERY
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS,typed_graph
-from conditional_node_field_graph_generator.experiments.molecular_constructive_decoder import solve_adaptive_typed_graph
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import molecule
+from nodefield.generation.joint_set import project_root_sum
+from nodefield.experiments.molecular.molecular_reverse_condition import (
+    TrainingContext,
+    OUT,
+    load_reverse,
+    WARM,
+)
+from nodefield.experiments.molecular.evaluate_molecular_reverse_condition import (
+    packet_from_latent,
+    QUERY,
+)
+from nodefield.experiments.molecular.molecular_joint_set_generator import ConditionalJointSet
+from nodefield.experiments.molecular.molecular_absolute_count_curve import project_integer_counts
+from nodefield.domains.molecular.features import ELEMENTS, typed_graph
+from nodefield.experiments.molecular.molecular_constructive_decoder import (
+    solve_adaptive_typed_graph,
+)
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import molecule
 
 OUT2=OUT/"decoder_aware"
 _MODEL=None
@@ -66,7 +76,7 @@ def generate(a):
                         specs.extend((p,int(k),split,variant) for p,k in zip(packets,ii))
         print("Prepared",split,len(idx),"unique conditions",len(specs),"packets",round(time.perf_counter()-t,1),flush=True)
     rows=[];start=time.perf_counter()
-    from conditional_node_field_graph_generator.experiments.experiment_molecular_decoder_aware_reverse import worker as w
+    from nodefield.experiments.molecular.experiment_molecular_decoder_aware_reverse import worker as w
     with parallel_config(backend="loky",inner_max_num_threads=1):
         jobs=Parallel(n_jobs=a.workers,batch_size=1,return_as="generator_unordered")(
             delayed(w)(item,str(QUERY/"evaluation-model.pkl")) for item in specs)
@@ -116,8 +126,8 @@ def fit(a):
 def summarize(a):
     """Independent actual-graph verification; compare same warm latent/queries."""
     import pandas as pd
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
-    from conditional_node_field_graph_generator.experiments.summarize_molecular_reverse_condition import verify_row, paired
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
+    from nodefield.experiments.molecular.summarize_molecular_reverse_condition import verify_row, paired
     old_frame=pd.read_csv(OUT/"evaluation_primary"/"verified_measurements.csv")
     old_frame=old_frame[old_frame.variant.isin(["warm_exact","warm_exact_learned_refine_raw"])].copy()
     old_frame["arm"]=old_frame.variant.map({"warm_exact":"native_reference","warm_exact_learned_refine_raw":"clean_reverse_refinement"})

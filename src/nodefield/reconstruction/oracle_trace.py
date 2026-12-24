@@ -8,7 +8,7 @@ from typing import Any, Iterator
 
 import pandas as pd
 
-import conditional_node_field_graph_generator.conditional_node_field_graph_generator as cngg_module
+import nodefield.generation.score_field_graph as cngg_module
 
 
 def _extract_numeric(title: str, key: str, *, kind: str) -> int | float | None:

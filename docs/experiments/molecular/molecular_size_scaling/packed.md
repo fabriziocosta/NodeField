@@ -46,14 +46,14 @@ This is an actual roughly **21-second** generation run of 100 molecules with the
 ## Reproducibility
 
 ```bash
-python -m conditional_node_field_graph_generator.experiments.molecular_packed_cohort
-python -m conditional_node_field_graph_generator.experiments.molecular_packed_training_data prepare --source .artifacts/molecular_nsppk_additive_fresh_16k --cohort .artifacts/molecular_size_scaling/packed_100k_cohort.json.gz --out .artifacts/molecular_size_scaling/packed_100k_data --size 100000 --capacity 38 --workers 6
-python -m conditional_node_field_graph_generator.experiments.molecular_packed_training_data convert --source .artifacts/molecular_size_scaling/expanded_model/training.npz --out .artifacts/molecular_size_scaling/packed_16k_data
-python -m conditional_node_field_graph_generator.experiments.molecular_packed_training_data verify --packed .artifacts/molecular_size_scaling/packed_16k_data --dense .artifacts/molecular_size_scaling/expanded_model/training.npz
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_packed_training --mode dense
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_packed_training --mode packed
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_packed_training --mode compare
-python -m conditional_node_field_graph_generator.experiments.molecular_size_scaling_pipeline evaluate --model-dir .artifacts/molecular_size_scaling/expanded_model --checkpoint joint_set_realizable_exact_extra.pt --cohort .artifacts/molecular_size_scaling/throughput_100_cohort.json.gz --out .artifacts/molecular_size_scaling/throughput_100 --limit-per-bin 13 --workers 6 --budget 64 --decode-policy adaptive --method node_raw
+python -m nodefield.experiments.molecular.molecular_packed_cohort
+python -m nodefield.experiments.molecular.molecular_packed_training_data prepare --source .artifacts/molecular_nsppk_additive_fresh_16k --cohort .artifacts/molecular_size_scaling/packed_100k_cohort.json.gz --out .artifacts/molecular_size_scaling/packed_100k_data --size 100000 --capacity 38 --workers 6
+python -m nodefield.experiments.molecular.molecular_packed_training_data convert --source .artifacts/molecular_size_scaling/expanded_model/training.npz --out .artifacts/molecular_size_scaling/packed_16k_data
+python -m nodefield.experiments.molecular.molecular_packed_training_data verify --packed .artifacts/molecular_size_scaling/packed_16k_data --dense .artifacts/molecular_size_scaling/expanded_model/training.npz
+python -m nodefield.experiments.molecular.benchmark_molecular_packed_training --mode dense
+python -m nodefield.experiments.molecular.benchmark_molecular_packed_training --mode packed
+python -m nodefield.experiments.molecular.benchmark_molecular_packed_training --mode compare
+python -m nodefield.experiments.molecular.molecular_size_scaling_pipeline evaluate --model-dir .artifacts/molecular_size_scaling/expanded_model --checkpoint joint_set_realizable_exact_extra.pt --cohort .artifacts/molecular_size_scaling/throughput_100_cohort.json.gz --out .artifacts/molecular_size_scaling/throughput_100 --limit-per-bin 13 --workers 6 --budget 64 --decode-policy adaptive --method node_raw
 ```
 
 26 focused packed/decoder/generator tests passed. Large mmap data, checkpoints and raw timing files remain local and are ignored by Git.
@@ -74,5 +74,5 @@ The one-off inventory fit, rather than neural learning, dominates this initial r
 Actual generated quality after this single warm-started pass was evaluated on the same 100 current test queries and same adaptive V2 single-objective 64-evaluation budget: **100/100 valid novel exact N/E**, cosine .88643, raw L2 .46518. Previous expanded checkpoint .88544/.46378, 100/100 valid. Query-paired differences +.0010 cosine (95% CI −.0063,+.0071), +.0014 raw L2 (−.0151,+.0214). No demonstrated fidelity improvement from one extra pass over the larger corpus; this is a computational scaling demonstration, not a converged data-volume ablation. Four CPU workers gave 29.4s wall, not directly comparable to the six-worker 21s earlier.
 
 ```bash
-python -m conditional_node_field_graph_generator.experiments.molecular_joint_set_generator --source .artifacts/molecular_nsppk_additive_fresh_16k --scaler-path .artifacts/molecular_field_energy_16k/scalers.pkl --dataset .artifacts/molecular_size_scaling/packed_100k_data --output .artifacts/molecular_size_scaling/packed_100k_model --width 256 --layers 4 --heads 8 --batch-size 64 --base-steps 0 --extra-steps 1547 --arms realizable --device mps --warm-start .artifacts/molecular_size_scaling/expanded_model/joint_set_realizable_exact_extra.pt
+python -m nodefield.experiments.molecular.molecular_joint_set_generator --source .artifacts/molecular_nsppk_additive_fresh_16k --scaler-path .artifacts/molecular_field_energy_16k/scalers.pkl --dataset .artifacts/molecular_size_scaling/packed_100k_data --output .artifacts/molecular_size_scaling/packed_100k_model --width 256 --layers 4 --heads 8 --batch-size 64 --base-steps 0 --extra-steps 1547 --arms realizable --device mps --warm-start .artifacts/molecular_size_scaling/expanded_model/joint_set_realizable_exact_extra.pt
 ```

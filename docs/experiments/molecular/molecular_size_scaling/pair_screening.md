@@ -73,16 +73,16 @@ At N256 B8 on MPS, candidate pair evaluations are 261,120→9,694 (27× fewer ex
 
 ## Reproducibility
 
-Raw CSV/JSON snapshots: [`pair_screening_results/`](pair_screening_results). Local trained rankers, FP16 train contexts, full-precision held-out contexts, graph rows and generated proposals are in `.artifacts/molecular_size_scaling/pair_screening/`. Model checkpoints record the generator/decoder file hashes and training signature. No production default is altered. `tests/test_molecular_pair_screening.py` verifies affinity symmetry/equivariance, mask connectivity, candidate exact probabilities, finite ranker gradients, and packed connectivity behavior; combined ranker/head/decoder scaling tests: 20 passed.
+Raw CSV/JSON snapshots: [`pair_screening_results/`](pair_screening_results). Local trained rankers, FP16 train contexts, full-precision held-out contexts, graph rows and generated proposals are in `.artifacts/molecular_size_scaling/pair_screening/`. Model checkpoints record the generator/decoder file hashes and training signature. No production default is altered. `tests/domains/molecular/test_molecular_pair_screening.py` verifies affinity symmetry/equivariance, mask connectivity, candidate exact probabilities, finite ranker gradients, and packed connectivity behavior; combined ranker/head/decoder scaling tests: 20 passed.
 
 ```sh
-python -m conditional_node_field_graph_generator.experiments.train_molecular_pair_screening --device mps --steps 2400 --dev-limit 300 --true-weights .7 0
-python -m conditional_node_field_graph_generator.experiments.train_molecular_pair_screening --mode heldout --device mps
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_pair_screening --device mps --threads 2 --mode synthetic --sizes 38 64 128 256 --batches 1 8 --ks 6 8 --connect-only --label _connect --reps 5 --warm 1
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_pair_screening --device cpu --threads 1 --mode synthetic --sizes 38 64 128 192 256 --batches 1 8 --ks 4 6 8 --connect-only --label _connect
-python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_pair_screening --device cpu --mode real --connect-only --label _connect --per-bin 3
-python -m conditional_node_field_graph_generator.experiments.evaluate_molecular_pair_screening --workers 6 --ks 6 8 --teacher-k 6 --refine-per-bin 4 --budget 64
-python -m conditional_node_field_graph_generator.experiments.validate_molecular_pair_screening
+python -m nodefield.experiments.molecular.train_molecular_pair_screening --device mps --steps 2400 --dev-limit 300 --true-weights .7 0
+python -m nodefield.experiments.molecular.train_molecular_pair_screening --mode heldout --device mps
+python -m nodefield.experiments.molecular.benchmark_molecular_pair_screening --device mps --threads 2 --mode synthetic --sizes 38 64 128 256 --batches 1 8 --ks 6 8 --connect-only --label _connect --reps 5 --warm 1
+python -m nodefield.experiments.molecular.benchmark_molecular_pair_screening --device cpu --threads 1 --mode synthetic --sizes 38 64 128 192 256 --batches 1 8 --ks 4 6 8 --connect-only --label _connect
+python -m nodefield.experiments.molecular.benchmark_molecular_pair_screening --device cpu --mode real --connect-only --label _connect --per-bin 3
+python -m nodefield.experiments.molecular.evaluate_molecular_pair_screening --workers 6 --ks 6 8 --teacher-k 6 --refine-per-bin 4 --budget 64
+python -m nodefield.experiments.molecular.validate_molecular_pair_screening
 ```
 
 **Recommendation:** keep exact upper pair evaluation as the reference/default. For current 6–38-node molecules optional screen based on full teacher scores performs strongly; a learned cheap ranker enables genuine expensive-pair savings at larger N but is not yet proven to maintain real molecular quality at those sizes. Keep conservative dense retry and report failed retries; do not conceal the largest-bin validity difference or conflate synthetic throughput with generative quality.

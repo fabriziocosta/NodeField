@@ -15,4 +15,4 @@ Maintained NodeField comparison on the fixed learning-curve targets.
 | 4,000 | root_sum_degree | Node + raw NSPPK + feasibility | 32/32 | 0.849 | 0.516 | 100.0% | 0.00 | 0.62 | 1.81 |
 | 4,000 | root_sum_degree | Initial | 32/32 | 0.808 | 0.604 | 100.0% | 0.00 | 0.62 | 11.19 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

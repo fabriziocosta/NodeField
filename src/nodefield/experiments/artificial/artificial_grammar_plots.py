@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import to_rgba
 
-from ..synthetic.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
 
 METHOD_LABELS={
     "initial":"Learned decoder","raw_feature":"Raw + embeddings","raw_grammar":"Raw + grammar",

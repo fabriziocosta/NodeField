@@ -1,5 +1,5 @@
-import conditional_node_field_graph_generator.conditional_node_field_graph_generator as cngg_module
-from conditional_node_field_graph_generator.extensions.demo.oracle import (
+import nodefield.generation.score_field_graph as cngg_module
+from nodefield.reconstruction.oracle_trace import (
     collect_oracle_trace_rows,
     oracle_trace_frame,
     parse_oracle_trace_title,

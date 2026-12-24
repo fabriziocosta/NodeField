@@ -8,8 +8,11 @@ from __future__ import annotations
 import argparse,collections,time,json
 from pathlib import Path
 import numpy as np,pandas as pd
-from conditional_node_field_graph_generator.experiments.molecular_size_cohort import BINS,TOKEN,case_group
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz
+from nodefield.experiments.molecular.molecular_size_cohort import BINS, TOKEN, case_group
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+)
 
 def confirm(source,old,expanded,out,per_bin=6,seed=202693):
     now=time.perf_counter();old=read_json_gz(old);m=read_json_gz(expanded);rng=np.random.default_rng(seed)
@@ -48,4 +51,4 @@ def confirm(source,old,expanded,out,per_bin=6,seed=202693):
     write_json_gz(out,{**m,'seed':seed,'targets':targets,'target_metadata':metadata,'heldout':targets,'bins':bins,'exclusion_targets':sorted(excluded),'validation':summary})
     (out.parent/'cohort-validation.json').write_text(json.dumps(summary,indent=2)+'\n');print(summary,flush=True)
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,default=Path('notebooks/datasets/zinc/zinc_250k.csv'));p.add_argument('--old',type=Path,default=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'));p.add_argument('--expanded',type=Path,default=Path('.artifacts/molecular_size_scaling/cohort.json.gz'));p.add_argument('--out',type=Path,default=Path('.artifacts/molecular_size_scaling/confirmation_cohort.json.gz'));p.add_argument('--per-bin',type=int,default=6);a=p.parse_args();confirm(a.source,a.old,a.expanded,a.out,a.per_bin)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,default=Path('.artifacts/datasets/zinc/zinc_250k.csv'));p.add_argument('--old',type=Path,default=Path('.artifacts/molecular_nsppk_extended/cohort.json.gz'));p.add_argument('--expanded',type=Path,default=Path('.artifacts/molecular_size_scaling/cohort.json.gz'));p.add_argument('--out',type=Path,default=Path('.artifacts/molecular_size_scaling/confirmation_cohort.json.gz'));p.add_argument('--per-bin',type=int,default=6);a=p.parse_args();confirm(a.source,a.old,a.expanded,a.out,a.per_bin)

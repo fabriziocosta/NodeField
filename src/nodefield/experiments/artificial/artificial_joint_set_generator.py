@@ -13,9 +13,9 @@ import numpy as np
 import torch
 from torch import nn
 from scipy.optimize import linear_sum_assignment
-from conditional_node_field_graph_generator.joint_set import ConditionalJointSet,graph_balanced_mse,slot_labels
-from conditional_node_field_graph_generator.typed_graph_head import TypedGraphHead,typed_loss
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition
+from nodefield.generation.joint_set import ConditionalJointSet, graph_balanced_mse, slot_labels
+from nodefield.reconstruction.typed_graph_head import TypedGraphHead, typed_loss
+from nodefield.domains.artificial.grammar import ArtificialCondition
 
 
 class GenericConditionalJointSet(nn.Module):
@@ -37,7 +37,7 @@ class GenericConditionalJointSet(nn.Module):
 def make_head(node_dim=32,hidden=64,layers=2):return TypedGraphHead(node_dim,4,hidden_dim=hidden,layers=layers,heads=4,max_degree=8,n_labels=9)
 
 
-from conditional_node_field_graph_generator.node_matching import align_node_sets
+from nodefield.training.node_matching import align_node_sets
 
 def align(pred,x,labels,adj,slots,n,type_cost=.08):
     return align_node_sets(pred,x,labels,adj,slots,n,type_cost,
@@ -131,9 +131,9 @@ def load_models(model_dir,variant='joint_realizable',device='cpu',head_variant='
 @torch.no_grad()
 def predict_conditions(net,head,raw_q,device='cpu',draw_seed=None):
     """Only the given explicit parameter vectors are used for generation."""
-    from conditional_node_field_graph_generator.joint_generation import predict_joint_packets
+    from nodefield.generation.joint_generation import predict_joint_packets
     q=np.atleast_2d(np.asarray(raw_q,dtype=np.float32))
-    from conditional_node_field_graph_generator.domains.artificial import ArtificialRequestPlanner
+    from nodefield.domains.artificial.adapter import ArtificialRequestPlanner
     plan=ArtificialRequestPlanner(use_motif_inventory=True)(q)
     ns,es,counts=plan.node_counts,plan.edge_counts,plan.inventory
     packets=predict_joint_packets(net.set_model,head,q,ns,es,

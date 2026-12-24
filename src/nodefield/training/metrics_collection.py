@@ -14,7 +14,7 @@ import networkx as nx
 import pytorch_lightning as pl
 import torch
 
-from .runtime_utils import get_runtime_logger, verbose_log
+from nodefield.utils.runtime_utils import get_runtime_logger, verbose_log
 
 logger = get_runtime_logger(__name__)
 
@@ -346,7 +346,7 @@ class GraphGeneratorEpochSnapshotCallback(pl.callbacks.Callback):
         model_name = getattr(owner, "model_name", None)
         if model_name is None:
             return
-        from .persistence import save_graph_generator
+        from nodefield.utils.persistence import save_graph_generator
 
         epoch_label = int(getattr(trainer, "current_epoch", -1)) + 1
         loss_curves_pdf_interval = int(getattr(owner, "loss_curves_pdf_every_n_epochs", 10))
@@ -778,7 +778,7 @@ class GraphGeneratorBatchSnapshotCallback(pl.callbacks.Callback):
         snapshot_every_n_batches = max(1, int(getattr(owner, "stream_snapshot_every_n_batches", 10)))
         if ((int(batch_idx) + 1) % snapshot_every_n_batches) != 0:
             return
-        from .persistence import save_graph_generator
+        from nodefield.utils.persistence import save_graph_generator
 
         previous_fit_state = bool(getattr(owner, "is_fitted_", False))
         owner.is_fitted_ = True

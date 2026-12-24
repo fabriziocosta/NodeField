@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from joblib import Parallel,delayed,parallel_config
-from conditional_node_field_graph_generator.experiments.evaluate_artificial_graph_denoiser import worker
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import flatten_parameter_records
+from nodefield.experiments.artificial.evaluate_artificial_graph_denoiser import worker
+from nodefield.experiments.artificial.artificial_joint_metrics import flatten_parameter_records
 
 def evaluate(a):
     raw=json.loads(a.initial_results.read_text())

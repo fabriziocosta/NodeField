@@ -5,14 +5,17 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.sparse.csgraph import connected_components
 from scipy.optimize import linear_sum_assignment
-from conditional_node_field_graph_generator.experiments.artificial_joint_data import encode_graphs
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
-from conditional_node_field_graph_generator.graph_denoiser import ConditionalGraphDenoiser,denoising_loss
+from nodefield.experiments.artificial.artificial_joint_data import encode_graphs
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed, solve_generic
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    predict_conditions,
+)
+from nodefield.reconstruction.graph_denoiser import ConditionalGraphDenoiser, denoising_loss
 
 def corrupt(labels,a,rng,rate):
     l=labels.copy();b=a.copy();n=len(l);u,v=np.triu_indices(n,1)

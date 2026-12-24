@@ -2,9 +2,9 @@
 
 Read the executed notebooks in this order:
 
-1. [12 — Molecular NSPPK conditioning](../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb): real ZINC learning curve, scaffold-disjoint baselines, inventory estimation, population/edge-count bias, and initial root-sum generation.
-2. [13 — Molecular additive conditioning](../../notebooks/experiments/13_molecular_additive_conditioning.ipynb): controlled algorithmic improvements, actual generated molecules, joint refinement and typed reconstruction, and fresh-scaffold confirmation.
-3. [14 — Molecular NSPPK arc interpolation](../../notebooks/experiments/14_molecular_arc_interpolation.ipynb): reconstruction error along the magnitude-aware spherical interpolation path and linear control, continuity and actual molecular renderings.
+1. [12 — Molecular NSPPK conditioning](../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb): real ZINC learning curve, scaffold-disjoint baselines, inventory estimation, population/edge-count bias, and initial root-sum generation.
+2. [13 — Molecular additive conditioning](../../../notebooks/experiments/molecular/13_molecular_additive_conditioning.ipynb): controlled algorithmic improvements, actual generated molecules, joint refinement and typed reconstruction, and fresh-scaffold confirmation.
+3. [14 — Molecular NSPPK arc interpolation](../../../notebooks/04_molecular_interpolation.ipynb): reconstruction error along the magnitude-aware spherical interpolation path and linear control, continuity and actual molecular renderings.
 
 ## Conditioning and invariants
 
@@ -112,7 +112,7 @@ A separate 30k typed transformer head trained on empirical root-set corruptions 
 
 ## Arc interpolation quality
 
-[Notebook 14](../../notebooks/experiments/14_molecular_arc_interpolation.ipynb) uses the maintained magnitude-aware spherical interpolation and its integer node/edge-count series. The eight disjoint endpoint pairs (four same N/E, four varying N/E) are selected using only held-out descriptor similarity and counts. Nine requested values from 0 to 1 include both endpoint reconstruction controls and seven interior points. The raw arc is not rounded to an invented discrete target graph. Each actual generated graph is independently re-embedded and scored against the exact requested vector.
+[Notebook 14](../../../notebooks/04_molecular_interpolation.ipynb) uses the maintained magnitude-aware spherical interpolation and its integer node/edge-count series. The eight disjoint endpoint pairs (four same N/E, four varying N/E) are selected using only held-out descriptor similarity and counts. Nine requested values from 0 to 1 include both endpoint reconstruction controls and seven interior points. The raw arc is not rounded to an invented discrete target graph. Each actual generated graph is independently re-embedded and scored against the exact requested vector.
 
 In the 4k neural interpolation experiment (144 samples per arm, common stochastic seed along the same path, two draws, same refinement-aware typed decoder and 64 graph evaluations per candidate), five joint steps improve 141/144 → 144/144 chemically valid and training-novel samples, mean cosine .8266 → .8513, mean raw relative L2 of valid samples .5396 → .5267, angular progress MAE .224 → .200, monotone adjacency fraction .664 → .695 and within-path Spearman .743 → .875. The generated vector trajectories are still too jagged: path length ratios 6.13 and 6.40 respectively. Thus progress responsiveness improved, but the joint field did not deliver smooth molecular evolution. The median information to inspect is the raw reconstruction error, angular progress, off-plane deviation, count/validity and actual drawn graphs, not simply whether the molecules look plausible.
 

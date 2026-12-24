@@ -22,15 +22,19 @@ import io
 import numpy as np
 import torch
 
-CURRENT = "conditional_node_field_graph_generator.experiments"
+CURRENT = "nodefield.experiments"
 
 
 def capture(prefix: str, output: Path, count: int):
-    artificial = importlib.import_module(prefix + ".artificial_joint_set_generator")
-    molecular = importlib.import_module(prefix + ".molecular_size_scaling_pipeline")
-    generic = importlib.import_module(prefix + ".artificial_joint_set_reconstruction").solve_generic
+    a_prefix = prefix + ".artificial" if prefix == CURRENT else prefix
+    m_prefix = prefix + ".molecular" if prefix == CURRENT else prefix
+    artificial = importlib.import_module(a_prefix + ".artificial_joint_set_generator")
+    molecular = importlib.import_module(m_prefix + ".molecular_size_scaling_pipeline")
+    generic = importlib.import_module(
+        a_prefix + ".artificial_joint_set_reconstruction"
+    ).solve_generic
     chemical = importlib.import_module(
-        prefix + ".run_molecular_nsppk_conditioning"
+        m_prefix + ".run_molecular_nsppk_conditioning"
     ).solve_typed_graph
     torch.set_num_threads(1)
 
@@ -46,7 +50,7 @@ def capture(prefix: str, output: Path, count: int):
         if prefix == "scripts":
             from joblib.externals.cloudpickle import load
         else:
-            from ..artifact_io import load_trusted_artifact as load
+            from nodefield.utils.artifact_io import load_trusted_artifact as load
         requests = load(stream)
     q = np.stack([p["q"] for p, _, _ in requests["tasks"][:count]])
     pipe = molecular.load_pipeline(molecular.ROOT / "packed_100k_model", "joint_set_realizable.pt")

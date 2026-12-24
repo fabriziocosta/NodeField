@@ -2,8 +2,8 @@ import types
 
 import numpy as np
 
-from conditional_node_field_graph_generator.conditional_node_field_generator import GraphConditioningBatch
-from conditional_node_field_graph_generator.decode_service import DecodeService
+from nodefield.generation.score_field import GraphConditioningBatch
+from nodefield.reconstruction.decode_service import DecodeService
 
 
 class _Estimator:
@@ -147,7 +147,7 @@ def test_decode_service_decode_filters_missing_unfiltered_slots_without_feasibil
         return []
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.decode_service.finalize_feasibility_graphs",
+        "nodefield.reconstruction.decode_service.finalize_feasibility_graphs",
         _unexpected_finalizer,
     )
     service.decode_with_feasibility_slots = lambda *args, **kwargs: [None]
@@ -248,7 +248,7 @@ def test_decode_service_unfiltered_backup_ignores_feasibility_timing(monkeypatch
     )
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.decode_service.decode_with_feasibility_slots_core",
+        "nodefield.reconstruction.decode_service.decode_with_feasibility_slots_core",
         lambda *args, **kwargs: ([None], 1, 0) if kwargs.get("return_stats") else [None],
     )
 
@@ -282,7 +282,7 @@ def test_decode_service_strict_mode_skips_unfiltered_fallback(monkeypatch):
     )
 
     monkeypatch.setattr(
-        "conditional_node_field_graph_generator.decode_service.decode_with_feasibility_slots_core",
+        "nodefield.reconstruction.decode_service.decode_with_feasibility_slots_core",
         lambda *args, **kwargs: ([None], 0, 0) if kwargs.get("return_stats") else [None],
     )
     fallback_called = {"value": False}

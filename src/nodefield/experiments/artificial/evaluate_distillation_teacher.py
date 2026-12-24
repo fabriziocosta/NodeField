@@ -6,14 +6,20 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
-from conditional_node_field_graph_generator.typed_reconstruction import graph_from_typed, solve_generic
-from conditional_node_field_graph_generator.experiments.artificial_joint_metrics import score_graph,flatten_parameter_records
-from conditional_node_field_graph_generator.experiments.artificial_joint_data import encode_graphs
-from conditional_node_field_graph_generator.experiments.distill_artificial_reverse_search import teacher
-from conditional_node_field_graph_generator.experiments.evaluate_node_set_guidance import load_est
+from nodefield.experiments.artificial.artificial_joint_set_generator import (
+    load_models,
+    predict_conditions,
+)
+from nodefield.reconstruction.typed_reconstruction import graph_from_typed, solve_generic
+from nodefield.experiments.artificial.artificial_joint_metrics import (
+    score_graph,
+    flatten_parameter_records,
+)
+from nodefield.experiments.artificial.artificial_joint_data import encode_graphs
+from nodefield.experiments.artificial.distill_artificial_reverse_search import teacher
+from nodefield.experiments.artificial.evaluate_node_set_guidance import load_est
 
 _CACHE={}
 def worker(task,rep_path,est_paths,budget,judge_path):

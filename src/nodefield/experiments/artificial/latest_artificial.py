@@ -1,6 +1,6 @@
 """Compatibility imports for artificial graph notebook helpers."""
 
-from .artificial import (
+from nodefield.domains.artificial.rendering import (
     build_artificial_plotter,
     draw_artificial_graphs,
     find_latest_artificial_graph_generator,

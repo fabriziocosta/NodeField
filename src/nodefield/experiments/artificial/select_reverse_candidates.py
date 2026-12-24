@@ -14,10 +14,13 @@ import pandas as pd
 import torch
 import networkx as nx
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.cached_node_encoding import CachedLocalNodeEncoder
-from conditional_node_field_graph_generator.experiments.artificial_reverse_reconstruction import load_node_estimators,mean_node_map
+from nodefield.representation.cached_node_encoding import CachedLocalNodeEncoder
+from nodefield.experiments.artificial.artificial_reverse_reconstruction import (
+    load_node_estimators,
+    mean_node_map,
+)
 
 def as_graph(r):
     g=nx.Graph();g.add_nodes_from((v,{'label':l}) for v,l in r['nodes']);g.add_edges_from((u,v,{'label':l}) for u,v,l in r['edges'])
@@ -53,7 +56,7 @@ def run(data,paths,out,graph_model_path,graph_support_path,scale_path,node_suppo
     gm=load_trusted_artifact(open(graph_model_path,'rb'))
     gs=load_trusted_artifact(open(graph_support_path,'rb')) if graph_support_path else None
     if node_support_path:
-        from conditional_node_field_graph_generator.experiments.train_node_set_support import load_support
+        from nodefield.experiments.artificial.train_node_set_support import load_support
         ns=load_support(node_support_path)
     else:ns=None
     scores,cache=score_rows(rows,rep,models,gm,gs,ns)

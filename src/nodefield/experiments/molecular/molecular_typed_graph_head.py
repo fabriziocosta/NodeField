@@ -14,10 +14,12 @@ from torch import nn
 from torch.nn import functional as F
 from scipy.optimize import linear_sum_assignment
 from sklearn.preprocessing import MaxAbsScaler
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
+from nodefield.domains.molecular.features import ELEMENTS
 
-from conditional_node_field_graph_generator.typed_graph_head import (
-    TypedGraphHead as _TypedGraphHead, typed_loss,typed_loss_dense,
+from nodefield.reconstruction.typed_graph_head import (
+    TypedGraphHead as _TypedGraphHead,
+    typed_loss,
+    typed_loss_dense,
 )
 
 class TypedGraphHead(_TypedGraphHead):

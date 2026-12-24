@@ -10,7 +10,7 @@ from dataclasses import replace
 import numpy as np
 import networkx as nx
 
-from ...reencoding import RewireMoves
+from nodefield.reconstruction.reencoding import RewireMoves
 
 
 class GrammarDirectedMoves:
@@ -82,7 +82,7 @@ def repair_grammar_graph(initial, checker, graph_builder, *, budget=192, seed=0)
     is an explicit rule-based repair, not evidence that embeddings alone
     learned the class, and it does not control embedding consistency.
     """
-    from ...reencoding import FunctionalObjective, GraphReencoder, SearchConfig
+    from nodefield.reconstruction.reencoding import FunctionalObjective, GraphReencoder, SearchConfig
     labels=np.asarray([initial.nodes[v]["label"] for v in initial],dtype=int)
     a=nx.to_numpy_array(initial,nodelist=list(initial),dtype=int,weight=None)
     moves=GrammarDirectedMoves(labels,checker,graph_builder)

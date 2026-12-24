@@ -13,17 +13,26 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_joint_set_generator import ConditionalJointSet,load_frozen,slot_labels,project_root_sum
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import project_integer_counts
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import solve_typed_graph,typed_graph,molecule
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
-from conditional_node_field_graph_generator.experiments.evaluate_molecular_joint_set import packet
+from nodefield.experiments.molecular.molecular_joint_set_generator import (
+    ConditionalJointSet,
+    load_frozen,
+    slot_labels,
+    project_root_sum,
+)
+from nodefield.experiments.molecular.molecular_absolute_count_curve import project_integer_counts
+from nodefield.domains.molecular.features import ELEMENTS
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    solve_typed_graph,
+    typed_graph,
+    molecule,
+)
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
+from nodefield.experiments.molecular.evaluate_molecular_joint_set import packet
 
 def evaluate(i,k,p,capacity,limit):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL as ev
+    from nodefield.experiments.molecular.molecular_nsppk_worker import _EVAL_MODEL as ev
     atoms,z,q=p['atoms'],p['z'],p['q'];n=len(atoms)
     a,b=solve_typed_graph(atoms,p['prob'],p['degree'],p['edge_target'],
                bond_count_prior=p['bonds'],required_edge_count=p['required_edges'],time_limit=limit)

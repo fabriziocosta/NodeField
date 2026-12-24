@@ -11,49 +11,20 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - depends on optional chemistry extra
     _chem_download_zinc_dataset = None
 
-from .runtime_paths import (
-    ensure_repo_on_syspath as _ensure_repo_on_syspath,
-    ensure_local_nsppk_on_syspath,
-    find_local_nsppk_repo as _find_local_nsppk_repo,
-    resolve_artifact_root,
-    resolve_checkpoint_root,
-    resolve_notebook_data_root,
-    resolve_saved_generator_dir,
+from nodefield.utils.runtime_paths import (
+    resolve_repo_root, resolve_artifact_root, resolve_checkpoint_root,
+    resolve_data_root, resolve_saved_generator_dir,
 )
 
 
-def _add_to_syspath(path: Path) -> None:
-    resolved = str(path.resolve())
-    if resolved not in sys.path:
-        sys.path.insert(0, resolved)
-
-
 def find_repo_root() -> Path:
-    """Locate the NodeField repo root from a notebook working directory."""
-    return _ensure_repo_on_syspath(Path.cwd())
-
-
-def ensure_repo_on_syspath() -> Path:
-    return _ensure_repo_on_syspath(Path.cwd())
+    return resolve_repo_root()
 
 
 def import_nsppk():
-    """Import the installed NSPPK entry points."""
-    try:
-        import nsppk as module
-    except ModuleNotFoundError as exc:
-        if exc.name != "nsppk":
-            raise
-        ensure_local_nsppk_on_syspath(Path.cwd())
-        import nsppk as module
-
-    node_nsppk = getattr(module, "NodeNSPPK", None)
-    return module.NSPPK, node_nsppk
-
-
-def find_local_nsppk_repo(start: str | Path | None = None) -> Path | None:
-    """Return a likely local NSPPK checkout if one exists near the repo."""
-    return _find_local_nsppk_repo(Path.cwd() if start is None else Path(start))
+    """Use the installed, pinned research kernel."""
+    import nsppk
+    return nsppk.NSPPK,nsppk.NodeNSPPK
 
 
 def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True) -> dict[str, Path]:
@@ -67,20 +38,13 @@ def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True)
         category=Warning,
     )
 
-    repo_root = ensure_repo_on_syspath()
+    repo_root = find_repo_root()
     if require_nsppk:
         try:
             import_nsppk()
         except ModuleNotFoundError as exc:
-            local_nsppk_repo = find_local_nsppk_repo(repo_root)
-            install_hint = "Install the 'nsppk' package in the current environment."
-            if local_nsppk_repo is not None:
-                install_hint = (
-                    "Install the local NSPPK checkout in the current environment, "
-                    f"for example: pip install -e '{local_nsppk_repo}'."
-                )
             raise ModuleNotFoundError(
-                f"Could not import NSPPK. {install_hint}"
+                "Install the research dependencies from requirements/research.txt."
             ) from exc
 
     if print_torch:
@@ -93,7 +57,7 @@ def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True)
     context: dict[str, Path] = {
         "REPO_ROOT": repo_root,
         "ARTIFACT_ROOT": artifact_root,
-        "NOTEBOOK_DATA_ROOT": resolve_notebook_data_root(repo_root=repo_root),
+        "DATA_ROOT": resolve_data_root(repo_root=repo_root),
         "CHECKPOINT_ROOT": resolve_checkpoint_root(repo_root=repo_root),
         "SAVED_GENERATOR_ROOT": resolve_saved_generator_dir(repo_root=repo_root),
     }
@@ -125,8 +89,6 @@ def download_zinc_dataset(dataset_dir: str | Path, filename: str | None = None) 
 __all__ = [
     "configure_notebook",
     "download_zinc_dataset",
-    "ensure_repo_on_syspath",
     "find_repo_root",
-    "find_local_nsppk_repo",
     "import_nsppk",
 ]

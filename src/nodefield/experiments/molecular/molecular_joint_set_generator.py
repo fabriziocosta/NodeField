@@ -17,15 +17,21 @@ from torch import nn
 from torch.nn import functional as F
 from scipy.optimize import linear_sum_assignment
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
-from conditional_node_field_graph_generator.experiments.molecular_typed_graph_head import TypedGraphHead,typed_loss
-from conditional_node_field_graph_generator.experiments.molecular_absolute_count_curve import CountHead,project_integer_counts
-from conditional_node_field_graph_generator.domains.molecular_features import ELEMENTS
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz
+from nodefield.experiments.molecular.molecular_typed_graph_head import TypedGraphHead, typed_loss
+from nodefield.experiments.molecular.molecular_absolute_count_curve import (
+    CountHead,
+    project_integer_counts,
+)
+from nodefield.domains.molecular.features import ELEMENTS
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import read_json_gz
 
-from conditional_node_field_graph_generator.joint_set import (
-    ConditionalJointSet as _ConditionalJointSet, slot_labels,project_root_sum,graph_balanced_mse,
+from nodefield.generation.joint_set import (
+    ConditionalJointSet as _ConditionalJointSet,
+    slot_labels,
+    project_root_sum,
+    graph_balanced_mse,
 )
 
 class ConditionalJointSet(_ConditionalJointSet):
@@ -34,7 +40,7 @@ class ConditionalJointSet(_ConditionalJointSet):
                  layers=3,heads=4,dropout=.08,n_types=len(ELEMENTS),context_reconstruction=None):
         super().__init__(q_dim,node_dim,local_dim,capacity,width,layers,heads,dropout,n_types,context_reconstruction)
 
-from conditional_node_field_graph_generator.node_matching import align_node_sets as assignment
+from nodefield.training.node_matching import align_node_sets as assignment
 
 def fitted_inputs(data,ev,xs,ys,head):
     q=np.asarray(data['q'],np.float32);n=np.asarray(data['n'],np.int64);e=np.rint(q[:,1]/2).astype(int)
@@ -83,7 +89,7 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
     # Packed storage is optional; the historical NPZ path remains unchanged.
     packed=None
     if (dataset/'packed-manifest.json').is_file():
-        from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
+        from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
         packed=PackedMolecularDataset(dataset);q=packed.q;dataset_signature=packed.signature
         sizes=np.asarray(packed.n);count=len(packed);q_dim=packed.q_dim;node_dim=packed.node_dim;capacity=packed.capacity
         print(f'Packed disk-backed training: {count:,} graphs, capacity {capacity}',flush=True)
@@ -138,7 +144,7 @@ def train(source,scaler_path,dataset,output,base_steps,extra_steps,batch_size,se
         return gen.choice(pool,batch_size,replace=len(pool)<batch_size)
     def forward(b,net):return net(b['q'],b['goal'],b['n'],b['e'],b['counts'],b['slots'])
     def losses(net,b,graph_weight):
-        from conditional_node_field_graph_generator.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
+        from nodefield.pipeline import EncodedBatch, TrainingSettings, joint_training_loss
         batch=EncodedBatch(b['q'],b['x'],b['labels'],b['adj'],b['n'],b['e'],b['counts'],b['slots'],b['goal'])
         loss=joint_training_loss(net,decoder,batch,settings=TrainingSettings(graph_weight=graph_weight,type_weight=.1),
                                  head_transform=lambda z:z*scale+bias)

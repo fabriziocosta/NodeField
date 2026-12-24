@@ -17,7 +17,11 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
-from .artificial_grammar_plots import graph_from_row, load_results, validate
+from nodefield.experiments.artificial.artificial_grammar_plots import (
+    graph_from_row,
+    load_results,
+    validate,
+)
 
 PARAMETERS = ("cycle_length", "path_length", "num_rays", "ray_length")
 PARAMETER_NAMES = ("Cycle length", "Path length", "Number of arms", "Arm length")
@@ -296,8 +300,8 @@ def analyze_wide_archive(directory, output=None):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive-root",type=Path,default=Path("docs/experiments"))
-    parser.add_argument("--output",type=Path,default=Path("docs/experiments/artificial_parameter_control"))
+    parser.add_argument("--archive-root",type=Path,default=Path("docs/experiments/artificial"))
+    parser.add_argument("--output",type=Path,default=Path("docs/experiments/artificial/artificial_parameter_control"))
     args=parser.parse_args()
     measured,summary=analyze_archive(args.archive_root,args.output)
     print(f"Scored {len(measured)//4} graphs, {len(measured)} parameter requests, {len(summary)} summary rows.")

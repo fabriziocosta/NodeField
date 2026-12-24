@@ -10,4 +10,4 @@ Fresh scaffold-heldout challenge with targets not used in the original learning 
 | 30,000 | Conditional root-sum dictionary | Initial | 96/96 | 0.898 | 0.369 | 100.0% | 100.0% | 100.0% | 0.29 | 1.03 |
 | 30,000 | Conditional root-sum dictionary | More graph re-encoding | 96/96 | 0.921 | 0.301 | 100.0% | 100.0% | 100.0% | 0.29 | 0.50 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../notebooks/experiments/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

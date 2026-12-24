@@ -1,8 +1,8 @@
 import numpy as np
 import torch
 from scipy.sparse.csgraph import connected_components
-from conditional_node_field_graph_generator.graph_denoiser import ConditionalGraphDenoiser,denoising_loss
-from conditional_node_field_graph_generator.experiments.train_artificial_graph_denoiser import corrupt
+from nodefield.reconstruction.graph_denoiser import ConditionalGraphDenoiser, denoising_loss
+from nodefield.experiments.artificial.train_artificial_graph_denoiser import corrupt
 
 def test_graph_denoiser_is_permutation_equivariant():
  torch.manual_seed(12);m=ConditionalGraphDenoiser(8,4,5,2,width=32,layers=2).eval();x=torch.randn(2,7,8);q=torch.randn(2,4);mask=torch.arange(7)[None]<torch.tensor([5,7])[:,None];l=torch.randint(0,5,(2,7));a=torch.zeros(2,7,7,dtype=torch.long);i=torch.arange(4);a[:,i,i+1]=a[:,i+1,i]=1

@@ -36,22 +36,32 @@ from threadpoolctl import threadpool_limits
 from rdkit import Chem,rdBase
 from rdkit.Chem.Scaffolds import MurckoScaffold
 
-from conditional_node_field_graph_generator.experiments.run_molecular_reencoding import FP,fingerprint_similarity
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph,encode_chunk,ELEMENTS,MAX_VALENCE
-from conditional_node_field_graph_generator.conditional_mixture_proposal import (
-    ConditionalMixtureProposal,fit_mixture_proposal)
-from conditional_node_field_graph_generator.reencoding import reencode_adjacency
+from nodefield.experiments.molecular.run_molecular_reencoding import FP, fingerprint_similarity
+from nodefield.domains.molecular.features import (
+    typed_graph,
+    encode_chunk,
+    ELEMENTS,
+    MAX_VALENCE,
+)
+from nodefield.generation.conditional_mixture_proposal import (
+    ConditionalMixtureProposal,
+    fit_mixture_proposal,
+)
+from nodefield.reconstruction.reencoding import reencode_adjacency
 
-DEFAULT_SOURCE=Path("notebooks/datasets/zinc/zinc_250k-max-nodes-20.csv")
+DEFAULT_SOURCE=Path(".artifacts/datasets/zinc/zinc_250k-max-nodes-20.csv")
 DEFAULT_OUT=Path(".artifacts/molecular_nsppk_conditioning")
-from conditional_node_field_graph_generator.domains.molecular_features import GRAPH_KERNEL,NODE_KERNEL
+from nodefield.domains.molecular.features import GRAPH_KERNEL, NODE_KERNEL
 GRAPH_WEIGHT=4.0
 FEASIBILITY_WEIGHT=.25
 
 
 
-from conditional_node_field_graph_generator.domains.molecular import (
-    BOND_TYPES, MoleculeCase, molecule, case_from_mol,
+from nodefield.domains.molecular.adapter import (
+    BOND_TYPES,
+    MoleculeCase,
+    molecule,
+    case_from_mol,
 )
 
 
@@ -228,8 +238,10 @@ def pair_features(z,i,j,c):
     return np.concatenate((x+y,np.abs(x-y),x*y,np.broadcast_to(c,(len(i),len(c)))),axis=1).astype(np.float32)
 
 
-from conditional_node_field_graph_generator.domains.molecular import (
-    solve_typed_graph, _incident_pair_indices, _screen_typed_pairs,
+from nodefield.domains.molecular.adapter import (
+    solve_typed_graph,
+    _incident_pair_indices,
+    _screen_typed_pairs,
 )
 
 
@@ -272,7 +284,7 @@ class VectorOnlyGenerator:
         self.feasibility=None
 
     def fit_feasibility(self):
-        from conditional_node_field_graph_generator.extensions.demo.pipeline import build_graph_generator
+        from nodefield.experiments.shared.workflows import build_graph_generator
         gen=build_graph_generator(maximum_epochs=1,feasibility_parallel=True,
              feasibility_n_jobs=self.workers,feasibility_backend="loky",decoder_n_jobs=1,verbose=0)
         if gen.feasibility_estimator is None:raise RuntimeError("Existing feasibility stack is unavailable")
@@ -331,7 +343,7 @@ class VectorOnlyGenerator:
 
     def violations(self,atoms,batch):
         if self.feasibility is None:return np.zeros(len(batch))
-        from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
+        from nodefield.experiments.molecular.molecular_fast_feasibility import molecular_violations
         return molecular_violations(self.feasibility,[typed_graph(atoms,a) for a in batch])
 
     def refine(self,atoms,a,z,q,method,budget,seed):
@@ -405,7 +417,10 @@ def evaluate_one(gen,proposal,target,request,budget,seed):
 def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draws,diagnostics,device,feasibility=True,evaluation_backend="process",conditioning_mode="direction"):
     t=time.perf_counter();raw.ensure(train+targets)
     if conditioning_mode=="raw":
-        from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import RawAugmentedRepresentations,RawAugmentedGenerator
+        from nodefield.experiments.molecular.molecular_nsppk_raw_condition import (
+            RawAugmentedRepresentations,
+            RawAugmentedGenerator,
+        )
         rep_cls,gen_cls=RawAugmentedRepresentations,RawAugmentedGenerator
     else:rep_cls,gen_cls=FittedRepresentations,VectorOnlyGenerator
     reps=rep_cls(raw,train,seed,workers)
@@ -448,7 +463,10 @@ def evaluate_size(train,targets,raw,output,*,size,seed,workers,steps,budget,draw
     for est in (reps.atom,reps.degree,gen.pair):est.n_jobs=1
     if evaluation_backend=="process":
         import cloudpickle
-        from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model,evaluate_request
+        from nodefield.experiments.molecular.molecular_nsppk_worker import (
+            initialize_model,
+            evaluate_request,
+        )
         light=copy(gen);light.r=copy(gen.r);light.r.raw=copy(gen.r.raw)
         # Only pass fitted CPU decoding and scoring objects. Large raw caches
         # and the MPS proposal are neither needed nor duplicated in workers.

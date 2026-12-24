@@ -1,8 +1,8 @@
 # Graph-space re-encoding: synthetic families, steering and scaling
 
-**Companion notebook:** [05_reencoding_graphs.ipynb](../../notebooks/experiments/05_reencoding_graphs.ipynb)
+**Companion notebook:** [05_reencoding_graphs.ipynb](../../../notebooks/experiments/shared/05_reencoding_graphs.ipynb)
 **Reconstruction API:** [GRAPH_REENCODING.md](GRAPH_REENCODING.md)
-**Code:** [benchmark](../../src/conditional_node_field_graph_generator/extensions/demo/reencoding_graph_experiment.py) and [visualization helpers](../../src/conditional_node_field_graph_generator/extensions/demo/reencoding_graph_plots.py)
+**Code:** [benchmark](../../../src/nodefield/experiments/shared/reencoding_graph_experiment.py) and [visualization helpers](../../../src/nodefield/experiments/shared/reencoding_graph_plots.py)
 **Measurements:** [experiments/reencoding_graphs](reencoding_graphs)
 
 ## Executive result
@@ -200,13 +200,13 @@ The batch interface also admits a fast implementation of this particular local s
 The notebook defaults to reading recorded measurements and rendering figures. Set RUN_EXPERIMENT=True to rerun a quick or full grid. The CLI is resumable at a seed/split/size/method granularity after preparation:
 
 ```bash
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment prepare
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment compare --budgets 128 512
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment scale
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment steer
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment initializers
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment oracle
-python -m conditional_node_field_graph_generator.extensions.demo.reencoding_graph_experiment aggregate --budgets 128 512
+python -m nodefield.experiments.shared.reencoding_graph_experiment prepare
+python -m nodefield.experiments.shared.reencoding_graph_experiment compare --budgets 128 512
+python -m nodefield.experiments.shared.reencoding_graph_experiment scale
+python -m nodefield.experiments.shared.reencoding_graph_experiment steer
+python -m nodefield.experiments.shared.reencoding_graph_experiment initializers
+python -m nodefield.experiments.shared.reencoding_graph_experiment oracle
+python -m nodefield.experiments.shared.reencoding_graph_experiment aggregate --budgets 128 512
 ```
 
 The CPU benchmark uses Python 3.12, PyTorch 2.7.1 CPU, NumPy, NetworkX 3.7, PuLP 3.3.2/CBC, and one Torch thread. Wall times depend on encoder and CPU contention; scientific evaluation and rendering are outside the refinement timer. RNG seeds and every per-draw method comparison are saved. Preparation retains frozen target embeddings, learned probabilities, initial matrices and requested conditions in a local artifact cache, so comparison does not retrain or redraw models.

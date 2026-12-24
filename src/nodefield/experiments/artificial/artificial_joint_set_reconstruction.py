@@ -5,7 +5,7 @@ are supplied. No cycle/path/star rules, checker, role metadata, target graph,
 component scaffold or grammar repair is consulted during reconstruction.
 """
 from __future__ import annotations
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 import argparse,json,time
 from pathlib import Path
@@ -15,15 +15,25 @@ import networkx as nx
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.optimize import milp,Bounds,LinearConstraint
-from conditional_node_field_graph_generator.direct_graph_decoder import connected_probability_initialization
-from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,ScalarErrorFeedback
-from conditional_node_field_graph_generator.extensions.synthetic.grammar import ArtificialCondition,ArtificialGrammar,ERROR_NAMES
-from conditional_node_field_graph_generator.extensions.demo.artificial_parameter_control import realized_parameters,PARAMETERS
+from nodefield.reconstruction.direct_graph_decoder import connected_probability_initialization
+from nodefield.reconstruction.reencoding import reencode_adjacency
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    ScalarErrorFeedback,
+)
+from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar, ERROR_NAMES
+from nodefield.experiments.artificial.artificial_parameter_control import (
+    realized_parameters,
+    PARAMETERS,
+)
 
 
-from conditional_node_field_graph_generator.typed_reconstruction import (
-    solve_generic, graph_from_typed as _graph_from_typed, CriticRankedMoves, typed_prior_search,
+from nodefield.reconstruction.typed_reconstruction import (
+    solve_generic,
+    graph_from_typed as _graph_from_typed,
+    CriticRankedMoves,
+    typed_prior_search,
 )
 
 
@@ -37,7 +47,7 @@ def evaluate_packet(packet,condition,budget,seed,encode_graphs,method_prefix="jo
     labels_prob=np.asarray(packet.get("atom_prob",packet.get("node_prob")))[:len(z)]
     labels=labels_prob.argmax(-1)
     if project_counts:
-        from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment import project_labels
+        from nodefield.experiments.artificial.artificial_grammar_experiment import project_labels
         labels=project_labels(labels_prob,np.arange(labels_prob.shape[-1]),condition)
     prob=np.asarray(packet["prob"])[:len(z),:len(z)]
     degree=np.asarray(packet["degree"])[:len(z)]
@@ -110,7 +120,7 @@ def _worker(spec,representation_path,budget):
             critic=KnownChecker(condition)
         else:
             if critic_path not in _CRITICS:
-                from conditional_node_field_graph_generator.experiments.artificial_joint_critic import load_critic
+                from nodefield.experiments.artificial.artificial_joint_critic import load_critic
                 _CRITICS[critic_path]=load_critic(critic_path)
             critic=_CRITICS[critic_path]
     rows=evaluate_packet(packet,condition,budget,seed,lambda gs:encode_from_representation(_REP,gs),
@@ -137,7 +147,10 @@ def encode_from_representation(rep,graphs):
 def run(data,model_dir,output,variants,budget,draws,workers,project=False,split='heldout',endpoint_types=False,priors=(),head_variant='generic_head',critic_path=None,critic_weights=(),combined=False,screen_factor=0):
     import pandas as pd
     from joblib import Parallel,delayed,parallel_config
-    from conditional_node_field_graph_generator.experiments.artificial_joint_set_generator import load_models,predict_conditions
+    from nodefield.experiments.artificial.artificial_joint_set_generator import (
+        load_models,
+        predict_conditions,
+    )
     data=Path(data);output=Path(output);output.mkdir(parents=True,exist_ok=True)
     groups=[]
     for name in ("heldout","seen") if split=="both" else (split,):
@@ -199,7 +212,7 @@ def run(data,model_dir,output,variants,budget,draws,workers,project=False,split=
 
 def render(rows,out):
     import matplotlib.pyplot as plt
-    from conditional_node_field_graph_generator.extensions.demo.artificial_grammar_plots import graph_from_row
+    from nodefield.experiments.artificial.artificial_grammar_plots import graph_from_row
     methods=sorted(set(r["method"] for r in rows if r["method"].endswith("node_search"))) or sorted(set(r["method"] for r in rows))
     samples=sorted(set(r["sample"] for r in rows))[::max(1,len(set(r["sample"] for r in rows))//8)][:8]
     fig,ax=plt.subplots(len(methods),len(samples),figsize=(2.7*len(samples),2.7*len(methods)),squeeze=False)

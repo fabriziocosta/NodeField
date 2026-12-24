@@ -12,8 +12,8 @@ import yaml
 from abstractgraph.operators import compose, connected_component, filter_by_node_label, merge, node, unlabel
 from abstractgraph_ml.feasibility import FeasibilityEstimatorFeatureCannotExist
 
-from ...persistence import load_graph_generator, resolve_saved_generator_dir
-from ..synthetic import generate_artificial_dataset, make_artificial_graph_plotter
+from nodefield.utils.persistence import load_graph_generator, resolve_saved_generator_dir
+from nodefield.domains.artificial import generate_artificial_dataset, make_artificial_graph_plotter
 
 ARTIFICIAL_PARTS = ("cycle", "path", "branching")
 
@@ -126,7 +126,7 @@ def find_latest_artificial_dataset_config(root: str | Path, pattern: str = "arti
     """Return the newest artificial dataset config under ``root``.
 
     The search is recursive so configs can live under a dedicated directory
-    such as ``notebooks/configs/artificial_datasets`` without polluting the
+    such as ``.artifacts/configs/artificial_datasets`` without polluting the
     notebook root.
     """
     matches = sorted(Path(root).rglob(pattern), key=lambda path: path.stat().st_mtime, reverse=True)

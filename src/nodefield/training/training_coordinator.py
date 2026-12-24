@@ -8,29 +8,29 @@ from typing import Any, Optional
 import torch
 from torch.utils.data import DataLoader
 
-from .graph_generator_state import (
+from nodefield.utils.graph_generator_state import (
     CheckpointPolicy,
     MetricsPolicy,
     TrainingPolicy,
     TrainingProgressSamplingConfig,
 )
-from .metrics_collection import (
+from nodefield.training.metrics_collection import (
     GraphGeneratorBatchAndEpochSnapshotCallback,
     GraphGeneratorBatchSnapshotCallback,
     GraphGeneratorEpochSnapshotCallback,
     GraphGeneratorTrainingSampleCallback,
     MetricsLogger,
 )
-from .naming_utils import sanitize_model_token
-from .runtime_paths import resolve_saved_generator_dir
-from .runtime_utils import get_runtime_logger, run_trainer_fit, verbose_log
-from .training_policy import (
+from nodefield.utils.naming_utils import sanitize_model_token
+from nodefield.utils.runtime_paths import resolve_saved_generator_dir
+from nodefield.utils.runtime_utils import get_runtime_logger, run_trainer_fit, verbose_log
+from nodefield.training.training_policy import (
     build_training_callbacks,
     create_trainer,
     format_restored_checkpoint_summary,
     suppress_output,
 )
-from .runtime_utils import get_runtime_logger
+from nodefield.utils.runtime_utils import get_runtime_logger
 
 logger = get_runtime_logger(__name__)
 
@@ -176,7 +176,7 @@ class TrainingCoordinator:
         ckpt_path: Optional[str],
     ):
         owner = self.owner
-        from .conditional_node_field_generator import PrebuiltBatchIterableDataset
+        from nodefield.generation.score_field import PrebuiltBatchIterableDataset
 
         val_loader = owner._build_validation_loader(
             node_batch=validation_node_batch,
@@ -250,7 +250,7 @@ class TrainingCoordinator:
 
     def fit(self, node_batch, graph_conditioning, *, targets=None, ckpt_path: Optional[str] = None):
         owner = self.owner
-        from .conditional_node_field_generator import (
+        from nodefield.generation.score_field import (
             ConditionalNodeFieldGraphWithEdgesDataset,
             collate_conditional_node_field_graph_with_edges,
         )

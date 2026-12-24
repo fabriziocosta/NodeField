@@ -15,12 +15,16 @@ import torch
 from torch.nn import functional as F
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from scipy.sparse import vstack
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import parse_case,typed_graph,read_json_gz
-from conditional_node_field_graph_generator.experiments.molecular_field_energy_diagnostic import batch_energy
-from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    parse_case,
+    typed_graph,
+    read_json_gz,
+)
+from nodefield.experiments.molecular.molecular_field_energy_diagnostic import batch_energy
+from nodefield.generation.score_field import ConditionalNodeFieldModule
 
 def graph_block(kernel,smiles,xs,cap):
     cases=[parse_case(s) for s in smiles]

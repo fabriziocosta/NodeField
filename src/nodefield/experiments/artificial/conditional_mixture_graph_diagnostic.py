@@ -11,12 +11,15 @@ import networkx as nx
 import numpy as np
 import torch
 
-from .embedding_mixture_experiment import (
-    LocalStructureEmbedding, SizeOnlyCondition, graph_pool, summarize,
+from nodefield.experiments.artificial.embedding_mixture_experiment import (
+    LocalStructureEmbedding,
+    SizeOnlyCondition,
+    graph_pool,
+    summarize,
 )
-from ...conditional_node_field_generator import ConditionalNodeFieldGenerator, GeneratedNodeBatch
-from ...conditional_node_field_graph_decoder import ConditionalNodeFieldGraphDecoder
-from ...conditional_node_field_graph_generator import ConditionalNodeFieldGraphGenerator
+from nodefield.generation.score_field import ConditionalNodeFieldGenerator, GeneratedNodeBatch
+from nodefield.reconstruction.score_field_decoder import ConditionalNodeFieldGraphDecoder
+from nodefield.generation.score_field_graph import ConditionalNodeFieldGraphGenerator
 
 
 def embedding_signature(embeddings_list, requested):
@@ -193,7 +196,10 @@ def run_embedding_oracle(output, *, seeds=(11, 29, 47), n_train=200, n_samples=1
                          proposal_steps=1500):
     """Separate graph-feature experiment: independent vs sequential, same oracle."""
     from sklearn.preprocessing import MinMaxScaler
-    from ...conditional_mixture_proposal import ConditionalMixtureProposal, fit_mixture_proposal
+    from nodefield.generation.conditional_mixture_proposal import (
+        ConditionalMixtureProposal,
+        fit_mixture_proposal,
+    )
 
     out = Path(output); out.mkdir(parents=True, exist_ok=True)
     catalogue = unicyclic_catalogue()

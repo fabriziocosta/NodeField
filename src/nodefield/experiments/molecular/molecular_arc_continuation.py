@@ -12,18 +12,26 @@ import numpy as np
 import torch
 from joblib import Parallel,delayed,parallel_config
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from rdkit import Chem
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,typed_graph,molecule
-from conditional_node_field_graph_generator.experiments.molecular_arc_interpolation import progress
-from conditional_node_field_graph_generator.experiments.molecular_interpolated_conditions import relative,cosine
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import initialize_model
-from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    typed_graph,
+    molecule,
+)
+from nodefield.experiments.molecular.molecular_arc_interpolation import progress
+from nodefield.experiments.molecular.molecular_interpolated_conditions import relative, cosine
+from nodefield.experiments.molecular.molecular_nsppk_worker import initialize_model
+from nodefield.generation.score_field import ConditionalNodeFieldModule
 
 def adaptive_reencode(ev,atoms,adj,z,q,budget,seed):
-    from conditional_node_field_graph_generator.reencoding import reencode_adjacency
-    from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import GRAPH_WEIGHT,FEASIBILITY_WEIGHT
+    from nodefield.reconstruction.reencoding import reencode_adjacency
+    from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+        GRAPH_WEIGHT,
+        FEASIBILITY_WEIGHT,
+    )
     current=ev.raw.graph_kernel.transform([typed_graph(atoms,adj)]).toarray()[0]
     residual=relative(current,q)
     # When residual is large, graph-level movement should dominate. A small
@@ -44,7 +52,7 @@ def adaptive_reencode(ev,atoms,adj,z,q,budget,seed):
     return result.adjacency,result.evaluated,node_weight
 
 def process(start,conditions,variant,source,scaler_path,budget,seed):
-    from conditional_node_field_graph_generator.experiments.molecular_nsppk_worker import _EVAL_MODEL as ev
+    from nodefield.experiments.molecular.molecular_nsppk_worker import _EVAL_MODEL as ev
     torch.set_num_threads(1)
     atoms=np.asarray(start['atoms'],int);adj=np.asarray(start['adjacency'],int)
     rows=[dict(start,generator=variant)]

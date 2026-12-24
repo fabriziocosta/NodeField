@@ -113,7 +113,7 @@ general-purpose production-scale optimizer.
 
 ```python
 import torch
-from conditional_node_field_graph_generator import ConditionalNodeFieldGraphDecoder
+from nodefield import ConditionalNodeFieldGraphDecoder
 
 # Configure the generator's initial decoder at construction, if hard edge
 # counts are required:
@@ -144,4 +144,4 @@ field and mixture. A head fitted on other scaler coordinates is rejected.
 The signature is a numerical compatibility check, not a semantic fingerprint.
 
 See [the experiment](PROPOSAL_RECONSTRUCTION_EXPERIMENT.md) and
-[notebook](../../notebooks/experiments/04_proposal_reconstruction.ipynb).
+[notebook](../../../notebooks/experiments/artificial/04_proposal_reconstruction.ipynb).

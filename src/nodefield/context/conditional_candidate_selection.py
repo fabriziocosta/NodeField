@@ -1,7 +1,7 @@
 """General conditional portfolio selection with composable feedback terms."""
 from __future__ import annotations
 import numpy as np
-from .condition_feedback import CandidateFeedbackBatch,ConditionFeedback
+from nodefield.context.condition_feedback import CandidateFeedbackBatch, ConditionFeedback
 
 def rank_conditioned_candidates(batch:CandidateFeedbackBatch,feedback:ConditionFeedback,*,top_k=None):
     """Stable ranking by the sum of weighted condition discrepancies.

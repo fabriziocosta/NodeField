@@ -13,21 +13,46 @@ import numpy as np
 import pandas as pd
 import torch
 import cloudpickle
-from conditional_node_field_graph_generator.artifact_io import load_trusted_artifact
+from nodefield.utils.artifact_io import load_trusted_artifact
 
 from joblib import Parallel,delayed,parallel_config
 from scipy.sparse import vstack
-from conditional_node_field_graph_generator.experiments.molecular_reverse_condition import OUT,DATA,ROOT,load_reverse
-from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_condition import QUERY,scales
-from conditional_node_field_graph_generator.experiments.molecular_packed_training_data import PackedMolecularDataset
-from conditional_node_field_graph_generator.experiments.molecular_condition_critic import local_edit,packed_case,profile,structure_error
-from conditional_node_field_graph_generator.domains.molecular_features import typed_graph
-from conditional_node_field_graph_generator.nsppk_features import fast_graph_transform
-from conditional_node_field_graph_generator.experiments.molecular_fast_feasibility import molecular_violations
-from conditional_node_field_graph_generator.experiments.molecular_nsppk_raw_condition import raw_search_result,encode_raw_search_batch
-from conditional_node_field_graph_generator.experiments.run_molecular_nsppk_conditioning import read_json_gz,write_json_gz,molecule,GRAPH_WEIGHT,FEASIBILITY_WEIGHT
-from conditional_node_field_graph_generator.condition_feedback import CandidateFeedbackBatch,ConditionFeedback,DirectDescriptorFeedback,PredictedConditionFeedback,ScalarErrorFeedback
-from conditional_node_field_graph_generator.reencoding import reencode_adjacency
+from nodefield.experiments.molecular.molecular_reverse_condition import (
+    OUT,
+    DATA,
+    ROOT,
+    load_reverse,
+)
+from nodefield.experiments.molecular.evaluate_molecular_reverse_condition import QUERY, scales
+from nodefield.experiments.molecular.molecular_packed_training_data import PackedMolecularDataset
+from nodefield.experiments.molecular.molecular_condition_critic import (
+    local_edit,
+    packed_case,
+    profile,
+    structure_error,
+)
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.representation.nsppk_features import fast_graph_transform
+from nodefield.experiments.molecular.molecular_fast_feasibility import molecular_violations
+from nodefield.experiments.molecular.molecular_nsppk_raw_condition import (
+    raw_search_result,
+    encode_raw_search_batch,
+)
+from nodefield.experiments.molecular.run_molecular_nsppk_conditioning import (
+    read_json_gz,
+    write_json_gz,
+    molecule,
+    GRAPH_WEIGHT,
+    FEASIBILITY_WEIGHT,
+)
+from nodefield.context.condition_feedback import (
+    CandidateFeedbackBatch,
+    ConditionFeedback,
+    DirectDescriptorFeedback,
+    PredictedConditionFeedback,
+    ScalarErrorFeedback,
+)
+from nodefield.reconstruction.reencoding import reencode_adjacency
 
 _EV=_REVERSE=None
 
@@ -176,7 +201,7 @@ def main():
     specs=[(p,t,r,initial[r["target_id"]]) for p,t,r in d["tasks"] if initial[r["target_id"]]["valid"]]
     if a.limit:specs=specs[:a.limit]
     rows=[];start=time.perf_counter()
-    from conditional_node_field_graph_generator.experiments.evaluate_molecular_reverse_feedback import worker as w
+    from nodefield.experiments.molecular.evaluate_molecular_reverse_feedback import worker as w
     with parallel_config(backend="loky",inner_max_num_threads=1):
         stream=Parallel(n_jobs=a.workers,batch_size=1,return_as="generator_unordered")(
             delayed(w)(x,str(a.query),str(a.reverse),cal,a.budget,d["seed"]) for x in specs)
