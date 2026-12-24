@@ -1,0 +1,107 @@
+{
+  "filename": "first_5K.smi",
+  "sha256": "91e71c015f14939837f2943dcc904f7c87e5a3a0124d82b05c28ad2f23004def",
+  "source": "RDKit distribution Data/NCI/first_5K.smi, public NCI compound sample",
+  "source_url": "https://github.com/rdkit/rdkit/blob/master/Data/NCI/first_5K.smi",
+  "rdkit": "2026.09.3",
+  "allow_aromatic": false,
+  "bond_representation": "nonaromatic single/double/triple",
+  "unique_filtered_molecules": 623,
+  "encoder": {
+    "kind": "fixed molecular local features",
+    "dimension": 28
+  },
+  "train_count": 476,
+  "test_count": 147,
+  "large_size_pool": 218,
+  "large_holdout_n": 3,
+  "split_seed": 181,
+  "seeds": [
+    73,
+    109
+  ],
+  "steps": 800,
+  "unseen_unlabelled_topologies": 60,
+  "unseen_large_pool": 218,
+  "core_sha256": "846d4c84d3a387a2c9c365351abeb810a031354d8959527a956c8ba069b1af9d",
+  "heldout_n": 15,
+  "noise_sd": 0.2,
+  "initializer_seeded_trees": 64,
+  "initializer_time_limit_seconds": 8.0,
+  "mixture_components": 64,
+  "software_versions": {
+    "torch": "2.7.1+cpu",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "scikit_learn": "1.8.0",
+    "networkx": "3.7"
+  },
+  "mixture_hidden_dim": 64,
+  "mixture_layers": 2,
+  "mixture_heads": 4,
+  "condition_weight_strong_counterfactual": 0.4,
+  "generated_n": 8,
+  "budget": 128,
+  "condition_weight": 0.08,
+  "sweep": [
+    [
+      7,
+      0,
+      2,
+      0,
+      7,
+      1,
+      0,
+      0
+    ],
+    [
+      7,
+      0,
+      2,
+      0,
+      7,
+      1,
+      0,
+      1
+    ],
+    [
+      7,
+      0,
+      2,
+      0,
+      7,
+      1,
+      0,
+      2
+    ],
+    [
+      7,
+      0,
+      2,
+      0,
+      7,
+      1,
+      0,
+      3
+    ]
+  ],
+  "sweep_training_counts": {
+    "0": 1,
+    "1": 0,
+    "2": 4,
+    "3": 1
+  },
+  "condition_names": [
+    "C",
+    "N",
+    "O",
+    "F",
+    "single",
+    "double",
+    "triple",
+    "branches"
+  ],
+  "train_sha256": "16e2a6f8d7bf2511822138c565bb195c1c0008bd5737ad8f25a2abe6eaccde7f",
+  "test_sha256": "058e0c2d6a279ce4f439fc03634dc3e59a306c6a4689fd4c434be1e26cbb4570",
+  "large_sha256": "cfbda619a2b959c401349d3fffe12181e5077d1fbb2597095c3c5fb1421f9b4c"
+}

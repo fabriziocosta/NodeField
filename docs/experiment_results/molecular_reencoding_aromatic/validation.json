@@ -1,0 +1,10 @@
+{
+  "rows": 322,
+  "paired_requests": 92,
+  "valid_molecule_rows": 322,
+  "unique_valid_molecules": 144,
+  "seeds": [
+    73
+  ],
+  "complete_grid_checked": true
+}
