@@ -193,6 +193,16 @@ def test_graph_facade_direct_reconstruction_and_refinement(tmp_path):
     )
     assert len(categorical) == 2 and all(h.number_of_edges() == 8 for h in categorical)
     assert b2.node_degree_probabilities.shape[:2] == (2, 8)
+    # Keep the identical learned topology head for zero versus joint steps.
+    joint_graphs, joint_batch = g.decode_with_mixture_proposals(
+        cond, proposal, reconstruction_head=head, refinement_steps=2,
+        preserve_proposal_mask=True, refinement_step_size=.01,
+        generator=torch.Generator().manual_seed(11), return_generated_nodes=True,
+    )
+    assert len(joint_graphs) == 2
+    np.testing.assert_array_equal(joint_batch.node_presence_mask,batch.node_presence_mask)
+    assert joint_batch.node_degree_probabilities.shape == b2.node_degree_probabilities.shape
+    assert all(h.number_of_nodes()==8 and h.number_of_edges()==8 for h in joint_graphs)
     # The optional consistency objective also honors graph-level features,
     # not just node/edge counts. Deliberately conflicting node and graph
     # targets make the effect of the conditional term observable.

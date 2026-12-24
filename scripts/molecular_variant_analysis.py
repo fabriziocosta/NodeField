@@ -27,11 +27,12 @@ VARIANT_LABELS={
     "local_support":"Local node support","inventory_support":"Inventory + support",
     "joint_size_inventory_support":"Learned size + inventory + support",
     "retrieval_seed":"Training-neighbor seed",
-    "score_field":"NodeField score sampler","direct_mixture_head":"NodeField direct mixture + head",
+    "score_field":"NodeField score sampler","score_field_masked":"NodeField score sampler, fixed population","direct_mixture_head":"NodeField direct mixture + head",
     "mixture_warm_start":"NodeField mixture warm-start",
     **{f"mixture_joint_{s}":f"Sequential + joint {s} steps" for s in (0,5,20,50,100)},
     **{f"mixture_masked_{s}":f"Mask-fixed joint {s} steps" for s in (0,5,20,50)},
     **{f"mixture_masked_{s}_eta001":f"Mask-fixed gentle {s} steps" for s in (20,50)},
+    **{f"mixture_fixed_head_{s}":f"Same topology head, joint {s} steps" for s in (0,1,5,20,50)},
     "mixture_64":"Mixture 64","mixture_256":"Mixture 256",
     "empirical_codebook":"Empirical codebook","conditional_codebook":"Condition-local codebook",
 }
@@ -56,7 +57,9 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
         assert set(g.target_smiles)==set(meta["targets"])<=set(manifest["heldout"])
         if fresh:
             assert not set(meta["targets"])&set(manifest["targets"])
-            old_groups={scaffold_group(parse_case(s)) for s in manifest["targets"]}
+            excluded=meta.get("exclusion_targets",manifest["targets"])
+            assert set(manifest["targets"])<=set(excluded)
+            old_groups={scaffold_group(parse_case(s)) for s in excluded}
             assert not old_groups&{scaffold_group(parse_case(s)) for s in meta["targets"]}
         # Generation code independently checks disjoint training/query groups.
         # The archived data must also have no shared canonical identities.
@@ -86,6 +89,20 @@ def validate_variants(rows,metas,manifest,*,fresh=False,workers=8):
         l2=np.linalg.norm(vec-target_raw,axis=1)/qn
         assert np.allclose(cosine,vs.graph_cosine,atol=2e-5)
         assert np.allclose(l2,vs.raw_relative_l2,atol=2e-5)
+        # Does the generated molecule match its own query more than others?
+        # Cohort-relative ranks, with tied ranks averaged; never used in generation.
+        if n>1:
+            sims=(vec@qraw.T)/(norm[:,None]*qnorm[None,:])
+            distances=np.sqrt(np.maximum(0,(vec*vec).sum(1)[:,None]+(qraw*qraw).sum(1)[None,:]-2*vec@qraw.T))/qnorm[None,:]
+            target_ids=vs.target_id.to_numpy(int); ix=np.arange(len(vs))
+            true_cos=sims[ix,target_ids];true_l2=distances[ix,target_ids]
+            other=np.ones_like(sims,dtype=bool);other[ix,target_ids]=False
+            other_cos=np.where(other,sims,np.nan)
+            other_l2=np.where(other,distances,np.nan)
+            rows.loc[vs.index,"condition_cosine_margin"]=true_cos-np.nanmean(other_cos,axis=1)
+            rows.loc[vs.index,"condition_l2_margin"]=np.nanmean(other_l2,axis=1)-true_l2
+            rows.loc[vs.index,"condition_cosine_rank"]=1+(sims>true_cos[:,None]+1e-7).sum(1)+.5*((np.abs(sims-true_cos[:,None])<=1e-7).sum(1)-1)
+            rows.loc[vs.index,"condition_l2_rank"]=1+(distances<true_l2[:,None]-1e-7).sum(1)+.5*((np.abs(distances-true_l2[:,None])<=1e-7).sum(1)-1)
         for _,group in g.groupby(["target_id","draw","variant"]):
             assert set(group.method)==set(methods)
             firstrow=group[group.method=="initial"].iloc[0]
@@ -116,6 +133,10 @@ def summarize_variants(rows):
             novel_valid=v.novel.mean(),valid_novel_cos90=(g.valid&g.novel.eq(True)&(g.graph_cosine.fillna(0)>=.9)).mean(),
             size_mae=(g.predicted_n-g.target_n).abs().mean(),realized_size_mae=(v.realized_n-v.target_n).abs().mean(),
             atom_l1=v.atom_l1.mean() if "atom_l1" in v else np.nan,bond_l1=v.bond_l1.mean() if "bond_l1" in v else np.nan,
+            condition_cosine_margin=v.condition_cosine_margin.mean() if "condition_cosine_margin" in v else np.nan,
+            condition_l2_margin=v.condition_l2_margin.mean() if "condition_l2_margin" in v else np.nan,
+            condition_top1_all=(g.valid & g.condition_cosine_rank.eq(1)).mean() if "condition_cosine_rank" in g else np.nan,
+            condition_rank_valid=v.condition_cosine_rank.mean() if "condition_cosine_rank" in v else np.nan,
             morgan_valid=v.morgan_similarity.mean(),violations_valid=v.violations.mean(),node_rmse=v.node_rmse.mean(),
             unique_valid=v.groupby("target_id").smiles.nunique().sum()/max(1,len(v)),
             conditional_diversity=np.mean(diversity) if diversity else np.nan))
@@ -165,7 +186,9 @@ def archive(source,dest,cohort,*,fresh=False):
     m=read_json_gz(cohort)
     validation=validate_variants(rows,meta,m,fresh=fresh)
     (dest/"validation.json").write_text(json.dumps(validation,indent=2)+"\n")
-    rows[["train_size","target_id","draw","variant","method","atom_l1","bond_l1"]].to_csv(dest/"inventory_metrics.csv.gz",index=False,compression={"method":"gzip","mtime":0})
+    metric_cols=["train_size","target_id","draw","variant","method","atom_l1","bond_l1",
+                 "condition_cosine_margin","condition_l2_margin","condition_cosine_rank","condition_l2_rank"]
+    rows[[c for c in metric_cols if c in rows]].to_csv(dest/"inventory_metrics.csv.gz",index=False,compression={"method":"gzip","mtime":0})
     stats=summarize_variants(rows)
     stats.to_csv(dest/"summary.csv.gz",index=False,compression={"method":"gzip","mtime":0})
     size=max(meta);fig=plot_variants(stats,size);fig.savefig(dest/"variant_comparison.png",dpi=130,bbox_inches="tight");plt.close(fig)

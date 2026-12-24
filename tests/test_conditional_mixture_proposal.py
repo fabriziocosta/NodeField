@@ -159,6 +159,9 @@ def test_wrapper_scales_proposals_and_reuses_existing_heads():
             continue
         keep = p[i][mask]
         np.testing.assert_allclose(vals[keep], proposal_orig[i][mask][keep], rtol=1e-5, atol=1e-5)
+    masked_score = g.predict(cond, preserve_conditioned_population=True)
+    np.testing.assert_array_equal(masked_score.node_presence_mask, p)
+    assert [len(v) for v in masked_score.node_embeddings_list] == [2,3]
     masked = g.predict_with_mixture_proposals(cond, model, refinement_steps=2,
                  preserve_proposal_mask=True,generator=torch.Generator(device=c.device).manual_seed(seed))
     np.testing.assert_array_equal(masked.node_presence_mask,p)
@@ -258,3 +261,22 @@ def test_masked_joint_refinement_ignores_padding_and_keeps_population():
     assert torch.equal(m._last_node_presence_mask,mask)
     with pytest.raises(ValueError,match="Boolean"):
         m.generate(c,total_steps=1,initial_embeddings=x,initial_node_mask=mask.float())
+
+
+def test_absolute_node_coordinates_can_affect_field_energy():
+    from conditional_node_field_graph_generator.conditional_node_field_generator import ConditionalNodeFieldModule
+    torch.manual_seed(23)
+    kwargs=dict(number_of_rows_per_example=3,input_feature_dimension=5,condition_feature_dimension=2,
+                latent_embedding_dimension=8,number_of_transformer_layers=1,transformer_attention_head_count=2)
+    x=torch.randn(2,3,5);c=torch.randn(2,2);mask=torch.tensor([[1,1,0],[1,1,1]],dtype=torch.bool)
+    shift=torch.tensor([.8,-.5,.4])[None,:,None]
+    legacy=ConditionalNodeFieldModule(**kwargs).eval()
+    score,e,_=legacy._compute_score_field(x.clone().requires_grad_(),c,node_mask=mask,create_graph=False)
+    _,shift_e,_=legacy._compute_score_field((x+shift).requires_grad_(),c,node_mask=mask,create_graph=False)
+    torch.testing.assert_close(e,shift_e,atol=2e-6,rtol=2e-6)
+    torch.testing.assert_close(score.sum(-1),torch.zeros_like(score.sum(-1)),atol=1e-6,rtol=0)
+    raw=ConditionalNodeFieldModule(**kwargs,normalize_node_inputs=False).eval()
+    score2,e2,_=raw._compute_score_field(x.clone().requires_grad_(),c,node_mask=mask,create_graph=False)
+    _,shift_e2,_=raw._compute_score_field((x+shift).requires_grad_(),c,node_mask=mask,create_graph=False)
+    assert (e2-shift_e2).abs().max()>1e-4
+    assert score2.sum(-1)[mask].abs().max()>1e-4

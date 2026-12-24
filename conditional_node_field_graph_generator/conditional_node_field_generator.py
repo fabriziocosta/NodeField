@@ -634,6 +634,7 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         num_edge_label_classes: int = 0,
         use_edge_label_head: bool = False,
         node_field_sigma: float = 0.2,
+        normalize_node_inputs: bool = True,
         sparse_supervision_mask_ratio: float = 0.0,
         sampling_step_size: float = 0.05,
         sampling_steps: int = 100,
@@ -745,6 +746,7 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self.num_edge_label_classes = int(num_edge_label_classes)
         self.use_edge_label_head = bool(use_edge_label_head and num_edge_label_classes > 0)
         self.node_field_sigma = float(node_field_sigma)
+        self.normalize_node_inputs = bool(normalize_node_inputs)
         self.sparse_supervision_mask_ratio = float(sparse_supervision_mask_ratio)
         self.sampling_step_size = float(sampling_step_size)
         self.sampling_steps = int(sampling_steps)
@@ -814,7 +816,12 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             self.train_aux_edge_acc = []
             self.val_aux_edge_acc = []
 
-        self.layernorm_in = nn.LayerNorm(input_feature_dimension, elementwise_affine=True)
+        # A per-node LayerNorm erases absolute mean and nearly erases scale;
+        # an energy depending only on that representation cannot learn the
+        # missing score directions. Identity is an opt-in, since the field
+        # wrapper already scales features using training-only statistics.
+        self.layernorm_in = (nn.LayerNorm(input_feature_dimension, elementwise_affine=True)
+                             if self.normalize_node_inputs else nn.Identity())
         self.linear_encoder_input_to_latent = nn.Linear(input_feature_dimension, latent_embedding_dimension)
         self.linear_encoder_condition_to_latent = nn.Linear(condition_feature_dimension, latent_embedding_dimension)
         self.shared_transformer = nn.ModuleList(
@@ -1868,6 +1875,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         lambda_edge_label_importance: float = 1.0,
         pool_condition_tokens: bool = False,
         node_field_sigma: float = 0.2,
+        normalize_node_inputs: bool = True,
         sparse_supervision_mask_ratio: float = 0.0,
         sampling_step_size: float = 0.05,
         sampling_steps: Optional[int] = None,
@@ -1949,6 +1957,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self.use_locality_supervision = False
         self.locality_horizon_ = 1
         self.node_field_sigma = float(node_field_sigma)
+        self.normalize_node_inputs = bool(normalize_node_inputs)
         self.sparse_supervision_mask_ratio = float(sparse_supervision_mask_ratio)
         self.sampling_step_size = float(sampling_step_size)
         self.sampling_steps = int(sampling_steps if sampling_steps is not None else total_steps)
@@ -2769,6 +2778,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             recurrent_supervise_all_steps=getattr(self, "recurrent_supervise_all_steps", True),
             recurrent_loss_discount=getattr(self, "recurrent_loss_discount", 1.0),
             node_field_sigma=self.node_field_sigma,
+            normalize_node_inputs=getattr(self,"normalize_node_inputs",True),
             sparse_supervision_mask_ratio=self.sparse_supervision_mask_ratio,
             sampling_step_size=self.sampling_step_size,
             sampling_steps=self.sampling_steps,
@@ -3385,8 +3395,20 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         graph_conditioning: GraphConditioningBatch,
         desired_target: Optional[Union[int, float, Sequence[Any]]] = None,
         guidance_scale: float = 1.0,
+        *,
+        preserve_conditioned_population: bool = False,
     ) -> GeneratedNodeBatch:
-        return self._predict_impl(graph_conditioning, desired_target, guidance_scale)
+        """Optionally generate only the slots specified by the conditioned count.
+
+        This is appropriate when the caller has inferred a population from
+        its condition (or the count is part of the desired condition). The
+        learned field is then evaluated with the same attention masking as
+        during training, rather than interpreting every padded slot as real.
+        """
+        if preserve_conditioned_population and getattr(self,"node_field_mode","baseline") != "baseline":
+            raise ValueError("Conditioned population masking currently requires baseline node-field mode.")
+        return self._predict_impl(graph_conditioning, desired_target, guidance_scale,
+                                  preserve_conditioned_population=preserve_conditioned_population)
 
     def predict_recurrent(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
                           *, total_steps=None, intervention=None, return_trajectory=False):
@@ -3478,8 +3500,11 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         the explicit proposal mask and directly predicts topology; its full
         degree distributions can optionally replace point-degree penalties.
         If preserve_proposal_mask is True, the joint dynamics and semantic
-        heads operate only on the inferred active proposal slots. The
-        downstream graph decoder still controls final edge constraints.
+        heads operate only on the inferred active proposal slots. This also
+        permits the optional reconstruction head to decode the refined
+        population, enabling a controlled zero-step versus joint comparison
+        with the same topology head. The downstream graph decoder still
+        controls final edge constraints.
         """
         self._require_proposal_compatible()
         if degree_probability_weight is not None and (
@@ -3487,8 +3512,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             or degree_probability_weight < 0
         ):
             raise ValueError("Degree likelihood requires a reconstruction head and nonnegative finite weight.")
-        if reconstruction_head is not None and (refinement_steps != 0 or proposal_noise != 0.):
-            raise ValueError("A proposal reconstruction head requires direct, unperturbed proposals.")
+        if reconstruction_head is not None and (refinement_steps != 0 or proposal_noise != 0.) and not preserve_proposal_mask:
+            raise ValueError("A proposal reconstruction head requires direct, unperturbed proposals or preserve_proposal_mask=True.")
         if isinstance(refinement_steps, bool) or not isinstance(refinement_steps, int) or refinement_steps < 0:
             raise ValueError("refinement_steps must be a nonnegative integer.")
         if not math.isfinite(proposal_noise) or proposal_noise < 0:
@@ -3503,7 +3528,7 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         })
 
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
-                      recurrent_options=None, proposal_options=None):
+                      recurrent_options=None, proposal_options=None, preserve_conditioned_population=False):
         """Generate node-field predictions from graph conditioning, optionally with CFG guidance."""
         if guidance_scale < 0:
             raise ValueError(f"guidance_scale must be >= 0 (got {guidance_scale}).")
@@ -3550,6 +3575,16 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
 
         options = dict(recurrent_options or {})
         steps = options.pop("total_steps", None)
+        if preserve_conditioned_population:
+            if proposal_options is not None or recurrent_options is not None:
+                raise ValueError("Conditioned population masking requires the ordinary baseline sampler.")
+            counts = np.asarray(graph_conditioning.node_counts).reshape(-1)
+            cap = self.model.number_of_rows_per_example
+            if (len(counts) != len(cond_tensor) or not np.isfinite(counts).all()
+                    or not np.equal(counts, np.floor(counts)).all()
+                    or np.any(counts < 1) or np.any(counts > cap)):
+                raise ValueError("Conditioned population must contain integer counts within fitted capacity.")
+            options["initial_node_mask"] = torch.arange(cap, device=self.device)[None, :] < torch.as_tensor(counts, device=self.device)[:, None]
         if proposal_options is not None:
             if cond_tensor.ndim != 2 or recurrent_options is not None:
                 raise ValueError("Mixture proposals require baseline vector conditioning.")
@@ -3600,8 +3635,8 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             ):
                 raise ValueError("Reconstruction head was trained with a different fitted scaler schema.")
             reconstruction = reconstruction.to(device=generated.device, dtype=generated.dtype)
-            # Direct proposals have an explicit count/mask. Do not throw away
-            # their nodes based on an existence head trained for noisy fields.
+            # Proposals have an explicit count/mask. Refinement with this head
+            # is permitted only when that same population is preserved.
             mask = proposed.presence_mask
             degrees, probabilities, degree_probabilities = reconstruction.predict(
                 generated, cond_tensor, mask, return_degree_probabilities=True

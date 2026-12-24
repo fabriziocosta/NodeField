@@ -3213,6 +3213,7 @@ class ConditionalNodeFieldGraphGenerator(object):
         return_generated_nodes=False,
         reconstruction_head=None,
         degree_probability_weight=None,
+        preserve_proposal_mask=False,
     ):
         """One explicit proposal/score/decoder pass without feasibility retries.
 
@@ -3221,7 +3222,8 @@ class ConditionalNodeFieldGraphGenerator(object):
         feasibility filter/rejection retry loop. Set return_generated_nodes to
         inspect the predecoder predictions alongside the decoded graphs.
         An optional separately fitted reconstruction_head replaces only the
-        topology predictions on direct (zero-step) mixture proposals.
+        topology predictions on direct (zero-step) mixture proposals, or
+        on joint-refined proposals when preserve_proposal_mask=True.
         degree_probability_weight optionally uses categorical degree
         likelihoods in the ILP instead of the hard point-target penalty.
         """
@@ -3238,6 +3240,7 @@ class ConditionalNodeFieldGraphGenerator(object):
             generator=generator,
             refinement_step_size=refinement_step_size,
             refinement_noise_scale=refinement_noise_scale,
+            **({"preserve_proposal_mask": True} if preserve_proposal_mask else {}),
             **(
                 {"reconstruction_head": reconstruction_head}
                 if reconstruction_head is not None
