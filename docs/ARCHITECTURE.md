@@ -111,5 +111,5 @@ python -m conditional_node_field_graph_generator.experiments.refactor_replay --b
 
 The tool runs the original Git revision and the installed implementation in
 separate interpreters. It exits nonzero if any of the 48 compared arrays differs.
-The [verified manifest](experiment_results/shared_pipeline_refactor/manifest.json)
+The [verified manifest](experiments/shared_pipeline_refactor/manifest.json)
 records the results and test environment.

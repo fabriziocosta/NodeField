@@ -12,64 +12,64 @@ Training is supplemented by auxiliary objectives, including node-degree predicti
 
 ## Documentation
 
-Experimental [proposal reconstruction](docs/PROPOSAL_RECONSTRUCTION.md) separates topology prediction from score-field training. See the [decoder comparison](docs/PROPOSAL_RECONSTRUCTION_EXPERIMENT.md) and [reproducible notebook](notebooks/experiments/04_proposal_reconstruction.ipynb).
+Experimental [proposal reconstruction](docs/experiments/PROPOSAL_RECONSTRUCTION.md) separates topology prediction from score-field training. See the [decoder comparison](docs/experiments/PROPOSAL_RECONSTRUCTION_EXPERIMENT.md) and [reproducible notebook](notebooks/experiments/04_proposal_reconstruction.ipynb).
 
-[Modular graph-space re-encoding](docs/GRAPH_REENCODING.md) adds bounded discrete refinement, typed-edge and domain constraints, an explicit conditioning loss, and optional exact isomorphism encoder caching. The independent graph, molecular and NSPPK experiments are linked from the guide.
+[Modular graph-space re-encoding](docs/experiments/GRAPH_REENCODING.md) adds bounded discrete refinement, typed-edge and domain constraints, an explicit conditioning loss, and optional exact isomorphism encoder caching. The independent graph, molecular and NSPPK experiments are linked from the guide.
 
-[Exact artificial graph grammar](docs/ARTIFICIAL_GRAMMAR.md) checks requested cycle–path–star parameter classes independently of the learned model. See the [conditional-generation visual notebook](notebooks/experiments/07_artificial_grammar_generation.ipynb) and [measured report](docs/ARTIFICIAL_GRAMMAR_EXPERIMENT.md).
+[Exact artificial graph grammar](docs/experiments/ARTIFICIAL_GRAMMAR.md) checks requested cycle–path–star parameter classes independently of the learned model. See the [conditional-generation visual notebook](notebooks/experiments/07_artificial_grammar_generation.ipynb) and [measured report](docs/experiments/ARTIFICIAL_GRAMMAR_EXPERIMENT.md).
 
 [Real molecular NSPPK conditioning](notebooks/experiments/12_molecular_nsppk_conditioning.ipynb) tests generation given only a graph-level NSPPK vector, without the target molecule inventory or its node embeddings. [Additive conditioning and typed reconstruction](notebooks/experiments/13_molecular_additive_conditioning.ipynb) develop and compare larger-scale methods. [Arc interpolation](notebooks/experiments/14_molecular_arc_interpolation.ipynb) tests reconstruction fidelity, continuity and chemistry along the existing spherical interpolation path. [Learned joint node-set realizability](notebooks/experiments/15_molecular_joint_set_realizability.ipynb) compares permutation-matched parallel generation, structural training, actual graph feedback and extended training.
 
-The [context reconstruction mode guide](docs/CONTEXT_RECONSTRUCTION.md) exposes one setting: sum, linear or nonlinear. The latest [general reverse-conditioning study](docs/experiment_results/condition_reverse_mapping/README.md) learns a differentiable, permutation-invariant map from the node set to an arbitrary requested condition. It recovers the molecular additive sum law as a special case, supports latent correction and actual graph re-embedding, and distills expensive reverse-guided graph search into a fast learned denoiser. See the executed [artificial graphs (19)](notebooks/experiments/19_general_reverse_conditioning_artificial.ipynb) and [real molecules (20)](notebooks/experiments/20_general_reverse_conditioning_molecular.ipynb) notebooks, including measured condition fidelity, actual graph galleries and uncertainty.
+The [context reconstruction mode guide](docs/API.md) exposes one setting: sum, linear or nonlinear. The latest [general reverse-conditioning study](docs/experiments/condition_reverse_mapping/README.md) learns a differentiable, permutation-invariant map from the node set to an arbitrary requested condition. It recovers the molecular additive sum law as a special case, supports latent correction and actual graph re-embedding, and distills expensive reverse-guided graph search into a fast learned denoiser. See the executed [artificial graphs (19)](notebooks/experiments/19_general_reverse_conditioning_artificial.ipynb) and [real molecules (20)](notebooks/experiments/20_general_reverse_conditioning_molecular.ipynb) notebooks, including measured condition fidelity, actual graph galleries and uncertainty.
 
 The main technical documentation lives under [`docs/`](docs/). The documents are split by responsibility so that the modeling details, orchestration layer, decoder logic, and API surface can each be read independently.
 
 For the automatic experiment controller, start with
-[`docs/AUTOMATIC_CAMPAIGN.md`](docs/AUTOMATIC_CAMPAIGN.md). It explains the
+[`docs/AUTOMATIC_CAMPAIGN.md`](docs/ARCHITECTURE.md). It explains the
 campaign loop, scientific `state.yaml`, candidate validation, CLI commands, and
 artifact layout.
 
-[`docs/1_CONDITIONAL_NODE_FIELD_GRAPH_GENERATOR_README.md`](docs/1_CONDITIONAL_NODE_FIELD_GRAPH_GENERATOR_README.md)
+[`docs/1_CONDITIONAL_NODE_FIELD_GRAPH_GENERATOR_README.md`](docs/ARCHITECTURE.md)
 
 This document focuses on the graph-generator orchestration layer. It explains how raw graphs are vectorized, how supervision channels are assembled, how the node generator and decoder are coordinated, how graph-level sampling and interpolation work, and how feasibility filtering and graph-level guidance are exposed.
 
-[`docs/2_CONDITIONAL_NODE_FIELD_README.md`](docs/2_CONDITIONAL_NODE_FIELD_README.md)
+[`docs/2_CONDITIONAL_NODE_FIELD_README.md`](docs/ARCHITECTURE.md)
 
 This is the main conceptual and modeling document. It explains the Conditional Node Field formulation itself, including the stationary energy-based interpretation, the conditioning pathway, the vector-versus-token conditioning interface used by cross-attention, and the architectural design choices.
 
-[`docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md`](docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md)
+[`docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md`](docs/ARCHITECTURE.md)
 
 This companion document covers the training-loss behavior of the node model. It explains the auxiliary losses, the full training objective, sampling updates, inference-time projection, and masking behavior.
 
-[`docs/2C_CONDITIONAL_NODE_FIELD_OPTIMIZATION_README.md`](docs/2C_CONDITIONAL_NODE_FIELD_OPTIMIZATION_README.md)
+[`docs/2C_CONDITIONAL_NODE_FIELD_OPTIMIZATION_README.md`](docs/ARCHITECTURE.md)
 
 This companion document covers optimization-facing practice. It explains the main hyperparameters, lambda interpretation, recorded metrics, and the semantics of the verbose epoch summaries.
 
-[`docs/3_CONDITIONAL_NODE_FIELD_GRAPH_DECODER_README.md`](docs/3_CONDITIONAL_NODE_FIELD_GRAPH_DECODER_README.md)
+[`docs/3_CONDITIONAL_NODE_FIELD_GRAPH_DECODER_README.md`](docs/ARCHITECTURE.md)
 
 This document covers the decoder and constraint-solving stage. It explains how node-level predictions are converted into final `networkx` graphs, how edge probabilities and predicted degrees are reconciled, how connectivity constraints are enforced, and how the ILP-based adjacency projection behaves.
 
-[`docs/2D_TARGET_GUIDANCE_README.md`](docs/2D_TARGET_GUIDANCE_README.md)
+[`docs/2D_TARGET_GUIDANCE_README.md`](docs/ARCHITECTURE.md)
 
 This document is dedicated to target guidance. It explains the two supported approaches, classifier-free guidance (CFG) and separate post-hoc guidance through an auxiliary classifier or regressor, and makes the API split between them explicit.
 
-[`docs/4_MAIN_CLASS_INTERFACES_README.md`](docs/4_MAIN_CLASS_INTERFACES_README.md)
+[`docs/4_MAIN_CLASS_INTERFACES_README.md`](docs/API.md)
 
 This is the interface reference for the main public classes. It summarizes the constructor and workflow methods for the batch dataclasses, the node generator, the graph decoder, and the graph generator, and it explains what the main parameters mean together with the practical effect of increasing or decreasing them.
 
-[`docs/PREFERENCES.md`](docs/PREFERENCES.md)
+[`docs/PREFERENCES.md`](docs/API.md)
 
 This is a local development conventions file. It covers documentation and notebook preferences rather than the model itself.
 
-[`docs/extensions/molecular/README.md`](docs/extensions/molecular/README.md)
+[`docs/extensions/molecular/README.md`](docs/API.md)
 
 This document explains the chemistry ownership boundary after the migration to the abstractgraph ecosystem. NodeField now relies on `abstractgraph_graphicalizer.chem` for molecule conversion, loading, caching, and rendering.
 
-[`docs/extensions/synthetic/README.md`](docs/extensions/synthetic/README.md)
+[`docs/extensions/synthetic/README.md`](docs/API.md)
 
 This extension document covers the synthetic-graph support layer. It points to the artificial graph primitives, synthetic dataset builders, and graph-composition helpers used mainly in demos and tests.
 
-[`docs/extensions/demo/README.md`](docs/extensions/demo/README.md)
+[`docs/extensions/demo/README.md`](docs/API.md)
 
 This extension document covers the demo-oriented helper layer. It points to the reusable notebook pipeline helpers, visualization utilities, and checkpoint helpers used in the maintained example notebooks. Saved-generator serialization now lives in the core [`src/conditional_node_field_graph_generator/persistence.py`](src/conditional_node_field_graph_generator/persistence.py) module.
 
@@ -273,15 +273,15 @@ Full-generator persistence lives in `conditional_node_field_graph_generator.pers
 
 When guidance targets are available, sampling can also use classifier-free conditioning through
 `desired_target` and `guidance_scale`. The detailed mechanics are documented in
-[`docs/2D_TARGET_GUIDANCE_README.md`](docs/2D_TARGET_GUIDANCE_README.md).
+[`docs/2D_TARGET_GUIDANCE_README.md`](docs/ARCHITECTURE.md).
 
 At the node-field level, `ConditionalNodeFieldGenerator.predict*()` now returns
 both the legacy hard decode channels and richer full-shape distribution tensors
 for node labels, edge existence, and edge labels. The interface details are
-documented in [`docs/4_MAIN_CLASS_INTERFACES_README.md`](docs/4_MAIN_CLASS_INTERFACES_README.md).
+documented in [`docs/4_MAIN_CLASS_INTERFACES_README.md`](docs/API.md).
 
 Notebook examples are organized by purpose rather than by a generic `demo_`
-prefix. See the complete [notebook guide](docs/NOTEBOOKS.md) for the full
+prefix. See the complete [notebook guide](docs/experiments/README.md) for the full
 catalog, recommended starting points, and the distinction between training,
 sampling, analysis, optimization, and validation notebooks.
 
@@ -289,13 +289,13 @@ For an optional LeT-inspired auxiliary objective on fixed node embedding
 directions, set `lambda_embedding_mixture_importance` on the node generator.
 The default is zero (the baseline is unchanged). See the
 [paired synthetic experiment](notebooks/experiments/02_embedding_mixture.ipynb)
-and [loss documentation](docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md#11-optional-directional-embedding-mixture).
+and [loss documentation](docs/ARCHITECTURE.md).
 
 Alternatively, the experimental **conditional mixture proposal** learns to
 generate node embeddings sequentially from a global condition and previously
 proposed nodes. Use `fit_mixture_proposals` and `decode_with_mixture_proposals`
 on a fitted graph generator; optional score-field refinement is separate.
-See [usage and design](docs/CONDITIONAL_MIXTURE_PROPOSALS.md) and the
+See [usage and design](docs/experiments/CONDITIONAL_MIXTURE_PROPOSALS.md) and the
 [conditional set experiment](notebooks/experiments/03_conditional_mixture_proposals.ipynb).
 
 ## Running Tests

@@ -70,7 +70,7 @@ The real molecular condition is the full raw 2,048-dimensional NSPPK descriptor.
 
 The strongest observed hybrid and learned-only projected-loss model are competitive with known projection, but paired confidence intervals do not establish raw fidelity superiority. Do not interpret the learned-only output as respecting the exact sum: its actual projected residual is nonzero, unlike hard projection. Known direct raw NSPPK reconstruction feedback remains stronger than the learned raw candidate score in the matched graph-feedback comparison. Conversely the general machinery works even with no direct descriptor equation: learned projection, auxiliary loss, and candidate scoring use the same interface.
 
-The optional decoder-aware calibration improves heldout prediction of the realized molecule descriptor by 13.3%, but does **not** improve actual generation using its gradient. This echoes the artificial result: better prediction does not guarantee useful gradients through the discrete graph decoder. [Molecular report](molecular.md), [separate decoder-aware result](molecular_decoder_aware.md), [paired and per-size tables](molecular_results/).
+The optional decoder-aware calibration improves heldout prediction of the realized molecule descriptor by 13.3%, but does **not** improve actual generation using its gradient. This echoes the artificial result: better prediction does not guarantee useful gradients through the discrete graph decoder. [Molecular report](molecular.md), [separate decoder-aware result](molecular_decoder_aware.md), [paired and per-size tables](molecular_results).
 
 ## Reproducibility and recommendations
 

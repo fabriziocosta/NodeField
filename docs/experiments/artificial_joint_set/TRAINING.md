@@ -30,7 +30,7 @@ Realization loss produces much lower frozen-head proxy loss, especially with kno
 
 ## Reproducibility
 
-- [`training/`](training/) contains saved numerical JSON summaries; large checkpoints and arrays are `.artifacts/artificial_joint_set/wide/`.
+- [`training/`](training) contains saved numerical JSON summaries; large checkpoints and arrays are `.artifacts/artificial_joint_set/wide/`.
 - `src/conditional_node_field_graph_generator/experiments/artificial_joint_set_generator.py` exposes `load_models(...)` and `predict_conditions(net,head,raw_q,device,draw_seed)` for condition-only generation. `head_variant='generic_head_adapted'` explicitly selects the optional learned adaptation.
 - `src/conditional_node_field_graph_generator/experiments/train_artificial_joint_decoder.py` runs the proposal-adapted head.
 - `tests/test_artificial_joint_set_generator.py` tests q-only output and exact legitimate N/E, no hidden sum, whole mode invariance to motif tags, typed alignment, and gradients of generic head to generated node features. Combined generator/head tests: 19 passed.

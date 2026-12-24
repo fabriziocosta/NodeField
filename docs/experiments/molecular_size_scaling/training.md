@@ -86,7 +86,7 @@ An exploratory restricted sparse assignment with a dense dual optimality check w
 
 The tests verify: exact additive sum, cropped vs full deterministic coordinates and gradients, raw allocator crop conservation, pair dense→upper loss and every parameter/input gradient, symmetric dense reconstruction probabilities, optional factored/chunked score/loss/gradient equivalence, and identical batched/individual Hungarian alignment on seeded inputs. Floating-point differences are within test tolerances (MPS quick loss-gradient comparison also gave max gradient difference ≈1.1e−7). Model checkpoints require no migration for these optimizations. Existing tests also exercise proposal decoder fitting and graph reconstruction.
 
-The measured CSV snapshots are in [`training_results/`](training_results/); the local benchmark scripts write the same schema to `.artifacts/molecular_size_scaling/training/`. `peak_process_rss_mb` is per-process high water, `mps_after_realization_mb` is live memory after forward, and `step_ms` is independently timed median. Run on the Mac in py312 with the repository's dependencies:
+The measured CSV snapshots are in [`training_results/`](training_results); the local benchmark scripts write the same schema to `.artifacts/molecular_size_scaling/training/`. `peak_process_rss_mb` is per-process high water, `mps_after_realization_mb` is live memory after forward, and `step_ms` is independently timed median. Run on the Mac in py312 with the repository's dependencies:
 
 ```sh
 python -m conditional_node_field_graph_generator.experiments.benchmark_molecular_training_scaling --device mps --sizes 8 16 32 64 96 128 192 256 --batch 8 --reps 6 --warm 2

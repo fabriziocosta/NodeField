@@ -14,7 +14,7 @@ from rdkit import Chem
 from rdkit.Chem import Draw
 from rdkit.Chem.Draw import rdMolDraw2D
 
-DEFAULT = Path("docs/experiment_results/molecular_reencoding")
+DEFAULT = Path("docs/experiments/molecular_reencoding")
 COLORS={"initializer":"#667085","reencode":"#3A86B8","reencode_condition":"#0B8F78",
         "reencode_uniform":"#C47839","reencode_strong_condition":"#9065B8"}
 LABELS={"initializer":"Constrained initializer","reencode":"Embedding refinement",

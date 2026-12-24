@@ -73,7 +73,7 @@ At N256 B8 on MPS, candidate pair evaluations are 261,120→9,694 (27× fewer ex
 
 ## Reproducibility
 
-Raw CSV/JSON snapshots: [`pair_screening_results/`](pair_screening_results/). Local trained rankers, FP16 train contexts, full-precision held-out contexts, graph rows and generated proposals are in `.artifacts/molecular_size_scaling/pair_screening/`. Model checkpoints record the generator/decoder file hashes and training signature. No production default is altered. `tests/test_molecular_pair_screening.py` verifies affinity symmetry/equivariance, mask connectivity, candidate exact probabilities, finite ranker gradients, and packed connectivity behavior; combined ranker/head/decoder scaling tests: 20 passed.
+Raw CSV/JSON snapshots: [`pair_screening_results/`](pair_screening_results). Local trained rankers, FP16 train contexts, full-precision held-out contexts, graph rows and generated proposals are in `.artifacts/molecular_size_scaling/pair_screening/`. Model checkpoints record the generator/decoder file hashes and training signature. No production default is altered. `tests/test_molecular_pair_screening.py` verifies affinity symmetry/equivariance, mask connectivity, candidate exact probabilities, finite ranker gradients, and packed connectivity behavior; combined ranker/head/decoder scaling tests: 20 passed.
 
 ```sh
 python -m conditional_node_field_graph_generator.experiments.train_molecular_pair_screening --device mps --steps 2400 --dev-limit 300 --true-weights .7 0

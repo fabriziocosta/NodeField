@@ -5,7 +5,7 @@
 Does adding a LeT-inspired directional distribution prediction objective improve the stationary conditional NodeField generator? The baseline is already a distributional model; the extra objective is a representation-learning auxiliary task, not a replacement for score matching.
 
 Implementation: [e2e07c2](https://github.com/fabriziocosta/NodeField/commit/e2e07c2f187ff60a6ea74f91e906571bf674ac86).
-Reproduce with [02_embedding_mixture.ipynb](../notebooks/experiments/02_embedding_mixture.ipynb).
+Reproduce with [02_embedding_mixture.ipynb](../../notebooks/experiments/02_embedding_mixture.ipynb).
 
 ## Protocol
 

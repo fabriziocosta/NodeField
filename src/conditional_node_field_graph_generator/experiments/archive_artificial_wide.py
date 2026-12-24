@@ -93,6 +93,6 @@ def archive_complete(source, destination):
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source",type=Path,default=Path(".artifacts/artificial_grammar_wide"))
-    parser.add_argument("--destination",type=Path,default=Path("docs/experiment_results/artificial_grammar_wide"))
+    parser.add_argument("--destination",type=Path,default=Path("docs/experiments/artificial_grammar_wide"))
     args=parser.parse_args()
     raise SystemExit(0 if archive_complete(args.source,args.destination) else 2)

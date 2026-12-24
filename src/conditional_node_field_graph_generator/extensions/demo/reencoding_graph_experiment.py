@@ -1212,7 +1212,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("action", choices=["prepare", "compare", "scale", "steer", "oracle", "initializers", "aggregate"])
     p.add_argument("--out", default=".artifacts/reencoding_graph_experiment")
-    p.add_argument("--destination", default="docs/experiment_results/reencoding_graphs")
+    p.add_argument("--destination", default="docs/experiments/reencoding_graphs")
     p.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     p.add_argument("--train-per-family", type=int, default=24)
     p.add_argument("--samples-per-condition", type=int, default=12)

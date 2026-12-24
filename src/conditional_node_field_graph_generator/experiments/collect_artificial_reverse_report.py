@@ -92,4 +92,4 @@ def collect(base,out):
     (out/'fresh_manifest.json').write_text(json.dumps(specs,indent=2)+'\n')
     summarize(out/'fresh_manifest.json',base,out)
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--data',type=Path,default=Path('.artifacts/artificial_joint_set/factorial_reverse'));p.add_argument('--out',type=Path,default=Path('docs/experiment_results/condition_reverse_mapping'));a=p.parse_args();collect(a.data,a.out)
+    p=argparse.ArgumentParser();p.add_argument('--data',type=Path,default=Path('.artifacts/artificial_joint_set/factorial_reverse'));p.add_argument('--out',type=Path,default=Path('docs/experiments/condition_reverse_mapping'));a=p.parse_args();collect(a.data,a.out)

@@ -1,7 +1,7 @@
 # Re-encoding with the actual NSPPK representation
 
-This experiment complements the [graph-family](../notebooks/experiments/05_reencoding_graphs.ipynb)
-and [molecular](../notebooks/experiments/08_molecular_reencoding.ipynb)
+This experiment complements the [graph-family](../../notebooks/experiments/05_reencoding_graphs.ipynb)
+and [molecular](../../notebooks/experiments/08_molecular_reencoding.ipynb)
 benchmarks. It uses NodeField's maintained fitted graph-generator facade
 and actual [NSPPK 3.7.1](https://github.com/fabriziocosta/NSPPK/tree/d4cd995628a799a6106e416963e28801a8cd67e0)
 node features, rather than an invented degree/triangle feature vector.
@@ -49,10 +49,10 @@ node features, rather than an invented degree/triangle feature vector.
   counts and wall time. Timings are CPU observations and dependent on
   encoder, graph size, contention and budget.
 
-The [notebook](../notebooks/experiments/06_reencoding_nsppk.ipynb) displays
+The [notebook](../../notebooks/experiments/06_reencoding_nsppk.ipynb) displays
 the archived rows and figures by default, and provides the reproducible
 rerun commands. Raw results and plots are under
-[experiment_results/nsppk_reencoding](experiment_results/nsppk_reencoding/).
+[experiment_results/nsppk_reencoding](nsppk_reencoding).
 
 ## Measured graph reconstruction and conditional generation
 
@@ -83,13 +83,13 @@ The key result: exact triangle conditioning goes from 31.7% at initialization, t
 
 The generated graphs do not have a paired ground-truth identity; the exact-topology column is blank. Novelty (relative to the training atlas identities) is recorded in the raw rows. It is not enough to match the requested triangle count: the model may still overproduce a few specific shapes. The full catalogue is used only to score objective regret and exact topology, not as a lookup during decoding. Actual physical encoder calls are measured separately from evaluated matrices.
 
-![Triangle requests and outcomes](experiment_results/nsppk_reencoding/conditioning.svg)
+![Triangle requests and outcomes](nsppk_reencoding/conditioning.svg)
 
-![Training shapes and paired generated outputs](experiment_results/nsppk_reencoding/examples.svg)
+![Training shapes and paired generated outputs](nsppk_reencoding/examples.svg)
 
-![Known graph inversions](experiment_results/nsppk_reencoding/reconstruction.svg)
+![Known graph inversions](nsppk_reencoding/reconstruction.svg)
 
-![Search time / physical encoding costs](experiment_results/nsppk_reencoding/search_cost.svg)
+![Search time / physical encoding costs](nsppk_reencoding/search_cost.svg)
 
 ## Cache microbenchmark: exact reuse, not approximate graph hashing
 
@@ -114,7 +114,7 @@ exact isomorphism and remapping themselves take time. The no-reuse
 control saved no encodes; its timing variations do not establish a general
 speedup. This is why caching is deliberately opt-in.
 
-![Encoder cache microbenchmark](experiment_results/nsppk_reencoding/cache_benchmark.svg)
+![Encoder cache microbenchmark](nsppk_reencoding/cache_benchmark.svg)
 
 ## Additional large-graph engineering stress
 
@@ -154,8 +154,8 @@ python -m conditional_node_field_graph_generator.extensions.demo.reencoding_larg
   --output artifact/reencoding_large_stress.json
 ```
 
-The [raw stress measurements](experiment_results/nsppk_reencoding/large_stress.json)
-and [internal parity check](experiment_results/nsppk_reencoding/large_optimization_parity.json)
+The [raw stress measurements](nsppk_reencoding/large_stress.json)
+and [internal parity check](nsppk_reencoding/large_optimization_parity.json)
 are archived separately from the actual NSPPK experiment.
 
 

@@ -262,5 +262,5 @@ def archive(source,dest):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source",type=Path,default=Path(".artifacts/molecular_nsppk_conditioning"))
-    p.add_argument("--destination",type=Path,default=Path("docs/experiment_results/molecular_nsppk_conditioning"))
+    p.add_argument("--destination",type=Path,default=Path("docs/experiments/molecular_nsppk_conditioning"))
     a=p.parse_args();raise SystemExit(0 if archive(a.source,a.destination) else 2)

@@ -2,7 +2,7 @@
 
 These are the actual aggregate metrics for each independent data/training seed,
 not generated samples, trained checkpoints, or manually transcribed example
-outputs. See [the report](../../CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md) and
+outputs. See [the report](../CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md) and
 [the executable notebook](../../../notebooks/experiments/03_conditional_mixture_proposals.ipynb)
 for definitions and commands.
 

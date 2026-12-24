@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from IPython.display import display,Markdown,Image
 from rdkit import Chem
 from rdkit.Chem import Draw
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir());A=ROOT/'.artifacts/molecular_hybrid_feedback';C=ROOT/'.artifacts/molecular_size_scaling/molecular_critic';D=ROOT/'docs/experiment_results/modular_condition_feedback'
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir());A=ROOT/'.artifacts/molecular_hybrid_feedback';C=ROOT/'.artifacts/molecular_size_scaling/molecular_critic';D=ROOT/'docs/experiments/modular_condition_feedback'
 plt.style.use('seaborn-v0_8-whitegrid');plt.rcParams.update({'figure.dpi':105,'axes.spines.top':False,'axes.spines.right':False})
 def j(p):return json.loads(p.read_text()) if p.exists() else {}
 def csv(p):return pd.read_csv(p) if p.exists() else pd.DataFrame()

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from IPython.display import display,Image,Markdown
-ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir());A=ROOT/'.artifacts/artificial_joint_set/wide';D=ROOT/'docs/experiment_results/artificial_joint_set'
+ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir());A=ROOT/'.artifacts/artificial_joint_set/wide';D=ROOT/'docs/experiments/artificial_joint_set'
 plt.style.use('seaborn-v0_8-whitegrid');plt.rcParams.update({'figure.dpi':105,'axes.spines.top':False,'axes.spines.right':False})
 def csv(p):
  f=A/p;return pd.read_csv(f) if f.exists() else pd.DataFrame()

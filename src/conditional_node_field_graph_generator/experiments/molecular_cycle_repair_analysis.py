@@ -100,5 +100,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--source",type=Path,default=Path(".artifacts/molecular_cycle_repair/cycle-repair.json.gz"))
     p.add_argument("--cohort",type=Path,default=Path(".artifacts/molecular_nsppk_conditioning/cohort.json.gz"))
-    p.add_argument("--dest",type=Path,default=Path("docs/experiment_results/molecular_cycle_repair"))
+    p.add_argument("--dest",type=Path,default=Path("docs/experiments/molecular_cycle_repair"))
     a=p.parse_args();analyze(a.source,a.cohort,a.dest)

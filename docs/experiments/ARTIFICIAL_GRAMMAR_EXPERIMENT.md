@@ -2,7 +2,7 @@
 
 ## Research question
 
-Learn to generate graphs that belong to a requested compositional parameter class, not just connected graphs of the right size. The original artificial graph notebook defines a cycle, a path and a branching star. Each motif uses its own randomly sampled labels. The correct structure is evaluated independently from the learned model by the [exact grammar checker](ARTIFICIAL_GRAMMAR.md). The dedicated [visual notebook](../notebooks/experiments/07_artificial_grammar_generation.ipynb) reproduces the analysis and renders the measured graphs.
+Learn to generate graphs that belong to a requested compositional parameter class, not just connected graphs of the right size. The original artificial graph notebook defines a cycle, a path and a branching star. Each motif uses its own randomly sampled labels. The correct structure is evaluated independently from the learned model by the [exact grammar checker](ARTIFICIAL_GRAMMAR.md). The dedicated [visual notebook](../../notebooks/experiments/07_artificial_grammar_generation.ipynb) reproduces the analysis and renders the measured graphs.
 
 The conditional vector consists of cycle length, path length, number of rays and ray length; the number of cycles and iterations is fixed to one in these experiments. The model receives these four numerical parameters plus the normal hard node/edge counts, not a graph ID or a target adjacency. We remove constructor metadata, role annotations and deterministic node ordering from training inputs except the known training condition. No corresponding target graph is passed at generation time. Exact-class membership uses only the generated typed topology and the requested parameters.
 
@@ -60,11 +60,11 @@ The complete grammar gives an independent *evaluation* metric even when we also 
 | Projection + grammar | 96 | 40.0% | 37.5% | 39.6% | 100.0% | 8.02 | 0.0163 | 3.955 | 197.6 |
 | Projection + directed search | 96 | 91.2% | 100.0% | 92.7% | 100.0% | 0.71 | 0.0167 | 5.300 | 165.9 |
 
-![directed exact-class rates](experiment_results/artificial_grammar/directed_success.png)
+![directed exact-class rates](artificial_grammar/directed_success.png)
 
-[Error breakdown](experiment_results/artificial_grammar/directed_errors.png) · [Per-class success](experiment_results/artificial_grammar/directed_parameter_classes.png) · [Generated graph gallery](experiment_results/artificial_grammar/directed_generated.png) · [Held-out graph gallery](experiment_results/artificial_grammar/directed_heldout.png)
+[Error breakdown](artificial_grammar/directed_errors.png) · [Per-class success](artificial_grammar/directed_parameter_classes.png) · [Generated graph gallery](artificial_grammar/directed_generated.png) · [Held-out graph gallery](artificial_grammar/directed_heldout.png)
 
-[Cycle-length conditioning sweep](experiment_results/artificial_grammar/directed_cycle_sweep.png)
+[Cycle-length conditioning sweep](artificial_grammar/directed_cycle_sweep.png)
 
 ### grid-directed
 
@@ -80,9 +80,9 @@ The complete grammar gives an independent *evaluation* metric even when we also 
 | Directed + ray balancing | 96 | 87.4% | 66.7% | 85.4% | 100.0% | 1.08 | — | 1.547 | 81.3 |
 | Rule-only + ray balancing | 96 | 88.5% | 77.8% | 87.5% | 100.0% | 1.00 | — | 1.038 | 0.0 |
 
-![grid-directed exact-class rates](experiment_results/artificial_grammar/grid-directed_success.png)
+![grid-directed exact-class rates](artificial_grammar/grid-directed_success.png)
 
-[Error breakdown](experiment_results/artificial_grammar/grid-directed_errors.png) · [Per-class success](experiment_results/artificial_grammar/grid-directed_parameter_classes.png) · [Generated graph gallery](experiment_results/artificial_grammar/grid-directed_generated.png) · [Held-out graph gallery](experiment_results/artificial_grammar/grid-directed_heldout.png)
+[Error breakdown](artificial_grammar/grid-directed_errors.png) · [Per-class success](artificial_grammar/grid-directed_parameter_classes.png) · [Generated graph gallery](artificial_grammar/grid-directed_generated.png) · [Held-out graph gallery](artificial_grammar/grid-directed_heldout.png)
 
 ### motif
 
@@ -99,11 +99,11 @@ The complete grammar gives an independent *evaluation* metric even when we also 
 | Scaffold + rule-only repair | 48 | 100.0% | 100.0% | 100.0% | 100.0% | 0.00 | — | 0.450 | 0.0 |
 | Adaptive exact-check gate | 48 | 97.5% | 100.0% | 97.9% | 100.0% | 0.08 | 0.0164 | 0.002 | 17.1 |
 
-![motif exact-class rates](experiment_results/artificial_grammar/motif_success.png)
+![motif exact-class rates](artificial_grammar/motif_success.png)
 
-[Error breakdown](experiment_results/artificial_grammar/motif_errors.png) · [Per-class success](experiment_results/artificial_grammar/motif_parameter_classes.png) · [Generated graph gallery](experiment_results/artificial_grammar/motif_generated.png) · [Held-out graph gallery](experiment_results/artificial_grammar/motif_heldout.png)
+[Error breakdown](artificial_grammar/motif_errors.png) · [Per-class success](artificial_grammar/motif_parameter_classes.png) · [Generated graph gallery](artificial_grammar/motif_generated.png) · [Held-out graph gallery](artificial_grammar/motif_heldout.png)
 
-[Cycle-length conditioning sweep](experiment_results/artificial_grammar/motif_cycle_sweep.png)
+[Cycle-length conditioning sweep](artificial_grammar/motif_cycle_sweep.png)
 
 ### scaffold
 
@@ -120,11 +120,11 @@ The complete grammar gives an independent *evaluation* metric even when we also 
 | Scaffold + rule-only repair | 48 | 90.0% | 100.0% | 91.7% | 100.0% | 0.42 | — | 0.895 | 0.0 |
 | Adaptive exact-check gate | 48 | 92.5% | 100.0% | 93.8% | 100.0% | 0.33 | 0.0168 | 2.804 | 95.9 |
 
-![scaffold exact-class rates](experiment_results/artificial_grammar/scaffold_success.png)
+![scaffold exact-class rates](artificial_grammar/scaffold_success.png)
 
-[Error breakdown](experiment_results/artificial_grammar/scaffold_errors.png) · [Per-class success](experiment_results/artificial_grammar/scaffold_parameter_classes.png) · [Generated graph gallery](experiment_results/artificial_grammar/scaffold_generated.png) · [Held-out graph gallery](experiment_results/artificial_grammar/scaffold_heldout.png)
+[Error breakdown](artificial_grammar/scaffold_errors.png) · [Per-class success](artificial_grammar/scaffold_parameter_classes.png) · [Generated graph gallery](artificial_grammar/scaffold_generated.png) · [Held-out graph gallery](artificial_grammar/scaffold_heldout.png)
 
-[Cycle-length conditioning sweep](experiment_results/artificial_grammar/scaffold_cycle_sweep.png)
+[Cycle-length conditioning sweep](artificial_grammar/scaffold_cycle_sweep.png)
 
 ### simple
 
@@ -137,11 +137,11 @@ The complete grammar gives an independent *evaluation* metric even when we also 
 | Projection + embeddings | 96 | 1.2% | 0.0% | 1.0% | 100.0% | 39.49 | 0.0120 | 3.384 | 222.1 |
 | Projection + grammar | 96 | 60.0% | 75.0% | 62.5% | 100.0% | 4.32 | 0.0147 | 3.106 | 197.6 |
 
-![simple exact-class rates](experiment_results/artificial_grammar/simple_success.png)
+![simple exact-class rates](artificial_grammar/simple_success.png)
 
-[Error breakdown](experiment_results/artificial_grammar/simple_errors.png) · [Per-class success](experiment_results/artificial_grammar/simple_parameter_classes.png) · [Generated graph gallery](experiment_results/artificial_grammar/simple_generated.png) · [Held-out graph gallery](experiment_results/artificial_grammar/simple_heldout.png)
+[Error breakdown](artificial_grammar/simple_errors.png) · [Per-class success](artificial_grammar/simple_parameter_classes.png) · [Generated graph gallery](artificial_grammar/simple_generated.png) · [Held-out graph gallery](artificial_grammar/simple_heldout.png)
 
-[Cycle-length conditioning sweep](experiment_results/artificial_grammar/simple_cycle_sweep.png)
+[Cycle-length conditioning sweep](artificial_grammar/simple_cycle_sweep.png)
 
 ### Interpretation and limits
 
@@ -198,23 +198,23 @@ The two studies have identical training graphs per matched seed, field architect
 | scaffold | held out | Projection + grammar | 8 | 25.0% | 100.0% | 8.88 |
 | scaffold | held out | Count projection | 8 | 0.0% | 100.0% | 30.25 |
 
-![Matched model comparison](experiment_results/artificial_grammar/model_comparison.png)
+![Matched model comparison](artificial_grammar/model_comparison.png)
 
-[Matched model graph renders](experiment_results/artificial_grammar/model_examples.png)
+[Matched model graph renders](artificial_grammar/model_examples.png)
 
 ## Actual graph renders
 
 The galleries show fixed first draws of the first seed for each displayed requested class, including failures. Red nodes are cycle labels, blue nodes path labels, green nodes star labels. Orange titles denote a failed exact grammar test.
 
-![Training graph examples](experiment_results/artificial_grammar/scaffold_training.png)
+![Training graph examples](artificial_grammar/scaffold_training.png)
 
-![Generated held-out graphs](experiment_results/artificial_grammar/scaffold_heldout.png)
+![Generated held-out graphs](artificial_grammar/scaffold_heldout.png)
 
-![Unseen combinations with familiar sizes](experiment_results/artificial_grammar/grid-directed_heldout.png)
+![Unseen combinations with familiar sizes](artificial_grammar/grid-directed_heldout.png)
 
 ## Reproduction and evidence
 
-The notebook reads the archived data and runs the independent checker on every reported graph. Complete raw per-seed JSON files (compressed), summary and per-condition CSVs, class outcomes, marginal label entropy and validation records are in [the results directory](experiment_results/artificial_grammar/). To reproduce training and inference, install NodeField and actual NSPPK, then use the exact recorded configurations:
+The notebook reads the archived data and runs the independent checker on every reported graph. Complete raw per-seed JSON files (compressed), summary and per-condition CSVs, class outcomes, marginal label entropy and validation records are in [the results directory](artificial_grammar). To reproduce training and inference, install NodeField and actual NSPPK, then use the exact recorded configurations:
 
     python -m conditional_node_field_graph_generator.extensions.demo.artificial_grammar_experiment --protocol simple --output artifact/artificial_grammar/directed --seeds 41 73 --epochs 30 --proposal-steps 1500 --head-steps 700 --train-per-class 64 --draws 8 --budget 256 --proposal-kind whole --methods initial projected_initial projected_feature projected_grammar projected_directed
 
@@ -230,14 +230,14 @@ For the rendering helpers, call `write_figures(directory)` in the companion plot
 
 ## Additional complete matched pilot and grid replication
 
-- [Lower-budget matched proposal pilot](experiment_results/artificial_grammar_pilot/README.md): on the 32-class grid, native exact recovery improved from 0/64 (whole proposal) to 16/64 (motif-conditioned); projection improved from 3/64 to 18/64. The held-out native result was only 1/6 vs 0/6. A separate lower-budget pilot, not pooled with the main studies.
-- [Additional grid experiments and independent seed](experiment_results/artificial_grammar_replication/README.md): a seed-103 repeat of directed search recovered 74/96 (7/9 held-out), versus 8/96 native. Combined with seed 101, the original directed search recovered 145/192 (12/18 held-out) versus 12/192 native. The larger earlier ordinary-grammar baseline is documented separately because its training and search budgets differ.
+- [Lower-budget matched proposal pilot](artificial_grammar_pilot/README.md): on the 32-class grid, native exact recovery improved from 0/64 (whole proposal) to 16/64 (motif-conditioned); projection improved from 3/64 to 18/64. The held-out native result was only 1/6 vs 0/6. A separate lower-budget pilot, not pooled with the main studies.
+- [Additional grid experiments and independent seed](artificial_grammar_replication/README.md): a seed-103 repeat of directed search recovered 74/96 (7/9 held-out), versus 8/96 native. Combined with seed 101, the original directed search recovered 145/192 (12/18 held-out) versus 12/192 native. The larger earlier ordinary-grammar baseline is documented separately because its training and search budgets differ.
 
 Across the main studies and these separate archives, 4,896 method outputs are checked, with raw graphs, validation records, and fixed-sample graph renders available. The two-seed directed-search experiments support the structural intervention; the matched proposal comparisons remain single-seed pilot evidence and should be repeated.
 
 ## Parameter-level control
 
-The [requested-versus-realized parameter report](experiment_results/artificial_parameter_control/README.md) measures each of the four structural parameters independently of exact graph validity, across all 4,896 archived graph outputs. It includes Pearson/Spearman correlations, conditional MAE, coverage and unconditional exact parameter match rates, plus figures in notebook section 11.
+The [requested-versus-realized parameter report](artificial_parameter_control/README.md) measures each of the four structural parameters independently of exact graph validity, across all 4,896 archived graph outputs. It includes Pearson/Spearman correlations, conditional MAE, coverage and unconditional exact parameter match rates, plus figures in notebook section 11.
 
 In the matched four-parameter pilot, the native motif-conditioned proposal improves conditional Pearson correlation from 0.22 to 0.97 for cycle length, 0.36 to 1.00 for path length, 0.07 to 0.84 for arm count, and 0.69 to 0.93 for arm length. The corresponding measurable fractions are only 39%, 69%, 59% and 59%: the model increasingly learns length/count control, but recognizable component topology remains a bottleneck.
 

@@ -1,6 +1,6 @@
 # Reconstructing graphs from conditional sequential mixture proposals
 
-![Family support and distribution TV for the three paired experiments](experiment_results/proposal_reconstruction/decoder_comparison.svg)
+![Family support and distribution TV for the three paired experiments](proposal_reconstruction/decoder_comparison.svg)
 
 **Main finding:** re-encoding a graph after decoding it is the most effective
 way to retain structural information already present in the direct mixture
@@ -109,9 +109,9 @@ Mean re-embedding RMSE is measured in the same fitted scaled coordinates.
 A high family support alone is insufficient: mapping all samples to just
 one target family can score well on support and poorly on distribution.
 
-The notebook [runs these experiments or loads recorded results](../notebooks/experiments/04_proposal_reconstruction.ipynb).
+The notebook [runs these experiments or loads recorded results](../../notebooks/experiments/04_proposal_reconstruction.ipynb).
 All per-seed rows and configuration metadata are in
-[experiment_results/proposal_reconstruction](experiment_results/proposal_reconstruction/).
+[experiment_results/proposal_reconstruction](proposal_reconstruction).
 The benchmark is a small controlled demonstration, not an evaluation of
 the real NSPPK vectorizer, molecular feasibility, or large graphs.
 
@@ -341,5 +341,5 @@ A real NSPPK/attributed-graph and scalability benchmark is still needed.
   supported size range; timings were measured with concurrent jobs and
   should not be interpreted as a matched performance benchmark.
 
-[Raw per-seed results](experiment_results/proposal_reconstruction/paired_results.csv)
+[Raw per-seed results](proposal_reconstruction/paired_results.csv)
 include all measured arms, with per-sample optimality gaps in the JSON.

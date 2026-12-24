@@ -1,9 +1,9 @@
 # Graph-space re-encoding: synthetic families, steering and scaling
 
-**Companion notebook:** [05_reencoding_graphs.ipynb](../notebooks/experiments/05_reencoding_graphs.ipynb)
+**Companion notebook:** [05_reencoding_graphs.ipynb](../../notebooks/experiments/05_reencoding_graphs.ipynb)
 **Reconstruction API:** [GRAPH_REENCODING.md](GRAPH_REENCODING.md)  
-**Code:** [benchmark](../conditional_node_field_graph_generator/extensions/demo/reencoding_graph_experiment.py) and [visualization helpers](../conditional_node_field_graph_generator/extensions/demo/reencoding_graph_plots.py)  
-**Measurements:** [experiment_results/reencoding_graphs](experiment_results/reencoding_graphs/)
+**Code:** [benchmark](../../conditional_node_field_graph_generator/extensions/demo/reencoding_graph_experiment.py) and [visualization helpers](../../conditional_node_field_graph_generator/extensions/demo/reencoding_graph_plots.py)  
+**Measurements:** [experiment_results/reencoding_graphs](reencoding_graphs)
 
 ## Executive result
 
@@ -29,7 +29,7 @@ No 12-vertex graph or intermediate-cycle family is used for training. Test cells
 
 The conditioning vector contains three explicit descriptors, not a family identifier: maximum degree divided by n−1, fraction of vertices in the 2-core, and number of triangles per vertex. NodeField supplies node and edge counts separately. The rooted node encoder describes degree, triangle count, 2-core membership, leaf and branching neighbors, and distance shells one to seven. The matrix-based batched encoder is verified to reproduce the same NodeField local-structure representation exactly. Both scalers are fitted on training graphs only.
 
-![Eight representative training-family graphs](experiment_results/reencoding_graphs/training_families.png)
+![Eight representative training-family graphs](reencoding_graphs/training_families.png)
 
 These are representative draws from the training-family definitions. Blue denotes 2-core membership. The graphs are drawn independently, since node identities may be reassigned in refinement.
 
@@ -89,11 +89,11 @@ Completed 3 independent model seeds, 918 paired source inputs and 9,828 individu
 
 The isomorphism recovery metric applies to clean held-out inversion only; generated draws have no unique ground-truth graph. Initializer timing includes the constrained decoder; refinement timing excludes it. All rates use all requests. The numeric MSE is conditional on a valid graph.
 
-![Generation: sample 1 of each training-size request](experiment_results/reencoding_graphs/generation_seen.png)
+![Generation: sample 1 of each training-size request](reencoding_graphs/generation_seen.png)
 
-![Generation: sample 1 of each unseen-size request](experiment_results/reencoding_graphs/generation_unseen.png)
+![Generation: sample 1 of each unseen-size request](reencoding_graphs/generation_unseen.png)
 
-![Reconstructing held-out embeddings](experiment_results/reencoding_graphs/clean_unseen.png)
+![Reconstructing held-out embeddings](reencoding_graphs/clean_unseen.png)
 
 ### Conditioning fidelity and trade-off
 
@@ -103,7 +103,7 @@ The isomorphism recovery metric applies to clean held-out inversion only; genera
 | Modular + cond (4) | 4.0 | 648 | 81.6% | 91.4% | 0.0135 | 0.0013 |
 | Modular + cond | 1.0 | 648 | 67.3% | 74.8% | 0.0121 | 0.0020 |
 
-![Condition weight sensitivity](experiment_results/reencoding_graphs/condition_weight_sensitivity.png)
+![Condition weight sensitivity](reencoding_graphs/condition_weight_sensitivity.png)
 
 | Condition | Method | N | Family | Exact condition |
 | --- | --- | --- | --- | --- |
@@ -118,9 +118,9 @@ The isomorphism recovery metric applies to clean held-out inversion only; genera
 | Seen | Modular | 576 | 71.5% | 80.0% |
 | Seen | Modular + cond | 576 | 80.7% | 89.8% |
 
-![Conditioning sweep](experiment_results/reencoding_graphs/conditioning_sweep.png)
+![Conditioning sweep](reencoding_graphs/conditioning_sweep.png)
 
-![Budget, quality and time](experiment_results/reencoding_graphs/quality_efficiency.png)
+![Budget, quality and time](reencoding_graphs/quality_efficiency.png)
 
 ### Counterfactual steering: freeze the node vectors and change the request
 
@@ -138,9 +138,9 @@ The isomorphism recovery metric applies to clean held-out inversion only; genera
 
 Weight zero ignores the counterfactual target. Changing the weight changes the trade-off, not the underlying generated embedding distribution. The same initial graph and the same sampled vectors are used throughout.
 
-![Counterfactual measured sweep](experiment_results/reencoding_graphs/counterfactual.png)
+![Counterfactual measured sweep](reencoding_graphs/counterfactual.png)
 
-![Counterfactual first-draw graphs](experiment_results/reencoding_graphs/counterfactual_examples.png)
+![Counterfactual first-draw graphs](reencoding_graphs/counterfactual_examples.png)
 
 ### Cheaper graph initialization
 
@@ -191,7 +191,7 @@ Mean fraction of the initial assignment-aware embedding MSE removed, over three 
 
 The previous implementation is restricted to 64 vertices; the modular version has no fixed 64-node cutoff. All tested optimizer results retained exact counts and connectivity and did not worsen the objective. At size 64, modular with a 256-evaluation budget removes substantially more error; compare the measured median times separately. At higher budgets and some sizes, the modular search has greater proposal/bookkeeping cost; the advantage is improved search quality, not a universal speed claim.
 
-![Sparse scaling and time-to-quality](experiment_results/reencoding_graphs/scaling.png)
+![Sparse scaling and time-to-quality](reencoding_graphs/scaling.png)
 
 The batch interface also admits a fast implementation of this particular local structure encoder. For 64-candidate batches of equivalent vertex permutations, the vectorized implementation produced identical features to the NetworkX implementation, with median speedups of 59.7× (16 nodes), 62.7× (32), 63.4× (64), and 21.2× (96). The timing excludes adjacency/NetworkX batch construction and was collected under shared CPU load. It demonstrates the payoff of batch-capable encoder design, not a claim that every graph encoder can be vectorized.
 
@@ -224,4 +224,4 @@ The CPU benchmark uses Python 3.12, PyTorch 2.7.1 CPU, NumPy, NetworkX 3.7, PuLP
 The synthetic protocol tests validate family construction, batch-encoder parity, explicit conditioning contents, distinction between family and scalar condition and deterministic connected initializer constraints. Separate core tests exercise generic moves, objectives, constraints, caching, edge typing and public facade behavior.
 
 
-The archived [validation record](experiment_results/reencoding_graphs/validation.json) independently checks all 918 source cases, complete paired method grid, 9,828 method rows, preserved hard graph validity, non-worsening modular objectives on 5,238 rows, and complete counterfactual, initializer, oracle and scaling grids. The archive-mode notebook executed every code cell successfully.
+The archived [validation record](reencoding_graphs/validation.json) independently checks all 918 source cases, complete paired method grid, 9,828 method rows, preserved hard graph validity, non-worsening modular objectives on 5,238 rows, and complete counterfactual, initializer, oracle and scaling grids. The archive-mode notebook executed every code cell successfully.

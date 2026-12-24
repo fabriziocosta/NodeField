@@ -25,7 +25,7 @@ from rdkit import Chem
 from rdkit.Chem import Draw
 ROOT=next(p for p in [Path.cwd(),*Path.cwd().parents] if (p/'src'/'conditional_node_field_graph_generator').is_dir())
 A=ROOT/'.artifacts/molecular_size_scaling'
-D=ROOT/'docs/experiment_results/molecular_size_scaling'
+D=ROOT/'docs/experiments/molecular_size_scaling'
 plt.style.use('seaborn-v0_8-whitegrid')
 plt.rcParams.update({'figure.dpi':105,'axes.spines.top':False,'axes.spines.right':False,'font.size':10})
 colors={'reference':'#a35c48','exact':'#a35c48','fast':'#187d82','optimized':'#187d82','sampled':'#496bb8','adaptive':'#496bb8','constructive':'#9673a6'}
@@ -284,6 +284,6 @@ md('''## 11. Conclusions and limitations
 
 The exact realization continuation is the preferred current learned generator. The sampled-pair objective gains memory at larger synthetic sizes but has higher error on the fresh real-molecule test; the screened/adaptive solver is a better near-term route for larger molecules.
 
-See the experiment reports in `docs/experiment_results/molecular_size_scaling/` for exact settings, validation, reproducible commands, and the independent controls.''')
+See the experiment reports in `docs/experiments/molecular_size_scaling/` for exact settings, validation, reproducible commands, and the independent controls.''')
 
 p=Path('notebooks/experiments/16_molecular_size_scaling.ipynb');p.parent.mkdir(parents=True,exist_ok=True);n=nb.v4.new_notebook(cells=cells,metadata={'kernelspec':{'display_name':'Python 3 (py312)','language':'python','name':'python3'},'language_info':{'name':'python','version':'3.12'}});nb.write(n,p);print(p,len(cells))

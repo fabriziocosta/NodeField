@@ -297,7 +297,7 @@ def analyze_wide_archive(directory, output=None):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive-root",type=Path,default=Path("docs/experiment_results"))
-    parser.add_argument("--output",type=Path,default=Path("docs/experiment_results/artificial_parameter_control"))
+    parser.add_argument("--output",type=Path,default=Path("docs/experiments/artificial_parameter_control"))
     args=parser.parse_args()
     measured,summary=analyze_archive(args.archive_root,args.output)
     print(f"Scored {len(measured)//4} graphs, {len(measured)} parameter requests, {len(summary)} summary rows.")

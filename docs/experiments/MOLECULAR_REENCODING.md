@@ -1,8 +1,8 @@
 # Re-encoding attributed molecular graphs
 
-[Run the visual notebook](../notebooks/experiments/08_molecular_reencoding.ipynb) ·
-[Experiment script](../src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py) ·
-[Plots and summaries](../src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py)
+[Run the visual notebook](../../notebooks/experiments/08_molecular_reencoding.ipynb) ·
+[Experiment script](../../src/conditional_node_field_graph_generator/experiments/run_molecular_reencoding.py) ·
+[Plots and summaries](../../src/conditional_node_field_graph_generator/experiments/plot_molecular_reencoding.py)
 
 ## What is being tested
 
@@ -32,7 +32,7 @@ The complete train/test SMILES sets are disjoint. Splitting is stratified by siz
 
 For an additional stricter cohort, we identify test molecules whose *unlabelled connectivity* is not isomorphic to any training graph. A Weisfeiler–Lehman hash only shortlists candidates; exact graph isomorphism determines membership. This is a post-split cohort, not an independently trained scaffold split.
 
-![Real nonaromatic example classes](experiment_results/molecular_reencoding/real_classes.png)
+![Real nonaromatic example classes](molecular_reencoding/real_classes.png)
 
 ## The molecular adapter and constraints
 
@@ -65,7 +65,7 @@ Compare `lambda = 0` with 0.08 on paired draws. For counterfactual steering only
 
 ### Run coverage and data sizes
 
-A completed development pilot (seed 41, budget 350) is archived separately, with its earlier core hash and independent validation: [pilot data and visuals](experiment_results/molecular_reencoding_pilot/). Do not pool it with the final-core measurements below.
+A completed development pilot (seed 41, budget 350) is archived separately, with its earlier core hash and independent validation: [pilot data and visuals](molecular_reencoding_pilot). Do not pool it with the final-core measurements below.
 
 | Run | Training | Held-out 6–14 | 15–22 pool | Seeds | Paired requests | Measured rows | Budget |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -106,9 +106,9 @@ The training data cover multiple true connectivity families and heterogeneous bo
 
 ¹ Similarity and RMSE only among valid molecular graphs. Exact identity uses canonical non-stereochemical SMILES with RDKit sanitization, and failures count as nonrecoveries. Morgan fingerprints use radius 2 and 2,048 bits; similarity is descriptive, not proof of graph equality.
 
-![Nonaromatic held-out reconstructions](experiment_results/molecular_reencoding/reconstructed_examples.png)
+![Nonaromatic held-out reconstructions](molecular_reencoding/reconstructed_examples.png)
 
-[Larger 15–22-heavy-atom reconstructions](experiment_results/molecular_reencoding/large_reconstructed_examples.png) · [Aromatic-inclusive larger reconstructions](experiment_results/molecular_reencoding_aromatic/large_reconstructed_examples.png)
+[Larger 15–22-heavy-atom reconstructions](molecular_reencoding/large_reconstructed_examples.png) · [Aromatic-inclusive larger reconstructions](molecular_reencoding_aromatic/large_reconstructed_examples.png)
 
 ### Conditioning with constant atom and bond inventory
 
@@ -121,11 +121,11 @@ The training data cover multiple true connectivity families and heterogeneous bo
 | 2 | 4 | 16 | 1.75 / 1.81 / 2.00 | 75.0% / 81.2% / 100.0% |
 | 3 | 1 | 16 | 2.38 / 2.69 / 2.94 | 43.8% / 68.8% / 93.8% |
 
-![Paired conditioned molecule generations](experiment_results/molecular_reencoding/generated_examples.png)
+![Paired conditioned molecule generations](molecular_reencoding/generated_examples.png)
 
-![Molecular performance and conditioning](experiment_results/molecular_reencoding/molecular_benchmark.svg)
+![Molecular performance and conditioning](molecular_reencoding/molecular_benchmark.svg)
 
-![Requested versus realized branches](experiment_results/molecular_reencoding/branch_confusion.svg)
+![Requested versus realized branches](molecular_reencoding/branch_confusion.svg)
 
 **Aromatic-inclusive:** 10 C, 2 O, 8 single, 4 double. An asterisk marks the branch/inventory combination withheld entirely from training.
 
@@ -137,7 +137,7 @@ The training data cover multiple true connectivity families and heterogeneous bo
 | 5 | 2 | 6 | 4.67 / 4.50 / 4.83 | 66.7% / 50.0% / 83.3% |
 | 6 | 1 | 6 | 4.67 / 4.17 / 4.83 | 0.0% / 0.0% / 0.0% |
 
-[Class drawings](experiment_results/molecular_reencoding_aromatic/real_classes.png) · [Generated molecules](experiment_results/molecular_reencoding_aromatic/generated_examples.png) · [Held-out reconstructions](experiment_results/molecular_reencoding_aromatic/reconstructed_examples.png) · [Recovery and conditioning plot](experiment_results/molecular_reencoding_aromatic/molecular_benchmark.svg)
+[Class drawings](molecular_reencoding_aromatic/real_classes.png) · [Generated molecules](molecular_reencoding_aromatic/generated_examples.png) · [Held-out reconstructions](molecular_reencoding_aromatic/reconstructed_examples.png) · [Recovery and conditioning plot](molecular_reencoding_aromatic/molecular_benchmark.svg)
 
 **Actual NSPPK:** 7 C, 2 O, 7 single, 1 double. An asterisk marks the branch/inventory combination withheld entirely from training.
 
@@ -148,7 +148,7 @@ The training data cover multiple true connectivity families and heterogeneous bo
 | 2 | 4 | 6 | 2.17 / 1.83 / 1.83 | 50.0% / 50.0% / 83.3% |
 | 3 | 1 | 6 | 2.17 / 2.00 / 2.33 | 16.7% / 16.7% / 33.3% |
 
-[Class drawings](experiment_results/molecular_reencoding_nsppk/real_classes.png) · [Generated molecules](experiment_results/molecular_reencoding_nsppk/generated_examples.png) · [Held-out reconstructions](experiment_results/molecular_reencoding_nsppk/reconstructed_examples.png) · [Recovery and conditioning plot](experiment_results/molecular_reencoding_nsppk/molecular_benchmark.svg)
+[Class drawings](molecular_reencoding_nsppk/real_classes.png) · [Generated molecules](molecular_reencoding_nsppk/generated_examples.png) · [Held-out reconstructions](molecular_reencoding_nsppk/reconstructed_examples.png) · [Recovery and conditioning plot](molecular_reencoding_nsppk/molecular_benchmark.svg)
 
 **Higher-budget final replication:** 7 C, 2 O, 7 single, 1 double. An asterisk marks the branch/inventory combination withheld entirely from training.
 
@@ -159,7 +159,7 @@ The training data cover multiple true connectivity families and heterogeneous bo
 | 2 | 4 | 24 | 2.04 / 2.04 / 2.00 | 79.2% / 79.2% / 100.0% |
 | 3 | 1 | 24 | 2.54 / 2.75 / 2.96 | 62.5% / 75.0% / 95.8% |
 
-[Class drawings](experiment_results/molecular_reencoding_high_budget/real_classes.png) · [Generated molecules](experiment_results/molecular_reencoding_high_budget/generated_examples.png) · [Held-out reconstructions](experiment_results/molecular_reencoding_high_budget/reconstructed_examples.png) · [Recovery and conditioning plot](experiment_results/molecular_reencoding_high_budget/molecular_benchmark.svg)
+[Class drawings](molecular_reencoding_high_budget/real_classes.png) · [Generated molecules](molecular_reencoding_high_budget/generated_examples.png) · [Held-out reconstructions](molecular_reencoding_high_budget/reconstructed_examples.png) · [Recovery and conditioning plot](molecular_reencoding_high_budget/molecular_benchmark.svg)
 
 The hard atom/bond inventory is exactly maintained for each valid initialized/refined molecule; exact branch count is not hard-coded into the initializer or the move constraints. The improvement from the feature-only arm measures the embedding encoder/decoder's learned consistency. The increase in the explicitly conditioned arm is **objective-based control**, not evidence that the mixture alone learned the condition perfectly.
 
@@ -174,7 +174,7 @@ The hard atom/bond inventory is exactly maintained for each valid initialized/re
 | 2 | 1.75 / 1.92 / 2.00 / 2.00 | 75.0% / 75.0% / 100.0% / 100.0% | 0.475 / 0.424 / 0.434 / 0.437 |
 | 3 | 1.75 / 1.92 / 2.92 / 3.00 | 0.0% / 8.3% / 91.7% / 100.0% | 0.475 / 0.424 / 0.485 / 0.494 |
 
-![Frozen-proposal steering](experiment_results/molecular_reencoding/counterfactual_steering.svg)
+![Frozen-proposal steering](molecular_reencoding/counterfactual_steering.svg)
 
 **Aromatic-inclusive.** Each row uses the same 6 source draws per seed from branch 5, initialized once. The four values are initial / embedding-only / +0.08 condition / +0.4 condition.
 
@@ -186,7 +186,7 @@ The hard atom/bond inventory is exactly maintained for each valid initialized/re
 | 5 | 4.67 / 4.50 / 4.83 / 4.83 | 66.7% / 50.0% / 83.3% / 83.3% | 0.571 / 0.481 / 0.494 / 0.494 |
 | 6 | 4.67 / 4.50 / 4.83 / 4.83 | 0.0% / 0.0% / 0.0% / 0.0% | 0.571 / 0.481 / 0.494 / 0.494 |
 
-[Counterfactual steering plot](experiment_results/molecular_reencoding_aromatic/counterfactual_steering.svg)
+[Counterfactual steering plot](molecular_reencoding_aromatic/counterfactual_steering.svg)
 
 **Actual NSPPK.** Each row uses the same 3 source draws per seed from branch 2, initialized once. The four values are initial / embedding-only / +0.08 condition / +0.4 condition.
 
@@ -197,7 +197,7 @@ The hard atom/bond inventory is exactly maintained for each valid initialized/re
 | 2 | 2.17 / 2.00 / 1.83 / 2.00 | 50.0% / 66.7% / 83.3% / 100.0% | 1.093 / 0.898 / 0.901 / 0.926 |
 | 3 | 2.17 / 2.00 / 2.00 / 2.83 | 33.3% / 16.7% / 16.7% / 83.3% | 1.093 / 0.898 / 0.898 / 0.977 |
 
-[Counterfactual steering plot](experiment_results/molecular_reencoding_nsppk/counterfactual_steering.svg)
+[Counterfactual steering plot](molecular_reencoding_nsppk/counterfactual_steering.svg)
 
 **Higher-budget final replication.** Each row uses the same 6 source draws per seed from branch 2, initialized once. The four values are initial / embedding-only / +0.08 condition / +0.4 condition.
 
@@ -208,7 +208,7 @@ The hard atom/bond inventory is exactly maintained for each valid initialized/re
 | 2 | 2.17 / 2.17 / 2.00 / 2.00 | 83.3% / 83.3% / 100.0% / 100.0% | 0.591 / 0.493 / 0.499 / 0.499 |
 | 3 | 2.17 / 2.17 / 3.00 / 3.00 | 16.7% / 16.7% / 100.0% / 100.0% | 0.591 / 0.493 / 0.534 / 0.534 |
 
-[Counterfactual steering plot](experiment_results/molecular_reencoding_high_budget/counterfactual_steering.svg)
+[Counterfactual steering plot](molecular_reencoding_high_budget/counterfactual_steering.svg)
 
 The unconditioned curve is identical for the counterfactual targets by construction. A stronger branch objective can trade off embedding consistency; this is expected when the requested condition contradicts the frozen proposal. The validity and inventory constraints do not change.
 
@@ -280,13 +280,13 @@ The uniform-move ablation uses a prespecified quarter of the non-counterfactual 
 
 ### Independent result validation and archived evidence
 
-- **Nonaromatic:** 668 measured rows, 194 paired requests, 655 valid method-output rows and 210 distinct valid canonical molecules. [Configuration](experiment_results/molecular_reencoding/configuration.json), [data distribution](experiment_results/molecular_reencoding/data_distribution.json), [raw rows](experiment_results/molecular_reencoding/paired_results.csv), [summary](experiment_results/molecular_reencoding/summary.csv), [per-seed summary](experiment_results/molecular_reencoding/per_seed_summary.csv), [paired deltas](experiment_results/molecular_reencoding/paired_deltas.csv), [validation](experiment_results/molecular_reencoding/validation.json).
+- **Nonaromatic:** 668 measured rows, 194 paired requests, 655 valid method-output rows and 210 distinct valid canonical molecules. [Configuration](molecular_reencoding/configuration.json), [data distribution](molecular_reencoding/data_distribution.json), [raw rows](molecular_reencoding/paired_results.csv), [summary](molecular_reencoding/summary.csv), [per-seed summary](molecular_reencoding/per_seed_summary.csv), [paired deltas](molecular_reencoding/paired_deltas.csv), [validation](molecular_reencoding/validation.json).
 
-- **Aromatic-inclusive:** 322 measured rows, 92 paired requests, 322 valid method-output rows and 144 distinct valid canonical molecules. [Configuration](experiment_results/molecular_reencoding_aromatic/configuration.json), [data distribution](experiment_results/molecular_reencoding_aromatic/data_distribution.json), [raw rows](experiment_results/molecular_reencoding_aromatic/paired_results.csv), [summary](experiment_results/molecular_reencoding_aromatic/summary.csv), [per-seed summary](experiment_results/molecular_reencoding_aromatic/per_seed_summary.csv), [paired deltas](experiment_results/molecular_reencoding_aromatic/paired_deltas.csv), [validation](experiment_results/molecular_reencoding_aromatic/validation.json).
+- **Aromatic-inclusive:** 322 measured rows, 92 paired requests, 322 valid method-output rows and 144 distinct valid canonical molecules. [Configuration](molecular_reencoding_aromatic/configuration.json), [data distribution](molecular_reencoding_aromatic/data_distribution.json), [raw rows](molecular_reencoding_aromatic/paired_results.csv), [summary](molecular_reencoding_aromatic/summary.csv), [per-seed summary](molecular_reencoding_aromatic/per_seed_summary.csv), [paired deltas](molecular_reencoding_aromatic/paired_deltas.csv), [validation](molecular_reencoding_aromatic/validation.json).
 
-- **Actual NSPPK:** 270 measured rows, 74 paired requests, 262 valid method-output rows and 110 distinct valid canonical molecules. [Configuration](experiment_results/molecular_reencoding_nsppk/configuration.json), [data distribution](experiment_results/molecular_reencoding_nsppk/data_distribution.json), [raw rows](experiment_results/molecular_reencoding_nsppk/paired_results.csv), [summary](experiment_results/molecular_reencoding_nsppk/summary.csv), [per-seed summary](experiment_results/molecular_reencoding_nsppk/per_seed_summary.csv), [paired deltas](experiment_results/molecular_reencoding_nsppk/paired_deltas.csv), [validation](experiment_results/molecular_reencoding_nsppk/validation.json).
+- **Actual NSPPK:** 270 measured rows, 74 paired requests, 262 valid method-output rows and 110 distinct valid canonical molecules. [Configuration](molecular_reencoding_nsppk/configuration.json), [data distribution](molecular_reencoding_nsppk/data_distribution.json), [raw rows](molecular_reencoding_nsppk/paired_results.csv), [summary](molecular_reencoding_nsppk/summary.csv), [per-seed summary](molecular_reencoding_nsppk/per_seed_summary.csv), [paired deltas](molecular_reencoding_nsppk/paired_deltas.csv), [validation](molecular_reencoding_nsppk/validation.json).
 
-- **Higher-budget final replication:** 763 measured rows, 229 paired requests, 755 valid method-output rows and 264 distinct valid canonical molecules. [Configuration](experiment_results/molecular_reencoding_high_budget/configuration.json), [data distribution](experiment_results/molecular_reencoding_high_budget/data_distribution.json), [raw rows](experiment_results/molecular_reencoding_high_budget/paired_results.csv), [summary](experiment_results/molecular_reencoding_high_budget/summary.csv), [per-seed summary](experiment_results/molecular_reencoding_high_budget/per_seed_summary.csv), [paired deltas](experiment_results/molecular_reencoding_high_budget/paired_deltas.csv), [validation](experiment_results/molecular_reencoding_high_budget/validation.json).
+- **Higher-budget final replication:** 763 measured rows, 229 paired requests, 755 valid method-output rows and 264 distinct valid canonical molecules. [Configuration](molecular_reencoding_high_budget/configuration.json), [data distribution](molecular_reencoding_high_budget/data_distribution.json), [raw rows](molecular_reencoding_high_budget/paired_results.csv), [summary](molecular_reencoding_high_budget/summary.csv), [per-seed summary](molecular_reencoding_high_budget/per_seed_summary.csv), [paired deltas](molecular_reencoding_high_budget/paired_deltas.csv), [validation](molecular_reencoding_high_budget/validation.json).
 
 The result validator independently parses every reported valid canonical SMILES, checks atom inventory, connectivity and actual branch counts, checks nonaromatic bond counts and that no valid initialization was invalidated, verifies one-to-one paired draws, complete branch/seed grids, fixed counterfactual initial and unconditioned outputs, monotonic objective and evaluation budget. The runner additionally validates the raw bond matrix for every accepted output. Eight optional chemistry tests cover round-trip conversion, valence rejection, encoder equivariance and batching, typed initialization, constrained correction, aromatic Kekulé representation, the public NetworkX adapter, and actual NodeNSPPK label sensitivity/cache equivalence.
 
