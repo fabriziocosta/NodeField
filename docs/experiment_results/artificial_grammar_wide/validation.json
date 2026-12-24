@@ -1,0 +1,14 @@
+{
+  "motif-211": {
+    "requests": 128,
+    "method_rows": 512,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  },
+  "whole-211": {
+    "requests": 128,
+    "method_rows": 384,
+    "exact_grammar_recomputed": true,
+    "all_evaluation_caps_respected": true
+  }
+}
