@@ -97,5 +97,23 @@
     "passed": 6,
     "total": 6,
     "python": "py312"
+  },
+  "native_py312_verification": {
+    "temporary_import_paths": false,
+    "interpreter": "py312 Python 3.12.13",
+    "unit_tests": {
+      "passed": 626,
+      "skipped": 2
+    },
+    "molecular_notebooks": {
+      "passed": 5,
+      "total": 5,
+      "mode": "Smoke configurations, native installed pinned dependencies; notebook 05 uses a longer decoder timeout to tolerate concurrent training."
+    },
+    "github_actions": {
+      "commit": "08c9d07",
+      "conclusion": "success",
+      "run": 51636345308
+    }
   }
 }
