@@ -380,6 +380,37 @@ and weighted by:
 
 - `lambda_auxiliary_edge_importance`
 
+### 11. Optional directional embedding mixture
+
+Inspired by [Large Embedding Transformers](https://sihanxu.me/large-embedding-transformer/),
+this auxiliary objective predicts a distribution over clean node feature
+directions from the **noisy** backbone representations. The fixed input
+vectorizer and scaled feature space are unchanged. Each learned unit prototype
+is used both in the mixture gate and in the angular target kernel. For each
+occupied node with a nonzero clean embedding, let the normalized clean
+embedding be the target, and let the query be a learned projection of the
+noisy latent token. The shifted negative log-likelihood is
+
+$$
+-\log \sum_{k=1}^{K} q_k \exp[\kappa(\mu_k^\top \bar{x}-1)],
+\qquad q=\operatorname{softmax}_k(\mu_k^\top W h+b_k).
+$$
+
+The targets are detached, padding and zero vectors are excluded, and the
+fixed concentration permits dropping the parameter-independent normalization
+constant. Norms remain modeled by the primary score objective. This is
+not an independent per-node sampler: the shared backbone sees the graph
+context and other nodes, and generation still uses the existing conservative
+score field and discrete decoder.
+
+Set `lambda_embedding_mixture_importance` (default 0, no additional parameters)
+on `ConditionalNodeFieldGenerator` to enable the loss. Tune
+`embedding_mixture_components` (32) and `embedding_mixture_concentration` (16).
+It is logged as `embedding_mixture` and added to the ordinary total loss with
+its configured weight. The first implementation supports the baseline
+stationary field; enabling it with recurrent energy raises an explicit error.
+See [the matched experiment](../notebooks/experiments/embedding_mixture.ipynb).
+
 ## Total Training Objective
 
 The implementation builds `total_loss` additively from whichever terms are active for the current dataset and supervision plan:
@@ -396,11 +427,13 @@ $$
 + \lambda_{\mathrm{deg\_edge}} \mathcal{L}_{\mathrm{deg\_edge}}
 + \lambda_{\mathrm{edge\_label}} \mathcal{L}_{\mathrm{edge\_label}}
 + \lambda_{\mathrm{aux}} \mathcal{L}_{\mathrm{aux}}
++ \lambda_{\mathrm{mix}} \mathcal{L}_{\mathrm{mix}}
 $$
 
 subject to these activation rules:
 
 - `node_field` and `deg` are always present,
+- `embedding_mixture` is present only when its weight is positive,
 - `exist` is present only if the existence head is enabled,
 - `node-count` is present only if the existence head is enabled and `lambda_node_count_importance > 0`,
 - `node-label` is present only if the node-label head is enabled,

@@ -344,7 +344,10 @@ def solve_adjacency(
     horizon_max_iterations: int = 1,
     solver_threads: Optional[int] = None,
     deadline_monotonic: Optional[float] = None,
+    degree_probabilities: Optional[np.ndarray] = None,
+    degree_probability_weight: float = 1.0,
 ) -> tuple[np.ndarray, AdjacencySolveReport]:
+    """Solve constrained adjacency with point degrees or optional categorical likelihoods."""
     started_at = time.monotonic()
     if deadline_monotonic is None and time_limit_seconds is not None:
         deadline_monotonic = started_at + float(time_limit_seconds)
@@ -424,6 +427,22 @@ def solve_adjacency(
     )
     n_slots = np.asarray(prob_matrix).shape[0]
     n_active = len(active_indices)
+    local_degree_log_probs = None
+    if degree_probabilities is not None:
+        if not np.isfinite(degree_probability_weight) or degree_probability_weight < 0.0:
+            raise ValueError("degree_probability_weight must be finite and nonnegative.")
+        degree_probs = _validate_probability_matrix(degree_probabilities, "degree_probabilities")
+        if degree_probs.ndim != 2 or degree_probs.shape[0] != n_slots or degree_probs.shape[1] < 1:
+            raise ValueError("Degree probabilities must align with node slots.")
+        degree_probs = degree_probs[active_indices]
+        if np.any(degree_probs.sum(axis=1) <= 0):
+            raise ValueError("Each active node needs a nonempty degree distribution.")
+        # Consider every possible degree among the active nodes. Degrees not
+        # represented by the learned head receive a small finite likelihood,
+        # so the exact-count/connected constraints never become infeasible
+        # solely because a classifier has truncated support.
+        degree_probs = np.pad(degree_probs, ((0, 0), (0, max(0, n_active - degree_probs.shape[1]))))
+        local_degree_log_probs = np.log(np.clip(degree_probs[:, :n_active], _PROBABILITY_EPS, 1.0))
     resolved_edge_count = resolve_target_edge_count(
         n_active,
         target_edge_count,
@@ -511,27 +530,49 @@ def solve_adjacency(
             for i in range(n_active)
             for j in range(i + 1, n_active)
         }
-        degree_under = {
-            i: pulp.LpVariable(f"degree_under_{i}", lowBound=0, cat="Integer")
-            for i in range(n_active)
-        }
-        degree_over = {
-            i: pulp.LpVariable(f"degree_over_{i}", lowBound=0, cat="Integer")
-            for i in range(n_active)
-        }
         objective_terms = [
             edge_logit_matrix[i, j] * x[(i, j)] for i, j in x
         ]
-        objective_terms.extend(
-            -float(degree_slack_penalty) * (degree_under[i] + degree_over[i])
-            for i in range(n_active)
-        )
-        for i in range(n_active):
-            incident = [x[edge] for edge in x if i in edge]
-            problem += (
-                pulp.lpSum(incident) + degree_under[i] - degree_over[i]
-                == local_target_degrees[i]
-            ), f"Degree_{i}"
+        degree_under = {}
+        degree_over = {}
+        degree_choices = {}
+        if local_degree_log_probs is None:
+            degree_under = {
+                i: pulp.LpVariable(f"degree_under_{i}", lowBound=0, cat="Integer")
+                for i in range(n_active)
+            }
+            degree_over = {
+                i: pulp.LpVariable(f"degree_over_{i}", lowBound=0, cat="Integer")
+                for i in range(n_active)
+            }
+            objective_terms.extend(
+                -float(degree_slack_penalty) * (degree_under[i] + degree_over[i])
+                for i in range(n_active)
+            )
+            for i in range(n_active):
+                incident = [x[edge] for edge in x if i in edge]
+                problem += (
+                    pulp.lpSum(incident) + degree_under[i] - degree_over[i]
+                    == local_target_degrees[i]
+                ), f"Degree_{i}"
+        else:
+            # Model the categorical degree likelihood directly, rather than
+            # forcing its argmax and paying a uniform distance penalty.
+            for i in range(n_active):
+                choices = {
+                    k: pulp.LpVariable(f"degree_choice_{i}_{k}", cat="Binary")
+                    for k in range(n_active)
+                }
+                degree_choices[i] = choices
+                problem += pulp.lpSum(choices.values()) == 1, f"DegreeChoice_{i}"
+                problem += (
+                    pulp.lpSum(x[edge] for edge in x if i in edge)
+                    == pulp.lpSum(k * value for k, value in choices.items())
+                ), f"DegreeDistribution_{i}"
+                objective_terms.extend(
+                    float(degree_probability_weight) * local_degree_log_probs[i, k] * value
+                    for k, value in choices.items()
+                )
 
         count_under = None
         count_over = None
@@ -685,17 +726,27 @@ def solve_adjacency(
             if objective_value is None or not np.isfinite(objective_value)
             else float(objective_value)
         )
-        degree_slack_values = [
-            pulp.value(variable)
-            for i in range(n_active)
-            for variable in (degree_under[i], degree_over[i])
-        ]
-        if any(
-            value is None or not np.isfinite(value) or float(value) < -_BINARY_TOLERANCE
-            for value in degree_slack_values
-        ):
-            raise RuntimeError("Adjacency incumbent contains invalid degree slack values.")
-        last_degree_slack_total = float(sum(float(value) for value in degree_slack_values))
+        if local_degree_log_probs is None:
+            degree_slack_values = [
+                pulp.value(variable)
+                for i in range(n_active)
+                for variable in (degree_under[i], degree_over[i])
+            ]
+            last_degree_slack_total = _validated_slack_total(degree_slack_values, "degree")
+        else:
+            # Check the chosen categorical degrees against the incumbent.
+            realized = np.rint(adjacency).sum(axis=1).astype(int)
+            for i, choices in degree_choices.items():
+                values = np.asarray([pulp.value(v) for v in choices.values()], dtype=float)
+                if (not np.isfinite(values).all() or
+                    np.any(values < -_BINARY_TOLERANCE) or np.any(values > 1 + _BINARY_TOLERANCE) or
+                    not np.allclose(values, np.rint(values), atol=_BINARY_TOLERANCE) or
+                    not np.isclose(values.sum(), 1.0, atol=_BINARY_TOLERANCE) or
+                    int(np.argmax(values)) != realized[i]):
+                    raise RuntimeError("Adjacency incumbent contains invalid degree choices.")
+            # In this mode this diagnostic is deviation from the supplied
+            # point predictions (not an optimization slack variable).
+            last_degree_slack_total = float(np.abs(realized - local_target_degrees).sum())
         last_edge_count_slack = (
             0.0
             if count_under is None or count_over is None

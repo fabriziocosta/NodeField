@@ -37,6 +37,13 @@ and outputs. Review data sizes and training budgets before running training cell
 
 | Task | Before you start | Results |
 | --- | --- | --- |
+| [Compare directional embedding mixtures](experiments/embedding_mixture.ipynb) | Training dependencies; no external dataset | Paired synthetic graph distribution and feasibility comparison |
+| [Conditional sequential mixture proposals](experiments/conditional_mixture_proposals.ipynb) | PyTorch, training extras for score-field comparison; no external dataset | Conditional joint set generation, warm-start refinement, variable-size and optional graph diagnostics |
+| [Reconstruct graphs from mixture proposals](experiments/proposal_reconstruction.ipynb) | Training extras; no external dataset | Decoder oracles, robust topology heads, structural consistency and conditional distributions |
+| [Modular graph re-encoding across families](experiments/reencoding_graphs.ipynb) | Training extras; archived data for plotting | Graph renders, conditioning fidelity, exact oracle, scaling and initialization checks |
+| [Exact artificial grammar generation](experiments/artificial_grammar_generation.ipynb) | NSPPK and training extras; recorded data for visualization | Exact conditional cycle/path/star parameter-class recovery and directed refinement |
+| [Re-encoding real molecular graphs](experiments/molecular_reencoding.ipynb) | RDKit; archived results for plotting | Chemical validity, typed reconstruction, molecular renders and conditioning sweeps |
+| [Re-encoding with NSPPK](experiments/reencoding_nsppk.ipynb) | NSPPK and training extras for rerun | Graph Atlas holdout, real kernel reconstruction, explicit condition steering and isomorphism cache costs |
 | [Experiment with guidance cycles](experiments/guidance_cycles.ipynb) | NSPPK, RDKit, ZINC data, and a saved model or training budget | Guidance cycle summaries and sample comparisons |
 | [Experiment with ZINC generation](experiments/zinc_generation.ipynb) | NSPPK, RDKit, and ZINC data | Development model, sampling and interpolation comparisons |
 | [Optimize graph similarity](experiments/target_similarity.ipynb) | NSPPK, RDKit, and access to the selected dataset | Saved model and similarity-guidance comparisons |

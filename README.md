@@ -12,6 +12,12 @@ Training is supplemented by auxiliary objectives, including node-degree predicti
 
 ## Documentation
 
+Experimental [proposal reconstruction](docs/PROPOSAL_RECONSTRUCTION.md) separates topology prediction from score-field training. See the [decoder comparison](docs/PROPOSAL_RECONSTRUCTION_EXPERIMENT.md) and [reproducible notebook](notebooks/experiments/proposal_reconstruction.ipynb).
+
+[Modular graph-space re-encoding](docs/GRAPH_REENCODING.md) adds bounded discrete refinement, typed-edge and domain constraints, an explicit conditioning loss, and optional exact isomorphism encoder caching. The independent graph, molecular and NSPPK experiments are linked from the guide.
+
+[Exact artificial graph grammar](docs/ARTIFICIAL_GRAMMAR.md) checks requested cycle–path–star parameter classes independently of the learned model. See the [conditional-generation visual notebook](notebooks/experiments/artificial_grammar_generation.ipynb) and [measured report](docs/ARTIFICIAL_GRAMMAR_EXPERIMENT.md).
+
 The main technical documentation lives under [`docs/`](docs/). The documents are split by responsibility so that the modeling details, orchestration layer, decoder logic, and API surface can each be read independently.
 
 For the automatic experiment controller, start with
@@ -260,6 +266,19 @@ Notebook examples are organized by purpose rather than by a generic `demo_`
 prefix. See the complete [notebook guide](docs/NOTEBOOKS.md) for the full
 catalog, recommended starting points, and the distinction between training,
 sampling, analysis, optimization, and validation notebooks.
+
+For an optional LeT-inspired auxiliary objective on fixed node embedding
+directions, set `lambda_embedding_mixture_importance` on the node generator.
+The default is zero (the baseline is unchanged). See the
+[paired synthetic experiment](notebooks/experiments/embedding_mixture.ipynb)
+and [loss documentation](docs/2B_CONDITIONAL_NODE_FIELD_TRAINING_README.md#11-optional-directional-embedding-mixture).
+
+Alternatively, the experimental **conditional mixture proposal** learns to
+generate node embeddings sequentially from a global condition and previously
+proposed nodes. Use `fit_mixture_proposals` and `decode_with_mixture_proposals`
+on a fitted graph generator; optional score-field refinement is separate.
+See [usage and design](docs/CONDITIONAL_MIXTURE_PROPOSALS.md) and the
+[conditional set experiment](notebooks/experiments/conditional_mixture_proposals.ipynb).
 
 ## Running Tests
 

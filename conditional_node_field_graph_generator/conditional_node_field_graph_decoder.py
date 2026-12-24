@@ -188,6 +188,8 @@ def _decode_single_adjacency_job(
     solver_threads: Optional[int] = None,
     deadline_monotonic: Optional[float] = None,
     per_job_timeout_seconds: Optional[float] = None,
+    degree_probabilities: Optional[np.ndarray] = None,
+    degree_probability_weight: float = 1.0,
 ) -> Tuple[np.ndarray, AdjacencySolveReport]:
     if deadline_monotonic is None and per_job_timeout_seconds is not None:
         deadline_monotonic = time.monotonic() + float(per_job_timeout_seconds)
@@ -241,6 +243,9 @@ def _decode_single_adjacency_job(
         horizon_probability_matrix=horizon_probability_matrix,
         horizon=horizon,
         _deadline_monotonic=deadline_monotonic,
+        **({"degree_probabilities": degree_probabilities,
+            "degree_probability_weight": degree_probability_weight}
+            if degree_probabilities is not None else {}),
     )
     if int(verbose) >= 4 and diagnostic_graph_renderer is None:
         _plot_decoder_diagnostics(
@@ -461,6 +466,8 @@ class ConditionalNodeFieldGraphDecoder(object):
         horizon: Optional[int] = None,
         horizon_node_mask: Optional[np.ndarray] = None,
         _deadline_monotonic: Optional[float] = None,
+        degree_probabilities: Optional[np.ndarray] = None,
+        degree_probability_weight: float = 1.0,
     ) -> np.ndarray:
         if connectivity is None:
             connectivity = self.enforce_connectivity
@@ -496,6 +503,9 @@ class ConditionalNodeFieldGraphDecoder(object):
             horizon_max_iterations=self.horizon_max_iterations,
             solver_threads=self.solver_threads,
             deadline_monotonic=_deadline_monotonic,
+            **({"degree_probabilities": degree_probabilities,
+                "degree_probability_weight": degree_probability_weight}
+                if degree_probabilities is not None else {}),
         )
         self.last_adjacency_solve_report_ = report
         return adjacency
@@ -1021,6 +1031,13 @@ class ConditionalNodeFieldGraphDecoder(object):
             )
             for graph_idx in range(len(predicted_probs_list))
         ]
+        degree_weight = getattr(generated_nodes, "degree_probability_weight", None)
+        if degree_weight is not None:
+            distributions = getattr(generated_nodes, "node_degree_probabilities", None)
+            if distributions is None or len(distributions) != len(jobs):
+                raise ValueError("Degree likelihood requires distributions for every graph.")
+            jobs = [job + (np.asarray(distribution, dtype=float), float(degree_weight))
+                    for job, distribution in zip(jobs, distributions)]
         if int(self.verbose) >= 4 and self.n_jobs != 1 and len(jobs) > 1:
             verbose_log(
                 self,
@@ -1300,6 +1317,8 @@ class ConditionalNodeFieldGraphDecoder(object):
                 desired_edge_counts=desired_edge_counts,
             )
         else:
+            if getattr(generated_nodes, "degree_probability_weight", None) is not None:
+                raise ValueError("Degree likelihood requires ILP decoding.")
             adj_mtx_list = self.decode_adjacency_matrix_direct(
                 generated_nodes,
                 predicted_edge_probability_matrices=predicted_edge_probability_matrices,

@@ -70,6 +70,8 @@ def build_single_generated_node_batch(
             float,
         ),
         horizon=generated_nodes.horizon,
+        node_degree_probabilities=array_item(getattr(generated_nodes, "node_degree_probabilities", None), float),
+        degree_probability_weight=getattr(generated_nodes, "degree_probability_weight", None),
     )
 
 

@@ -1,0 +1,16 @@
+study,heldout,method,classification,count
+directed,False,initial,off grammar,36
+directed,False,initial,requested,4
+directed,False,projected_directed,off grammar,5
+directed,False,projected_directed,requested,35
+directed,False,projected_feature,off grammar,40
+directed,False,projected_grammar,off grammar,26
+directed,False,projected_grammar,requested,14
+directed,False,projected_initial,off grammar,35
+directed,False,projected_initial,requested,5
+directed,True,initial,off grammar,8
+directed,True,projected_directed,requested,8
+directed,True,projected_feature,off grammar,8
+directed,True,projected_grammar,off grammar,6
+directed,True,projected_grammar,requested,2
+directed,True,projected_initial,off grammar,8

@@ -7,12 +7,58 @@ __all__ = [
     "ConditionalNodeFieldGraphDecoder",
     "ConditionalNodeFieldGraphGenerator",
     "ConditionalNodeFieldGenerator",
+    "ConditionalMixtureProposal",
+    "NodeMixtureProposal",
+    "ProposalReconstructionHead",
+    "refine_embedding_adjacency",
+    "reencode_adjacency",
+    "GraphReencoder",
+    "GraphConstraints",
+    "RewireMoves",
+    "SearchConfig",
+    "EmbeddingObjective",
+    "FunctionalObjective",
+    "ObjectiveEvaluation",
+    "ScoredState",
+    "EdgeMove",
+    "MoveContext",
+    "ReencodingResult",
+    "ReencodingStats",
+    "ReencodingTrace",
+    "reencode_graph",
+    "GraphMatrixCodec",
+    "IsomorphicEncoderCache",
+    "EncoderCacheInfo",
+    "connected_probability_initialization",
     "feasibility_effort_map",
     "resolve_feasibility_effort",
 ]
 
 
 def __getattr__(name: str):
+    if name == "connected_probability_initialization":
+        from .direct_graph_decoder import connected_probability_initialization
+        return connected_probability_initialization
+    if name in {
+        "reencode_adjacency", "GraphReencoder", "GraphConstraints", "RewireMoves",
+        "SearchConfig", "EmbeddingObjective", "FunctionalObjective", "ObjectiveEvaluation",
+        "ScoredState", "EdgeMove", "MoveContext", "ReencodingResult",
+        "ReencodingStats", "ReencodingTrace",
+    }:
+        from . import reencoding
+        return getattr(reencoding, name)
+    if name in {"reencode_graph", "GraphMatrixCodec"}:
+        from . import graph_reencoding
+        return getattr(graph_reencoding, name)
+    if name in {"IsomorphicEncoderCache", "EncoderCacheInfo"}:
+        from . import reencoding_cache
+        return getattr(reencoding_cache, name)
+    if name in {"ProposalReconstructionHead", "refine_embedding_adjacency"}:
+        from . import proposal_reconstruction
+        return getattr(proposal_reconstruction, name)
+    if name in {"ConditionalMixtureProposal", "NodeMixtureProposal"}:
+        from . import conditional_mixture_proposal
+        return getattr(conditional_mixture_proposal, name)
     if name in {"RecurrentNodeFieldState", "RecurrentNodeFieldTrajectory"}:
         from . import recurrent_diagnostics
         return getattr(recurrent_diagnostics, name)

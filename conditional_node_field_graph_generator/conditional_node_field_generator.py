@@ -21,6 +21,7 @@ from .naming_utils import sanitize_model_token
 from .runtime_utils import get_runtime_logger, verbose_log
 from .graph_generator_state import CheckpointPolicy, MetricsPolicy, TrainingPolicy
 from .metrics_collection import MetricsLogger
+from .embedding_mixture import DirectionalEmbeddingMixture, validate_embedding_mixture
 from .stream_fit import _StreamBatchTimeoutError
 
 try:
@@ -112,7 +113,9 @@ class GeneratedNodeBatch:
 
     Rich distribution tensors keep full decoder shapes. Consumers should mask
     inactive nodes with ``node_presence_mask`` and mask inactive/self edges as
-    needed before downstream analysis.
+    needed before downstream analysis. Optional node_degree_probabilities
+    expose full per-slot degree distributions. The ILP uses them only when
+    degree_probability_weight is explicitly set.
     """
 
     node_embeddings_list: Optional[List[np.ndarray]] = None
@@ -129,6 +132,8 @@ class GeneratedNodeBatch:
     edge_label_probabilities: Optional[List[np.ndarray]] = None
     horizon_probability_matrices: Optional[List[np.ndarray]] = None
     horizon: Optional[int] = None
+    node_degree_probabilities: Optional[np.ndarray] = None
+    degree_probability_weight: Optional[float] = None
 
     def __len__(self) -> int:
         if self.node_embeddings_list is not None:
@@ -157,6 +162,8 @@ class GeneratedNodeBatch:
             return int(len(self.edge_label_probabilities))
         if self.horizon_probability_matrices is not None:
             return int(len(self.horizon_probability_matrices))
+        if self.node_degree_probabilities is not None:
+            return int(len(self.node_degree_probabilities))
         return 0
 
 
@@ -655,6 +662,9 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         recurrent_sigma_max: Optional[float] = None,
         recurrent_supervise_all_steps: bool = True,
         recurrent_loss_discount: float = 1.0,
+        lambda_embedding_mixture_importance: float = 0.0,
+        embedding_mixture_components: int = 32,
+        embedding_mixture_concentration: float = 16.0,
     ):
         super().__init__()
         self.save_hyperparameters(ignore=["verbose"])
@@ -711,6 +721,13 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self.checkpoint_root_dir = str(checkpoint_root_dir)
         self.important_feature_index = important_feature_index
         self.max_degree = int(max_degree)
+        validate_embedding_mixture(
+            lambda_embedding_mixture_importance, embedding_mixture_components,
+            embedding_mixture_concentration, node_field_mode,
+        )
+        self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
+        self.embedding_mixture_components = int(embedding_mixture_components)
+        self.embedding_mixture_concentration = float(embedding_mixture_concentration)
         self.lambda_degree_importance = lambda_degree_importance
         self.degree_temperature = degree_temperature
         self.lambda_node_exist_importance = lambda_node_exist_importance
@@ -860,6 +877,18 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         })
         if self.node_field_mode == "recurrent_energy":
             self._initialize_recurrent_modules(latent_embedding_dimension)
+        # Construct after existing heads to preserve their initial weights with
+        # a matched seed; zero weight adds no trainable parameters.
+        self.embedding_mixture = None
+        if self.lambda_embedding_mixture_importance > 0:
+            # Restore the CPU RNG after head initialization so enabling the
+            # auxiliary task does not change the initial training RNG stream.
+            with torch.random.fork_rng(devices=[]):
+                self.embedding_mixture = DirectionalEmbeddingMixture(
+                    latent_embedding_dimension, input_feature_dimension,
+                    self.embedding_mixture_components, self.embedding_mixture_concentration,
+                )
+
 
     def _compute_pair_probability_matrices(
         self,
@@ -1227,6 +1256,11 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             latent_clean, loss_node_field, input_examples, node_presence_mask,
             node_degree_targets, node_label_targets,
         )
+        mixture = getattr(self, "embedding_mixture", None)
+        if mixture is not None:
+            mixture_loss = mixture(latent_noisy, input_examples, node_presence_mask)
+            losses["embedding_mixture"] = mixture_loss
+            losses["total"] = losses["total"] + self.lambda_embedding_mixture_importance * mixture_loss
         return losses, latent_clean if self.use_locality_supervision else latent_noisy
 
     def _node_structural_losses(self, latent_clean, loss_node_field, input_examples,
@@ -1437,6 +1471,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             batch_size=batch_size,
         )
         self.log("train_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+        if "embedding_mixture" in losses:
+            self.log("train_embedding_mixture", losses["embedding_mixture"], on_step=False, on_epoch=True, batch_size=batch_size)
         if self.use_existence_head:
             self.log("train_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size)
         if self.use_node_label_head:
@@ -1548,6 +1584,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 batch_size=batch_size,
             )
             self.log("val_deg_ce", losses["deg_ce"], on_step=False, on_epoch=True, batch_size=batch_size)
+            if "embedding_mixture" in losses:
+                self.log("val_embedding_mixture", losses["embedding_mixture"], on_step=False, on_epoch=True, batch_size=batch_size)
             if self.use_existence_head:
                 self.log("val_exist", losses["exist"], on_step=False, on_epoch=True, batch_size=batch_size)
             if self.use_node_label_head:
@@ -1580,8 +1618,13 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         classifier_scale: float = 0.0,
         use_heads_projection: bool = False,
         exist_threshold: float = 0.5,
+        initial_embeddings: Optional[torch.Tensor] = None,
+        refinement_step_size: Optional[float] = None,
+        refinement_noise_scale: Optional[float] = None,
     ) -> torch.Tensor:
         if getattr(self, "node_field_mode", "baseline") == "recurrent_energy":
+            if initial_embeddings is not None or refinement_step_size is not None or refinement_noise_scale is not None:
+                raise ValueError("Explicit initial embeddings/refinement overrides require baseline node-field mode.")
             return self.generate_recurrent(
                 global_condition, total_steps=total_steps, desired_target=desired_target,
                 guidance_scale=guidance_scale,
@@ -1596,7 +1639,12 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
             raise ValueError(f"classifier_scale must be >= 0 (got {classifier_scale}).")
         self.eval()
         steps = int(total_steps if total_steps is not None else self.sampling_steps)
-        eta = self.sampling_step_size
+        eta = self.sampling_step_size if refinement_step_size is None else float(refinement_step_size)
+        noise_scale = self.langevin_noise_scale if refinement_noise_scale is None else float(refinement_noise_scale)
+        if not math.isfinite(eta) or eta <= 0:
+            raise ValueError("refinement_step_size must be finite and positive.")
+        if not math.isfinite(noise_scale) or noise_scale < 0:
+            raise ValueError("refinement_noise_scale must be finite and nonnegative.")
         batch_size = global_condition.size(0)
         device = global_condition.device
         use_cfg = global_condition_unconditional is not None
@@ -1625,12 +1673,17 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
         self._last_node_label_probabilities = None
 
         node_mask = None
-        x = torch.randn(
-            batch_size,
-            self.number_of_rows_per_example,
-            self.input_feature_dimension,
-            device=device,
-        )
+        shape = (batch_size, self.number_of_rows_per_example, self.input_feature_dimension)
+        if initial_embeddings is None:
+            x = torch.randn(*shape, device=device)
+        else:
+            if not isinstance(initial_embeddings, torch.Tensor) or tuple(initial_embeddings.shape) != shape:
+                raise ValueError(f"initial_embeddings must be a tensor with shape {shape}.")
+            if not initial_embeddings.is_floating_point() or not torch.isfinite(initial_embeddings).all():
+                raise ValueError("initial_embeddings must contain finite floating-point values.")
+            # The initializer and the score field use exactly the same scaled
+            # coordinates. Clone to avoid mutating the caller's proposals.
+            x = initial_embeddings.detach().to(device=device, dtype=global_condition.dtype).clone()
 
         for _ in range(steps):
             x = x.detach().requires_grad_(True)
@@ -1654,8 +1707,8 @@ class ConditionalNodeFieldModule(RecurrentNodeFieldMixin, pl.LightningModule):
                 if use_classifier_guidance:
                     score = score + classifier_scale * classifier_guidance_fn(x)
             x = (x + eta * score).detach()
-            if self.langevin_noise_scale > 0:
-                x = x + np.sqrt(2.0 * eta) * self.langevin_noise_scale * torch.randn_like(x)
+            if noise_scale > 0:
+                x = x + np.sqrt(2.0 * eta) * noise_scale * torch.randn_like(x)
 
         if use_heads_projection:
             with torch.enable_grad():
@@ -1818,6 +1871,9 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         recurrent_sigma_max: Optional[float] = None,
         recurrent_supervise_all_steps: bool = True,
         recurrent_loss_discount: float = 1.0,
+        lambda_embedding_mixture_importance: float = 0.0,
+        embedding_mixture_components: int = 32,
+        embedding_mixture_concentration: float = 16.0,
     ):
         self.latent_embedding_dimension = latent_embedding_dimension
         self.number_of_transformer_layers = number_of_transformer_layers
@@ -1852,6 +1908,13 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         self.metrics_policy_ = MetricsPolicy(plot_on_train_end=True)
         self.training_coordinator_ = None
         self.important_feature_index = important_feature_index
+        validate_embedding_mixture(
+            lambda_embedding_mixture_importance, embedding_mixture_components,
+            embedding_mixture_concentration, node_field_mode,
+        )
+        self.lambda_embedding_mixture_importance = float(lambda_embedding_mixture_importance)
+        self.embedding_mixture_components = int(embedding_mixture_components)
+        self.embedding_mixture_concentration = float(embedding_mixture_concentration)
         self.lambda_degree_importance = lambda_degree_importance
         self.degree_temperature = degree_temperature
         self.lambda_node_exist_importance = lambda_node_exist_importance
@@ -2652,6 +2715,9 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
             important_feature_index=self.important_feature_index,
             max_degree=self.D_max,
             lambda_degree_importance=self.lambda_degree_importance,
+            lambda_embedding_mixture_importance=getattr(self, "lambda_embedding_mixture_importance", 0.0),
+            embedding_mixture_components=getattr(self, "embedding_mixture_components", 32),
+            embedding_mixture_concentration=getattr(self, "embedding_mixture_concentration", 16.0),
             degree_temperature=self.degree_temperature,
             degree_min_val=deg_min_val,
             degree_range_val=deg_range_val,
@@ -3313,8 +3379,110 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
                                   recurrent_options=dict(total_steps=total_steps,
                                       intervention=intervention, return_trajectory=return_trajectory))
 
+    def _require_proposal_compatible(self):
+        self._require_fitted_for_prediction()
+        if getattr(self, "node_field_mode", "baseline") != "baseline":
+            raise ValueError("Mixture proposals currently require baseline node-field mode.")
+        if self.guidance_enabled_:
+            raise ValueError("Mixture proposals currently require non-CFG vector conditioning.")
+
+    def _proposal_scaler_signature(self):
+        """Detect accidental reuse after refitting the coordinate scalers."""
+        import hashlib
+
+        digest = hashlib.sha256()
+        digest.update(str((self.model.number_of_rows_per_example,
+                           self.model.input_feature_dimension,
+                           self.model.condition_feature_dimension)).encode())
+        for scaler in (self.x_scaler, self.y_scaler):
+            for value in (scaler.scale_, scaler.min_):
+                array = np.asarray(value, dtype="<f8")
+                digest.update(str(array.shape).encode())
+                digest.update(array.tobytes())
+        return torch.tensor(list(digest.digest()), dtype=torch.uint8)
+
+    def fit_mixture_proposals(
+        self, node_batch: NodeGenerationBatch, graph_conditioning: GraphConditioningBatch,
+        *, components=32, hidden_dim=64, layers=2, heads=4, steps=1000,
+        batch_size=64, learning_rate=2e-3, seed=0, min_scale=0.01, max_scale=1.0,
+    ):
+        """Train a separate proposal model on the fitted field's scaled inputs.
+
+        Pass only training graphs. Returns (proposal, training NLL history).
+        The model belongs to the current scaler/condition schema; refitting
+        those requires training a new proposal model. The score model is not
+        retrained or modified.
+        """
+        from .conditional_mixture_proposal import ConditionalMixtureProposal, fit_mixture_proposal
+
+        self._require_proposal_compatible()
+        device = next(self.model.parameters()).device
+        cond = self._compose_condition_array(graph_conditioning)
+        if cond.ndim != 2:
+            raise ValueError("Mixture proposals currently require vector graph conditioning.")
+        capacity = self.model.number_of_rows_per_example
+        padded = self._build_padded_node_array(node_batch.node_embeddings_list, capacity)
+        presence = np.asarray(node_batch.node_presence_mask, dtype=bool)
+        if presence.ndim != 2 or presence.shape[0] != len(padded) or presence.shape[1] > capacity:
+            raise ValueError("Node presence mask must align with the fitted field's capacity.")
+        presence = np.pad(presence, ((0, 0), (0, capacity - presence.shape[1])))
+        expected = np.arange(capacity)[None] < np.array([len(x) for x in node_batch.node_embeddings_list])[:, None]
+        if not np.array_equal(presence, expected):
+            raise ValueError("Proposal training expects compact node rows followed by padding.")
+        if not np.array_equal(presence.sum(1), np.asarray(graph_conditioning.node_counts).reshape(-1)):
+            raise ValueError("Graph node counts must agree with the node presence mask.")
+        x_scaled, cond_scaled = self._transform_data(padded, cond)
+        x = torch.as_tensor(x_scaled, dtype=torch.float32, device=device)
+        c = torch.as_tensor(cond_scaled, dtype=torch.float32, device=device)
+        p = torch.as_tensor(presence, dtype=torch.bool, device=device)
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(seed)
+            proposal = ConditionalMixtureProposal(x.shape[-1], c.shape[-1], components,
+                                                  hidden_dim, layers, heads,
+                                                  min_scale, max_scale).to(device)
+        proposal.scaler_signature.copy_(self._proposal_scaler_signature())
+        history = fit_mixture_proposal(proposal, x, c, p, steps=steps, batch_size=batch_size,
+                                      learning_rate=learning_rate, seed=seed)
+        return proposal, history
+
+    def predict_with_mixture_proposals(
+        self, graph_conditioning: GraphConditioningBatch, proposal_model, *,
+        refinement_steps=0, proposal_noise=0.0, generator=None,
+        refinement_step_size=None, refinement_noise_scale=None, reconstruction_head=None,
+        degree_probability_weight=None,
+    ) -> GeneratedNodeBatch:
+        """Warm-start the existing stationary score field with sequential proposals.
+
+        Node counts select the proposed active slots. Padding starts as
+        Gaussian noise; the standard existence/degree/edge heads remain
+        authoritative after refinement. Zero steps inspects proposals directly
+        through those heads. An optional reconstruction head instead uses
+        the explicit proposal mask and directly predicts topology; its full
+        degree distributions can optionally replace point-degree penalties.
+        The downstream graph decoder still controls final edge constraints.
+        """
+        self._require_proposal_compatible()
+        if degree_probability_weight is not None and (
+            reconstruction_head is None or not math.isfinite(degree_probability_weight)
+            or degree_probability_weight < 0
+        ):
+            raise ValueError("Degree likelihood requires a reconstruction head and nonnegative finite weight.")
+        if reconstruction_head is not None and (refinement_steps != 0 or proposal_noise != 0.):
+            raise ValueError("A proposal reconstruction head requires direct, unperturbed proposals.")
+        if isinstance(refinement_steps, bool) or not isinstance(refinement_steps, int) or refinement_steps < 0:
+            raise ValueError("refinement_steps must be a nonnegative integer.")
+        if not math.isfinite(proposal_noise) or proposal_noise < 0:
+            raise ValueError("proposal_noise must be finite and nonnegative.")
+        return self._predict_impl(graph_conditioning, proposal_options={
+            "model": proposal_model, "steps": refinement_steps,
+            "noise": proposal_noise, "generator": generator,
+            "step_size": refinement_step_size, "noise_scale": refinement_noise_scale,
+            "reconstruction_head": reconstruction_head,
+            "degree_probability_weight": degree_probability_weight,
+        })
+
     def _predict_impl(self, graph_conditioning, desired_target=None, guidance_scale=1.0,
-                      recurrent_options=None):
+                      recurrent_options=None, proposal_options=None):
         """Generate node-field predictions from graph conditioning, optionally with CFG guidance."""
         if guidance_scale < 0:
             raise ValueError(f"guidance_scale must be >= 0 (got {guidance_scale}).")
@@ -3361,6 +3529,27 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
 
         options = dict(recurrent_options or {})
         steps = options.pop("total_steps", None)
+        if proposal_options is not None:
+            if cond_tensor.ndim != 2 or recurrent_options is not None:
+                raise ValueError("Mixture proposals require baseline vector conditioning.")
+            proposal = proposal_options["model"]
+            if proposal.embedding_dim != self.model.input_feature_dimension or proposal.condition_dim != cond_tensor.shape[1]:
+                raise ValueError("Proposal dimensions do not match the fitted score field.")
+            signature = getattr(proposal, "scaler_signature", None)
+            if signature is not None and signature.any() and not torch.equal(
+                signature.cpu(), self._proposal_scaler_signature()
+            ):
+                raise ValueError("Proposal was trained with a different fitted scaler schema.")
+            proposal = proposal.to(device=self.device, dtype=cond_tensor.dtype)
+            rng = proposal_options["generator"]
+            proposed = proposal.sample(
+                cond_tensor, np.asarray(graph_conditioning.node_counts).reshape(-1),
+                capacity=self.model.number_of_rows_per_example, generator=rng,
+            )
+            options["initial_embeddings"] = proposed.warm_start(proposal_options["noise"], generator=rng)
+            steps = proposal_options["steps"]
+            options["refinement_step_size"] = proposal_options["step_size"]
+            options["refinement_noise_scale"] = proposal_options["noise_scale"]
         generate = self.model.generate if recurrent_options is None else self.model.generate_recurrent
         generated = generate(
             cond_tensor,
@@ -3378,6 +3567,42 @@ class ConditionalNodeFieldGenerator(ConditionalNodeGeneratorBase):
         gen_np = generated.detach().cpu().numpy()
         gen_orig = self._inverse_transform_input(gen_np)
         result = self._build_generated_node_batch(gen_orig)
+        reconstruction = None if proposal_options is None else proposal_options.get("reconstruction_head")
+        if reconstruction is not None:
+            if reconstruction.embedding_dim != generated.shape[-1] or reconstruction.condition_dim != cond_tensor.shape[-1]:
+                raise ValueError("Reconstruction head dimensions do not match this field.")
+            signature = getattr(reconstruction, "scaler_signature", None)
+            if signature is not None and signature.any() and not torch.equal(
+                signature.cpu(), self._proposal_scaler_signature()
+            ):
+                raise ValueError("Reconstruction head was trained with a different fitted scaler schema.")
+            reconstruction = reconstruction.to(device=generated.device, dtype=generated.dtype)
+            # Direct proposals have an explicit count/mask. Do not throw away
+            # their nodes based on an existence head trained for noisy fields.
+            mask = proposed.presence_mask
+            degrees, probabilities, degree_probabilities = reconstruction.predict(
+                generated, cond_tensor, mask, return_degree_probabilities=True
+            )
+            result.node_degree_probabilities = degree_probabilities.detach().cpu().numpy()
+            result.degree_probability_weight = proposal_options.get("degree_probability_weight")
+            result.node_presence_mask = mask.detach().cpu().numpy()
+            result.node_existence_probabilities = result.node_presence_mask.astype(float)
+            result.node_embeddings_list = [
+                np.asarray(z[m], dtype=float) for z, m in zip(gen_orig, result.node_presence_mask)
+            ]
+            result.node_degree_predictions = degrees.detach().cpu().numpy()
+            matrices = list(probabilities.detach().cpu().numpy())
+            result.edge_probability_matrices = matrices
+            result.edge_existence_probabilities = matrices
+            # Semantic labels still come from the original heads. Horizon
+            # constraints belong to the original topology predictor and may
+            # conflict with this separately fitted head.
+            result.horizon_probability_matrices = None
+            result.horizon = None
+            self.last_predicted_node_existence_probabilities_ = result.node_existence_probabilities
+            self.last_predicted_edge_probability_matrices_ = matrices
+            self.last_predicted_edge_existence_probabilities_ = matrices
+            self.last_predicted_horizon_probability_matrices_ = None
         return (result, trajectory) if trajectory is not None else result
 
     def predict_classifier_guided(

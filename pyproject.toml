@@ -25,7 +25,7 @@ dependencies = [
   "pandas",
   "scikit-learn",
   "networkx",
-  "pulp",
+  "pulp<4",
   "dill",
   "pyyaml"
 ]

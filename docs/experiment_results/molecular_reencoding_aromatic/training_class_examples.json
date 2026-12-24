@@ -1,0 +1,87 @@
+[
+  {
+    "condition": [
+      10,
+      0,
+      2,
+      0,
+      8,
+      4,
+      0,
+      2
+    ],
+    "train_smiles": [
+      "O=C(O)CCCc1ccccc1"
+    ],
+    "heldout_smiles": []
+  },
+  {
+    "condition": [
+      10,
+      0,
+      2,
+      0,
+      8,
+      4,
+      0,
+      3
+    ],
+    "train_smiles": [],
+    "heldout_smiles": [
+      "Cc1ccc(CCC(=O)O)cc1",
+      "CCC(C(=O)O)c1ccccc1",
+      "CC(=O)OC(C)c1ccccc1"
+    ]
+  },
+  {
+    "condition": [
+      10,
+      0,
+      2,
+      0,
+      8,
+      4,
+      0,
+      4
+    ],
+    "train_smiles": [
+      "CC(C)c1ccc(C(=O)O)cc1"
+    ],
+    "heldout_smiles": []
+  },
+  {
+    "condition": [
+      10,
+      0,
+      2,
+      0,
+      8,
+      4,
+      0,
+      5
+    ],
+    "train_smiles": [
+      "Cc1cc(C)c(C(=O)O)c(C)c1",
+      "CC1=CC(=O)C(C(C)C)=CC1=O"
+    ],
+    "heldout_smiles": [
+      "CC(=O)c1cc(C)c(O)c(C)c1"
+    ]
+  },
+  {
+    "condition": [
+      10,
+      0,
+      2,
+      0,
+      8,
+      4,
+      0,
+      6
+    ],
+    "train_smiles": [
+      "CC1=C(C)C(=O)C(C)=C(C)C1=O"
+    ],
+    "heldout_smiles": []
+  }
+]
