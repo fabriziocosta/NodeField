@@ -1,0 +1,407 @@
+"""Held-out, oracle-guided inverse design with a deliberately removed neighborhood.
+
+The target descriptor is confined to the simulated oracle and experiment setup.
+Generation sees a centroid of observed candidates only, never the hidden query.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+import time
+
+import numpy as np
+
+from nodefield.domains.molecular.adapter import canonical_molecular_identity
+from nodefield.domains.molecular.features import typed_graph
+from nodefield.domains.molecular.representation import exact_graph_counts
+
+
+@dataclass(frozen=True)
+class SearchSettings:
+    k: int = 20
+    m: int = 5
+    samples: int = 12
+    rounds: int = 8
+    elite_size: int = 5
+    attempts_per_sample: int = 10
+    use_feasibility: bool = True
+    distance: str = "cosine"
+    seed: int = 914
+    batch_size: int = 64
+
+    def __post_init__(self):
+        if not 0 < self.m < self.k:
+            raise ValueError("Require 0 < m < k")
+        if min(self.samples, self.rounds, self.elite_size,
+               self.attempts_per_sample, self.batch_size) < 1:
+            raise ValueError("Search budgets and elite size must be positive")
+        if self.elite_size > self.k - self.m:
+            raise ValueError("Elite size cannot exceed the available neighbors")
+        if self.distance not in ("cosine", "relative_l2"):
+            raise ValueError("Choose cosine or relative_l2 oracle distance")
+
+
+class DescriptorOracle:
+    """A simulated scalar-distance oracle; callers cannot request the target vector."""
+
+    def __init__(self, target, distance="cosine"):
+        self._target = np.asarray(target, dtype=np.float64).copy()
+        self._norm = float(np.linalg.norm(self._target))
+        if self._target.ndim != 1 or not self._norm or not np.isfinite(self._target).all():
+            raise ValueError("Expected a finite nonzero target descriptor")
+        if distance not in ("cosine", "relative_l2"):
+            raise ValueError("Unknown oracle distance")
+        self.distance = distance
+
+    def __call__(self, descriptors):
+        x = np.atleast_2d(np.asarray(descriptors, dtype=np.float64))
+        if x.shape[1] != len(self._target) or not np.isfinite(x).all():
+            raise ValueError("Oracle descriptors must match the target")
+        if self.distance == "relative_l2":
+            return np.linalg.norm(x-self._target, axis=1)/self._norm
+        norms = np.linalg.norm(x, axis=1)
+        if np.any(norms == 0):
+            raise ValueError("Cosine distance requires nonzero descriptors")
+        return np.clip(1 - x@self._target/(norms*self._norm), 0., 2.)
+
+
+@dataclass(frozen=True)
+class ScoredMolecule:
+    smiles: str
+    descriptor: np.ndarray
+    distance: float
+    graph: object
+    round: int = 0
+
+
+@dataclass(frozen=True)
+class NeedleProblem:
+    target_smiles: str
+    removed: tuple[ScoredMolecule, ...]
+    available: tuple[ScoredMolecule, ...]
+    oracle: DescriptorOracle
+    pool_count: int
+    target_index: int
+
+
+def prepare_needle(study, pool, settings: SearchSettings, *, target_index=None, descriptors=None):
+    """Pick a held-out needle; hide its closest m distinct non-self neighbors.
+
+    The pool must contain only eligible held-out molecules. The oracle ranks
+    this pool once to construct the benchmark; those costs are not counted as
+    adaptive search queries. Removed molecules and their scores are held back.
+    """
+    # Cases from heldout_molecules already carry canonical non-isomeric SMILES.
+    # Deduplicate the input anyway, preserving its original order.
+    all_cases = list(pool)
+    seen = set()
+    original = []
+    for i, case in enumerate(all_cases):
+        if case.smiles not in seen:
+            seen.add(case.smiles)
+            original.append(i)
+    cases = [all_cases[i] for i in original]
+    if len(cases) < settings.k + 1:
+        raise ValueError(f"Need at least {settings.k+1} distinct held-out molecules")
+    if descriptors is None:
+        q = study.conditions(cases)
+    else:
+        descriptors = np.asarray(descriptors)
+        if descriptors.ndim != 2 or len(descriptors) != len(all_cases):
+            raise ValueError("Precomputed descriptors must align with the held-out pool")
+        q = descriptors[original]
+    if target_index is None:
+        target_index = int(np.random.default_rng(settings.seed).integers(len(cases)))
+    if not 0 <= target_index < len(cases):
+        raise ValueError("Target index outside distinct held-out pool")
+    oracle = DescriptorOracle(q[target_index], settings.distance)
+    d = oracle(q)
+    order = sorted((i for i in range(len(cases)) if i != target_index), key=lambda i: (d[i], i))
+    neighbors = tuple(ScoredMolecule(cases[i].smiles, q[i].copy(), float(d[i]),
+                    typed_graph(cases[i].atoms, cases[i].adjacency)) for i in order[:settings.k])
+    return NeedleProblem(cases[target_index].smiles, neighbors[:settings.m],
+                         neighbors[settings.m:], oracle, len(cases), int(target_index))
+
+
+def mean_condition(points: Sequence[ScoredMolecule], weights=None) -> np.ndarray:
+    """Average raw NSPPK (optionally weighted); round only exact count coordinates.
+
+    A mixed-size centroid can have fractional node/edge counts. Round N and E
+    from the centroid itself and enforce connected simple-graph bounds. This
+    is not a projection to an actual molecular descriptor; all other entries
+    retain their corresponding means and the decoder must still realize a graph.
+    """
+    if not points:
+        raise ValueError("Cannot form a centroid of an empty population")
+    x = np.stack([p.descriptor for p in points]).astype(np.float64)
+    if weights is not None:
+        weights = np.asarray(weights, dtype=np.float64)
+        if (weights.shape != (len(points),) or not np.isfinite(weights).all()
+                or np.any(weights < 0) or not np.any(weights)):
+            raise ValueError("Invalid nonnegative centroid weights")
+    q = np.average(x, axis=0, weights=weights)
+    n = max(1, int(np.rint(q[0])))
+    e = int(np.clip(np.rint(q[1]/2), n-1, n*(n-1)//2))
+    q[0], q[1] = n, 2*e
+    q = q.astype(np.float32)
+    exact_graph_counts(q)
+    return q
+
+
+def cosine_centroid_weights(points: Sequence[ScoredMolecule]) -> np.ndarray:
+    """Find a nonnegative descriptor mixture using only observed cosine scores.
+
+    For normalized observed rows U and unknown unit target t, the oracle
+    supplies s = U @ t = 1 - distance. The closest vector in the positive
+    cone spanned by U minimizes a.T @ (U @ U.T) @ a - 2*s.T @ a subject
+    to a >= 0. The omitted constant ||t||² has no effect. Convert the cone
+    coefficients into convex weights of the *raw* descriptors. This minimizes
+    a continuous proxy, not guaranteed distance after graph decoding.
+    """
+    from scipy.optimize import minimize
+
+    x = np.stack([p.descriptor for p in points]).astype(np.float64)
+    norms = np.linalg.norm(x, axis=1)
+    if np.any(norms <= 0):
+        raise ValueError("Cosine centroid requires nonzero descriptors")
+    u = x / norms[:, None]
+    gram = u @ u.T
+    s = np.array([1-p.distance for p in points])
+    def objective(a):
+        ga = gram @ a
+        return .5*float(a @ ga)-float(s @ a), ga-s
+    initial = np.zeros(len(points))
+    initial[np.argmax(s)] = max(0.,float(s.max()))
+    fit = minimize(objective,initial,jac=True,bounds=[(0.,None)]*len(points),
+                   method="L-BFGS-B",options={"ftol":1e-12,"gtol":1e-9,"maxiter":300})
+    weights = np.maximum(fit.x,0.)/norms
+    return weights / weights.sum() if np.any(weights) else np.full(len(points),1/len(points))
+
+
+class _SeededDeduplicator:
+    """Adapt NodeField's request-local deduplication for a global scored archive."""
+
+    def __init__(self, factory, prior):
+        self.index = factory()
+        self.prior = tuple(p.graph for p in prior)
+
+    def fit(self, graphs):
+        self.index.fit([*self.prior, *graphs])
+        return self
+
+    def filter(self, graphs):
+        return self.index.filter(graphs)
+
+
+@dataclass(frozen=True)
+class SearchRound:
+    round: int
+    condition: np.ndarray
+    parents: tuple[str, ...]
+    generated: tuple[ScoredMolecule, ...]
+    best: ScoredMolecule
+    best_generated: ScoredMolecule | None
+    proposals: int
+    oracle_calls: int
+    seconds: float
+    sampling: dict
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    strategy: str
+    initial: tuple[ScoredMolecule, ...]
+    rounds: tuple[SearchRound, ...]
+
+    @property
+    def best_generated(self):
+        return self.rounds[-1].best_generated if self.rounds else None
+
+
+def search_needle(model, available, oracle: Callable, settings: SearchSettings, *,
+                  strategy="adaptive", verbose=1) -> SearchResult:
+    """Generate from a centroid; measure actual outputs via scalar oracle only.
+
+    For adaptive search, retain the closest elite_size distinct candidates
+    (including previous rounds) and average them for the next round. Fixed
+    search repeatedly samples the original centroid with matching round caps.
+    Cosine-weighted search uses the same elites but optimizes their mixture
+    using already observed oracle scores. Best-anchor search resumes from
+    only the best observed molecule after the first round.
+    All begin from exactly the same visible neighbors, with the same seed
+    schedule and proposal ceilings. No target/removed molecules or benchmark
+    score enter this function; no training or oracle-gradient access occurs.
+    """
+    if strategy not in ("adaptive", "fixed", "cosine_weighted", "best_anchor"):
+        raise ValueError("Choose adaptive, fixed, cosine_weighted or best_anchor")
+    if strategy == "cosine_weighted" and settings.distance != "cosine":
+        raise ValueError("Cosine weighting requires the cosine-distance oracle")
+    initial = tuple(sorted(available, key=lambda p:p.distance))
+    if len(initial) != settings.k-settings.m:
+        raise ValueError("Visible population must contain exactly k-m molecules")
+    if len({p.smiles for p in initial}) != len(initial):
+        raise ValueError("Visible population must be distinct")
+    archive = list(initial)
+    generated = []
+    parents = initial
+    history = []
+    total_attempts = total_calls = 0
+    from tqdm.auto import tqdm
+    for round_index in tqdm(range(1,settings.rounds+1), desc=f"{strategy} search",
+                            unit="round", disable=not verbose):
+        weights = cosine_centroid_weights(parents) if strategy == "cosine_weighted" and round_index>1 else None
+        q = mean_condition(parents, weights)
+        start = time.perf_counter()
+        deduper = _SeededDeduplicator(model.domain_adapter.make_deduplicator, archive)
+        result = model.generate_samples(q, n_samples=settings.samples,
+            max_attempts=settings.samples*settings.attempts_per_sample,
+            batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
+            deduplicator=deduper, seed=(settings.seed+round_index*104729) % (2**31-1),
+            verbose=0)
+        graphs = [c.graph for c in result.candidates]
+        new = []
+        if graphs:
+            descriptors = model.domain_adapter.descriptor(graphs)
+            distances = np.asarray(oracle(descriptors))
+            if distances.shape != (len(graphs),) or not np.isfinite(distances).all():
+                raise ValueError("Oracle must return one finite scalar per graph")
+            new = [ScoredMolecule(canonical_molecular_identity(g), d.copy(), float(score), g,
+                                  round_index) for g,d,score in zip(graphs, descriptors, distances)]
+            # Defensive assertion: there is no duplicate oracle spending or
+            # retention, but hidden removed molecules remain eligible discoveries.
+            seen = {p.smiles for p in archive}
+            if len({p.smiles for p in new}) != len(new) or any(p.smiles in seen for p in new):
+                raise RuntimeError("Unexpected duplicate from seeded molecular deduplicator")
+        archive.extend(new)
+        generated.extend(new)
+        archive.sort(key=lambda p:p.distance)
+        best_generated = min(generated,key=lambda p:p.distance) if generated else None
+        total_attempts += result.attempts
+        total_calls += len(new)
+        history.append(SearchRound(round_index, q, tuple(p.smiles for p in parents),
+                       tuple(new), archive[0], best_generated, total_attempts, total_calls,
+                       time.perf_counter()-start, result.statistics))
+        if strategy != "fixed":
+            keep = 1 if strategy == "best_anchor" else settings.elite_size
+            parents = tuple(archive[:keep])
+    return SearchResult(strategy,initial,tuple(history))
+
+
+def summarize_search(problem: NeedleProblem, result: SearchResult) -> dict:
+    """Reveal the withheld benchmark only after the search is recorded."""
+    closest_removed = problem.removed[0].distance
+    closest_available = min(p.distance for p in problem.available)
+    best = result.best_generated
+    distance = best.distance if best is not None else None
+    beats_removed = distance is not None and distance < closest_removed - 1e-9
+    ties_removed = distance is not None and abs(distance-closest_removed) <= 1e-9
+    beats_available = distance is not None and distance < closest_available - 1e-9
+    first = next((r.round for r in result.rounds if r.best_generated is not None and
+                  r.best_generated.distance < closest_removed-1e-9),None)
+    final = result.rounds[-1]
+    return dict(strategy=result.strategy, pool_count=problem.pool_count,
+                target_index=problem.target_index, target_smiles=problem.target_smiles,
+                closest_removed=closest_removed, closest_available=closest_available,
+                best_generated=distance, beats_removed=bool(beats_removed),
+                ties_removed=bool(ties_removed), beats_available=bool(beats_available), crossing_round=first,
+                exact_recovery=any(p.smiles==problem.target_smiles for r in result.rounds for p in r.generated),
+                best_smiles=best.smiles if best is not None else None,
+                oracle_calls=final.oracle_calls, proposals=final.proposals,
+                seconds=sum(r.seconds for r in result.rounds))
+
+
+def round_table(result: SearchResult):
+    import pandas as pd
+    return pd.DataFrame([dict(round=r.round, generated=len(r.generated),
+        oracle_calls=r.oracle_calls, proposals=r.proposals,
+        best_distance=r.best.distance,
+        best_generated=r.best_generated.distance if r.best_generated is not None else np.nan,
+        centroid_nodes=int(r.condition[0]), centroid_edges=int(r.condition[1]/2),
+        seconds=r.seconds) for r in result.rounds])
+
+
+def plot_search(problem, results):
+    """Cumulative best distance against both visible and hidden benchmarks."""
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(1,2, figsize=(11,4), layout="constrained")
+    for ax, x_attr, label in zip(axes,("oracle_calls","proposals"),("Unique oracle calls","Raw proposal attempts")):
+        for result in results:
+            start = min(p.distance for p in result.initial)
+            ax.step([0,*[getattr(r,x_attr) for r in result.rounds]],
+                [start,*[r.best.distance for r in result.rounds]], where="post",
+                marker="o", label=result.strategy)
+        ax.axhline(problem.available[0].distance,ls=":",color="gray",label="Nearest available")
+        ax.axhline(problem.removed[0].distance,ls="--",color="tab:red",label="Nearest removed (goal)")
+        ax.set(xlabel=label,ylabel=f"Oracle {problem.oracle.distance} distance")
+        ax.grid(alpha=.2)
+    axes[0].legend()
+    return fig
+
+
+def show_search_molecules(problem, results):
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+    mols = [Chem.MolFromSmiles(problem.target_smiles)]
+    labels = ["Hidden needle"]
+    for label, point in (("Closest removed",problem.removed[0]),("Closest available",problem.available[0])):
+        mols.append(Chem.MolFromSmiles(point.smiles))
+        labels.append(f"{label}: {point.distance:.4f}")
+    for r in results:
+        if (p:=r.best_generated) is not None:
+            mols.append(Chem.MolFromSmiles(p.smiles))
+            labels.append(f"{r.strategy}: {p.distance:.4f}")
+    return Draw.MolsToGridImage(mols, legends=labels, molsPerRow=min(5,len(mols)),subImgSize=(245,210))
+
+
+def benchmark_needles(model, pool, settings: SearchSettings, *, num_needles=1,
+                      fixed_baseline=True, extra_strategies=(), verbose=1):
+    """Run a reproducible panel of random distinct needles, without cherry picking."""
+    from dataclasses import replace
+    from tqdm.auto import tqdm
+    if not 1 <= num_needles <= len({c.smiles for c in pool}):
+        raise ValueError("Invalid number of distinct needle trials")
+    q = model.domain_adapter.conditions(pool)
+    count = len({c.smiles for c in pool})
+    indices = np.random.default_rng(settings.seed).choice(count,size=num_needles,replace=False)
+    trials = []
+    for trial, index in enumerate(tqdm(indices,desc="Held-out needles",unit="needle",disable=not verbose)):
+        trial_settings=replace(settings,seed=(settings.seed+trial*100003)%(2**31-1))
+        problem=prepare_needle(model.domain_adapter,pool,trial_settings,
+                               target_index=int(index),descriptors=q)
+        results=[search_needle(model,problem.available,problem.oracle,trial_settings,
+                               strategy="adaptive",verbose=verbose)]
+        if fixed_baseline:
+            results.append(search_needle(model,problem.available,problem.oracle,trial_settings,
+                                         strategy="fixed",verbose=verbose))
+        for strategy in extra_strategies:
+            results.append(search_needle(model,problem.available,problem.oracle,trial_settings,
+                                         strategy=strategy,verbose=verbose))
+        trials.append((problem,tuple(results)))
+        if verbose:
+            for result in results:
+                summary = summarize_search(problem,result)
+                tqdm.write(f"Needle {trial+1} {result.strategy}: best={summary['best_generated']} "
+                           f"hidden NN={summary['closest_removed']:.5f}, "
+                           f"success={summary['beats_removed']}, calls={summary['oracle_calls']}")
+    return trials
+
+
+def benchmark_table(trials):
+    import pandas as pd
+    return pd.DataFrame([dict(trial=i+1,**summarize_search(problem,result))
+                         for i,(problem,results) in enumerate(trials) for result in results])
+
+
+def matched_oracle_budget_table(trials):
+    """Compare strategies at the smallest actual number of unique queries per trial."""
+    import pandas as pd
+    rows=[]
+    for i,(problem,results) in enumerate(trials):
+        budget=min(r.rounds[-1].oracle_calls for r in results)
+        for r in results:
+            points=[p for row in r.rounds for p in row.generated][:budget]
+            best=min((p.distance for p in points),default=None)
+            rows.append(dict(trial=i+1,strategy=r.strategy,oracle_budget=budget,
+                best_generated=best,closest_removed=problem.removed[0].distance,
+                beats_removed=best is not None and best < problem.removed[0].distance-1e-9))
+    return pd.DataFrame(rows)

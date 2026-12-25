@@ -20,6 +20,7 @@ MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "molecular/03_train_zinc_streaming.ipynb",
     NOTEBOOK_ROOT / "experiments/molecular/10_guidance_cycles.ipynb",
     NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
+    NOTEBOOK_ROOT / "molecular/06_needle_in_haystack.ipynb",
     NOTEBOOK_ROOT / "experiments/molecular/22_tune_zinc.ipynb",
     NOTEBOOK_ROOT / "experiments/molecular/09_zinc_generation.ipynb",
     NOTEBOOK_ROOT / "artificial/02_generate.ipynb",

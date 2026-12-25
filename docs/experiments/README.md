@@ -21,7 +21,7 @@ tables and validation records. Each study records its own data split, budget
 and metrics; do not compare incompatible protocols as matched experiments.
 
 The [molecular notebooks](../../notebooks/molecular/) contain data preparation, shared joint-set training (in-memory/streaming),
-generation and evaluation workflows. The [artificial notebooks](../../notebooks/artificial/)
+generation and evaluation workflows. [Notebook 06](../../notebooks/molecular/06_needle_in_haystack.ipynb) tests oracle-guided synthesis against deliberately hidden nearest neighbors. The [artificial notebooks](../../notebooks/artificial/)
 cover their equivalents. Earlier experimental notebooks are grouped under
 [notebooks/experiments](../../notebooks/experiments/).
 
