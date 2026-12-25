@@ -18,8 +18,8 @@ def simplex_search_needle(model,available,oracle,settings,chart,pca,*,verbose=1)
     and contractions are true sequential queries. Report budget blocks (the
     same number of requested slots as a CMA generation), not simplex moves.
     """
-    if pca.dimensions>len(chart.scale) or pca.samples_per_point!=1:
-        raise ValueError("Simplex requires the fitted PCA dimensions and one graph slot per point")
+    if pca.dimensions>len(chart.scale) or pca.samples_per_point!=1 or pca.initial_covariance!="identity":
+        raise ValueError("Simplex requires the fitted PCA dimensions, isotropic initialization and one graph slot per point")
     if settings.inventory_noise or settings.refinement_evals:
         raise ValueError("Use saved inventory and no extra refinement")
     initial=tuple(sorted(available,key=lambda p:p.distance))

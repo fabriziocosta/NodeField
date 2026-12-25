@@ -90,7 +90,10 @@ def visible_covariance(chart,anchor,visible,dimensions,shrinkage=.5):
 
 def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:PCAChart,
                       pca:PCASearchSettings, *, strategy="cma", verbose=1):
-    """One actual unique graph per proposed point; rank by scalar oracle only.
+    """One actual unique graph per sample slot; rank by scalar oracle only.
+
+    Optional repeated slots share a proposed coordinate and aggregate actual
+    oracle scores. Hybrid exploration also performs bounded local graph edits.
 
     The same candidate/attempt budgets apply to CMA-ES, greedy, random and
     the fixed-population control. No discarded proposals or virtual points

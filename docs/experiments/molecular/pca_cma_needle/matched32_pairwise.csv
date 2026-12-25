@@ -1,0 +1,5 @@
+strategy,reference,needles,mean_common_queries,wins,reference_wins,exclusive_wins,exclusive_reference_wins,paired_sign_p,median_distance_difference
+cma_pca32_s0.25,random_pca32_s0.25,12,73.91666666666667,7,3,4,0,0.125,-0.006922334659877183
+greedy_pca32_s0.25,random_pca32_s0.25,12,72.0,5,3,2,0,0.5,-0.005370928877079628
+cma_pca32_s0.25,greedy_pca32_s0.25,12,71.75,7,5,2,0,0.5,-0.0011419332795082893
+random_pca32_s0.25,greedy_pca32_s0.25,12,72.0,3,5,0,2,0.5,0.005370928877079628
