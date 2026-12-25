@@ -645,7 +645,7 @@ class NodeField:
         return best
 
     def optimize(
-        self, seeds: nx.Graph | Sequence[nx.Graph], oracle: Callable, *,
+        self, seeds: nx.Graph | GraphCandidate | Iterable[nx.Graph | GraphCandidate], oracle: Callable, *,
         budget: int, maximize: bool = True, seed: int = 914, batch_size: int = 12,
         max_attempts: int | None = None, seed_scores: Sequence[float] | None = None,
         batch_oracle: bool = False, target_score: float | None = None,
@@ -656,6 +656,7 @@ class NodeField:
     ) -> OptimizationResult:
         """Optimize an arbitrary scalar oracle on real graphs.
 
+        Seeds can be NetworkX graphs or successful GraphCandidate results.
         `budget` caps oracle-scored graph instances, including distinct
         initial seeds unless their finite scores are supplied in
         `seed_scores`. The optional `batch_oracle` contract passes a list

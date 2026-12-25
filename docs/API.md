@@ -50,8 +50,8 @@ it must not read a reference molecule at generation time.
 ## Optimize an external graph oracle
 
 A fitted model can optimize **any finite scalar graph objective**, not only its
-training condition. Pass an initial population of actual NetworkX graphs and a
-callable. The same public method works on molecules and artificial graphs:
+training condition. Pass an initial population of actual NetworkX graphs (or successful
+`GraphCandidate` results from generation) and a callable. The same public method works on molecules and artificial graphs:
 
 ```python
 result = model.optimize(
@@ -72,7 +72,9 @@ print(result.statistics)
 The adaptive policy predominantly improves actual graphs through persistent
 node/edge edits, uses a learned scalar-oracle surrogate to screen new
 candidates, and periodically explores conditioning space through the original
-NodeField generator. Unproductive global excursions become less frequent;
+NodeField generator. The default is conservative: scheduled global probes are eight batches apart
+(with earlier probes on local stagnation), and a small fraction of each
+exploration batch is allocated globally. Unproductive global excursions become less frequent;
 local stagnation increases their allocation. Screening also backs off when
 pre-query surrogate ranks fail to correlate with the subsequently measured
 scores, and periodically rechecks the model. The pretrained generator and
@@ -155,6 +157,22 @@ The best observed result is always retained, including when search exhausts.
 Feasibility time is a subcomponent of proposal handling and should not be
 added to proposal time. The history additionally records screening factor,
 pre-query rank correlation (when available), and planned global quota.
+
+A later call can reuse all measured observations without buying their oracle
+scores again (the search state itself is restarted):
+
+```python
+continued = model.optimize(
+    [o.graph for o in result.observations], oracle,
+    seed_scores=[o.score for o in result.observations],
+    budget=384, maximize=result.maximize,
+)
+```
+
+A batch oracle is allowed to parallelize its own evaluations. An exception or
+nonfinite return is deliberately surfaced rather than silently fabricated into
+a fitness score. If your evaluator is noisy, define its aggregation/retry policy
+inside that callable.
 
 ### Domain extension
 

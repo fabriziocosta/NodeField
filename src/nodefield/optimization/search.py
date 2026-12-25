@@ -81,14 +81,19 @@ def optimize_graphs(
         raise TypeError("oracle must be callable")
     seed = _integer("seed", seed, 0)
     rng = np.random.default_rng(seed)
-    if isinstance(seeds, nx.Graph):
+    from nodefield.pipeline import GraphCandidate
+
+    if isinstance(seeds, (nx.Graph, GraphCandidate)):
         seeds = [seeds]
     else:
         seeds = list(seeds)
     if not seeds:
         raise ValueError("Supply at least one seed graph")
+    seeds = [s.graph if isinstance(s, GraphCandidate) else s for s in seeds]
     if not all(isinstance(g, nx.Graph) for g in seeds):
-        raise TypeError("seeds must be NetworkX graphs")
+        raise TypeError(
+            "Supply NetworkX graphs or successful GraphCandidate results; exclude failed generation slots"
+        )
     supplied = None if seed_scores is None else np.asarray(seed_scores, dtype=float)
     if supplied is not None and (
         supplied.shape != (len(seeds),) or not np.isfinite(supplied).all()
@@ -168,7 +173,7 @@ def optimize_graphs(
         nonlocal encoded, descriptor_seconds
         # Pure unscreened local search never needs a representation. In
         # particular it remains usable with a graph-only custom domain.
-        if config.strategy == "local" and config.screen_factor == 1:
+        if config.screen_factor == 1 and (config.strategy == "local" or not space.supports_global):
             return
         tick = time.perf_counter()
         encoded += _describe(space, items)
@@ -181,7 +186,6 @@ def optimize_graphs(
         oracle_seconds += time.perf_counter() - tick
         return values
 
-    describe(candidates)
     if supplied is None:
         for at in range(0, len(candidates), batch_size):
             chunk = candidates[at : at + batch_size]
@@ -218,6 +222,10 @@ def optimize_graphs(
             return "attempt_budget"
         return None
 
+    # A known optimum, a seed-only budget, or an expired time limit needs
+    # no representation work. Otherwise encode the accepted seeds once.
+    if stop() is None:
+        describe(candidates)
     history.append(step(0, candidates))
     local = PersistentLocalSearch(space, pool, config, rng)
     from tqdm.auto import tqdm

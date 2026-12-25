@@ -2821,6 +2821,192 @@
   },
   {
     "panel": "logp",
+    "policy": "global",
+    "budget": 96,
+    "settings": {
+      "strategy": "global",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          96,
+          75,
+          50,
+          47,
+          22
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          17,
+          31,
+          14,
+          50,
+          91
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          71,
+          80,
+          42,
+          76,
+          27
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          53,
+          95,
+          2,
+          72,
+          55
+        ],
+        "target": 3.0,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          93,
+          94,
+          63,
+          19,
+          83
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          81,
+          78,
+          40,
+          80,
+          89
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          88,
+          17,
+          9,
+          23,
+          33
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          53,
+          35,
+          76,
+          57,
+          64
+        ],
+        "target": 3.0,
+        "threshold": null
+      },
+      {
+        "trial": 9,
+        "seed": 1002841,
+        "seed_indices": [
+          34,
+          88,
+          71,
+          89,
+          72
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 10,
+        "seed": 1102844,
+        "seed_indices": [
+          68,
+          56,
+          10,
+          67,
+          37
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 11,
+        "seed": 1202847,
+        "seed_indices": [
+          45,
+          70,
+          17,
+          81,
+          35
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 12,
+        "seed": 1302850,
+        "seed_indices": [
+          25,
+          71,
+          66,
+          98,
+          55
+        ],
+        "target": 3.0,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "logp",
     "policy": "local",
     "budget": 192,
     "settings": {
@@ -3367,6 +3553,542 @@
           66,
           98,
           55
+        ],
+        "target": 3.0,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "logpfresh",
+    "policy": "adaptive_v2",
+    "budget": 192,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          148,
+          415,
+          548,
+          398,
+          384
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          907,
+          226,
+          533,
+          159,
+          883
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          700,
+          726,
+          921,
+          859,
+          615
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          827,
+          716,
+          878,
+          617,
+          407
+        ],
+        "target": 3.0,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          440,
+          106,
+          505,
+          356,
+          165
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          876,
+          785,
+          919,
+          743,
+          514
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          265,
+          905,
+          322,
+          962,
+          316
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          222,
+          412,
+          340,
+          830,
+          298
+        ],
+        "target": 3.0,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "logpfresh",
+    "policy": "efficient",
+    "budget": 192,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 8,
+      "global_fraction": 0.167,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          148,
+          415,
+          548,
+          398,
+          384
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          907,
+          226,
+          533,
+          159,
+          883
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          700,
+          726,
+          921,
+          859,
+          615
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          827,
+          716,
+          878,
+          617,
+          407
+        ],
+        "target": 3.0,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          440,
+          106,
+          505,
+          356,
+          165
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          876,
+          785,
+          919,
+          743,
+          514
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          265,
+          905,
+          322,
+          962,
+          316
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          222,
+          412,
+          340,
+          830,
+          298
+        ],
+        "target": 3.0,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "logpfresh",
+    "policy": "local_v2",
+    "budget": 192,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          148,
+          415,
+          548,
+          398,
+          384
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          907,
+          226,
+          533,
+          159,
+          883
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          700,
+          726,
+          921,
+          859,
+          615
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          827,
+          716,
+          878,
+          617,
+          407
+        ],
+        "target": 3.0,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          440,
+          106,
+          505,
+          356,
+          165
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          876,
+          785,
+          919,
+          743,
+          514
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          265,
+          905,
+          322,
+          962,
+          316
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          222,
+          412,
+          340,
+          830,
+          298
+        ],
+        "target": 3.0,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "logpfresh",
+    "policy": "unscreened",
+    "budget": 192,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 1,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          148,
+          415,
+          548,
+          398,
+          384
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          907,
+          226,
+          533,
+          159,
+          883
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          700,
+          726,
+          921,
+          859,
+          615
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          827,
+          716,
+          878,
+          617,
+          407
+        ],
+        "target": 3.0,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          440,
+          106,
+          505,
+          356,
+          165
+        ],
+        "target": 1.5,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          876,
+          785,
+          919,
+          743,
+          514
+        ],
+        "target": 2.0,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          265,
+          905,
+          322,
+          962,
+          316
+        ],
+        "target": 2.5,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          222,
+          412,
+          340,
+          830,
+          298
         ],
         "target": 3.0,
         "threshold": null
@@ -4020,6 +4742,48 @@
         "threshold": 0.1597249530393987
       },
       {
+        "trial": 21,
+        "seed": 2271888,
+        "seed_indices": 87,
+        "target": "SCC1(COCC=Cc2ccccc2)CCC1",
+        "threshold": 0.15011552480262358
+      },
+      {
+        "trial": 22,
+        "seed": 2371891,
+        "seed_indices": 52,
+        "target": "CCn1nc(C)cc1C(=O)N1CC(C)CCC1C",
+        "threshold": 0.1119018622045409
+      },
+      {
+        "trial": 23,
+        "seed": 2471894,
+        "seed_indices": 34,
+        "target": "CCC(CBr)CC1Cc2ccccc2S1",
+        "threshold": 0.1266341236607038
+      },
+      {
+        "trial": 24,
+        "seed": 2571897,
+        "seed_indices": 79,
+        "target": "CC(C)(C)OC(=O)N1CCN(CC(N)=NO)CC1",
+        "threshold": 0.14725893371634602
+      },
+      {
+        "trial": 25,
+        "seed": 2671900,
+        "seed_indices": 7,
+        "target": "COC(=O)C1(NC2CCCC2)CCCSC1C",
+        "threshold": 0.13551632187822704
+      },
+      {
+        "trial": 26,
+        "seed": 2771903,
+        "seed_indices": 17,
+        "target": "CCCCC(=O)c1c(C)cc(C)[nH]c1=O",
+        "threshold": 0.1326215070932244
+      },
+      {
         "trial": 27,
         "seed": 2871906,
         "seed_indices": 66,
@@ -4027,11 +4791,25 @@
         "threshold": 0.10832951048100459
       },
       {
+        "trial": 28,
+        "seed": 2971909,
+        "seed_indices": 40,
+        "target": "Cc1ccc(N=C2COCCN2)cc1",
+        "threshold": 0.15440261406366318
+      },
+      {
         "trial": 29,
         "seed": 3071912,
         "seed_indices": 85,
         "target": "Cc1csc(CN2CCCC2CCl)n1",
         "threshold": 0.10832951048100459
+      },
+      {
+        "trial": 30,
+        "seed": 3171915,
+        "seed_indices": 94,
+        "target": "Nc1ccc2oc(CSCCO)nc2c1",
+        "threshold": 0.15255536536695513
       }
     ]
   },
@@ -4253,11 +5031,265 @@
         "threshold": 0.10832951048100459
       },
       {
+        "trial": 28,
+        "seed": 2971909,
+        "seed_indices": 40,
+        "target": "Cc1ccc(N=C2COCCN2)cc1",
+        "threshold": 0.15440261406366318
+      },
+      {
         "trial": 29,
         "seed": 3071912,
         "seed_indices": 85,
         "target": "Cc1csc(CN2CCCC2CCl)n1",
         "threshold": 0.10832951048100459
+      },
+      {
+        "trial": 30,
+        "seed": 3171915,
+        "seed_indices": 94,
+        "target": "Nc1ccc2oc(CSCCO)nc2c1",
+        "threshold": 0.15255536536695513
+      }
+    ]
+  },
+  {
+    "panel": "needle",
+    "policy": "efficient",
+    "budget": 384,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 8,
+      "global_fraction": 0.167,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": false,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 271828,
+        "seed_indices": 4,
+        "target": "CSc1nncn1N=Cc1cc(Cl)ccc1F",
+        "threshold": 0.16635914414345543
+      },
+      {
+        "trial": 2,
+        "seed": 371831,
+        "seed_indices": 61,
+        "target": "O=C(Oc1ccccc1)c1ccccc1I",
+        "threshold": 0.10050021229245976
+      },
+      {
+        "trial": 3,
+        "seed": 471834,
+        "seed_indices": 77,
+        "target": "C#CCNCC(=O)NC(C)Cc1ccsc1",
+        "threshold": 0.13138154988392625
+      },
+      {
+        "trial": 4,
+        "seed": 571837,
+        "seed_indices": 82,
+        "target": "CCC(C)N1C(=O)C=CC1=O",
+        "threshold": 0.1922227568845999
+      },
+      {
+        "trial": 5,
+        "seed": 671840,
+        "seed_indices": 32,
+        "target": "COCC(O)C1CCOC2(CCSCC2)C1",
+        "threshold": 0.13072102171478317
+      },
+      {
+        "trial": 6,
+        "seed": 771843,
+        "seed_indices": 55,
+        "target": "O=C(NC(=S)NCc1ccco1)C1CC1",
+        "threshold": 0.15844781731734403
+      },
+      {
+        "trial": 7,
+        "seed": 871846,
+        "seed_indices": 45,
+        "target": "CCOCC(=O)N1CCCC1c1cccc(Cl)c1",
+        "threshold": 0.11803565024743046
+      },
+      {
+        "trial": 8,
+        "seed": 971849,
+        "seed_indices": 11,
+        "target": "COC(=C(C#N)C#N)c1cccs1",
+        "threshold": 0.18657589967332666
+      },
+      {
+        "trial": 9,
+        "seed": 1071852,
+        "seed_indices": 62,
+        "target": "CCc1ccc(CC(=O)C(C)(C)OC)s1",
+        "threshold": 0.13855945590524343
+      },
+      {
+        "trial": 10,
+        "seed": 1171855,
+        "seed_indices": 65,
+        "target": "CC1CCC(C#N)(C(C)(O)c2ccccc2F)C1",
+        "threshold": 0.09947514148070113
+      },
+      {
+        "trial": 11,
+        "seed": 1271858,
+        "seed_indices": 42,
+        "target": "CC(C(=O)Nc1nccs1)c1ccc(Br)s1",
+        "threshold": 0.13957971521802148
+      },
+      {
+        "trial": 12,
+        "seed": 1371861,
+        "seed_indices": 0,
+        "target": "CC(=O)c1c(O)cccc1COc1ccccc1",
+        "threshold": 0.10050021229245976
+      },
+      {
+        "trial": 13,
+        "seed": 1471864,
+        "seed_indices": 75,
+        "target": "COc1ccccc1CC(=O)Nc1ccncc1",
+        "threshold": 0.12298617292436953
+      },
+      {
+        "trial": 14,
+        "seed": 1571867,
+        "seed_indices": 76,
+        "target": "CC(=NNC(=O)c1ccc(O)cc1)c1cccs1",
+        "threshold": 0.14838986908359586
+      },
+      {
+        "trial": 15,
+        "seed": 1671870,
+        "seed_indices": 67,
+        "target": "N#CC(NC(=O)c1ccc(F)c(F)c1F)C1CC1",
+        "threshold": 0.14620645531464405
+      },
+      {
+        "trial": 16,
+        "seed": 1771873,
+        "seed_indices": 98,
+        "target": "Cc1ccccc1C=Nn1cnnc1",
+        "threshold": 0.16668093511816418
+      },
+      {
+        "trial": 17,
+        "seed": 1871876,
+        "seed_indices": 49,
+        "target": "COc1ccc(NC(=O)C2CC3CCC2O3)cn1",
+        "threshold": 0.12878238952942556
+      },
+      {
+        "trial": 18,
+        "seed": 1971879,
+        "seed_indices": 23,
+        "target": "CC(Cl)C(C)c1cscc1Br",
+        "threshold": 0.17036345658979768
+      },
+      {
+        "trial": 19,
+        "seed": 2071882,
+        "seed_indices": 74,
+        "target": "Cc1ccc(C(=O)C2CSCCS2)cc1C",
+        "threshold": 0.1285711064369076
+      },
+      {
+        "trial": 20,
+        "seed": 2171885,
+        "seed_indices": 80,
+        "target": "CCOC(=O)c1c(SC)n[nH]c1N",
+        "threshold": 0.1597249530393987
+      },
+      {
+        "trial": 21,
+        "seed": 2271888,
+        "seed_indices": 87,
+        "target": "SCC1(COCC=Cc2ccccc2)CCC1",
+        "threshold": 0.15011552480262358
+      },
+      {
+        "trial": 22,
+        "seed": 2371891,
+        "seed_indices": 52,
+        "target": "CCn1nc(C)cc1C(=O)N1CC(C)CCC1C",
+        "threshold": 0.1119018622045409
+      },
+      {
+        "trial": 23,
+        "seed": 2471894,
+        "seed_indices": 34,
+        "target": "CCC(CBr)CC1Cc2ccccc2S1",
+        "threshold": 0.1266341236607038
+      },
+      {
+        "trial": 24,
+        "seed": 2571897,
+        "seed_indices": 79,
+        "target": "CC(C)(C)OC(=O)N1CCN(CC(N)=NO)CC1",
+        "threshold": 0.14725893371634602
+      },
+      {
+        "trial": 25,
+        "seed": 2671900,
+        "seed_indices": 7,
+        "target": "COC(=O)C1(NC2CCCC2)CCCSC1C",
+        "threshold": 0.13551632187822704
+      },
+      {
+        "trial": 26,
+        "seed": 2771903,
+        "seed_indices": 17,
+        "target": "CCCCC(=O)c1c(C)cc(C)[nH]c1=O",
+        "threshold": 0.1326215070932244
+      },
+      {
+        "trial": 27,
+        "seed": 2871906,
+        "seed_indices": 66,
+        "target": "Cc1csc(Cn2c3c(sc2=O)CC(C)CC3)n1",
+        "threshold": 0.10832951048100459
+      },
+      {
+        "trial": 28,
+        "seed": 2971909,
+        "seed_indices": 40,
+        "target": "Cc1ccc(N=C2COCCN2)cc1",
+        "threshold": 0.15440261406366318
+      },
+      {
+        "trial": 29,
+        "seed": 3071912,
+        "seed_indices": 85,
+        "target": "Cc1csc(CN2CCCC2CCl)n1",
+        "threshold": 0.10832951048100459
+      },
+      {
+        "trial": 30,
+        "seed": 3171915,
+        "seed_indices": 94,
+        "target": "Nc1ccc2oc(CSCCO)nc2c1",
+        "threshold": 0.15255536536695513
       }
     ]
   },
@@ -4929,6 +5961,800 @@
     ]
   },
   {
+    "panel": "needlefresh",
+    "policy": "adaptive_v2",
+    "budget": 384,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": false,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202733,
+        "seed_indices": 36,
+        "target": "O=C1CC(=O)N(Cc2ccsc2)C1",
+        "threshold": 0.1553070420520506
+      },
+      {
+        "trial": 2,
+        "seed": 302736,
+        "seed_indices": 27,
+        "target": "CCSc1nnc2n(N)c(=O)c3ccccc3n12",
+        "threshold": 0.15116544474192595
+      },
+      {
+        "trial": 3,
+        "seed": 402739,
+        "seed_indices": 1,
+        "target": "COc1cc(CNC(=O)c2occc2Br)ccn1",
+        "threshold": 0.13436752418799436
+      },
+      {
+        "trial": 4,
+        "seed": 502742,
+        "seed_indices": 89,
+        "target": "Cc1ccc(N)c(N2CCNC(=O)C2C)c1",
+        "threshold": 0.1186982485472946
+      },
+      {
+        "trial": 5,
+        "seed": 602745,
+        "seed_indices": 8,
+        "target": "Cc1nn(C)cc1C=NNC(=O)c1ccncc1",
+        "threshold": 0.14772717032051053
+      },
+      {
+        "trial": 6,
+        "seed": 702748,
+        "seed_indices": 12,
+        "target": "CC(=O)Cc1nsc(NC(C)c2ccccc2)n1",
+        "threshold": 0.128690250189065
+      },
+      {
+        "trial": 7,
+        "seed": 802751,
+        "seed_indices": 15,
+        "target": "CCc1cc(Cn2cc(N)nn2)n(C)n1",
+        "threshold": 0.16265137077853764
+      },
+      {
+        "trial": 8,
+        "seed": 902754,
+        "seed_indices": 51,
+        "target": "CCOC(=O)c1sc(NC)nc1C(F)(F)F",
+        "threshold": 0.22021018094634082
+      },
+      {
+        "trial": 9,
+        "seed": 1002757,
+        "seed_indices": 56,
+        "target": "Cc1nc(C(C#N)NC(=O)OC(C)(C)C)cs1",
+        "threshold": 0.15299421218097242
+      },
+      {
+        "trial": 10,
+        "seed": 1102760,
+        "seed_indices": 99,
+        "target": "Cc1cccc(CN(C)c2cc(CCl)ccn2)n1",
+        "threshold": 0.12505506013739076
+      },
+      {
+        "trial": 11,
+        "seed": 1202763,
+        "seed_indices": 50,
+        "target": "CCOCCCC(=O)N1CCN(CCO)CC1",
+        "threshold": 0.05081857526773348
+      },
+      {
+        "trial": 12,
+        "seed": 1302766,
+        "seed_indices": 26,
+        "target": "CCn1nnnc1NCc1c(Cl)cccc1Cl",
+        "threshold": 0.16962531764411581
+      },
+      {
+        "trial": 13,
+        "seed": 1402769,
+        "seed_indices": 43,
+        "target": "CCOC(=O)C1=C(CC)C(C(=O)OCC)C(C)=N1",
+        "threshold": 0.12299212203907839
+      },
+      {
+        "trial": 14,
+        "seed": 1502772,
+        "seed_indices": 78,
+        "target": "COCCCC(=O)N1CCC(OC)CC1",
+        "threshold": 0.14838678724684762
+      },
+      {
+        "trial": 15,
+        "seed": 1602775,
+        "seed_indices": 88,
+        "target": "CC1CN(CC(=O)Nc2nccs2)CC(C)S1",
+        "threshold": 0.1585081970943456
+      },
+      {
+        "trial": 16,
+        "seed": 1702778,
+        "seed_indices": 68,
+        "target": "CCOC(=O)c1cnn(C(=O)OCC)c1N",
+        "threshold": 0.1597249530393987
+      },
+      {
+        "trial": 17,
+        "seed": 1802781,
+        "seed_indices": 46,
+        "target": "CC1CN(C(=O)NCc2ncnn2C)CC(C)O1",
+        "threshold": 0.17437674246094925
+      },
+      {
+        "trial": 18,
+        "seed": 1902784,
+        "seed_indices": 41,
+        "target": "N#Cc1nn(C(N)=O)c(N)c1C#N",
+        "threshold": 0.17757459094280015
+      },
+      {
+        "trial": 19,
+        "seed": 2002787,
+        "seed_indices": 28,
+        "target": "CC1(C)CC1NC(=O)C(C)(N)C(F)(F)F",
+        "threshold": 0.11454083073229837
+      },
+      {
+        "trial": 20,
+        "seed": 2102790,
+        "seed_indices": 54,
+        "target": "CCC(NC(=O)NCCNC(C)=O)c1cccs1",
+        "threshold": 0.11986189907041045
+      }
+    ]
+  },
+  {
+    "panel": "needlefresh",
+    "policy": "cosine_local",
+    "budget": 384,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 3,
+      "surrogate": "cosine_distance",
+      "adaptive_screening": false,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": false,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202733,
+        "seed_indices": 36,
+        "target": "O=C1CC(=O)N(Cc2ccsc2)C1",
+        "threshold": 0.1553070420520506
+      },
+      {
+        "trial": 2,
+        "seed": 302736,
+        "seed_indices": 27,
+        "target": "CCSc1nnc2n(N)c(=O)c3ccccc3n12",
+        "threshold": 0.15116544474192595
+      },
+      {
+        "trial": 3,
+        "seed": 402739,
+        "seed_indices": 1,
+        "target": "COc1cc(CNC(=O)c2occc2Br)ccn1",
+        "threshold": 0.13436752418799436
+      },
+      {
+        "trial": 4,
+        "seed": 502742,
+        "seed_indices": 89,
+        "target": "Cc1ccc(N)c(N2CCNC(=O)C2C)c1",
+        "threshold": 0.1186982485472946
+      },
+      {
+        "trial": 5,
+        "seed": 602745,
+        "seed_indices": 8,
+        "target": "Cc1nn(C)cc1C=NNC(=O)c1ccncc1",
+        "threshold": 0.14772717032051053
+      },
+      {
+        "trial": 6,
+        "seed": 702748,
+        "seed_indices": 12,
+        "target": "CC(=O)Cc1nsc(NC(C)c2ccccc2)n1",
+        "threshold": 0.128690250189065
+      },
+      {
+        "trial": 7,
+        "seed": 802751,
+        "seed_indices": 15,
+        "target": "CCc1cc(Cn2cc(N)nn2)n(C)n1",
+        "threshold": 0.16265137077853764
+      },
+      {
+        "trial": 8,
+        "seed": 902754,
+        "seed_indices": 51,
+        "target": "CCOC(=O)c1sc(NC)nc1C(F)(F)F",
+        "threshold": 0.22021018094634082
+      },
+      {
+        "trial": 9,
+        "seed": 1002757,
+        "seed_indices": 56,
+        "target": "Cc1nc(C(C#N)NC(=O)OC(C)(C)C)cs1",
+        "threshold": 0.15299421218097242
+      },
+      {
+        "trial": 10,
+        "seed": 1102760,
+        "seed_indices": 99,
+        "target": "Cc1cccc(CN(C)c2cc(CCl)ccn2)n1",
+        "threshold": 0.12505506013739076
+      },
+      {
+        "trial": 11,
+        "seed": 1202763,
+        "seed_indices": 50,
+        "target": "CCOCCCC(=O)N1CCN(CCO)CC1",
+        "threshold": 0.05081857526773348
+      },
+      {
+        "trial": 12,
+        "seed": 1302766,
+        "seed_indices": 26,
+        "target": "CCn1nnnc1NCc1c(Cl)cccc1Cl",
+        "threshold": 0.16962531764411581
+      },
+      {
+        "trial": 13,
+        "seed": 1402769,
+        "seed_indices": 43,
+        "target": "CCOC(=O)C1=C(CC)C(C(=O)OCC)C(C)=N1",
+        "threshold": 0.12299212203907839
+      },
+      {
+        "trial": 14,
+        "seed": 1502772,
+        "seed_indices": 78,
+        "target": "COCCCC(=O)N1CCC(OC)CC1",
+        "threshold": 0.14838678724684762
+      },
+      {
+        "trial": 15,
+        "seed": 1602775,
+        "seed_indices": 88,
+        "target": "CC1CN(CC(=O)Nc2nccs2)CC(C)S1",
+        "threshold": 0.1585081970943456
+      },
+      {
+        "trial": 16,
+        "seed": 1702778,
+        "seed_indices": 68,
+        "target": "CCOC(=O)c1cnn(C(=O)OCC)c1N",
+        "threshold": 0.1597249530393987
+      },
+      {
+        "trial": 17,
+        "seed": 1802781,
+        "seed_indices": 46,
+        "target": "CC1CN(C(=O)NCc2ncnn2C)CC(C)O1",
+        "threshold": 0.17437674246094925
+      },
+      {
+        "trial": 18,
+        "seed": 1902784,
+        "seed_indices": 41,
+        "target": "N#Cc1nn(C(N)=O)c(N)c1C#N",
+        "threshold": 0.17757459094280015
+      },
+      {
+        "trial": 19,
+        "seed": 2002787,
+        "seed_indices": 28,
+        "target": "CC1(C)CC1NC(=O)C(C)(N)C(F)(F)F",
+        "threshold": 0.11454083073229837
+      },
+      {
+        "trial": 20,
+        "seed": 2102790,
+        "seed_indices": 54,
+        "target": "CCC(NC(=O)NCCNC(C)=O)c1cccs1",
+        "threshold": 0.11986189907041045
+      }
+    ]
+  },
+  {
+    "panel": "needlefresh",
+    "policy": "efficient",
+    "budget": 384,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 8,
+      "global_fraction": 0.167,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": false,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202733,
+        "seed_indices": 36,
+        "target": "O=C1CC(=O)N(Cc2ccsc2)C1",
+        "threshold": 0.1553070420520506
+      },
+      {
+        "trial": 2,
+        "seed": 302736,
+        "seed_indices": 27,
+        "target": "CCSc1nnc2n(N)c(=O)c3ccccc3n12",
+        "threshold": 0.15116544474192595
+      },
+      {
+        "trial": 3,
+        "seed": 402739,
+        "seed_indices": 1,
+        "target": "COc1cc(CNC(=O)c2occc2Br)ccn1",
+        "threshold": 0.13436752418799436
+      },
+      {
+        "trial": 4,
+        "seed": 502742,
+        "seed_indices": 89,
+        "target": "Cc1ccc(N)c(N2CCNC(=O)C2C)c1",
+        "threshold": 0.1186982485472946
+      },
+      {
+        "trial": 5,
+        "seed": 602745,
+        "seed_indices": 8,
+        "target": "Cc1nn(C)cc1C=NNC(=O)c1ccncc1",
+        "threshold": 0.14772717032051053
+      },
+      {
+        "trial": 6,
+        "seed": 702748,
+        "seed_indices": 12,
+        "target": "CC(=O)Cc1nsc(NC(C)c2ccccc2)n1",
+        "threshold": 0.128690250189065
+      },
+      {
+        "trial": 7,
+        "seed": 802751,
+        "seed_indices": 15,
+        "target": "CCc1cc(Cn2cc(N)nn2)n(C)n1",
+        "threshold": 0.16265137077853764
+      },
+      {
+        "trial": 8,
+        "seed": 902754,
+        "seed_indices": 51,
+        "target": "CCOC(=O)c1sc(NC)nc1C(F)(F)F",
+        "threshold": 0.22021018094634082
+      },
+      {
+        "trial": 9,
+        "seed": 1002757,
+        "seed_indices": 56,
+        "target": "Cc1nc(C(C#N)NC(=O)OC(C)(C)C)cs1",
+        "threshold": 0.15299421218097242
+      },
+      {
+        "trial": 10,
+        "seed": 1102760,
+        "seed_indices": 99,
+        "target": "Cc1cccc(CN(C)c2cc(CCl)ccn2)n1",
+        "threshold": 0.12505506013739076
+      },
+      {
+        "trial": 11,
+        "seed": 1202763,
+        "seed_indices": 50,
+        "target": "CCOCCCC(=O)N1CCN(CCO)CC1",
+        "threshold": 0.05081857526773348
+      },
+      {
+        "trial": 12,
+        "seed": 1302766,
+        "seed_indices": 26,
+        "target": "CCn1nnnc1NCc1c(Cl)cccc1Cl",
+        "threshold": 0.16962531764411581
+      },
+      {
+        "trial": 13,
+        "seed": 1402769,
+        "seed_indices": 43,
+        "target": "CCOC(=O)C1=C(CC)C(C(=O)OCC)C(C)=N1",
+        "threshold": 0.12299212203907839
+      },
+      {
+        "trial": 14,
+        "seed": 1502772,
+        "seed_indices": 78,
+        "target": "COCCCC(=O)N1CCC(OC)CC1",
+        "threshold": 0.14838678724684762
+      },
+      {
+        "trial": 15,
+        "seed": 1602775,
+        "seed_indices": 88,
+        "target": "CC1CN(CC(=O)Nc2nccs2)CC(C)S1",
+        "threshold": 0.1585081970943456
+      },
+      {
+        "trial": 16,
+        "seed": 1702778,
+        "seed_indices": 68,
+        "target": "CCOC(=O)c1cnn(C(=O)OCC)c1N",
+        "threshold": 0.1597249530393987
+      },
+      {
+        "trial": 17,
+        "seed": 1802781,
+        "seed_indices": 46,
+        "target": "CC1CN(C(=O)NCc2ncnn2C)CC(C)O1",
+        "threshold": 0.17437674246094925
+      },
+      {
+        "trial": 18,
+        "seed": 1902784,
+        "seed_indices": 41,
+        "target": "N#Cc1nn(C(N)=O)c(N)c1C#N",
+        "threshold": 0.17757459094280015
+      },
+      {
+        "trial": 19,
+        "seed": 2002787,
+        "seed_indices": 28,
+        "target": "CC1(C)CC1NC(=O)C(C)(N)C(F)(F)F",
+        "threshold": 0.11454083073229837
+      },
+      {
+        "trial": 20,
+        "seed": 2102790,
+        "seed_indices": 54,
+        "target": "CCC(NC(=O)NCCNC(C)=O)c1cccs1",
+        "threshold": 0.11986189907041045
+      }
+    ]
+  },
+  {
+    "panel": "needlefresh",
+    "policy": "local_v2",
+    "budget": 384,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": false,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202733,
+        "seed_indices": 36,
+        "target": "O=C1CC(=O)N(Cc2ccsc2)C1",
+        "threshold": 0.1553070420520506
+      },
+      {
+        "trial": 2,
+        "seed": 302736,
+        "seed_indices": 27,
+        "target": "CCSc1nnc2n(N)c(=O)c3ccccc3n12",
+        "threshold": 0.15116544474192595
+      },
+      {
+        "trial": 3,
+        "seed": 402739,
+        "seed_indices": 1,
+        "target": "COc1cc(CNC(=O)c2occc2Br)ccn1",
+        "threshold": 0.13436752418799436
+      },
+      {
+        "trial": 4,
+        "seed": 502742,
+        "seed_indices": 89,
+        "target": "Cc1ccc(N)c(N2CCNC(=O)C2C)c1",
+        "threshold": 0.1186982485472946
+      },
+      {
+        "trial": 5,
+        "seed": 602745,
+        "seed_indices": 8,
+        "target": "Cc1nn(C)cc1C=NNC(=O)c1ccncc1",
+        "threshold": 0.14772717032051053
+      },
+      {
+        "trial": 6,
+        "seed": 702748,
+        "seed_indices": 12,
+        "target": "CC(=O)Cc1nsc(NC(C)c2ccccc2)n1",
+        "threshold": 0.128690250189065
+      },
+      {
+        "trial": 7,
+        "seed": 802751,
+        "seed_indices": 15,
+        "target": "CCc1cc(Cn2cc(N)nn2)n(C)n1",
+        "threshold": 0.16265137077853764
+      },
+      {
+        "trial": 8,
+        "seed": 902754,
+        "seed_indices": 51,
+        "target": "CCOC(=O)c1sc(NC)nc1C(F)(F)F",
+        "threshold": 0.22021018094634082
+      },
+      {
+        "trial": 9,
+        "seed": 1002757,
+        "seed_indices": 56,
+        "target": "Cc1nc(C(C#N)NC(=O)OC(C)(C)C)cs1",
+        "threshold": 0.15299421218097242
+      },
+      {
+        "trial": 10,
+        "seed": 1102760,
+        "seed_indices": 99,
+        "target": "Cc1cccc(CN(C)c2cc(CCl)ccn2)n1",
+        "threshold": 0.12505506013739076
+      },
+      {
+        "trial": 11,
+        "seed": 1202763,
+        "seed_indices": 50,
+        "target": "CCOCCCC(=O)N1CCN(CCO)CC1",
+        "threshold": 0.05081857526773348
+      },
+      {
+        "trial": 12,
+        "seed": 1302766,
+        "seed_indices": 26,
+        "target": "CCn1nnnc1NCc1c(Cl)cccc1Cl",
+        "threshold": 0.16962531764411581
+      },
+      {
+        "trial": 13,
+        "seed": 1402769,
+        "seed_indices": 43,
+        "target": "CCOC(=O)C1=C(CC)C(C(=O)OCC)C(C)=N1",
+        "threshold": 0.12299212203907839
+      },
+      {
+        "trial": 14,
+        "seed": 1502772,
+        "seed_indices": 78,
+        "target": "COCCCC(=O)N1CCC(OC)CC1",
+        "threshold": 0.14838678724684762
+      },
+      {
+        "trial": 15,
+        "seed": 1602775,
+        "seed_indices": 88,
+        "target": "CC1CN(CC(=O)Nc2nccs2)CC(C)S1",
+        "threshold": 0.1585081970943456
+      },
+      {
+        "trial": 16,
+        "seed": 1702778,
+        "seed_indices": 68,
+        "target": "CCOC(=O)c1cnn(C(=O)OCC)c1N",
+        "threshold": 0.1597249530393987
+      },
+      {
+        "trial": 17,
+        "seed": 1802781,
+        "seed_indices": 46,
+        "target": "CC1CN(C(=O)NCc2ncnn2C)CC(C)O1",
+        "threshold": 0.17437674246094925
+      },
+      {
+        "trial": 18,
+        "seed": 1902784,
+        "seed_indices": 41,
+        "target": "N#Cc1nn(C(N)=O)c(N)c1C#N",
+        "threshold": 0.17757459094280015
+      },
+      {
+        "trial": 19,
+        "seed": 2002787,
+        "seed_indices": 28,
+        "target": "CC1(C)CC1NC(=O)C(C)(N)C(F)(F)F",
+        "threshold": 0.11454083073229837
+      },
+      {
+        "trial": 20,
+        "seed": 2102790,
+        "seed_indices": 54,
+        "target": "CCC(NC(=O)NCCNC(C)=O)c1cccs1",
+        "threshold": 0.11986189907041045
+      }
+    ]
+  },
+  {
+    "panel": "needlelong",
+    "policy": "cosine_local",
+    "budget": 1536,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 3,
+      "surrogate": "cosine_distance",
+      "adaptive_screening": false,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": false,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 271828,
+        "seed_indices": 4,
+        "target": "CSc1nncn1N=Cc1cc(Cl)ccc1F",
+        "threshold": 0.16635914414345543
+      },
+      {
+        "trial": 2,
+        "seed": 371831,
+        "seed_indices": 61,
+        "target": "O=C(Oc1ccccc1)c1ccccc1I",
+        "threshold": 0.10050021229245976
+      },
+      {
+        "trial": 3,
+        "seed": 471834,
+        "seed_indices": 77,
+        "target": "C#CCNCC(=O)NC(C)Cc1ccsc1",
+        "threshold": 0.13138154988392625
+      },
+      {
+        "trial": 4,
+        "seed": 571837,
+        "seed_indices": 82,
+        "target": "CCC(C)N1C(=O)C=CC1=O",
+        "threshold": 0.1922227568845999
+      },
+      {
+        "trial": 5,
+        "seed": 671840,
+        "seed_indices": 32,
+        "target": "COCC(O)C1CCOC2(CCSCC2)C1",
+        "threshold": 0.13072102171478317
+      },
+      {
+        "trial": 6,
+        "seed": 771843,
+        "seed_indices": 55,
+        "target": "O=C(NC(=S)NCc1ccco1)C1CC1",
+        "threshold": 0.15844781731734403
+      },
+      {
+        "trial": 7,
+        "seed": 871846,
+        "seed_indices": 45,
+        "target": "CCOCC(=O)N1CCCC1c1cccc(Cl)c1",
+        "threshold": 0.11803565024743046
+      },
+      {
+        "trial": 8,
+        "seed": 971849,
+        "seed_indices": 11,
+        "target": "COC(=C(C#N)C#N)c1cccs1",
+        "threshold": 0.18657589967332666
+      },
+      {
+        "trial": 9,
+        "seed": 1071852,
+        "seed_indices": 62,
+        "target": "CCc1ccc(CC(=O)C(C)(C)OC)s1",
+        "threshold": 0.13855945590524343
+      },
+      {
+        "trial": 10,
+        "seed": 1171855,
+        "seed_indices": 65,
+        "target": "CC1CCC(C#N)(C(C)(O)c2ccccc2F)C1",
+        "threshold": 0.09947514148070113
+      },
+      {
+        "trial": 11,
+        "seed": 1271858,
+        "seed_indices": 42,
+        "target": "CC(C(=O)Nc1nccs1)c1ccc(Br)s1",
+        "threshold": 0.13957971521802148
+      },
+      {
+        "trial": 12,
+        "seed": 1371861,
+        "seed_indices": 0,
+        "target": "CC(=O)c1c(O)cccc1COc1ccccc1",
+        "threshold": 0.10050021229245976
+      }
+    ]
+  },
+  {
     "panel": "qed",
     "policy": "adaptive",
     "budget": 192,
@@ -5340,6 +7166,19 @@
         "threshold": null
       },
       {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          46,
+          9,
+          88,
+          95,
+          55
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
         "trial": 3,
         "seed": 402823,
         "seed_indices": [
@@ -5348,6 +7187,123 @@
           58,
           18,
           29
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          40,
+          31,
+          87,
+          76,
+          27
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          52,
+          68,
+          12,
+          70,
+          21
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          89,
+          40,
+          6,
+          79,
+          82
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          85,
+          76,
+          23,
+          3,
+          66
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          14,
+          28,
+          17,
+          85,
+          16
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 9,
+        "seed": 1002841,
+        "seed_indices": [
+          55,
+          57,
+          96,
+          91,
+          79
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 10,
+        "seed": 1102844,
+        "seed_indices": [
+          72,
+          56,
+          9,
+          69,
+          34
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 11,
+        "seed": 1202847,
+        "seed_indices": [
+          98,
+          18,
+          21,
+          67,
+          89
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 12,
+        "seed": 1302850,
+        "seed_indices": [
+          91,
+          34,
+          37,
+          86,
+          44
         ],
         "target": null,
         "threshold": null
@@ -5902,6 +7858,542 @@
           37,
           86,
           44
+        ],
+        "target": null,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "qedfresh",
+    "policy": "adaptive_v2",
+    "budget": 192,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          892,
+          560,
+          630,
+          171,
+          803
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          546,
+          343,
+          900,
+          848,
+          105
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          899,
+          981,
+          226,
+          906,
+          113
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          463,
+          679,
+          114,
+          714,
+          295
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          745,
+          629,
+          631,
+          720,
+          433
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          459,
+          245,
+          939,
+          881,
+          849
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          521,
+          763,
+          160,
+          226,
+          567
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          687,
+          729,
+          346,
+          659,
+          116
+        ],
+        "target": null,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "qedfresh",
+    "policy": "efficient",
+    "budget": 192,
+    "settings": {
+      "strategy": "adaptive",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 8,
+      "global_fraction": 0.167,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          892,
+          560,
+          630,
+          171,
+          803
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          546,
+          343,
+          900,
+          848,
+          105
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          899,
+          981,
+          226,
+          906,
+          113
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          463,
+          679,
+          114,
+          714,
+          295
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          745,
+          629,
+          631,
+          720,
+          433
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          459,
+          245,
+          939,
+          881,
+          849
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          521,
+          763,
+          160,
+          226,
+          567
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          687,
+          729,
+          346,
+          659,
+          116
+        ],
+        "target": null,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "qedfresh",
+    "policy": "local_v2",
+    "budget": 192,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 3,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          892,
+          560,
+          630,
+          171,
+          803
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          546,
+          343,
+          900,
+          848,
+          105
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          899,
+          981,
+          226,
+          906,
+          113
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          463,
+          679,
+          114,
+          714,
+          295
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          745,
+          629,
+          631,
+          720,
+          433
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          459,
+          245,
+          939,
+          881,
+          849
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          521,
+          763,
+          160,
+          226,
+          567
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          687,
+          729,
+          346,
+          659,
+          116
+        ],
+        "target": null,
+        "threshold": null
+      }
+    ]
+  },
+  {
+    "panel": "qedfresh",
+    "policy": "unscreened",
+    "budget": 192,
+    "settings": {
+      "strategy": "local",
+      "screen_factor": 1,
+      "surrogate": "generic",
+      "adaptive_screening": true,
+      "exploration_fraction": 0.25,
+      "exploration_weight": 1.0,
+      "inventory_diversity": 0.5,
+      "parents": 3,
+      "global_interval": 4,
+      "global_fraction": 0.25,
+      "stagnation_rounds": 4,
+      "attempts_per_query": 10,
+      "surrogate_rows": 192,
+      "surrogate_ridge": 0.005,
+      "nonlinear_weight": 0.2,
+      "filter_seeds": true,
+      "variable_nodes": true,
+      "variable_edges": true,
+      "min_nodes": null,
+      "max_nodes": null,
+      "node_move_fraction": 0.35
+    },
+    "trials": [
+      {
+        "trial": 1,
+        "seed": 202817,
+        "seed_indices": [
+          892,
+          560,
+          630,
+          171,
+          803
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 2,
+        "seed": 302820,
+        "seed_indices": [
+          546,
+          343,
+          900,
+          848,
+          105
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 3,
+        "seed": 402823,
+        "seed_indices": [
+          899,
+          981,
+          226,
+          906,
+          113
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 4,
+        "seed": 502826,
+        "seed_indices": [
+          463,
+          679,
+          114,
+          714,
+          295
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 5,
+        "seed": 602829,
+        "seed_indices": [
+          745,
+          629,
+          631,
+          720,
+          433
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 6,
+        "seed": 702832,
+        "seed_indices": [
+          459,
+          245,
+          939,
+          881,
+          849
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 7,
+        "seed": 802835,
+        "seed_indices": [
+          521,
+          763,
+          160,
+          226,
+          567
+        ],
+        "target": null,
+        "threshold": null
+      },
+      {
+        "trial": 8,
+        "seed": 902838,
+        "seed_indices": [
+          687,
+          729,
+          346,
+          659,
+          116
         ],
         "target": null,
         "threshold": null

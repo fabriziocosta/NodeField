@@ -28,8 +28,8 @@ class OptimizationSettings:
     exploration_weight: float = 1.0
     inventory_diversity: float = 0.5
     parents: int = 3
-    global_interval: int = 4
-    global_fraction: float = 0.25
+    global_interval: int = 8
+    global_fraction: float = 0.167
     stagnation_rounds: int = 4
     attempts_per_query: int = 10
     surrogate_rows: int = 192

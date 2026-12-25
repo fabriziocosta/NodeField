@@ -146,6 +146,7 @@ def test_precomputed_scores_target_and_zero_budget():
 
     r = m.optimize(graph(), forbidden, budget=0, seed_scores=[10.0])
     assert r.best_score == 10 and r.oracle_calls == 0 and r.attempts == 0
+    assert r.descriptor_encodings == 0
     assert r.best_new_graph is None and r.stop_reason == "budget"
     r = m.optimize(graph(), forbidden, budget=7, seed_scores=[10.0], target_score=9.0)
     assert r.stop_reason == "target_score" and r.oracle_calls == 0
@@ -366,3 +367,13 @@ def test_large_neighborhood_index_stream_unique_and_small_order_unchanged():
     assert len(set(stream)) == 1001 and min(stream) == 0 and max(stream) == 1000
     expected = list(combinations(range(23), 2))
     assert [_pair_at(i, 23) for i in range(len(expected))] == expected
+
+
+def test_optimize_accepts_existing_generation_candidates():
+    from nodefield.pipeline import GraphCandidate
+
+    candidate = GraphCandidate(graph(), None)
+    r = model().optimize(
+        candidate, lambda g: len(g), budget=5, settings=OptimizationSettings(strategy="local")
+    )
+    assert r.oracle_calls == 5 and r.best_score >= 4
