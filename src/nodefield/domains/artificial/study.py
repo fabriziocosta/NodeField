@@ -129,6 +129,10 @@ class ArtificialStudy:
         self.plan = ArtificialRequestPlanner(motif_inventory)
         self.decoder = GenericTypedDecoder()
 
+    def optimization_space(self, model, seeds, settings):
+        from .optimization import ArtificialOptimizationSpace
+        return ArtificialOptimizationSpace(model, seeds, settings)
+
     def fit(self, examples, config):
         self.kernel = NodeNSPPK(radius=1, distance=2, connector=0, nbits=10,
                                 dense=False, parallel=False).fit(examples[:1])

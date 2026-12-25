@@ -6,7 +6,7 @@ from rdkit import Chem
 
 from .adapter import molecule
 from .features import BONDS,ELEMENTS,typed_graph,MAX_VALENCE
-from nodefield.reconstruction.neighborhood import exhaustive_edge_moves,node_edit_states
+from nodefield.reconstruction.neighborhood import TypedNeighborhood
 
 
 def graph_arrays(graph):
@@ -32,39 +32,15 @@ class MolecularMutationSettings:
             raise ValueError("Invalid molecular mutation bounds or node move fraction")
 
 
-class MolecularNeighborhood:
-    """Stateful, no-replacement neighborhood; sanitize only once per valid edit.
+class MolecularNeighborhood(TypedNeighborhood):
+    """Persistent generic typed edits followed by exact chemical validation."""
 
-    The node and edge mutation rules depend only on the parent graph and
-    configured supported categories, never on the unknown target.
-    """
     def __init__(self,graph,settings,rng):
-        self.atoms,self.adjacency=graph_arrays(graph)
-        self.settings=settings
-        self.edge_stream=iter(exhaustive_edge_moves(self.adjacency,rng,labels=tuple(BONDS),
-                                                   variable_edges=settings.variable_edges))
-        self.node_stream=(iter(node_edit_states(self.atoms,self.adjacency,range(len(ELEMENTS)),rng,
-            min_nodes=settings.min_nodes,max_nodes=settings.max_nodes,edge_labels=tuple(BONDS)))
-            if settings.variable_nodes else iter(()))
-        self.attempts=0
-        self.exhausted=False
-        self._done=[False,False]
-
-    def next_state(self):
-        if self.exhausted:return None
-        # Fractional round-robin across edge and node edit streams.
-        node_turn=int((self.attempts+1)*self.settings.node_move_fraction)>int(self.attempts*self.settings.node_move_fraction)
-        order=(1,0) if node_turn else (0,1)
-        for family in order:
-            if self._done[family]:continue
-            value=next(self.edge_stream if family==0 else self.node_stream,None)
-            if value is None:
-                self._done[family]=True
-                continue
-            self.attempts+=1
-            return (self.atoms,value._apply_known(self.adjacency)) if family==0 else value
-        self.exhausted=True
-        return None
+        atoms,adjacency=graph_arrays(graph)
+        super().__init__(atoms,adjacency,settings,rng,
+            min_nodes=settings.min_nodes,max_nodes=settings.max_nodes,
+            node_labels=range(len(ELEMENTS)),edge_labels=tuple(BONDS))
+        self.atoms=self.labels
 
     @staticmethod
     def validated(state):

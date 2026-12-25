@@ -122,3 +122,38 @@ def node_edit_states(labels, adjacency, allowed_labels, rng, *, min_nodes, max_n
                 yield value
                 active.append(stream)
         streams=active
+
+
+class TypedNeighborhood:
+    """Generic persistent typed-node and typed-edge edits, no motif rules."""
+    def __init__(self, labels, adjacency, settings, rng, *, min_nodes, max_nodes,
+                 node_labels, edge_labels):
+        self.labels, self.adjacency = np.asarray(labels), np.asarray(adjacency)
+        self.settings = settings
+        self.edge_stream = iter(exhaustive_edge_moves(
+            self.adjacency, rng, labels=edge_labels, variable_edges=settings.variable_edges))
+        self.node_stream = (iter(node_edit_states(
+            self.labels, self.adjacency, node_labels, rng,
+            min_nodes=min_nodes, max_nodes=max_nodes, edge_labels=edge_labels))
+            if settings.variable_nodes else iter(()))
+        self.attempts = 0
+        self.exhausted = False
+        self._done = [False, False]
+
+    def next_state(self):
+        if self.exhausted:
+            return None
+        fraction = self.settings.node_move_fraction
+        node_turn = int((self.attempts+1)*fraction) > int(self.attempts*fraction)
+        order = (1, 0) if node_turn else (0, 1)
+        for family in order:
+            if self._done[family]:
+                continue
+            value = next(self.edge_stream if family == 0 else self.node_stream, None)
+            if value is None:
+                self._done[family] = True
+                continue
+            self.attempts += 1
+            return (self.labels, value._apply_known(self.adjacency)) if family == 0 else value
+        self.exhausted = True
+        return None

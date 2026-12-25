@@ -226,6 +226,10 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig):
         settings=PipelineSettings(training=config.training,generation=config.generation),
         context=context,scorer=scorer,condition_scale=domain.q_scale,device=config.device,
         domain_adapter=domain)
+    # Only training-side constraints, not held-out requests or instances.
+    field._optimization_provenance = {k: corpus.provenance[k] for k in
+        ("min_size", "max_size", "min_nodes", "max_nodes", "train_classes")
+        if k in corpus.provenance}
     encoded = None
     if config.cache_encoded:
         encoded = [domain.encode(examples) for examples in _chunks(corpus.train(), config.batch_size)]

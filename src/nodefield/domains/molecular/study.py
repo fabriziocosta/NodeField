@@ -128,6 +128,10 @@ class MolecularStudy:
             raise ValueError("Task-aware projection requires root_only and nonnegative steps")
         self.root_projection_steps = root_projection_steps
 
+    def optimization_space(self, model, seeds, settings):
+        from .optimization import MolecularOptimizationSpace
+        return MolecularOptimizationSpace(model, seeds, settings)
+
     def fit(self, examples, config):
         block_dim = min(config.embedding_dim, len(examples))
         self.local_dim = 0 if self.root_only else block_dim

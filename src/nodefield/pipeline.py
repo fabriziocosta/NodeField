@@ -28,6 +28,7 @@ from nodefield.generation.joint_set import ConditionalJointSet, graph_balanced_m
 from nodefield.training.node_matching import align_node_sets
 from nodefield.training.early_stopping import EarlyStopping
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead, typed_loss
+from nodefield.optimization.types import OptimizationSettings, OptimizationResult, SearchSpace
 
 
 @dataclass(frozen=True)
@@ -642,6 +643,43 @@ class NodeField:
                 break
             best, score = proposed, value
         return best
+
+    def optimize(
+        self, seeds: nx.Graph | Sequence[nx.Graph], oracle: Callable, *,
+        budget: int, maximize: bool = True, seed: int = 914, batch_size: int = 12,
+        max_attempts: int | None = None, seed_scores: Sequence[float] | None = None,
+        batch_oracle: bool = False, target_score: float | None = None,
+        patience: int | None = None, min_delta: float = 0.,
+        time_limit: float | None = None, settings: OptimizationSettings | None = None,
+        use_feasibility: bool | None = None, candidate_filter: CandidateFilter | None = None,
+        space: SearchSpace | None = None, verbose: int = 0,
+    ) -> OptimizationResult:
+        """Optimize an arbitrary scalar oracle on real graphs.
+
+        `budget` caps oracle-scored graph instances, including distinct
+        initial seeds unless their finite scores are supplied in
+        `seed_scores`. The optional `batch_oracle` contract passes a list
+        of graphs and expects one score per graph. Otherwise the oracle is
+        called once per graph. Duplicates and infeasible graphs are never
+        queried. Already-measured real seeds can explicitly bypass the learned
+        support filter with settings.filter_seeds=False. Every result score
+        comes from the oracle or seed_scores.
+
+        The default policy combines persistent graph edits, surrogate-ranked
+        screening and periodic conditional generation. `settings` is an
+        OptimizationSettings object for advanced search control. Patience is
+        measured in consecutive new oracle calls without improvement;
+        stopping and the optional soft time_limit (seconds) are checked
+        after each batch. Raw proposal attempts have
+        their own hard cap. The model weights are never trained or changed.
+        """
+        from nodefield.optimization.search import optimize_graphs
+        return optimize_graphs(self, seeds, oracle, budget=budget, maximize=maximize,
+            seed=seed, batch_size=batch_size, max_attempts=max_attempts,
+            seed_scores=seed_scores, batch_oracle=batch_oracle, target_score=target_score,
+            patience=patience, min_delta=min_delta, time_limit=time_limit, settings=settings,
+            use_feasibility=use_feasibility, candidate_filter=candidate_filter,
+            space=space, verbose=verbose)
 
     def generate(self, conditions, *, seed=None, candidate_filter=None,
                  use_feasibility=None) -> list[GraphCandidate | None]:
