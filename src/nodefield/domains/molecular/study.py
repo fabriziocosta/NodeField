@@ -198,6 +198,15 @@ class MolecularStudy:
         return [EncodedGraph(q, self.scaler.transform(r.toarray()).astype(np.float32),
                              c.atoms, c.adjacency) for c, r, q in zip(examples, rows, raw.toarray())]
 
+    def encode_generated(self, graphs, conditions):
+        """Re-embed actual molecules for learning under their original request."""
+        from .mutation import graph_arrays
+        if len(graphs) != len(conditions):
+            raise ValueError("Generated graphs and conditioning rows must align")
+        embeddings = self.embeddings(graphs)
+        return [EncodedGraph(np.asarray(q, dtype=np.float32), x, *graph_arrays(g))
+                for g, q, x in zip(graphs, conditions, embeddings)]
+
     def plan(self, q, *, inventory_noise=0., rng=None):
         """Plan exact N/E and optionally sample nearby inferred atom inventories.
 

@@ -160,6 +160,21 @@ class ArtificialStudy:
             out.append(EncodedGraph(q, rows, np.array([d["label"] for _, d in g.nodes(data=True)]), a))
         return out
 
+    def encode_generated(self, graphs, conditions):
+        """Encode actual graph labels/edges, never latent training metadata."""
+        import networkx as nx
+        if len(graphs) != len(conditions):
+            raise ValueError("Generated graphs and conditioning rows must align")
+        normalized = [nx.convert_node_labels_to_integers(g, ordering="default") for g in graphs]
+        records = []
+        for g, q, rows in zip(normalized, conditions, self.embeddings(normalized)):
+            adjacency = np.zeros((len(g), len(g)), dtype=np.int64)
+            for u, v, d in g.edges(data=True):
+                adjacency[u, v] = adjacency[v, u] = 1 + d["label"]
+            labels = np.array([g.nodes[i]["label"] for i in range(len(g))], dtype=np.int64)
+            records.append(EncodedGraph(np.asarray(q, dtype=np.float32), rows, labels, adjacency))
+        return records
+
     def scorer(self, context):
         return ReembeddingScorer(lambda q, n: ConditionFeedback([context.feedback_term(q)]),
                                  embeddings=self.embeddings)

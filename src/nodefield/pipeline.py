@@ -644,6 +644,26 @@ class NodeField:
             best, score = proposed, value
         return best
 
+    def reflect(
+        self, conditions, replay_batches, *, settings=None, validation_batches=None,
+        use_feasibility=None, candidate_filter=None, verifier=None, cached_examples=None, verbose=0,
+    ):
+        """Learn from verified actual-graph corrections in place.
+
+        Use training-side raw conditions and a repeatable real replay factory
+        yielding EncodedBatch objects in the fitted coordinates. Optional
+        validation batches must be separate. The trained backbone alone is
+        updated; graph head, inventory, encoder and reverse map remain fixed.
+        See ReflectionSettings for the bounded teacher and student schedule.
+        For matched student ablations, cached_examples can reuse a one-round
+        verified teacher set from precisely the same starting checkpoint.
+        """
+        from nodefield.training.reflection import reflect
+        return reflect(self, conditions, replay_batches, settings=settings,
+                       validation_batches=validation_batches, use_feasibility=use_feasibility,
+                       candidate_filter=candidate_filter, verifier=verifier,
+                       cached_examples=cached_examples, verbose=verbose)
+
     def optimize(
         self, seeds: nx.Graph | GraphCandidate | Iterable[nx.Graph | GraphCandidate], oracle: Callable, *,
         budget: int, maximize: bool = True, seed: int = 914, batch_size: int = 12,

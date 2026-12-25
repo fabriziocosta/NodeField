@@ -57,6 +57,9 @@ _EXPORT_GROUPS = {
     ),
     "generation.node_set_flow": ("ConditionalNodeSetFlow",),
     "context.node_set_support": ("NodeSetSupportEstimator",),
+    "training.reflection": (
+        "ReflectionSettings", "ReflectionResult", "ReflectionRound", "ReflectionExample",
+    ),
     "optimization.types": (
         "OptimizationSettings", "OptimizationResult", "OptimizationStep", "GraphObservation",
         "GraphDescription", "SearchSpace",
