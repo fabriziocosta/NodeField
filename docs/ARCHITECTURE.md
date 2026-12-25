@@ -128,3 +128,6 @@ oracle is independent of both. The query budget and raw proposal budget are
 hard caps, and all optional early stopping depends solely on observed scores
 or elapsed time. The earlier needle-search experiments remain separately
 reproducible as controlled comparisons, not alternative public APIs.
+
+For the detailed search algorithm, objective-specific surrogates, and budget
+accounting, see [Oracle-driven graph optimization](OPTIMIZATION.md).

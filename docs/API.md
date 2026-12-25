@@ -188,7 +188,8 @@ or pass an explicit `space=` object. Without a graph-to-condition map, the
 default labeled graph space performs local search; explicit `strategy="global"`
 requires such a map. All the core search mechanics and accounting are shared.
 
-See [Notebook 06: oracle optimization](../notebooks/06_oracle_optimization.ipynb)
+See [Oracle-driven graph optimization](OPTIMIZATION.md) for the algorithm
+and budget allocation, and [Notebook 06: oracle optimization](../notebooks/06_oracle_optimization.ipynb)
 for executable molecular and artificial examples and the policy comparison.
 
 ## Configuration

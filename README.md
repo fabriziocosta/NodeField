@@ -45,6 +45,7 @@ best_graph = result.best_graph
 
 - [Architecture](docs/ARCHITECTURE.md): the shared algorithm, modular stages and feedback.
 - [API](docs/API.md): settings, training, generation, and oracle optimization.
+- [Oracle optimization](docs/OPTIMIZATION.md): search algorithm, surrogate learning, and budgets.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
 Start with [Notebook 01](notebooks/01_shared_pipeline.ipynb) for the
