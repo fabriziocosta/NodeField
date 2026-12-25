@@ -92,6 +92,8 @@ class SampleResult:
     attempts: int
     decoded: int
     feasible: int
+    duplicates: int = 0
+    deduplicated: bool = False
 
     @property
     def statistics(self):
@@ -100,6 +102,10 @@ class SampleResult:
                     decoded=self.decoded, feasible=self.feasible,
                     rejected_invalid=self.attempts-self.decoded,
                     rejected_infeasible=self.decoded-self.feasible,
+                    rejected_duplicates=self.duplicates,
+                    unique_feasible=self.feasible-self.duplicates if self.deduplicated else None,
+                    unique_acceptance_rate=(self.feasible-self.duplicates)/self.attempts
+                    if self.deduplicated and self.attempts else None,
                     acceptance_rate=self.feasible/self.attempts if self.attempts else 0.,
                     exhausted=len(self.candidates)<self.requested)
 
@@ -577,11 +583,13 @@ class NodeField:
         return output
 
     def generate_samples(self, condition, *, n_samples, max_attempts=None,
-                         candidate_filter=None, seed=None, batch_size=64, verbose=0) -> SampleResult:
+                         candidate_filter=None, deduplicator=None, seed=None, batch_size=64, verbose=0) -> SampleResult:
         """Generate accepted samples for one condition, with a strict proposal cap.
 
         Every valid decoded graph is tested by the optional Boolean filter.
-        Preserve all feasible samples until the requested count is reached;
+        If supplied, a request-local graph deduplicator rejects repeated final
+        graphs within and across batches. Preserve feasible unique samples until
+        the requested count is reached;
         when the final batch contains surplus, keep those scoring best against
         the condition. No threshold relaxation or infeasible fallback.
         """
@@ -600,7 +608,7 @@ class NodeField:
             raise ValueError("Refinement requires a refiner and scorer")
         seed = settings.seed if seed is None else int(seed)
         result = []
-        attempts = decoded = feasible = 0
+        attempts = decoded = feasible = duplicates = 0
         from tqdm.auto import tqdm
         with tqdm(total=max_attempts, desc='Generate samples', unit='proposal', disable=not verbose) as progress:
             while len(result) < n_samples and attempts < max_attempts:
@@ -615,11 +623,23 @@ class NodeField:
                 decoded += len(pool)
                 accepted = [c for c, keep in zip(pool, self._accepted(pool, candidate_filter)) if keep]
                 feasible += len(accepted)
+                if deduplicator is not None:
+                    # Deduplicate the final refined graph, not its initial proposal.
+                    accepted = [self._refine_candidate(q[0], c, candidate_filter) for c in accepted]
+                    if accepted:
+                        deduplicator.fit([c.graph for c in result])
+                        kept = deduplicator.filter([c.graph for c in accepted])
+                        by_id = {id(c.graph): c for c in accepted}
+                        duplicates += len(accepted) - len(kept)
+                        accepted = [by_id[id(g)] for g in kept]
                 if len(accepted) > missing:
                     order = np.argsort(self._score(q[0], accepted), kind="stable")[:missing]
                     accepted = [accepted[i] for i in order]
-                result.extend(self._refine_candidate(q[0], c, candidate_filter) for c in accepted)
+                if deduplicator is None:
+                    accepted = [self._refine_candidate(q[0], c, candidate_filter) for c in accepted]
+                result.extend(accepted)
                 progress.update(count)
                 if verbose:
-                    progress.set_postfix(accepted=f'{len(result)}/{n_samples}', feasible=feasible)
-        return SampleResult(result, int(n_samples), int(max_attempts), attempts, decoded, feasible)
+                    progress.set_postfix(accepted=f'{len(result)}/{n_samples}', feasible=feasible, duplicates=duplicates)
+        return SampleResult(result, int(n_samples), int(max_attempts), attempts, decoded, feasible,
+                            duplicates, deduplicator is not None)

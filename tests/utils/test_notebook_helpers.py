@@ -162,3 +162,5 @@ def test_molecular_notebooks_enable_optional_boolean_feasibility():
             assert "model.generate_samples(" in source
             assert "max_attempts=MAX_ATTEMPTS" in source
             assert "candidate_filter=feasibility.predict" in source
+            assert "DEDUPLICATE = True" in source
+            assert "deduplicator=model.domain_adapter.make_deduplicator()" in source

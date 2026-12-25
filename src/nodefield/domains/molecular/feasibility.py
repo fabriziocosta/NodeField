@@ -94,3 +94,14 @@ def load_or_fit_feasibility(study, run, provenance, *, workers=1, verbose=0):
         temporary.unlink(missing_ok=True)
     study.feasibility_estimator = fitted
     return fitted
+
+
+def make_molecular_deduplicator():
+    """Reuse AbstractGraph's duplicate index with exact molecular keys.
+
+    Canonical non-isomeric SMILES avoids bounded hash collisions and identifies
+    equivalent aromatic bond representations. The index is request-local.
+    """
+    from abstractgraph.hashing import GraphHashDeduper
+    from .adapter import canonical_molecular_identity
+    return GraphHashDeduper(hash_func=canonical_molecular_identity, parallel=False)

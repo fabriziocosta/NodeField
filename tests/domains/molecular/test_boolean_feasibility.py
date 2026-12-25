@@ -50,3 +50,25 @@ def test_older_model_fits_and_caches_filter_from_original_training_split(tmp_pat
     assert len(calls) == 1
     for a,b in zip(first.feasibility_estimators,second.feasibility_estimators):
         np.testing.assert_array_equal(a.cannot_exist_features_vec,b.cannot_exist_features_vec)
+
+
+def test_molecular_deduper_uses_canonical_identity_not_node_order():
+    pytest.importorskip("abstractgraph.hashing")
+    pytest.importorskip("rdkit")
+    import networkx as nx
+    from rdkit import Chem
+    from nodefield.domains.molecular.adapter import case_from_mol, canonical_molecular_identity
+    from nodefield.domains.molecular.features import typed_graph
+    from nodefield.domains.molecular.feasibility import make_molecular_deduplicator
+    def graph(smiles):
+        case=case_from_mol(Chem.MolFromSmiles(smiles))
+        return typed_graph(case.atoms,case.adjacency)
+    a=graph("CCCCCO")
+    b=nx.relabel_nodes(a,{i:100-i for i in a})
+    c=graph("CCCCCN")
+    assert canonical_molecular_identity(a)==canonical_molecular_identity(b)
+    assert canonical_molecular_identity(a)!=canonical_molecular_identity(c)
+    deduper=make_molecular_deduplicator()
+    assert len(deduper.fit_filter([a,b,c]))==2
+    deduper.fit([a])
+    assert deduper.filter([b,c])==[c]

@@ -64,3 +64,31 @@ def test_disabled_filter_keeps_decoded_candidates():
     result = field.generate_samples([1.,2.], n_samples=3, max_attempts=10)
     assert len(result.candidates)==3
     assert result.statistics["rejected_infeasible"] == 0
+
+
+def test_sampling_deduplicates_within_and_across_batches_until_budget():
+    hashing = pytest.importorskip("abstractgraph.hashing")
+    field, observed = toy_field(draws=3)
+    # Every graph belongs to one of only two possible identities.
+    deduper = hashing.GraphHashDeduper(hash_func=lambda g: g.graph["id"] % 2, parallel=False)
+    result = field.generate_samples([1.,2.], n_samples=3, max_attempts=12,
+                                    deduplicator=deduper, batch_size=3)
+    assert result.attempts == len(observed) == 12
+    assert len(result.candidates) == 2
+    assert len({c.graph.graph["id"]%2 for c in result.candidates}) == 2
+    assert result.statistics["rejected_duplicates"] == result.feasible - 2
+    assert result.statistics["unique_feasible"] == 2
+    assert result.statistics["exhausted"]
+
+
+def test_sampling_duplicates_do_not_consume_requested_unique_count():
+    hashing = pytest.importorskip("abstractgraph.hashing")
+    field, _ = toy_field(draws=2)
+    # First two valid IDs are duplicates; later IDs can supply a second key.
+    deduper = hashing.GraphHashDeduper(hash_func=lambda g: int(g.graph["id"] >= 5), parallel=False)
+    result = field.generate_samples([1.,2.], n_samples=2,max_attempts=10,
+                                    deduplicator=deduper,batch_size=3)
+    assert len(result.candidates)==2
+    assert result.attempts > 3
+    assert result.statistics["rejected_duplicates"] >= 1
+    assert not result.statistics["exhausted"]

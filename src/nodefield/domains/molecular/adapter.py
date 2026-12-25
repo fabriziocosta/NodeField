@@ -10,7 +10,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.optimize import Bounds, linear_sum_assignment
 from rdkit import Chem, rdBase
-from nodefield.domains.molecular.features import ELEMENTS, MAX_VALENCE, typed_graph
+from nodefield.domains.molecular.features import BONDS, ELEMENTS, MAX_VALENCE, typed_graph
 from nodefield.pipeline import RequestPlan, GraphCandidate, NodeProposal
 
 BOND_TYPES = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE}
@@ -48,6 +48,27 @@ def molecule(atoms, a, *, allow_aromatic=True):
         return mol
     except (ValueError, RuntimeError, KeyError):
         return None
+
+
+def molecule_from_graph(graph):
+    """Interpret an atom/bond-labelled graph regardless of node identifiers."""
+    nodes = list(graph)
+    positions = {node: i for i, node in enumerate(nodes)}
+    atoms = np.array([ELEMENTS.index(graph.nodes[node]["label"]) for node in nodes])
+    types = {label: order for order, label in BONDS.items()}
+    adjacency = np.zeros((len(nodes), len(nodes)), dtype=int)
+    for u, v, attributes in graph.edges(data=True):
+        i, j = positions[u], positions[v]
+        adjacency[i, j] = adjacency[j, i] = types[attributes["label"]]
+    return molecule(atoms, adjacency)
+
+
+def canonical_molecular_identity(graph):
+    """Exact identity in this non-stereochemical molecular representation."""
+    mol = molecule_from_graph(graph)
+    if mol is None:
+        raise ValueError("Cannot deduplicate an invalid molecular graph")
+    return Chem.MolToSmiles(mol, isomericSmiles=False)
 
 
 def case_from_mol(mol, min_size=6, max_size=20, *, allow_aromatic=True):

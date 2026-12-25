@@ -195,6 +195,7 @@ model.save(run / "model.pkl")
 result = model.generate_samples(
     condition, n_samples=12, max_attempts=120,
     candidate_filter=study.feasibility_estimator.predict,
+    deduplicator=study.make_deduplicator(),
     seed=42, verbose=1,
 )
 print(result.statistics)
@@ -205,7 +206,11 @@ no probability threshold and no negative training corpus. Rejection sampling
 counts every individual proposal, stops at the requested count or strict
 budget, and never returns a rejected graph. Surplus feasible proposals in
 the final batch are ranked by the existing conditioning scorer. The returned
-statistics distinguish decoder failures from feasibility rejections.
+statistics distinguish decoder failures, feasibility rejections, and duplicate
+rejections. The optional request-local deduplicator uses AbstractGraph's
+existing index with canonical non-isomeric SMILES as its molecular identity,
+so relabelled nodes or equivalent aromatic bond arrangements are not counted
+as new samples. Notebook 04 enables `DEDUPLICATE=True` independently of feasibility.
 
 Notebooks 02 and 04 select this option by default; turn
 `USE_FEASIBILITY=False` to disable it. For older saved models, notebook 04

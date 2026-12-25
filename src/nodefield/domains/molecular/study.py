@@ -14,8 +14,8 @@ from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
 from nodefield.experiments.runner import Corpus, EncodedGraph
 from nodefield.pipeline import RequestPlan
 from nodefield.representation.nsppk_features import fast_graph_transform
-from .adapter import case_from_mol, molecule, MolecularDecoder
-from .features import typed_graph, ELEMENTS, BONDS
+from .adapter import case_from_mol, molecule_from_graph, MolecularDecoder
+from .features import typed_graph, ELEMENTS
 from .representation import AdditiveRawFeatures, exact_graph_counts
 
 
@@ -173,6 +173,11 @@ class MolecularStudy:
                                        workers=self.workers if workers is None else workers,
                                        verbose=verbose)
 
+    def make_deduplicator(self):
+        """Fresh duplicate index for one molecular sampling request."""
+        from .feasibility import make_molecular_deduplicator
+        return make_molecular_deduplicator()
+
     def descriptor(self, graphs):
         return fast_graph_transform(list(graphs), self.raw.graph_kernel).toarray().astype(np.float32)
 
@@ -217,12 +222,7 @@ class MolecularStudy:
             return dict(valid=False, relative_l2=None, cosine=None, smiles=None)
         graph = candidate.graph
         actual = self.descriptor([graph])[0]
-        atoms = np.array([ELEMENTS.index(d["label"]) for _, d in graph.nodes(data=True)])
-        types = {v:k for k,v in BONDS.items()}
-        a = nx.to_numpy_array(graph, weight=None, dtype=int)
-        for u,v,d in graph.edges(data=True):
-            a[u,v] = a[v,u] = types[d["label"]]
-        mol = molecule(atoms,a)
+        mol = molecule_from_graph(graph)
         return dict(valid=mol is not None, relative_l2=float(np.linalg.norm(actual-q)/np.linalg.norm(q)),
                     cosine=float(actual@q/(np.linalg.norm(q)*np.linalg.norm(actual))),
                     smiles=None if mol is None else Chem.MolToSmiles(mol, isomericSmiles=False))
