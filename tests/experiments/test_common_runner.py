@@ -450,3 +450,26 @@ def test_mps_stochastic_generation_preserves_dropout_on_frozen_model():
     np.testing.assert_allclose(first.nodes, repeat.nodes)
     assert not np.allclose(first.nodes, other.nodes)
     assert all(p.grad is None for p in model.backbone.parameters())
+
+
+def test_molecular_stochastic_inventory_preserves_exact_counts_and_seed():
+    from types import SimpleNamespace
+    from nodefield.domains.molecular.study import MolecularStudy
+    study=MolecularStudy.__new__(MolecularStudy)
+    study.q_scale=np.ones(4,dtype=np.float32)
+    study.inventory=SimpleNamespace(predict=lambda q: np.tile(
+        [5.,1.,1.,0.,0.,0.,0.,0.,0.,5.,1.,0.],(len(q),1)))
+    study.local_dim=1
+    study.raw=SimpleNamespace(root_projection=lambda q:q[:,2:3])
+    study.scaler=SimpleNamespace(mean_=np.zeros(2),scale_=np.ones(2))
+    q=np.tile([7.,12.,3.,2.],(32,1)).astype(np.float32)
+    fixed=study.plan(q)
+    sample=study.plan(q,inventory_noise=.8,rng=np.random.default_rng(4))
+    repeat=study.plan(q,inventory_noise=.8,rng=np.random.default_rng(4))
+    np.testing.assert_array_equal(sample.inventory,repeat.inventory)
+    np.testing.assert_array_equal(sample.node_counts,fixed.node_counts)
+    np.testing.assert_array_equal(sample.edge_counts,fixed.edge_counts)
+    np.testing.assert_array_equal(sample.inventory.sum(1),fixed.node_counts)
+    np.testing.assert_allclose(sample.additive_goal,fixed.additive_goal)
+    assert len(np.unique(sample.inventory,axis=0))>1
+    assert len(np.unique(fixed.inventory,axis=0))==1

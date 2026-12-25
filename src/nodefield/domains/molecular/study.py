@@ -194,11 +194,23 @@ class MolecularStudy:
         return [EncodedGraph(q, self.scaler.transform(r.toarray()).astype(np.float32),
                              c.atoms, c.adjacency) for c, r, q in zip(examples, rows, raw.toarray())]
 
-    def plan(self, q):
+    def plan(self, q, *, inventory_noise=0., rng=None):
+        """Plan exact N/E and optionally sample nearby inferred atom inventories.
+
+        Noise is applied to the fractional count estimate before integer
+        projection, not to graph size or the raw requested descriptor. The
+        ordinary deterministic planner remains the training/inference default.
+        """
+        if not np.isfinite(inventory_noise) or inventory_noise<0:
+            raise ValueError("Inventory noise must be finite and nonnegative")
+        if inventory_noise and rng is None:
+            raise ValueError("Supply a seeded random generator for stochastic inventory")
         q = np.atleast_2d(q)
         n, e, _ = exact_graph_counts(q)
-        y = self.inventory.predict(q/self.q_scale)
-        inventory = np.stack([project_integer_counts(v[:self.n_labels], k) for v,k in zip(y,n)])
+        y = self.inventory.predict(q/self.q_scale)[:, :self.n_labels]
+        if inventory_noise:
+            y = y + rng.normal(0.,inventory_noise,size=y.shape)
+        inventory = np.stack([project_integer_counts(v, k) for v,k in zip(y,n)])
         goal = (self.raw.root_projection(q) - n[:,None]*self.scaler.mean_[self.local_dim:]) / self.scaler.scale_[self.local_dim:]
         return RequestPlan(n, e, inventory, goal.astype(np.float32), q)
 

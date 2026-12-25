@@ -30,6 +30,7 @@ class SearchSettings:
     batch_size: int = 64
     refinement_evals: int = 0
     proposal_draws: int | None = None
+    inventory_noise: float = 0.
     refinement_strict: bool = False
 
     def __post_init__(self):
@@ -38,6 +39,8 @@ class SearchSettings:
         if min(self.samples, self.rounds, self.elite_size,
                self.attempts_per_sample, self.batch_size) < 1:
             raise ValueError("Search budgets and elite size must be positive")
+        if not np.isfinite(self.inventory_noise) or self.inventory_noise<0:
+            raise ValueError("Inventory noise must be finite and nonnegative")
         if self.proposal_draws is not None and self.proposal_draws<1:
             raise ValueError("Proposal draws must be positive")
         if self.refinement_evals < 0:
@@ -422,10 +425,20 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         sampling={}
         if neural_count:
             deduper = _SeededDeduplicator(model.domain_adapter.make_deduplicator, archive)
-            result = model.generate_samples(q, n_samples=neural_count,
-                max_attempts=neural_count*settings.attempts_per_sample,
-                batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
-                proposal_draws=settings.proposal_draws, deduplicator=deduper, seed=round_seed, verbose=0)
+            if settings.inventory_noise:
+                from functools import partial
+                original_planner=model.planner
+                model.planner=partial(model.domain_adapter.plan,
+                    inventory_noise=settings.inventory_noise,
+                    rng=np.random.default_rng((round_seed+2)%(2**31-1)))
+            try:
+                result = model.generate_samples(q, n_samples=neural_count,
+                    max_attempts=neural_count*settings.attempts_per_sample,
+                    batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
+                    proposal_draws=settings.proposal_draws, deduplicator=deduper, seed=round_seed, verbose=0)
+            finally:
+                if settings.inventory_noise:
+                    model.planner=original_planner
             candidates, refinement_evaluations, refinement_changed = _refine_samples(
                 model,q,result.candidates,archive,settings)
             graphs=[c.graph for c in candidates]
@@ -679,13 +692,17 @@ def panel_summary(table):
     frame["no_generated"]=frame.best_generated.isna()
     frame["ratio"]=frame.best_generated/frame.closest_removed.where(frame.closest_removed>1e-12)
     queries=frame.groupby("strategy",sort=False)
-    return queries.agg(
+    summary=queries.agg(
         needles=("trial","count"), strict_wins=("beats_removed","sum"),
         beat_available=("beats_available","sum"), wins_after_round1=("later_crossing","sum"),
         exact_recovery=("exact_recovery","sum"), no_generated=("no_generated","sum"),
         median_distance_ratio=("ratio","median"),
         mean_oracle_calls=("oracle_calls","mean"), mean_proposals=("proposals","mean"),
     )
+    if "target_inventory_found" in frame:
+        summary=summary.join(queries.agg(target_inventory_found=("target_inventory_found","sum"),
+                                        mean_new_inventory_fraction=("new_inventory_fraction","mean")))
+    return summary
 
 
 def show_panel(table):

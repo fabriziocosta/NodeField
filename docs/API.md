@@ -211,7 +211,9 @@ adapter. The feasibility predicate returns one Boolean per decoded graph. There 
 no probability threshold and no negative training corpus. Rejection sampling
 counts every individual proposal, stops at the requested count or strict
 budget, and never returns a rejected graph. Surplus feasible proposals in
-the final batch are ranked by the existing conditioning scorer. The returned
+the final batch are ranked by the existing conditioning scorer. Pass
+`proposal_draws=1` when an external oracle should score individual accepted
+samples without surplus pre-ranking; the proposal cap still applies. The returned
 statistics distinguish decoder failures, feasibility rejections, and duplicate
 rejections. The optional request-local deduplicator uses AbstractGraph's
 existing index with canonical non-isomeric SMILES as its molecular identity,
