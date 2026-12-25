@@ -399,7 +399,7 @@ def pareto_live_tables(trials,settings):
         records.extend(pareto_trial_record(problem,r,cfg,i) for r in results)
     strategies=[r.strategy for r in trials[0][1]]
     tables=audited_panel(records,strategies,problems,expected_trials=len(trials))
-    caps=[b for b in (12,24,48,96,192,384,768,1536) if b<=settings.samples*settings.rounds]
+    caps=[b for b in (12,24,48,96,192,384,768,1536,3072) if b<=settings.samples*settings.rounds]
     tables["prefixes"]=budget_prefixes(tables["summary"],tables["rounds"],tables["candidates"],
         samples=settings.samples,requested=caps,query_budgets=caps)
     tables["budget_summary"]=summarize_prefixes(tables["prefixes"])

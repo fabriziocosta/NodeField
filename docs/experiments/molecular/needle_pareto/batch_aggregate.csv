@@ -1,0 +1,4 @@
+strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
+variable_surrogate,5,5,5,2,0,0,0.32012749373350935,1536.0,5334.6,5,0.9618489583333334,295.6,5,1536.0
+variable_surrogate_b24,5,5,5,2,1,0,0.40096811680808986,1536.0,5358.8,4,0.9475260416666667,292.8,5,1536.0
+variable_surrogate_b48,5,5,5,1,1,0,0.3471318543921475,1536.0,5720.4,3,0.934375,265.2,5,1536.0

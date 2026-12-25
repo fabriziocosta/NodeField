@@ -124,12 +124,14 @@ def show_pareto_front(table,*,kind="requested"):
         for s,g in a.groupby("strategy",sort=False):
             g=g.sort_values(c)
             ax.plot(g[c],100*g.win_rate,marker="o",ms=4,label=s,alpha=.8)
-        front=nondominated(a,costs=(c,)).sort_values(c)
-        ax.plot(front[c],100*front.win_rate,ls="--",color="black",lw=1.3,label="Pareto envelope",zorder=5)
+        front=nondominated(a,costs=(c,)).drop_duplicates([c,"win_rate"]).sort_values(c)
+        ax.step(front[c],100*front.win_rate,where="post",ls="--",color="black",lw=1.3,label="Pareto envelope",zorder=5)
         ax.set(xscale="log",xlabel=label,ylabel="Strict wins (%)",ylim=(-3,103))
         if len(front)<=12:
             for r in front.itertuples():
                 ax.annotate(f"{r.wins}/{r.needles}",(getattr(r,c),100*r.win_rate),fontsize=7,xytext=(3,4),textcoords="offset points")
+        from matplotlib.ticker import NullFormatter
+        ax.xaxis.set_minor_formatter(NullFormatter())
         ax.grid(alpha=.2)
     handles,labels=axes[0].get_legend_handles_labels()
     fig.legend(handles,labels,loc="outside lower center",ncol=4,fontsize=8)
@@ -158,14 +160,14 @@ def show_oracle_cost_front(table,*,costs=(0.,.01,.1,1.)):
     """Illustrate different external-oracle costs, without assuming them."""
     import matplotlib.pyplot as plt
     from .needle_search import _figure_image
-    a=table[table.kind=="requested"].copy()
+    a=table[(table.kind=="requested")&(table.mean_calls>0)].copy()
     fig,axes=plt.subplots(2,2,figsize=(12,7.5),layout="constrained")
     for ax,cost in zip(axes.flat,costs):
         a["total_seconds"]=a.mean_seconds+cost*a.mean_calls
         for s,g in a.groupby("strategy",sort=False):
             ax.plot(g.total_seconds,100*g.win_rate,marker="o",label=s)
-        front=nondominated(a,costs=("total_seconds",)).sort_values("total_seconds")
-        ax.plot(front.total_seconds,100*front.win_rate,color="black",ls="--",label="front")
+        front=nondominated(a,costs=("total_seconds",)).drop_duplicates(["total_seconds","win_rate"]).sort_values("total_seconds")
+        ax.step(front.total_seconds,100*front.win_rate,where="post",color="black",ls="--",label="front")
         ax.set(xscale="log",xlabel="Mean adjusted seconds",ylabel="Strict wins (%)",
                title=f"Additional oracle latency = {cost:g} s/query",ylim=(0,105))
         ax.grid(alpha=.2)
@@ -206,8 +208,8 @@ def show_stopping_front(table):
         for kind,marker in (("requested","o"),("zero_stop","s"),("patience","^")):
             g=a[a.kind==kind]
             ax.scatter(g[c],100*g.win_rate,marker=marker,alpha=.28,s=22,label=kind)
-        front=nondominated(a,costs=(c,)).sort_values(c)
-        ax.plot(front[c],100*front.win_rate,color="black",ls="--",label="Pareto envelope")
+        front=nondominated(a,costs=(c,)).drop_duplicates([c,"win_rate"]).sort_values(c)
+        ax.step(front[c],100*front.win_rate,where="post",color="black",ls="--",label="Pareto envelope")
         ax.scatter(front[c],100*front.win_rate,color="black",s=20)
         ax.set(xscale="log",xlabel=label,ylabel="Strict wins (%)",ylim=(-3,103))
         ax.grid(alpha=.2);ax.legend(fontsize=8)
@@ -225,8 +227,8 @@ def show_exact_front(table):
         for s,g in a.groupby("strategy",sort=False):
             g=g.sort_values(c)
             ax.plot(g[c],100*g.exact_rate,marker="o",label=s)
-        front=nondominated(a,costs=(c,),benefit="exact_rate").sort_values(c)
-        ax.plot(front[c],100*front.exact_rate,color="black",ls="--",label="Exact Pareto envelope")
+        front=nondominated(a,costs=(c,),benefit="exact_rate").drop_duplicates([c,"exact_rate"]).sort_values(c)
+        ax.step(front[c],100*front.exact_rate,where="post",color="black",ls="--",label="Exact Pareto envelope")
         ax.set(xscale="log",xlabel=label,ylabel="Exact molecular recoveries (%)")
         ax.grid(alpha=.2)
     h,l=axes[0].get_legend_handles_labels()

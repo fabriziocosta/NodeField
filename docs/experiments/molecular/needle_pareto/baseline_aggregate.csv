@@ -1,0 +1,4 @@
+strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
+local_only,30,27,30,26,0,0,0.7727029102978844,1234.6,11061.266666666666,0,0.0,2.966666666666667,15,78.03333333333333
+cma_pca32_s0.25_96,30,19,30,13,0,0,0.9612577986290958,78.1,810.8666666666667,5,0.9243541254102055,20.866666666666667,19,78.03333333333333
+cma_hybrid_pca16_s0.25_draw1_96,30,19,30,13,0,0,0.964631096535655,86.96666666666667,393.96666666666664,2,0.833690880376764,12.1,19,78.03333333333333

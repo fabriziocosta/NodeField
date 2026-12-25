@@ -1,0 +1,6 @@
+strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
+variable_ucb,5,5,5,2,1,0,0.32634019859229174,1536.0,5420.0,3,0.9739583333333334,298.4,5,1533.8
+surrogate_restart,5,5,5,2,1,0,0.32634019859229174,1536.0,5549.6,4,0.9532552083333334,299.2,5,1533.8
+hybrid_ucb,5,5,5,2,0,0,0.33780004845541217,1533.8,5565.4,2,0.9609171290807973,294.6,5,1533.8
+variable_surrogate,5,5,5,2,0,0,0.32012749373350935,1536.0,5334.6,5,0.9618489583333334,295.6,5,1533.8
+variable_explore,5,5,5,4,1,0,0.2727903292050329,1536.0,5136.0,4,0.9733072916666666,306.8,5,1533.8

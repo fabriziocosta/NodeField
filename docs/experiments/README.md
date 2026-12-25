@@ -21,7 +21,7 @@ tables and validation records. Each study records its own data split, budget
 and metrics; do not compare incompatible protocols as matched experiments.
 
 The [molecular notebooks](../../notebooks/molecular/) contain data preparation, shared joint-set training (in-memory/streaming),
-generation and evaluation workflows. [Notebook 06](../../notebooks/molecular/06_needle_in_haystack.ipynb) tests oracle-guided synthesis against deliberately hidden nearest neighbors. [Notebook 07](../../notebooks/molecular/07_pca_cma_needle_search.ipynb) tests PCA-constrained CMA-ES and matched search controls. The [artificial notebooks](../../notebooks/artificial/)
+generation and evaluation workflows. [Notebook 06](../../notebooks/molecular/06_needle_in_haystack.ipynb) tests oracle-guided synthesis against deliberately hidden nearest neighbors. [Notebook 07](../../notebooks/molecular/07_pca_cma_needle_search.ipynb) tests PCA-constrained CMA-ES and matched search controls. [Notebook 08](../../notebooks/molecular/08_needle_search_pareto.ipynb) studies the query/time/accuracy Pareto frontier with persistent variable graph edits. The [artificial notebooks](../../notebooks/artificial/)
 cover their equivalents. Earlier experimental notebooks are grouped under
 [notebooks/experiments](../../notebooks/experiments/).
 

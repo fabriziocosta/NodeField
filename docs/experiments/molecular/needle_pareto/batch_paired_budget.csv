@@ -1,0 +1,13 @@
+kind,budget,strategy,reference,needles,wins,reference_wins,exclusive,exclusive_reference,paired_p,calls,reference_calls
+oracle,96,variable_surrogate_b24,variable_surrogate,5,4,4,0,0,1.0,96.0,96.0
+oracle,96,variable_surrogate_b48,variable_surrogate,5,5,4,1,0,1.0,96.0,96.0
+oracle,384,variable_surrogate_b24,variable_surrogate,5,5,4,1,0,1.0,384.0,384.0
+oracle,384,variable_surrogate_b48,variable_surrogate,5,5,4,1,0,1.0,384.0,384.0
+oracle,1536,variable_surrogate_b24,variable_surrogate,5,5,5,0,0,1.0,1536.0,1536.0
+oracle,1536,variable_surrogate_b48,variable_surrogate,5,5,5,0,0,1.0,1536.0,1536.0
+requested,96,variable_surrogate_b24,variable_surrogate,5,4,4,0,0,1.0,96.0,96.0
+requested,96,variable_surrogate_b48,variable_surrogate,5,5,4,1,0,1.0,96.0,96.0
+requested,384,variable_surrogate_b24,variable_surrogate,5,5,4,1,0,1.0,384.0,384.0
+requested,384,variable_surrogate_b48,variable_surrogate,5,5,4,1,0,1.0,384.0,384.0
+requested,1536,variable_surrogate_b24,variable_surrogate,5,5,5,0,0,1.0,1536.0,1536.0
+requested,1536,variable_surrogate_b48,variable_surrogate,5,5,5,0,0,1.0,1536.0,1536.0
