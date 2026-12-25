@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 import networkx as nx
+from nodefield.utils.graph_hashing import topology_hash
 from abstractgraph.operators import add, neighborhood, cycle, union_of_shortest_paths, degree
 from abstractgraph.vectorize import AbstractGraphNodeTransformer
 
@@ -63,7 +64,7 @@ class AbstractStructureNodeEncoder:
         # only graphs with cycle rank <= 1; no false claim of general exactness.
         cacheable=self.cache_size>0 and h.number_of_edges()-len(h)+nx.number_connected_components(h)<=1
         if cacheable:
-            signature=(len(h),h.number_of_edges(),nx.weisfeiler_lehman_graph_hash(h))
+            signature=(len(h),h.number_of_edges(),topology_hash(h))
             for key,(sig,old,rows) in list(self.cache.items()):
                 if sig!=signature:continue
                 matcher=nx.algorithms.isomorphism.GraphMatcher(h,old)

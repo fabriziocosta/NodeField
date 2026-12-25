@@ -4,7 +4,7 @@ from pathlib import Path
 import csv
 import hashlib
 import numpy as np
-import networkx as nx
+from nodefield.utils.graph_hashing import topology_hash
 from rdkit import Chem, rdBase
 from rdkit.Chem.Scaffolds import MurckoScaffold
 from sklearn.linear_model import Ridge
@@ -49,7 +49,7 @@ def _cases(path, count, heldout, seed, min_size, max_size, *, validation=False, 
             except RuntimeError:
                 continue
             if not scaffold:
-                scaffold = nx.weisfeiler_lehman_graph_hash(typed_graph(case.atoms, case.adjacency), node_attr=None, edge_attr=None)
+                scaffold = topology_hash(typed_graph(case.atoms, case.adjacency))
             key = hashlib.blake2b(f"{seed}:{scaffold}".encode(), digest_size=8).digest()
             if (int.from_bytes(key, "little") % 5 == 0) != heldout:
                 continue
