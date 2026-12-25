@@ -71,7 +71,7 @@ def _decode_worker(proposal):
 
 
 def evaluate_stages(model, data, *, panel, seed, draws, use_feasibility=None,
-                    verbose=True, workers=1):
+                    verbose=True, workers=1, rank_candidates=True, include_unranked=False):
     """Evaluate one proposal and its same-budget selected portfolio.
 
     Stage "initial" is the first decoded graph, *before* optional learned
@@ -79,6 +79,9 @@ def evaluate_stages(model, data, *, panel, seed, draws, use_feasibility=None,
     Stage "final" is the best condition-scored graph from exactly the
     requested number of draws, after optional feasibility and graph refiner.
     It is not selected by independent grammar error or reference identity.
+    For feedback ablations, rank_candidates=False takes the first accepted
+    candidate instead. include_unranked records that counterfactual from the
+    same accepted portfolio without any extra decode.
     """
     if workers < 1:
         raise ValueError("Evaluation workers must be positive")
@@ -135,7 +138,7 @@ def evaluate_stages(model, data, *, panel, seed, draws, use_feasibility=None,
         final = None
         if pool:
             scores = model._score(condition, pool)
-            best = int(np.argmin(scores))
+            best = int(np.argmin(scores)) if rank_candidates else 0
             final = model._refine_candidate(condition, pool[best], filter_, score=scores[best])
         final_row = _candidate_metrics(model, data.domain, condition, final,
               reference=example, training_identities=data.training_identities)
@@ -146,13 +149,20 @@ def evaluate_stages(model, data, *, panel, seed, draws, use_feasibility=None,
             # Boolean support filtering. Never return this ungated graph in
             # place of the actual gated output.
             raw_pool = raw_pools[i]
-            raw_best = (raw_pool[int(np.argmin(model._score(condition, raw_pool)))]
+            raw_best = (raw_pool[int(np.argmin(model._score(condition, raw_pool))) if rank_candidates else 0]
                         if raw_pool else None)
             raw_metrics = model.domain_adapter.evaluate(condition, raw_best)
             final_row.update(ungated_valid=bool(raw_metrics["valid"]),
                              ungated_cosine=raw_metrics["cosine"],
                              ungated_relative_l2=raw_metrics["relative_l2"])
-        for stage, metrics in (("initial", first_row), ("final", final_row)):
+        stages = [("initial", first_row), ("final", final_row)]
+        if include_unranked:
+            unranked = _candidate_metrics(model, data.domain, condition, pool[0] if pool else None,
+                reference=example, training_identities=data.training_identities)
+            unranked["accepted"] = bool(pool)
+            unranked["feedback"] = float(model._score(condition, [pool[0]])[0]) if pool else None
+            stages.append(("unranked", unranked))
+        for stage, metrics in stages:
             rows.append(dict(panel=panel, seed=seed, query=i, stage=stage,
                              reference=_reference_id(data.domain, example),
                              raw_decoded=int(raw_decoded[i]), accepted_count=int(accepted_count[i]),

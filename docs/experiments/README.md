@@ -7,6 +7,8 @@ reflective learning.
 
 ## Measured results
 
+- **Full component ablation:** [matched factorial study](shared/component_ablation/README.md), [Notebook 10](../../notebooks/10_component_ablation.ipynb).
+
 - **Representation priorities:** [wide artificial and matched molecular comparison](shared/abstractgraph_priority/README.md), [Notebook 09](../../notebooks/09_abstractgraph_priority.ipynb).
 
 - **Structural priors and opaque context:** [observer/data scaling, generated-error calibration, AbstractGraph decomposition and matched node-transformer replacement](shared/reflective_observer_diagnostics/README.md), [Notebook 08](../../notebooks/08_abstract_structure_conditioning.ipynb).
