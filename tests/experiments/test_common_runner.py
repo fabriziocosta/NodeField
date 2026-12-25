@@ -381,3 +381,17 @@ def test_artificial_instance_split():
     assert preset.provenance["train_classes"] == preset.provenance["heldout_classes"]
     with pytest.raises(ValueError, match="split"):
         artificial_corpus(split="invalid")
+
+
+@pytest.mark.parametrize("split,count", [("instance-disjoint", 12), ("condition-disjoint", 10)])
+def test_balanced_artificial_evaluation(split, count):
+    from collections import Counter
+    pytest.importorskip("nsppk")
+    from nodefield.domains.artificial.study import artificial_corpus
+    corpus = artificial_corpus("simple", split=split, evaluation_target=10)
+    for name, source in [("validation", corpus.validation), ("heldout", corpus.heldout)]:
+        counts = Counter(tuple(g.graph["training_condition"][:4]) for g in source())
+        assert sum(counts.values()) == corpus.provenance[name + "_count"] == count
+        assert len(set(counts.values())) == 1
+    with pytest.raises(ValueError, match="evaluation_target"):
+        artificial_corpus(evaluation_target=10, validation_per_class=1)

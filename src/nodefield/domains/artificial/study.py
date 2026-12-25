@@ -21,14 +21,27 @@ def _examples(classes, per_class, seed):
             yield training_graph(classes[i], rng)
 
 
-def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, seed=211, *,
-                      validation_per_class=0, cycle_sizes=None, path_lengths=None,
+def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=None, seed=211, *,
+                      validation_per_class=None, cycle_sizes=None, path_lengths=None,
                       branching_factors=None, branch_lengths=None, max_train_count=None,
-                      split="condition-disjoint"):
+                      split="condition-disjoint", evaluation_target=None):
     """Hold out entire conditions or draw independent instances of each condition.
 
     Independent draws can produce equivalent labeled graphs by chance.
+    By default use zero validation and four test examples per class.
+    Alternatively, evaluation_target enables both splits and rounds each
+    target up to a whole number of balanced passes through its classes.
     """
+    if evaluation_target is not None:
+        if type(evaluation_target) is not int or evaluation_target < 1:
+            raise ValueError("evaluation_target must be a positive integer")
+        if validation_per_class is not None or heldout_per_class is not None:
+            raise ValueError("Use evaluation_target or explicit evaluation counts, not both")
+    if validation_per_class is None:
+        validation_per_class = 0
+    if heldout_per_class is None:
+        heldout_per_class = 4
+    use_validation = bool(validation_per_class or evaluation_target)
     if split not in ("condition-disjoint", "instance-disjoint"):
         raise ValueError("split must be 'condition-disjoint' or 'instance-disjoint'")
     if validation_per_class < 0 or min(train_per_class, heldout_per_class) < 1:
@@ -48,15 +61,15 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, 
 
     if split == "instance-disjoint":
         train = test = classes
-        validation = classes if validation_per_class else []
+        validation = classes if use_validation else []
     elif custom:
         train, validation, test = split_parameter_grid(
-            classes, seed=seed, validation=bool(validation_per_class))
+            classes, seed=seed, validation=use_validation)
     else:
         train = [c for c in classes if c not in held]
         test = [c for c in classes if c in held]
         validation = []
-        if validation_per_class:
+        if use_validation:
             rng = np.random.default_rng(seed + 2)
             keep = set(train)
             for index in rng.permutation(len(train)):
@@ -74,6 +87,9 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=4, 
             if not validation:
                 raise ValueError("No available independent validation class")
             train = [c for c in train if c in keep]
+    if evaluation_target is not None:
+        validation_per_class = (evaluation_target + len(validation) - 1) // len(validation)
+        heldout_per_class = (evaluation_target + len(test) - 1) // len(test)
     train_sizes = {(c.node_count, c.edge_count) for c in train}
     metadata = dict(domain="artificial", split=split, seed=seed,
                     protocol=protocol, train_classes=[c.vector[:4] for c in train],

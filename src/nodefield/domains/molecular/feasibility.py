@@ -1,6 +1,7 @@
 """Fit the existing Boolean molecule feasibility stack on positive examples."""
 
 from itertools import islice
+from operator import length_hint
 from pathlib import Path
 import json
 import os
@@ -32,7 +33,8 @@ def fit_molecular_feasibility(examples, *, workers=1, batch_size=2048, verbose=0
     forbidden = None
     count = 0
     with parallel_config(backend="loky", inner_max_num_threads=1):
-        with tqdm(desc="Fit feasibility", unit="graph", disable=not verbose) as progress:
+        with tqdm(total=length_hint(stream) or None,
+                  desc="Fit feasibility", unit="graph", disable=not verbose) as progress:
             while batch := list(islice(stream, batch_size)):
                 graphs = [typed_graph(c.atoms, c.adjacency) for c in batch]
                 estimator.fit(graphs)
