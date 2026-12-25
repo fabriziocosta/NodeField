@@ -126,6 +126,14 @@ than the original real graphs. New conditions with no observed target are
 the motivating research direction. The present API accepts those conditions;
 automatic hypothesis selection is not yet implemented.
 
+An optional feasibility-guided policy uses the frozen estimator as a source
+of experimental feedback rather than just a rejection filter. It explores
+near-neighbor interpolations, scores actual graphs using global violations
+and condition discrepancy, and can prioritize edits at nodes associated
+with forbidden features. Intermediate proposals may fail learned support,
+but accepted teaching graphs must pass the Boolean gate and preserve
+conditioning fidelity. See [feasibility-guided experiments](EXPERIMENTAL_LEARNING.md#9-learning-from-feasibility-guided-experiments).
+
 The independent oracle optimizer can search for valuable candidates without
 changing weights. It is complementary to experimental learning; graph
 denoising is instead training a dedicated graph-to-graph editor.

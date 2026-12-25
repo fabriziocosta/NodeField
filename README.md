@@ -56,6 +56,7 @@ best_graph = result.best_graph
 - [API](docs/API.md): settings, training, generation, and oracle optimization.
 - [Learning from experimentation](docs/EXPERIMENTAL_LEARNING.md): interleave imitation and independent hypothesis testing; distil verified outcomes.
 - [Oracle optimization](docs/OPTIMIZATION.md): search algorithm, surrogate learning, and budgets.
+- [Feasibility-guided experimentation](docs/experiments/molecular/feasibility_experimentation/README.md): measured global and node-local search, interpolation/displacement and student-learning controls.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
 Start with [Notebook 01](notebooks/01_shared_pipeline.ipynb) for the

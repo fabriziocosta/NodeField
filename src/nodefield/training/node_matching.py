@@ -6,7 +6,7 @@ from scipy.optimize import linear_sum_assignment
 
 
 def align_node_sets(
-    pred, x, labels, adj, slots, n, type_cost=0.10, *, target_groups=None, batched_cost=True
+    pred, x, labels, adj, slots, n, type_cost=0.10, *, target_groups=None, batched_cost=True, return_order=False
 ):
     """Align unordered true rows to predicted slots (no adjacency signal in matching)."""
     p = pred.detach().cpu().numpy()
@@ -44,4 +44,4 @@ def align_node_sets(
     yy = labels.gather(1, order)
     aa = adj.gather(1, order[..., None].expand(-1, -1, adj.shape[-1]))
     aa = aa.gather(2, order[:, None, :].expand(-1, adj.shape[1], -1))
-    return xx, yy, aa
+    return (xx, yy, aa, order) if return_order else (xx, yy, aa)

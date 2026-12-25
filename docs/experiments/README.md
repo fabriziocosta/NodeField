@@ -7,6 +7,8 @@ experimental learning.
 
 ## Measured results
 
+- **Feasibility-guided experimentation:** [molecular hypothesis exploration and localized support feedback](molecular/feasibility_experimentation/README.md), [Notebook 12](../../notebooks/12_feasibility_experimentation.ipynb).
+
 - **End-to-end autoregressive learning:** [controlled gradient-flow experiment](shared/end_to_end_proposal/README.md), [Notebook 11](../../notebooks/11_end_to_end_proposal.ipynb).
 
 - **Full component ablation:** [matched factorial study](shared/component_ablation/README.md), [Notebook 10](../../notebooks/10_component_ablation.ipynb).

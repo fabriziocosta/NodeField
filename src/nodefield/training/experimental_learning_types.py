@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Mapping
 from numbers import Integral
 import math
 import numpy as np
 
 from nodefield.pipeline import GraphCandidate
+from nodefield.training.feasibility_exploration import FeasibilityGuidance
 
 
 @dataclass(frozen=True)
@@ -44,8 +46,25 @@ class ExperimentalLearningSettings:
     patience: int | None = None
     validation_min_delta: float = 0.0
     restore_best: bool = True
+    feasibility_guidance: FeasibilityGuidance | None = None
+    local_preference_weight: float = 0.0
+    achieved_fraction: float = 0.0
 
     def __post_init__(self):
+        if isinstance(self.feasibility_guidance, Mapping):
+            object.__setattr__(self, "feasibility_guidance", FeasibilityGuidance(**self.feasibility_guidance))
+        if self.feasibility_guidance is not None and not isinstance(self.feasibility_guidance, FeasibilityGuidance):
+            raise TypeError("feasibility_guidance must be FeasibilityGuidance or None")
+        if not math.isfinite(self.local_preference_weight) or self.local_preference_weight < 0:
+            raise ValueError("Local preference weight must be finite and nonnegative")
+        if not math.isfinite(self.achieved_fraction) or not 0 <= self.achieved_fraction <= 1:
+            raise ValueError("achieved_fraction must lie in [0, 1]")
+        if self.achieved_fraction and (self.preference_weight or self.local_preference_weight):
+            raise ValueError("Achieved-condition targets cannot use same-request preference losses")
+        if self.local_preference_weight and self.feasibility_guidance is None:
+            raise ValueError("Local preference requires feasibility guidance")
+        if self.feasibility_guidance is not None and self.teacher_relabel_nodes:
+            raise ValueError("Feasibility guidance preserves the requested type inventory")
         for name in ("rounds", "teacher_draws", "teacher_workers", "steps_per_round", "batch_size", "validation_interval"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
@@ -101,6 +120,12 @@ class ExperimentalExample:
     source_digest: str | None = None
     teacher_objective: str = "scorer"
     readout_evaluations: int = 0
+    feasibility_mode: str | None = None
+    initial_violations: float | None = None
+    final_violations: float | None = None
+    initial_fidelity: float | None = None
+    final_fidelity: float | None = None
+    training_condition: np.ndarray | None = None
 
     @property
     def gain(self):
@@ -132,6 +157,7 @@ class ExperimentalRound:
     alignment_rms_shift: float | None = None
     teacher_objective: str = "scorer"
     readout_evaluations: int = 0
+    achieved_examples: int = 0
 
 
 @dataclass(frozen=True)
@@ -158,6 +184,7 @@ class ExperimentalLearningResult:
             teacher_graph_evaluations=total("teacher_graph_evaluations"),
             verifier_evaluations=total("verifier_evaluations"),
             readout_evaluations=total("readout_evaluations"),
+            achieved_examples=sum(getattr(r, "achieved_examples", 0) for r in self.rounds),
             teacher_seconds=total("teacher_seconds"),
             training_seconds=total("training_seconds"),
         )

@@ -139,6 +139,115 @@ budget, including a real-only continuation control. See the
 [experimental learning white paper](EXPERIMENTAL_LEARNING.md) and
 [Notebook 07](../notebooks/07_experimental_learning.ipynb).
 
+### Feasibility-guided hypothesis exploration
+
+Use a frozen fitted feasibility estimator that exposes `node_violations(graphs)`.
+The matrix for each graph has one row per node and one column per active
+feasibility component. The sum reproduces the existing scalar violation
+count exactly. The estimator is not refit on generated examples.
+
+```python
+from nodefield import (
+    ExperimentalLearningSettings, FeasibilityGuidance,
+    sample_nearby_interpolations,
+)
+import numpy as np
+
+# Raw TRAINING condition vectors; optionally supply compatible group keys.
+hypotheses = sample_nearby_interpolations(
+    q_train_raw, 512, neighbors=8, seed=914,
+    groups=inventory_count_groups, min_cosine=.55, max_cosine=.97,
+)
+q_explore = np.stack([h.condition for h in hypotheses])
+
+report = model.learn_from_experiments(
+    q_explore, train_batches,
+    settings=ExperimentalLearningSettings(
+        teacher_draws=4, search_budget=48, teacher_workers=8,
+        replay_fraction=.75, steps_per_round=240,
+        feasibility_guidance=FeasibilityGuidance(mode="local"),
+    ),
+    use_feasibility=True,
+)
+```
+
+To transfer local variations instead of interpolating along a single segment,
+use `sample_neighbor_displacements()` (the MIMIC-style A/B/C policy):
+
+```python
+from nodefield import sample_neighbor_displacements
+
+hypotheses = sample_neighbor_displacements(
+    q_train_raw, 512, groups=inventory_count_groups, neighbors=24,
+    mutual=True, scales=(.5, 1., 1.5),
+    projector=lambda q: np.maximum(q, 0),  # molecular count coordinates
+)
+q_explore = np.stack([h.condition for h in hypotheses])
+```
+
+The generic utility transfers `q_A + scale * (q_C - q_B)`, with B a neighbor
+of A and C a neighbor of B. Its optional projector is supplied by the caller
+(e.g., enforce nonnegative molecular count coordinates); it records
+`projection_error` as the L2 change introduced by projection divided by
+the L2 size of the intended displacement. It does not assume the
+conditioning vector's computation or that a displaced state is realizable.
+
+Groups are optional and are external to NodeField; for molecular NSPPK
+they can encode equal node and edge counts. The sampling utility keeps
+endpoint pair identities and interpolation coefficients for provenance.
+It never assumes a hidden exact target graph.
+
+`FeasibilityGuidance(mode="gate" | "count" | "local")` selects binary
+screening, graded global-count search, or the same graded score plus
+node-local edit prioritization. The search budget counts distinct
+hard-valid scored edit candidates (not raw attempts); the final teacher must
+pass the frozen Boolean gate. The default cost adds `weight=.5` times
+violation count per node to actual-graph condition discrepancy. The
+`max_fidelity_degradation=.025` limit is in the units of the chosen
+condition discrepancy (normalized squared descriptor error for the default
+molecular scorer). Set `teacher_objective="verifier"` alongside a supplied
+independent `verifier` to use that as the fidelity term. The field's
+graph decoder, context estimator and feasibility estimator remain frozen.
+
+Teachers report separate `initial_violations`, `final_violations`,
+`initial_fidelity`, `final_fidelity` and `feasibility_mode` alongside
+the composite errors. No teacher is accepted by the graded criterion alone.
+The same actual-graph verification is repeated when reusing a cached
+experimental example.
+
+The optional `ExperimentalLearningSettings(local_preference_weight=...)`
+also uses node-local diagnostics during training: after independent
+permutation matching of the initial and improved node sets, it encourages
+the predicted embeddings to be closer to the verified outcome than to the
+violating initial nodes. The weights are the measured per-node violations,
+not learned classifications. Already feasible initial graphs contribute zero
+to this local preference term. Positive teacher imitation and real replay
+remain the main losses; the default local preference weight is zero.
+
+When an independent computation of achieved conditioning is available, a
+discovery can teach a precise (graph, realized condition) pair instead of
+an approximate (graph, requested condition) pair. This is optional:
+
+```python
+settings = ExperimentalLearningSettings(
+    feasibility_guidance=FeasibilityGuidance(mode="local"),
+    achieved_fraction=1.0,
+)
+result = model.learn_from_experiments(
+    q_explore, train_batches, settings=settings,
+    condition_observer=external_graph_to_condition,
+)
+```
+
+The observer accepts actual graphs and returns raw condition vectors. It is
+not inferred automatically from the generator; opaque conditions need an
+external observer to use this option. The original hypothesis is still
+used for search and acceptance and retained as `example.condition`;
+`example.training_condition` records the achieved target for training.
+The default `achieved_fraction=0` trains under the requested condition.
+Intermediate fractions mix achieved and requested labels. Same-request
+preference losses are incompatible with relabeling and are rejected.
+
 ## Optimize an external graph oracle
 
 A fitted model can optimize **any finite scalar graph objective**, not only its

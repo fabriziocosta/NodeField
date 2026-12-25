@@ -14,6 +14,7 @@ Read in order, using the py312 kernel:
 10. [09 – Prioritize the node representation](09_abstractgraph_priority.ipynb): full-size artificial and matched molecular comparisons.
 11. [10 – Full component ablation](10_component_ablation.ipynb): historical factorial results (read-only).
 12. [11 – End-to-end proposal learning](11_end_to_end_proposal.ipynb): historical end-to-end results (read-only).
+13. [12 – Feasibility-guided experimental learning](12_feasibility_experimentation.ipynb): hypothesis interpolation, graded and localized repairs, and generator-learning ablations.
 
 [Molecular workflows](molecular/) and [artificial workflows](artificial/) contain
 dataset preparation, training, sampling and evaluation notebooks. Earlier generator notebooks are available at [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments).

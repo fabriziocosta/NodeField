@@ -646,14 +646,17 @@ class NodeField:
 
     def learn_from_experiments(
         self, conditions, replay_batches, *, settings=None, validation_batches=None,
-        use_feasibility=None, candidate_filter=None, verifier=None, cached_examples=None, verbose=0,
+        use_feasibility=None, candidate_filter=None, verifier=None, cached_examples=None,
+        condition_observer=None, verbose=0,
     ):
         """Interleave learning from experiments with imitation, in place.
 
         Generate, refine and score graphs under supplied hypotheses; distil
         accepted outcomes alongside real examples. The conditions may be
         newly proposed, rather than tied to an observed graph. An independent
-        verifier can judge actual outcomes.
+        verifier can judge actual outcomes. An optional condition_observer
+        computes the achieved conditioning of verified graphs for supervision
+        under realized conditions instead of approximate hypotheses.
 
         Use training-side raw conditions and a repeatable real replay factory
         yielding EncodedBatch objects in the fitted coordinates. Optional
@@ -667,7 +670,7 @@ class NodeField:
         return learn_from_experiments(self, conditions, replay_batches, settings=settings,
                        validation_batches=validation_batches, use_feasibility=use_feasibility,
                        candidate_filter=candidate_filter, verifier=verifier,
-                       cached_examples=cached_examples, verbose=verbose)
+                       cached_examples=cached_examples, condition_observer=condition_observer, verbose=verbose)
 
     def optimize(
         self, seeds: nx.Graph | GraphCandidate | Iterable[nx.Graph | GraphCandidate], oracle: Callable, *,

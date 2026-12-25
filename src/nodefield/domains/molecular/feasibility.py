@@ -130,6 +130,41 @@ class MolecularFeasibilityEstimator:
         preds = self.violations(graphs, estimator_mask=estimator_mask)
         return np.sum(preds, axis=1)
 
+    def node_violations(self, graphs, estimator_mask=None):
+        """Exact decomposition of violation counts by base node and estimator.
+
+        The same sparse node feature rows used by the fitted graph-level
+        estimator are masked by its forbidden feature buckets. Summing over
+        nodes reproduces `violations`; overlapping fragments contribute to
+        each participating node (not just one arbitrary representative).
+        Rows follow the original NetworkX graph node order.
+        """
+        from abstractgraph.graphs import AbstractGraph
+        from abstractgraph.vectorize import vectorize, graph_hash_label_function_factory
+
+        graphs = list(graphs)
+        selected = self._selected_estimators(estimator_mask)
+        result = [np.zeros((len(g), len(selected)), dtype=float) for g in graphs]
+        for col, (_, _, child) in enumerate(selected):
+            forbidden = child.cannot_exist_features_vec
+            if forbidden is None:
+                raise ValueError("Fit feasibility before requesting diagnostics")
+            label_function = graph_hash_label_function_factory(nbits=child.nbits)
+            for graph, matrix in zip(graphs, result):
+                abstract = AbstractGraph(graph=graph, label_function=label_function)
+                abstract.create_default_interpretation_node()
+                decomposition = child.decomposition_function or (lambda graph: graph)
+                abstract = decomposition(abstract)
+                x = vectorize(abstract, nbits=child.nbits, return_dense=False,
+                              label_function=label_function)
+                # Operate on nonzero entries; avoid dense 2**nbits vectors.
+                values = x.data * forbidden[x.indices]
+                counts = np.bincount(np.repeat(np.arange(x.shape[0]), np.diff(x.indptr)),
+                                     weights=values, minlength=x.shape[0])
+                index = {u: row for row, u in enumerate(abstract.base_graph)}
+                matrix[:, col] = [counts[index[u]] for u in graph]
+        return result
+
     def filter(self, graphs, targets=None, estimator_mask=None):
         from abstractgraph_ml.feasibility import filter_graphs_without_node_and_edge_label_attribute
         graphs = filter_graphs_without_node_and_edge_label_attribute(graphs)

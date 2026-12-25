@@ -126,8 +126,34 @@ def matched_preference_loss(nodes, mask, improved, initial, *, type_weight=0.0, 
     return torch.relu(margin + distance(improved) - distance(initial)).mean()
 
 
+def matched_local_preference_loss(nodes, mask, improved, initial, node_errors, *,
+                                  type_weight=0.0, margin=0.05):
+    """Prefer the actual repaired graph locally at diagnosed violating nodes.
+
+    Match the initial and improved node sets independently to the same
+    predicted slots. Carry the initial graph's measured node violation
+    weights through its matching permutation, rather than comparing
+    arbitrary node identifiers across alternate draws. Zero-weight graphs
+    (already feasible) contribute zero to this loss.
+    """
+    if not torch.equal(improved.node_counts, initial.node_counts) or not torch.equal(improved.q, initial.q):
+        raise ValueError("Local preference pairs must share a request and inventory")
+    if node_errors.shape != initial.labels.shape or not torch.isfinite(node_errors).all() or (node_errors < 0).any():
+        raise ValueError("Local preference needs aligned nonnegative node errors")
+    good, _, _ = align_node_sets(nodes, improved.nodes, improved.labels, improved.adjacency,
+                                 improved.slots, improved.node_counts, type_weight,
+                                 target_groups=improved.target_groups)
+    bad, _, _, order = align_node_sets(nodes, initial.nodes, initial.labels, initial.adjacency,
+                                      initial.slots, initial.node_counts, type_weight,
+                                      target_groups=initial.target_groups, return_order=True)
+    weights = node_errors.gather(1, order) * mask
+    gap = (nodes-good).square().mean(-1) - (nodes-bad).square().mean(-1)
+    per_graph = (torch.relu(margin + gap) * weights).sum(1) / weights.sum(1).clamp_min(1.)
+    return per_graph.mean()
+
+
 def _fit_student(model, teacher, negative, replay_batches, validation_batches, settings, round_no, verbose,
-                 *, preference_positive=None, loss_fn=joint_training_loss):
+                 *, preference_positive=None, negative_weights=None, loss_fn=joint_training_loss):
     """Same matched node/graph/context criterion, with a mixed training batch."""
     from tqdm.auto import tqdm
 
@@ -199,21 +225,33 @@ def _fit_student(model, teacher, negative, replay_batches, validation_batches, s
             optimizer.zero_grad(set_to_none=True)
             real_loss = loss(next_replay()).total
             total = real_loss * replay_count / size
-            pseudo_loss = imitation = preference = None
+            pseudo_loss = imitation = preference = local_preference = None
             if synthetic_count:
                 ids = rng.choice(len(teacher.q), synthetic_count, replace=len(teacher.q) < synthetic_count)
                 improved = _batch_to(teacher, model.device, ids)
                 output = loss(improved)
                 pseudo_loss = imitation = output.total
-                if settings.preference_weight:
+                if settings.preference_weight or settings.local_preference_weight:
                     initial = _batch_to(negative, model.device, ids)
                     actual_improved = improved if preference_positive is None else _batch_to(
                         preference_positive, model.device, ids)
-                    preference = matched_preference_loss(
-                        output.nodes, output.mask, actual_improved, initial,
-                        type_weight=training.type_weight, margin=settings.preference_margin,
-                    )
-                    pseudo_loss = imitation + settings.preference_weight * preference
+                    if settings.preference_weight:
+                        preference = matched_preference_loss(
+                            output.nodes, output.mask, actual_improved, initial,
+                            type_weight=training.type_weight, margin=settings.preference_margin,
+                        )
+                        pseudo_loss = pseudo_loss + settings.preference_weight * preference
+                    if settings.local_preference_weight:
+                        if negative_weights is None:
+                            raise ValueError("Local preference needs actual initial diagnostics")
+                        weights = negative_weights.index_select(
+                            0, torch.as_tensor(ids, device=negative_weights.device)
+                        )[:, :initial.labels.shape[1]].to(model.device)
+                        local_preference = matched_local_preference_loss(
+                            output.nodes, output.mask, actual_improved, initial, weights,
+                            type_weight=training.type_weight, margin=settings.preference_margin,
+                        )
+                        pseudo_loss = pseudo_loss + settings.local_preference_weight * local_preference
                 total = total + pseudo_loss * synthetic_count / size
             if not torch.isfinite(total):
                 raise ValueError("Non-finite experimental learning training loss")
@@ -225,6 +263,7 @@ def _fit_student(model, teacher, negative, replay_batches, validation_batches, s
                        pseudo_loss=None if pseudo_loss is None else float(pseudo_loss.detach().cpu()),
                        imitation_loss=None if imitation is None else float(imitation.detach().cpu()),
                        preference_loss=None if preference is None else float(preference.detach().cpu()),
+                       local_preference_loss=None if local_preference is None else float(local_preference.detach().cpu()),
                        real_examples=replay_count, pseudo_examples=synthetic_count)
             history.append(row)
             check = stopper is not None and (

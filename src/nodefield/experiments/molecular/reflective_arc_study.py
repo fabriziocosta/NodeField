@@ -22,41 +22,16 @@ from nodefield.pipeline import GenerationSettings, NodeField, TrainingSettings
 
 def nearby_arcs(conditions, count, seed, *, min_cosine=.55, max_cosine=.97):
     """Choose distinct pairs with equal counts and close, nonidentical descriptors."""
+    from nodefield.training.condition_exploration import sample_nearby_interpolations
     q = np.asarray(conditions, dtype=np.float32)
-    rng = np.random.default_rng(seed)
-    norm = q / np.maximum(1e-12, np.linalg.norm(q, axis=1, keepdims=True))
-    groups = {}
-    for i, row in enumerate(q):
-        groups.setdefault((int(row[0]), int(row[1])), []).append(i)
-    permitted = [np.asarray(group) for group in groups.values() if len(group) > 1]
-    if not permitted:
+    keys = [(int(row[0]), int(row[1])) for row in q]
+    if len(set(keys)) == len(keys):
         raise ValueError("No equal-inventory endpoint pairs")
-    weights = np.array([len(g) for g in permitted], float)
-    weights /= weights.sum()
-    seen, records = set(), []
-    for _ in range(max(1000, 100 * count)):
-        group = permitted[rng.choice(len(permitted), p=weights)]
-        i = int(rng.choice(group))
-        sim = norm[group] @ norm[i]
-        good = (group != i) & (sim >= min_cosine) & (sim <= max_cosine)
-        if not good.any():
-            continue
-        eligible = group[good]
-        # Close to a local neighborhood, without repeatedly selecting one pair.
-        close = eligible[np.argsort(sim[good])[-min(8, len(eligible)):]]
-        j = int(rng.choice(close))
-        key = tuple(sorted((i, j)))
-        if key in seen:
-            continue
-        seen.add(key)
-        alpha = float(rng.choice([.25, .5, .75]))
-        requested = (1-alpha)*q[i] + alpha*q[j]
-        records.append((i, j, alpha, requested))
-        if len(records) == count:
-            return records
-    if not records:
-        raise ValueError("No interpolation pairs met similarity bounds")
-    return records
+    hypotheses = sample_nearby_interpolations(
+        q, count, seed=seed, groups=keys,
+        min_cosine=min_cosine, max_cosine=max_cosine,
+    )
+    return [(h.left, h.right, h.alpha, h.condition) for h in hypotheses]
 
 
 def _config(manifest, device):

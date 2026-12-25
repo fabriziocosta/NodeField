@@ -25,6 +25,39 @@ def _improvement(initial, final, settings):
     )
 
 
+def _finish_guided_teacher(model, candidate_filter, verifier, settings, round_no, query, q,
+                           initial, pool, baseline_feasible, search_seed):
+    from .feasibility_exploration import guided_graph_search
+    guidance = settings.feasibility_guidance
+    # In guided mode the verifier (if supplied) supplies independent fidelity.
+    # Feasibility remains a separate measured term.
+    def fidelity(candidates):
+        return _verified_scores(model, q, candidates, verifier)
+
+    start, end, feasible, evaluated, scored, attempts = guided_graph_search(
+        model, q, [initial, *pool], guidance=guidance,
+        budget=settings.search_budget, seed=search_seed, fidelity=fidelity,
+        candidate_filter=candidate_filter,
+    )
+    independently_feasible = bool(start.violations == 0 and baseline_feasible)
+    final_gate = bool(end.violations == 0 and model.ensure_feasibility().predict([end.candidate.graph])[0]
+                      and model._accepted([end.candidate], candidate_filter)[0])
+    keep = feasible and final_gate and _improvement(start.cost, end.cost, settings)
+    before, after = (model._score(q, [start.candidate, end.candidate]) if verifier is not None
+                     else (start.fidelity, end.fidelity))
+    return ExperimentalExample(
+        round_no, query, q.copy(), start.candidate, end.candidate,
+        start.cost, end.cost, float(before), float(after), bool(keep),
+        independently_feasible, final_gate, teacher_attempts=settings.teacher_draws + attempts,
+        teacher_graph_evaluations=evaluated,
+        verifier_evaluations=evaluated if verifier is not None else 0,
+        teacher_objective=settings.teacher_objective,
+        readout_evaluations=2 if verifier is not None else evaluated,
+        feasibility_mode=guidance.mode, initial_violations=start.violations,
+        final_violations=end.violations, initial_fidelity=start.fidelity, final_fidelity=end.fidelity,
+    )
+
+
 def _finish_teacher(model, candidate_filter, verifier, settings, round_no, query, q,
                     initial, pool, baseline_feasible, search_seed):
     """Finish one condition from already decoded proposals and its fixed seed."""
@@ -33,6 +66,9 @@ def _finish_teacher(model, candidate_filter, verifier, settings, round_no, query
             round_no, query, q.copy(), None, None, None, None,
             None, None, False, teacher_attempts=1,
             teacher_objective=settings.teacher_objective)
+    if settings.feasibility_guidance is not None:
+        return _finish_guided_teacher(model, candidate_filter, verifier, settings, round_no,
+                                      query, q, initial, pool, baseline_feasible, search_seed)
     # The default learned/exact readout drives search. An explicitly
     # supplied independent oracle can instead drive every teacher ranking.
     # No additional domain-specific move or target graph is introduced.
@@ -169,7 +205,7 @@ def _snapshot(model, candidate_filter, verifier):
             model.to(original_device)
 
 
-def _teacher_examples(model, conditions, settings, round_no, candidate_filter, verifier, verbose):
+def _teacher_examples(model, conditions, settings, round_no, candidate_filter, verifier, verbose, *, draw_seed_stride=None):
     """Evaluate the first draw, then search toward precisely the same condition."""
     from contextlib import ExitStack
     from tqdm.auto import tqdm
@@ -206,7 +242,8 @@ def _teacher_examples(model, conditions, settings, round_no, candidate_filter, v
                 )
                 if not len(indices):
                     break
-                proposals = model.propose(queries[indices], seed=seed + start * settings.teacher_draws + draw)
+                stride = settings.teacher_draws if draw_seed_stride is None else draw_seed_stride
+                proposals = model.propose(queries[indices], seed=seed + start * stride + draw)
                 generated = (
                     [model._validate_candidate(model.decoder(p), p) for p in proposals]
                     if executor is None else executor.map(_worker_decode, proposals)
@@ -217,7 +254,7 @@ def _teacher_examples(model, conditions, settings, round_no, candidate_filter, v
                     if not draw:
                         baseline[i] = candidate
                         baseline_feasible[i] = keep
-                    if keep:
+                    if keep or settings.feasibility_guidance is not None:
                         pools[i].append(candidate)
             # Assign one deterministic per-condition random seed in the
             # previous serial order, independently of worker completion.
@@ -247,8 +284,12 @@ def _reuse_teachers(model, conditions, cached_examples, settings, candidate_filt
             raise ValueError("Cached teachers must retain the original condition order")
         if row.teacher_objective != settings.teacher_objective:
             raise ValueError("Cached teachers must use the original teacher_objective")
+        if getattr(row, "feasibility_mode", None) != (settings.feasibility_guidance.mode if settings.feasibility_guidance else None):
+            # The no-decode row has no measured search policy.
+            if row.initial is not None:
+                raise ValueError("Cached teacher guidance must match the requested mode")
         if not row.accepted:
-            current.append(replace(row, round=1, accepted=False, teacher_attempts=0,
+            current.append(replace(row, round=1, accepted=False, training_condition=None, teacher_attempts=0,
                                    teacher_graph_evaluations=0, verifier_evaluations=0,
                                    readout_evaluations=0))
             continue
@@ -261,7 +302,13 @@ def _reuse_teachers(model, conditions, cached_examples, settings, candidate_filt
                     or candidate.graph.number_of_edges() != plan.edge_counts[0]
                     or not np.array_equal(candidate.proposal.condition, q)):
                 raise ValueError("Cached graph differs from the original request inventory")
-        initial_feasible, final_feasible = model._accepted([row.initial, row.final], candidate_filter)
+        estimator = model.ensure_feasibility() if settings.feasibility_guidance is not None else None
+        # In the guided case the exact Boolean estimator is evaluated once
+        # below; do not redundantly call the same bound method as a filter.
+        if estimator is not None and getattr(candidate_filter, "__self__", None) is estimator:
+            initial_feasible, final_feasible = True, True
+        else:
+            initial_feasible, final_feasible = model._accepted([row.initial, row.final], candidate_filter)
         before, after = model._score(q, [row.initial, row.final])
         if verifier is None:
             if row.verifier_evaluations:
@@ -269,8 +316,29 @@ def _reuse_teachers(model, conditions, cached_examples, settings, candidate_filt
             initial_error, final_error = before, after
         else:
             initial_error, final_error = _verified_scores(model, q, [row.initial, row.final], verifier)
+        if settings.feasibility_guidance is not None:
+            from .feasibility_exploration import assess_candidates
+            guidance = settings.feasibility_guidance
+            a, b = assess_candidates(model, q, [row.initial, row.final], guidance,
+                                     lambda candidates: [initial_error, final_error])
+            initial_fidelity, initial_v, _, initial_cost = a
+            final_fidelity, final_v, _, final_cost = b
+            initial_gate, final_gate = estimator.predict([row.initial.graph, row.final.graph])
+            current.append(replace(
+                row, round=1, training_condition=None, initial_error=initial_cost, final_error=final_cost,
+                initial_score=float(before), final_score=float(after),
+                initial_feasible=bool(initial_gate and initial_feasible),
+                final_feasible=bool(final_gate and final_feasible),
+                accepted=bool(final_gate and final_feasible and final_v == 0
+                              and final_fidelity <= initial_fidelity + guidance.max_fidelity_degradation
+                              and _improvement(initial_cost, final_cost, settings)),
+                initial_violations=initial_v, final_violations=final_v,
+                initial_fidelity=initial_fidelity, final_fidelity=final_fidelity,
+                teacher_attempts=0, teacher_graph_evaluations=2,
+                verifier_evaluations=0 if verifier is None else 2, readout_evaluations=2))
+            continue
         current.append(replace(
-            row, round=1, initial_error=float(initial_error), final_error=float(final_error),
+            row, round=1, training_condition=None, initial_error=float(initial_error), final_error=float(final_error),
             initial_score=float(before), final_score=float(after),
             accepted=bool(final_feasible and (settings.teacher_objective == "verifier" or after < before)
                           and _improvement(initial_error, final_error, settings)),

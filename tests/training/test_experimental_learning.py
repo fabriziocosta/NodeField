@@ -436,3 +436,101 @@ def test_optional_untyped_teacher_relabels_without_changing_graph_counts(monkeyp
     model.backbone.n_types = 2
     with pytest.raises(ValueError, match="untyped"):
        model.learn_from_experiments([[3.]], replay, settings=replace(cfg, teacher_relabel_nodes=True))
+
+
+def test_feasibility_guidance_rechecks_localized_experiments_and_cache(monkeypatch):
+    from nodefield import FeasibilityGuidance
+    from nodefield.optimization.spaces import LabelledGraphSpace
+
+    class Estimator:
+        def node_violations(self, graphs):
+            return [np.array([[float(degree == 2)] for _, degree in g.degree()]) for g in graphs]
+        def predict(self, graphs):
+            return np.array([not x.any() for x in self.node_violations(graphs)])
+
+    model, replay, _ = fixture(monkeypatch)
+    model.domain_adapter.feasibility_estimator = Estimator()
+    model.domain_adapter.optimization_space = lambda m, seeds, cfg: LabelledGraphSpace(m,seeds,cfg)
+    cfg = settings(teacher_draws=1, search_budget=16, feasibility_guidance=FeasibilityGuidance(mode="local"))
+    result = model.learn_from_experiments([[3.]], replay, settings=cfg, use_feasibility=True)
+    row, = result.examples
+    assert row.initial_violations == 2
+    assert row.final_violations == 0
+    assert row.accepted and row.final_feasible and not row.initial_feasible
+    assert row.final_fidelity < row.initial_fidelity
+    assert row.teacher_graph_evaluations <= 17
+    assert model.feasibility_estimator.predict([row.final.graph])[0]
+    assert nx.is_isomorphic(row.final.graph, graph(True))
+    assert result.statistics["optimizer_steps"] == 2
+
+    student, replay, _ = fixture(monkeypatch)
+    student.domain_adapter.feasibility_estimator = Estimator()
+    student.domain_adapter.optimization_space = lambda m, seeds, cfg: LabelledGraphSpace(m,seeds,cfg)
+    replayed = student.learn_from_experiments([[3.]], replay, settings=cfg, use_feasibility=True,
+                                             cached_examples=result.examples)
+    assert replayed.examples[0].accepted and replayed.examples[0].teacher_attempts == 0
+    assert replayed.examples[0].final_violations == 0
+    from dataclasses import asdict
+    assert ExperimentalLearningSettings(**asdict(cfg)) == cfg
+
+
+def test_local_preference_measured_risk_follows_permutation(monkeypatch):
+    from nodefield.training.experimental_learning_student import matched_local_preference_loss
+    model, replay, _ = fixture(monkeypatch)
+    real = next(replay())
+    initial = replace(real, nodes=real.nodes.clone())
+    improved = replace(real, nodes=real.nodes + .2)
+    nodes = real.nodes.clone().requires_grad_()
+    weights = torch.tensor([[0.,1.,2.,0.], [0.,0.,0.,0.]])
+    mask = real.mask
+    loss = matched_local_preference_loss(nodes, mask, improved, initial, weights)
+    assert loss > 0
+    loss.backward()
+    assert torch.isfinite(nodes.grad).all()
+    assert torch.count_nonzero(nodes.grad[1]) == 0
+    order = torch.tensor([2,0,3,1])
+    permuted = replace(initial, nodes=initial.nodes[:,order], labels=initial.labels[:,order],
+                       adjacency=initial.adjacency[:,order][:,:,order])
+    same_loss = matched_local_preference_loss(nodes.detach(), mask, improved, permuted, weights[:,order])
+    torch.testing.assert_close(loss.detach(), same_loss)
+    assert matched_local_preference_loss(nodes.detach(), mask, improved, initial, torch.zeros_like(weights)) == 0
+
+
+def test_experimental_discovery_can_be_learned_under_its_observed_condition(monkeypatch):
+    model,replay,_=fixture(monkeypatch)
+    q=np.array([[2.9]],dtype=np.float32)
+    cfg=settings(achieved_fraction=1.)
+    with pytest.raises(ValueError,match="external condition_observer"):
+        model.learn_from_experiments(q,replay,settings=cfg)
+    observed=lambda gs:np.array([[max(dict(g.degree()).values())] for g in gs],dtype=np.float32)
+    result=model.learn_from_experiments(q,replay,settings=cfg,condition_observer=observed)
+    row,=result.examples
+    assert row.accepted
+    np.testing.assert_array_equal(row.condition,q[0])
+    np.testing.assert_array_equal(row.training_condition,np.array([3.],np.float32))
+    np.testing.assert_array_equal(model.domain_adapter.calls[-1][1],np.array([[3.]],np.float32))
+    assert result.statistics['achieved_examples']==1
+    with pytest.raises(ValueError,match="same-request preference"):
+        settings(achieved_fraction=.5,preference_weight=.2)
+
+
+def test_feasibility_guidance_accepts_independent_condition_fidelity(monkeypatch):
+    from nodefield import FeasibilityGuidance
+    from nodefield.optimization.spaces import LabelledGraphSpace
+    class Estimator:
+        def node_violations(self, graphs):
+            return [np.array([[float(degree == 2)] for _,degree in g.degree()]) for g in graphs]
+        def predict(self, graphs):
+            return np.array([not x.any() for x in self.node_violations(graphs)])
+    model,replay,_=fixture(monkeypatch)
+    model.domain_adapter.feasibility_estimator=Estimator()
+    model.domain_adapter.optimization_space=lambda m,seeds,cfg:LabelledGraphSpace(m,seeds,cfg)
+    # The external fidelity evaluator prefers the star; the learned scorer doesn't.
+    model.scorer=lambda q,cs:[max(dict(c.graph.degree()).values())-2 for c in cs]
+    verifier=lambda q,cs:[3-max(dict(c.graph.degree()).values()) for c in cs]
+    cfg=settings(teacher_draws=1,search_budget=16,teacher_objective="verifier",
+                 feasibility_guidance=FeasibilityGuidance(mode="local"))
+    row,=model.learn_from_experiments([[3.]],replay,settings=cfg,verifier=verifier).examples
+    assert row.accepted and row.final_fidelity==0 and row.initial_fidelity==1
+    assert row.final_score>row.initial_score
+    assert row.final_violations==0

@@ -103,3 +103,35 @@ def test_nodefield_owns_feasibility_fit_and_saved_generation_settings(tmp_path):
     assert result.deduplicated
     assert result.attempts <= 4
     assert all(restored.feasibility_estimator.predict([c.graph])[0] for c in result.candidates)
+
+
+def test_local_violation_rows_exactly_decompose_global_counts():
+    pytest.importorskip("abstractgraph_ml.feasibility")
+    pytest.importorskip("rdkit")
+    import networkx as nx
+    from rdkit import Chem
+    from nodefield.domains.molecular.adapter import case_from_mol
+    from nodefield.domains.molecular.features import typed_graph
+    from nodefield.domains.molecular.feasibility import fit_molecular_feasibility
+    cases = [case_from_mol(Chem.MolFromSmiles(s)) for s in
+             ["CCCCCC", "CCCCCO", "C1CCCCC1"]]
+    estimator = fit_molecular_feasibility(cases)
+    graph_cases = cases + [case_from_mol(Chem.MolFromSmiles(s)) for s in
+                           ["CCCCCN", "CC1CCCC1", "CC(C)CCC"]]
+    gs = [typed_graph(c.atoms, c.adjacency) for c in graph_cases]
+    local = estimator.node_violations(gs)
+    expected = estimator.violations(gs)
+    np.testing.assert_array_equal(np.stack([x.sum(0) for x in local]), expected)
+    np.testing.assert_array_equal(expected.sum(1) == 0, estimator.predict(gs))
+    assert local[-1].sum() > 0
+    assert np.count_nonzero(local[-1].sum(1)) > 0
+    # Reverse insertion order and change identifiers. The local attribution
+    # is associated to the original base node, not the position of its ID.
+    original = gs[-1]
+    relabeled = nx.Graph()
+    relabeled.add_nodes_from((f"n{u}", original.nodes[u]) for u in reversed(list(original)))
+    relabeled.add_edges_from((f"n{u}", f"n{v}", d) for u,v,d in original.edges(data=True))
+    values = estimator.node_violations([relabeled])[0]
+    np.testing.assert_array_equal(values, local[-1][::-1])
+    mask = [True,False,False,True,False]
+    np.testing.assert_array_equal(estimator.node_violations(gs, mask)[-1], local[-1][:,mask])

@@ -406,9 +406,25 @@ fidelity, preserve diversity, and keep held-out evaluation separate.
 
 The optional implementation already accepts caller-supplied conditions and
 an independent graph-level verifier, with real-example replay in each mixed
-batch. It does not yet autonomously select hypotheses or establish a benefit
-for a general exploration curriculum. The new interpretation motivates that
+batch. It offers explicit neighbor-interpolation and displacement hypothesis
+sampling, but does not yet autonomously select a curriculum or establish
+a benefit for general experimental learning. The new interpretation motivates that
 research direction, not a claim that the prior experiments demonstrated it.
+
+A particularly natural source of experimental evidence is structural
+feasibility. Interpolate between nearby observed intentions, or transfer a local neighbor
+displacement as in MIMIC, and inspect the
+realized graph against a frozen estimator of structural support, and use
+the location of forbidden fragments to target repairs. The global score
+answers whether a structure is supported; the per-node attribution offers
+a clue about where to intervene. This constitutes external evidence
+relative to the generator, although support learned from positive examples
+is not the same thing as independently established physical feasibility.
+The fidelity to the original intention must still be measured separately.
+A verified discovery whose achieved state differs from the hypothesis can
+also be learned under its independently observed achieved conditioning.
+This distinguishes testing a hypothesis from incorrectly treating the
+hypothesis as a ground-truth description of its outcome.
 
 The on-policy aspect is related to [DAgger](https://proceedings.mlr.press/v15/ross11a.html),
 but its expert-action setting and guarantees do not transfer directly.

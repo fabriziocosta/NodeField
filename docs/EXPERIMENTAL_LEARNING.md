@@ -721,3 +721,154 @@ reported separately.
 
 Repository evidence and reproducibility are maintained separately in
 [experiments](experiments/README.md). This white paper describes the architecture, historical evidence, optional learning mechanism, and the measured limitations and successes of the new experiments.
+
+## 9. Learning from feasibility-guided experiments
+
+A learned structural-support estimator can supply an additional source of
+experimental evidence. It is not a chemical oracle or a probability of
+feasibility: it reports whether a graph contains structural features that
+were absent from the positive training set. The trained estimator remains
+frozen, and the domain still enforces hard chemical and graph constraints.
+
+### 9.1 Hypotheses obtained by interpolating observations
+
+Draw a random observed conditioning vector and select one of its k nearest
+eligible neighbors. Interpolate the **raw** conditioning coordinates:
+
+`q = (1 − α) q_left + α q_right`, with `0 < α < 1`.
+
+There need not be a real graph with precisely this condition. The
+conditioning-vector computation remains external to NodeField. Optional
+group keys restrict endpoint pairs to compatible discrete metadata; for
+molecular NSPPK we group by node and edge counts, so a fractional request
+does not imply fractional atoms or bonds. Generation still predicts the
+atom inventory from the interpolated condition.
+
+An alternative, adopted from the [MIMIC local-neighbor displacement
+policy](https://github.com/fabriziocosta/MIMIC/blob/master/docs/WHITEPAPER.md#policy-b-local-displacement-transfer), transfers an observed direction from one neighborhood to another:
+
+`q_new = q_A + λ (q_C − q_B)`.
+
+Here B is a neighbor of A and C is a neighbor of B; optionally require
+the B–C relation to be mutual. This explores states beyond the line between
+two observations, while borrowing locally observed directions rather than
+adding arbitrary noise. Group keys preserve discrete metadata. A
+caller-supplied projection can enforce descriptor support (e.g. nonnegative
+NSPPK coordinates); its distortion is reported explicitly. Neither
+interpolation nor displacement guarantees that a fractional condition can
+be realized by a graph.
+
+Use training-side neighbors to generate experimental training examples;
+use independent validation and test scaffold partitions for evaluation.
+A condition interpolated between two graphs is a hypothesis about a
+possible descriptor, not a claim about physical realizability.
+
+### 9.2 Global and local feasibility evidence
+
+Let `v[i, j]` be the contribution of base node i to the forbidden
+feature count of feasibility estimator j. The vectorizer already computes
+sparse per-node feature rows. Multiplying each row by the corresponding
+frozen forbidden-bucket mask gives the node-local violation matrix.
+The global violation count is exactly:
+
+`V(G) = Σ_i Σ_j v[i, j]`.
+
+This is a count of forbidden **feature incidences**, including overlapping
+subgraphs and their existing weights, not necessarily the number of distinct
+forbidden fragments. The scalar and per-node diagnostics therefore contain
+the same total evidence, but the local matrix supplies credit assignment.
+A nonzero count is not a calibrated probability.
+
+During bounded search use two separate measurements: the actual-graph
+conditioning discrepancy `e(q, G)` and the violation count normalized by
+the node count. The current search cost is
+
+`e(q, G) + λ V(G) / |G|`.
+
+This is a search heuristic, not a replacement for the hard Boolean
+decision. In particular, a familiar but irrelevant graph with zero
+violations should not be preferred as a training target. Keep the condition
+fixed, preserve the planned node and edge counts and type inventory, and
+accept a teaching graph only if the independent Boolean estimator passes,
+the composite objective improves, and the conditioning error is at most
+a declared tolerance worse than its original value.
+
+### 9.3 Three matched experimental search policies
+
+- **Gate:** use only the Boolean pass/fail decision when choosing search
+  parents; when no initial candidate passes, try edits of the initial
+  candidates. Never expand an infeasible edit as a new stepping stone.
+- **Count:** use the graded scalar cost, including infeasible but hard-valid
+  intermediate graphs, to escape the discontinuous Boolean filter.
+- **Local:** use exactly the same scalar cost and scored-candidate budget as
+  Count. In addition, prioritize proposed edits that touch nodes with
+  high violation burden, while retaining random exploration. The
+  priority of an edit is the sum of involved-node burdens divided by
+  the square root of the number of involved nodes. No additional
+  molecule-specific motif repair rule is given to the generator.
+
+All modes measure actual decoded graphs, deduplicate canonical identities,
+and check chemical sanitization and connectivity before scoring. For
+accepted experimental examples, train on their actual re-encoded node
+sets under the original interpolated request, interleaving real imitation
+examples. A discovery may be a novel feasible graph without outperforming the nearest
+observed example in conditioning space. That distinction is vital. For
+interpolation, the original endpoints can be extraordinarily close to the
+target. Measure the nearest observed descriptor error across the training
+set, and select useful gap hypotheses without inspecting held-out results.
+
+If the achieved state can be observed independently, an optional transfer
+policy labels the verified graph with that achieved conditioning rather
+than its imperfect requested conditioning. This supplies exact supervision
+for a newly discovered object and still retains the original hypothesis
+and its fidelity in the report. For opaque conditions without such an
+observer, train under the original request and apply stronger fidelity
+verification. The achieved-label policy is an alternative to
+same-request preference learning.
+
+A final feasible repair is a discovery, but it is not proof
+that the generator has internalized the discovery. That requires a
+separate matched continuation experiment and untouched conditioning queries.
+
+A second, optional use of local credit assignment is in experimental
+learning itself. Match the initial and corrected actual-node sets
+independently to the predicted slots. Transport the initial graph's
+measured per-node violation weights through the matching permutation and
+apply a margin preference toward the corrected node embeddings, weighted
+only at affected slots. This avoids assuming a serialization or a common
+node-ID assignment across different generated alternatives. An already
+feasible initial graph contributes no local preference loss. The ordinary
+positive teacher loss and real imitation replay remain intact. This is
+optional, and its merit must be tested separately from localized search.
+
+### 9.4 Measured distinction: improving a search is not improving a learner
+
+On 256 scaffold-held-out molecular interpolation requests, the first
+draw passed structural support on 60 requests. At the same 48 additional
+scored edits, the Boolean-only, global-count and local-credit policies
+reached 185, 231 and 243 feasible results respectively. The node-local
+advantage over count search was +4.7 percentage points (paired 95%
+bootstrap interval +1.2 to +8.2). Conditioning discrepancy also improved
+relative to the original draw. This supports local credit assignment at
+the graph-repair stage.
+
+However, proximity to observed endpoints matters: a repaired graph can
+be worse supervision for an interpolation than a nearby observed molecule.
+Selecting larger training-side gaps found more genuinely improved hypotheses,
+but simply increasing numerical novelty via MIMIC-style neighbor
+displacement was not enough. Even smaller and PCA-based displacements
+largely failed to beat the nearest observed descriptors. A displacement
+in hashed feature space is not necessarily a transferable structural edit.
+An externally observed achieved context is an alternative precise label
+for an experimentally discovered graph.
+
+The full [feasibility experimentation report](experiments/molecular/feasibility_experimentation/README.md)
+and [Notebook 12](../notebooks/12_feasibility_experimentation.ipynb)
+separate repair improvement, novel discovery, student-only transfer,
+and a differentiable support readout learned from actual localized
+violations. Keep successful graph search distinct from an established
+benefit to generator learning.
+
+See [API](API.md#learn-from-experimentation) for the optional
+`FeasibilityGuidance`, `local_preference_weight`, `achieved_fraction`
+and neighbor hypothesis utilities.
