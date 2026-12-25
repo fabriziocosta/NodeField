@@ -28,6 +28,8 @@ class SearchSettings:
     distance: str = "cosine"
     seed: int = 914
     batch_size: int = 64
+    refinement_evals: int = 0
+    refinement_strict: bool = False
 
     def __post_init__(self):
         if not 0 < self.m < self.k:
@@ -35,6 +37,8 @@ class SearchSettings:
         if min(self.samples, self.rounds, self.elite_size,
                self.attempts_per_sample, self.batch_size) < 1:
             raise ValueError("Search budgets and elite size must be positive")
+        if self.refinement_evals < 0:
+            raise ValueError("Refinement budget must be nonnegative")
         if self.elite_size > self.k - self.m:
             raise ValueError("Elite size cannot exceed the available neighbors")
         if self.distance not in ("cosine", "relative_l2"):
@@ -62,7 +66,7 @@ class DescriptorOracle:
         norms = np.linalg.norm(x, axis=1)
         if np.any(norms == 0):
             raise ValueError("Cosine distance requires nonzero descriptors")
-        return np.clip(1 - x@self._target/(norms*self._norm), 0., 2.)
+        return np.clip(1 - np.einsum("ij,j->i",x,self._target)/(norms*self._norm), 0., 2.)
 
 
 @dataclass(frozen=True)
@@ -188,7 +192,7 @@ def cosine_centroid_proxy(points: Sequence[ScoredMolecule], weights=None) -> flo
     x=np.stack([p.descriptor for p in points]).astype(np.float64)
     w=np.ones(len(points))/len(points) if weights is None else np.asarray(weights,dtype=float)
     w=w/w.sum()
-    mean=w@x
+    mean=np.einsum("i,ij->j",w,x)
     dot=float(w @ (np.linalg.norm(x,axis=1)*np.array([1-p.distance for p in points])))
     return float(np.clip(1-dot/np.linalg.norm(mean),0.,2.))
 
@@ -238,6 +242,49 @@ class SearchResult:
         return self.rounds[-1].best_generated if self.rounds else None
 
 
+def _refine_samples(model, q, candidates, archive, settings):
+    """Improve centroid realization before any hidden-target oracle query."""
+    from nodefield.domains.molecular.adapter import molecule_from_graph
+    from nodefield.domains.molecular.features import BONDS
+    from nodefield.reconstruction.pipeline_feedback import DescriptorRefiner
+
+    if not settings.refinement_evals or not candidates:
+        return candidates,0,0
+    feasibility=model.ensure_feasibility() if settings.use_feasibility else None
+    def valid(graph):
+        # Always enforce chemistry. Optionally require learned support at
+        # every edit; the default validates the final edited proposal only.
+        return molecule_from_graph(graph) is not None and (
+            not settings.refinement_strict or feasibility is None
+            or bool(feasibility.predict([graph])[0]))
+    refiner=DescriptorRefiner(model.domain_adapter.descriptor,valid,
+        tuple({"label":label} for label in BONDS.values()),settings.distance,
+        settings.refinement_evals,settings.seed)
+    occupied={p.smiles for p in archive}
+    # Reserve every original candidate's key: refinement cannot steal another
+    # candidate's identity or reduce the number of unique oracle queries.
+    reserved={canonical_molecular_identity(c.graph) for c in candidates}
+    refined=[refiner(q,c) for c in candidates]
+    accepted=(np.ones(len(refined),dtype=bool) if feasibility is None or settings.refinement_strict
+              else np.asarray(feasibility.predict([c.graph for c in refined]),dtype=bool))
+    if accepted.shape != (len(refined),):
+        raise ValueError("Feasibility estimator must return one decision per refined graph")
+    results=[]
+    evaluations=changed=0
+    for c, edited, feasible in zip(candidates,refined,accepted):
+        original=canonical_molecular_identity(c.graph)
+        evaluations+=edited.diagnostics["descriptor_refinement_evaluations"]
+        identity=canonical_molecular_identity(edited.graph)
+        if feasible and identity!=original and identity not in (occupied|reserved):
+            c=edited
+            changed+=1
+            occupied.add(identity)
+        else:
+            occupied.add(original)
+        results.append(c)
+    return results,evaluations,changed
+
+
 def search_needle(model, available, oracle: Callable, settings: SearchSettings, *,
                   strategy="adaptive", verbose=1) -> SearchResult:
     """Generate from a centroid; measure actual outputs via scalar oracle only.
@@ -250,12 +297,13 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
     molecules rather than only the elite. Best-anchor search resumes from
     only the best observed molecule after the first round. Anchor-mix stays
     mostly at that observed descriptor while mixing in 25% of the elite mean.
+    Restart-mix alternates that exploitation with the initial full centroid.
     All begin from exactly the same visible neighbors, with the same seed
     schedule and proposal ceilings. No target/removed molecules or benchmark
     score enter this function; no training or oracle-gradient access occurs.
     """
-    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix"):
-        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor or anchor_mix")
+    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix"):
+        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix or restart_mix")
     if strategy in ("cosine_weighted", "cosine_archive") and settings.distance != "cosine":
         raise ValueError("Cosine weighting requires the cosine-distance oracle")
     initial = tuple(sorted(available, key=lambda p:p.distance))
@@ -275,7 +323,7 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         if round_index > 1:
             if strategy in ("cosine_weighted", "cosine_archive"):
                 weights = cosine_centroid_weights(parents)
-            elif strategy == "anchor_mix":
+            elif strategy == "anchor_mix" or (strategy == "restart_mix" and round_index % 2 == 0):
                 # Stay close to an actually observed molecule, while keeping
                 # a small convex step toward the other promising candidates.
                 weights = np.full(len(parents), .25/len(parents))
@@ -289,7 +337,9 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
             batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
             deduplicator=deduper, seed=(settings.seed+round_index*104729) % (2**31-1),
             verbose=0)
-        graphs = [c.graph for c in result.candidates]
+        candidates, refinement_evaluations, refinement_changed = _refine_samples(
+            model, q, result.candidates, archive, settings)
+        graphs = [c.graph for c in candidates]
         new = []
         realization = None
         if graphs:
@@ -313,12 +363,15 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         total_calls += len(new)
         history.append(SearchRound(round_index, q, tuple(p.smiles for p in parents),
                        tuple(new), archive[0], best_generated, total_attempts, total_calls,
-                       time.perf_counter()-start, result.statistics,
-                       proxy, realization))
+                       time.perf_counter()-start,
+                       dict(result.statistics, refinement_evaluations=refinement_evaluations,
+                            refinement_changed=refinement_changed), proxy, realization))
         if strategy != "fixed":
             keep = (1 if strategy == "best_anchor" else len(archive)
                     if strategy == "cosine_archive" else settings.elite_size)
-            parents = tuple(archive[:keep])
+            # Periodically restart from the original population rather than
+            # collapsing permanently to a local basin. The archive is retained.
+            parents = initial if strategy == "restart_mix" and round_index % 2 == 0 else tuple(archive[:keep])
     return SearchResult(strategy,initial,tuple(history))
 
 
@@ -342,6 +395,8 @@ def summarize_search(problem: NeedleProblem, result: SearchResult) -> dict:
                 exact_recovery=any(p.smiles==problem.target_smiles for r in result.rounds for p in r.generated),
                 best_smiles=best.smiles if best is not None else None,
                 oracle_calls=final.oracle_calls, proposals=final.proposals,
+                refinement_evaluations=sum(r.sampling.get("refinement_evaluations",0) for r in result.rounds),
+                refinement_changed=sum(r.sampling.get("refinement_changed",0) for r in result.rounds),
                 seconds=sum(r.seconds for r in result.rounds))
 
 
@@ -354,6 +409,8 @@ def round_table(result: SearchResult):
         centroid_nodes=int(r.condition[0]), centroid_edges=int(r.condition[1]/2),
         centroid_proxy=r.centroid_proxy_distance,
         mean_realization_distance=r.mean_realization_distance,
+        refinement_evaluations=r.sampling.get("refinement_evaluations",0),
+        refinement_changed=r.sampling.get("refinement_changed",0),
         seconds=r.seconds) for r in result.rounds])
 
 
@@ -457,3 +514,128 @@ def matched_oracle_budget_table(trials):
                 best_generated=best,closest_removed=problem.removed[0].distance,
                 beats_removed=best is not None and best < problem.removed[0].distance-1e-9))
     return pd.DataFrame(rows)
+
+
+def centroid_diagnostics(study, pool, settings: SearchSettings, *, target_indices=None):
+    """Separate continuous-descriptor potential from actual graph realizability.
+
+    This report is computed *outside* search. Compare unrounded arithmetic
+    and oracle-weighted means with the closest removed real molecule. The
+    virtual means are not molecules and cannot count as a successful result.
+    """
+    import pandas as pd
+    if settings.distance != "cosine":
+        raise ValueError("Centroid proxy diagnostic is defined for cosine distance")
+    by_id={}
+    for case in pool:
+        by_id.setdefault(case.smiles,case)
+    cases=list(by_id.values())
+    q=study.conditions(cases)
+    if len(cases)<settings.k+1:
+        raise ValueError("Insufficient distinct held-out cases")
+    if target_indices is None:
+        target_indices=range(len(cases))
+    rows=[]
+    for idx in target_indices:
+        oracle=DescriptorOracle(q[idx],settings.distance)
+        d=oracle(q)
+        ordered=np.argsort(d,kind="stable")
+        ordered=ordered[ordered!=idx][:settings.k]
+        parents=[ScoredMolecule(cases[i].smiles,q[i],float(d[i]),None)
+                 for i in ordered[settings.m:]]
+        threshold=float(d[ordered[0]])
+        arithmetic=cosine_centroid_proxy(parents)
+        weights=cosine_centroid_weights(parents)
+        weighted=cosine_centroid_proxy(parents,weights)
+        arithmetic_rounded=float(oracle(mean_condition(parents))[0])
+        weighted_rounded=float(oracle(mean_condition(parents,weights))[0])
+        rows.append(dict(target_index=int(idx),closest_removed=threshold,
+            closest_available=float(d[ordered[settings.m]]),
+            arithmetic_proxy=arithmetic,weighted_proxy=weighted,
+            arithmetic_rounded=arithmetic_rounded,weighted_rounded=weighted_rounded,
+            arithmetic_beats_removed=arithmetic<threshold-1e-9,
+            weighted_beats_removed=weighted<threshold-1e-9,
+            arithmetic_rounded_beats_removed=arithmetic_rounded<threshold-1e-9,
+            weighted_rounded_beats_removed=weighted_rounded<threshold-1e-9))
+    return pd.DataFrame(rows)
+
+
+def panel_summary(table):
+    """Aggregate without omitting exhausted searches or zero-distance thresholds."""
+    frame=table.copy()
+    frame["later_crossing"]=frame.crossing_round.fillna(0)>1
+    frame["no_generated"]=frame.best_generated.isna()
+    frame["ratio"]=frame.best_generated/frame.closest_removed.where(frame.closest_removed>1e-12)
+    queries=frame.groupby("strategy",sort=False)
+    return queries.agg(
+        needles=("trial","count"), strict_wins=("beats_removed","sum"),
+        beat_available=("beats_available","sum"), wins_after_round1=("later_crossing","sum"),
+        exact_recovery=("exact_recovery","sum"), no_generated=("no_generated","sum"),
+        median_distance_ratio=("ratio","median"),
+        mean_oracle_calls=("oracle_calls","mean"), mean_proposals=("proposals","mean"),
+    )
+
+
+def show_panel(table):
+    """Render strict success frequencies and per-needle distance ratios."""
+    import matplotlib.pyplot as plt
+    summary=panel_summary(table)
+    fig,ax=plt.subplots(1,2,figsize=(11,4.6),layout="constrained")
+    labels=list(summary.index)
+    x=np.arange(len(labels))
+    wins=summary.strict_wins/summary.needles
+    ax[0].bar(x,100*wins,color="tab:blue",alpha=.8)
+    for i,(_,row) in enumerate(summary.iterrows()):
+        ax[0].text(i,100*wins.iloc[i]+2,f"{int(row.strict_wins)}/{int(row.needles)}",ha="center")
+    ax[0].set(xticks=x,xticklabels=labels,ylabel="Beat closest removed (%)",ylim=(0,110))
+    for i,label in enumerate(labels):
+        rows=table[table.strategy==label]
+        ratio=(rows.best_generated/rows.closest_removed.where(rows.closest_removed>1e-12)).dropna().to_numpy()
+        jitter=np.linspace(-.13,.13,len(ratio))
+        ax[1].scatter(i+jitter,ratio,s=17,alpha=.65)
+        if len(ratio):
+            ax[1].plot([i-.19,i+.19],[np.median(ratio)]*2,color="black",lw=2)
+    ax[1].axhline(1.,color="tab:red",ls="--",label="Nearest removed")
+    ax[1].set(xticks=x,xticklabels=labels,ylabel="Best synthesized / nearest removed distance")
+    ax[1].legend()
+    for a in ax:
+        a.tick_params(axis="x",labelrotation=20)
+        a.grid(axis="y",alpha=.15)
+    return _figure_image(fig)
+
+
+def show_recorded_trajectory(table, rounds, trial):
+    """Plot a persisted benchmark trial without rerunning the generator."""
+    import matplotlib.pyplot as plt
+    rows=table[table.trial==trial]
+    if rows.empty:
+        raise ValueError("Unknown recorded trial")
+    start=float(rows.closest_available.iloc[0]); goal=float(rows.closest_removed.iloc[0])
+    fig,axes=plt.subplots(1,2,figsize=(11,4),layout="constrained")
+    for ax,col,label in zip(axes,("oracle_calls","proposals"),("Unique oracle calls","Raw proposal attempts")):
+        for strategy in rows.strategy:
+            r=rounds[(rounds.trial==trial)&(rounds.strategy==strategy)].sort_values("round")
+            ax.step([0,*r[col]],[start,*r.best_distance],where="post",marker="o",label=strategy)
+        ax.axhline(start,ls=":",color="gray",label="Nearest available")
+        ax.axhline(goal,ls="--",color="tab:red",label="Nearest removed (goal)")
+        ax.set(xlabel=label,ylabel="Oracle cosine distance")
+        ax.grid(alpha=.2)
+    axes[0].legend()
+    return _figure_image(fig)
+
+
+def show_recorded_molecules(problem, table, trial):
+    """Reveal the recorded needle, hidden benchmark, and each arm's best actual graph."""
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+    rows=table[table.trial==trial]
+    mols=[Chem.MolFromSmiles(problem.target_smiles),
+          Chem.MolFromSmiles(problem.removed[0].smiles),
+          Chem.MolFromSmiles(problem.available[0].smiles)]
+    labels=["Hidden needle",f"Closest removed: {problem.removed[0].distance:.4f}",
+            f"Closest available: {problem.available[0].distance:.4f}"]
+    for row in rows.itertuples():
+        if isinstance(row.best_smiles,str):
+            mols.append(Chem.MolFromSmiles(row.best_smiles))
+            labels.append(f"{row.strategy}: {row.best_generated:.4f}")
+    return Draw.MolsToGridImage(mols,legends=labels,molsPerRow=min(4,len(mols)),subImgSize=(245,210))
