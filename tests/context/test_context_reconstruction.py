@@ -53,3 +53,16 @@ def test_mode_validation_and_inference_entry_point(tmp_path):
     wrapper=ContextReconstruction(ContextReconstructionSettings('nonlinear'),nl)
     z=torch.randn(2,5,5,requires_grad=True);q=torch.randn(2,3);m=torch.ones(2,5,dtype=torch.bool)
     wrapper.loss(z,m,q).backward();assert z.grad.abs().sum()>0
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="Requires Apple Metal")
+def test_linear_context_fit_on_mps_uses_cpu_float64_solve():
+    torch.manual_seed(12)
+    x = torch.randn(64, 7, 5)
+    mask = torch.arange(7)[None] < (torch.arange(64) % 6 + 1)[:, None]
+    target = (x * mask[..., None]).sum(1) @ torch.randn(5, 3)
+    cpu = LinearContextEstimator(5, 3).fit(x, mask, target, alpha=1.)
+    metal = LinearContextEstimator(5, 3).to("mps").fit(
+        x.to("mps"), mask.to("mps"), target.to("mps"), alpha=1.)
+    torch.testing.assert_close(metal(x.to("mps"), mask.to("mps")).cpu(),
+                               cpu(x, mask), atol=1e-5, rtol=1e-5)

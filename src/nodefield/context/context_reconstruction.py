@@ -63,8 +63,10 @@ class LinearContextEstimator(nn.Module):
         self.feature_mean.copy_(p.mean(0));self.feature_std.copy_(p.std(0,unbiased=False).clamp_min(1e-6))
         self.q_std.copy_(target.std(0,unbiased=False).clamp_min(1e-6))
         self.x_std.copy_(x[mask].std(0,unbiased=False).clamp_min(.02))
-        f=((p-self.feature_mean)/self.feature_std).double().cpu()
-        y=target.double().cpu();mean=y.mean(0)
+        # The small closed-form solve uses float64 on CPU; MPS does not
+        # support casting to float64 on the accelerator itself.
+        f=((p-self.feature_mean)/self.feature_std).cpu().double()
+        y=target.cpu().double();mean=y.mean(0)
         if alpha:
             beta=torch.linalg.solve(f.T@f+alpha*torch.eye(f.shape[1],dtype=f.dtype),f.T@(y-mean))
         else:beta=torch.linalg.lstsq(f,y-mean,driver='gelsd').solution
