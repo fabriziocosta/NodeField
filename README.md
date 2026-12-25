@@ -45,13 +45,14 @@ best_graph = result.best_graph
 
 - [Architecture](docs/ARCHITECTURE.md): the shared algorithm, modular stages and feedback.
 - [API](docs/API.md): settings, training, generation, and oracle optimization.
+- [Reflective generation](docs/REFLECTIVE_GENERATION.md): architecture evolution, reciprocal context feedback, and learning from verified corrections.
 - [Oracle optimization](docs/OPTIMIZATION.md): search algorithm, surrogate learning, and budgets.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
 Start with [Notebook 01](notebooks/01_shared_pipeline.ipynb) for the
 unified API and rendered artificial/molecular graphs. [Notebook 02](notebooks/02_artificial_conditioning.ipynb)
 and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
-give the detailed general-conditioning experiments.
+give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_abstract_structure_conditioning.ipynb) shows interchangeable AbstractGraph node transformers, learned opaque conditioning, and matched structural-prior results.
 
 For new training, use [molecular 02/03](notebooks/molecular/) or
 [artificial 01](notebooks/artificial/01_train.ipynb). Both call the same

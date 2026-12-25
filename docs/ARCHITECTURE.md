@@ -25,7 +25,9 @@ flowchart LR
 
 1. **Request planner:** obtains the node and edge counts and optional inferred
    category inventory from q. The artificial adapter derives counts from the
-   requested parameters; the molecular adapter uses fitted inventory models.
+   requested parameters; the molecular adapter uses fitted inventory models. With
+   an opaque condition, a generic learned request planner predicts feasible node
+   and edge counts from the paired examples, without a formula for q.
 2. **Joint node field:** a conditional Transformer generates the unordered
    set of node embeddings. Hungarian matching aligns the generated and true
    sets during training, without assuming a node order.
@@ -52,6 +54,26 @@ second is additive and matches the projected conditioning vector exactly.
 The raw graph descriptor is unchanged, and fitted checkpoints keep their
 original encoders.
 
+## Structural expertise as a representation prior
+
+Both study adapters accept an optional node transformer that returns one
+feature row per base vertex. An expert may use an AbstractGraph decomposition
+of degrees, ego neighborhoods, cycles, unions of shortest paths or other
+meaningful structural objects. The node vectors record which objects each
+vertex participates in. A shared, permutation-invariant context estimator
+learns to predict the intention from these rows. The joint neural Transformer,
+graph-head loss, decoder, and outer reflection loop do not need specialized
+graph-construction rules.
+
+For custom molecular node transforms, the requested descriptor is still raw
+NSPPK unless the domain itself changes; use linear or nonlinear learned
+context reconstruction rather than assuming the exact sum of the new
+features. For artificial graphs the requested four-parameter vector is
+unchanged. Explicit topology feedback can also compare an actual graph's
+unlabeled decomposition with the reference or predicted target decomposition,
+separately from label fidelity. This makes the representational prior
+modular and inspectable.
+
 ## Training objective
 
 The generator learns local node fidelity and global conditioning consistency.
@@ -66,6 +88,31 @@ not a prerequisite for conditional generation.
 A teacher that performs costly graph-space search can train a fast denoiser
 on generated mistakes. The inference refiner works on the actual graph, not
 the hidden target.
+
+## Learning from reflection
+
+The preceding pipeline has an inner feedback loop. Its context estimator can
+correct continuous node proposals, and its graph scorer can select or refine
+discrete realizations. Neither inference operation has to change the model's
+parameters.
+
+An optional outer learning loop uses the same fitted generator as a student:
+generate an actual graph under a training-only request, spend extra search on
+that graph, verify improved agreement with the original request, and re-encode
+the accepted realization into the fitted node coordinates. Replay real graph
+examples when training the joint proposer on these corrected outcomes. The
+head, encoders and reverse map stay fixed, so the learning target and scoring
+system are not moving together. Refresh candidate graphs after an update.
+
+This is distinct from the independent oracle optimizer below, which keeps the
+generator fixed. It is also distinct from graph denoising, which learns a
+dedicated graph-to-graph editor. The aim is to amortize some of the expensive
+refinement into the original proposal so that fewer corrections are needed at
+inference time. It is a research hypothesis, not a guarantee that distillation
+improves actual graphs.
+
+See [Reflective generation](REFLECTIVE_GENERATION.md) for the rationale,
+historical experiments, formal treatment, and controlled evaluation.
 
 ## Code boundaries
 

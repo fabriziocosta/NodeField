@@ -33,6 +33,7 @@ pipeline = NodeField(
 | Type / method | Contract |
 |---|---|
 | `EncodedBatch` | q, node embeddings, node categories, typed adjacency, node/edge counts, inventory, slot labels; optional additive goal, reverse target and matching groups. Padding is excluded by the mask. |
+| `NodeField.reflect(conditions, replay_batches)` | Optionally improve the fitted joint proposer using verified corrections and real training replay; returns a reflection report. |
 | `NodeField.fit(batch_factory)` | Train the typed head and then the matched node generator on a re-iterable factory of encoded training batches. Returns loss history. |
 | `RequestPlan` | Requested N/E, optional typed inventory, additive goal and reverse target. The planner sees only q. |
 | `NodeField.propose(q)` | Return typed node proposals before decoding. |
@@ -46,6 +47,89 @@ Train/validation/test splits are made before fitting representations or
 estimators. Supply batches in the fitted coordinates on the chosen device.
 A learned molecular inventory may supply atom and bond counts from q;
 it must not read a reference molecule at generation time.
+
+## Learn from verified reflection
+
+After fitting, optionally spend extra offline compute to teach the joint
+generator to anticipate corrections. Supply **training-side conditions only**
+and a repeatable factory of real, already-encoded training batches. The
+representation, planner, graph head, context estimator and feasibility model
+are not refitted. Only the joint generator's parameters change.
+
+```python
+from nodefield import ReflectionSettings
+
+# q_train_raw is the original, unscaled condition matrix.
+# train_batches and validation_batches yield EncodedBatch in fitted coordinates.
+report = model.reflect(
+    q_train_raw, train_batches,
+    validation_batches=validation_batches,
+    settings=ReflectionSettings(
+        rounds=2,
+        teacher_draws=2,
+        search_budget=12,
+        steps_per_round=100,
+        batch_size=32,
+        replay_fraction=0.5,
+        learning_rate=1e-4,
+        min_relative_gain=0.025,
+        restore_best=True,
+    ),
+    verbose=1,
+)
+print(report.statistics)
+model.save("reflected_model.pkl")
+```
+
+Each round starts from the current generator. Extra proposals, configured
+refinement and a bounded fixed-size local graph search use the ordinary
+conditional scorer on actual realized graphs. A teacher is accepted only
+when the final graph passes the chosen feasibility checks and lowers the
+selected teacher objective. With the default scorer-driven search, an optional
+independent verifier may additionally reject misleading readout improvements.
+Alternatively select verifier-driven search explicitly when a reliable actual-graph
+objective is available. The acceptance discrepancy must meet the gain threshold. Scorers must compare the actual graph, not stale proposal vectors or logits.
+The accepted graph is
+re-embedded using the existing representation and trained under the
+**original requested condition**, not the teacher's own inferred condition.
+Real replay supplies a positive fraction of each optimizer batch.
+
+| Setting | Meaning |
+|---|---|
+| `rounds` | Number of refresh-and-train cycles. Teacher examples are regenerated after each round. |
+| `teacher_draws` | Number of initial generator draws including the first draw used as baseline. |
+| `search_budget` | Cap on additional local-search graph evaluations per decoded request; zero disables local search. |
+| `steps_per_round`, `batch_size`, `learning_rate` | AdamW continuation schedule, using the existing node, graph-head and context loss weights. |
+| `replay_fraction` | Positive fraction of each update allocated to real replay. Set 1.0 for matched continued-supervision without collecting teachers. |
+| `min_gain`, `min_relative_gain`, `max_teacher_error` | Accept only strictly improved verified scores; the gain threshold is the larger of absolute and baseline-relative gain. Optionally also require a maximum final error. |
+| `validation_interval`, `patience`, `validation_min_delta`, `restore_best` | Independent real validation, early stopping and restoration. The original (step-zero) weights are eligible for restoration. |
+| `use_feasibility`, `candidate_filter` | Use the fitted Boolean feasibility estimator or custom batch Boolean filter for new teacher candidates. |
+| `verifier(q, candidates)` | Optional independent graph-level discrepancy returning one finite scalar per actual candidate (lower is better); a second acceptance gate by default. |
+| `teacher_objective` | `scorer` (default learned/exact conditional feedback) or `verifier` (explicitly rank actual candidates and accept improvements by the supplied independent verifier). The latter is an oracle-assisted teacher, not evidence of learned-only control. |
+| `teacher_relabel_nodes` | Optional same-size node label edits for untyped slots (default false). Typed-slot planners retain their fixed inferred type quotas; no node insertion/deletion or edge-count changes. |
+| `teacher_workers` | Optional CPU process parallelism for decoding and teacher search; default 1. Callbacks must be picklable and pure CPU-safe. Small batches may be slower because of worker startup. |
+| `preference_weight`, `preference_margin` | Optional margin-ranking loss on independently matched actual initial/corrected node sets. Default weight zero; retain positive teacher imitation and real replay. |
+| `teacher_alignment_steps`, `teacher_alignment_lr`, `teacher_alignment_anchor`, `teacher_alignment_radius` | Optional bounded latent alignment of the re-encoded teacher under the frozen typed head, to make the actual corrected graph easier to realize. Exact sum/padding preserved. Disabled by default. |
+| `cached_examples` | Optional one-round cache from the exact same starting checkpoint and condition order. Accepted pairs are rescored and filtered for matched student-only ablations; rejected pairs cannot be promoted. Not used for fresh on-policy rounds. |
+
+`report.rounds` records matched teacher discrepancy before/after, acceptance,
+optimizer steps, validation and costs. `report.examples` contains each actual
+initial/final graph, scores and acceptance status; `report.history` contains
+training losses, replay/pseudo counts and validation checks.
+`report.statistics` aggregates teacher evaluations, raw attempts, accepted
+examples and optimizer work. With independent feedback, readout and verifier
+evaluation counts may overlap the selected search-objective count; do not sum them. If no example is accepted, mixed training is
+skipped rather than fabricating pseudo-labels. This is an in-place operation:
+save the original checkpoint separately for a fair comparison.
+
+A domain adapter implements `encode_generated(graphs, conditions)` in its
+existing fitted coordinates, with actual graph labels/adjacency and the
+original conditions. A learned scorer may be wrong off-distribution; its
+improvement does not prove a meaningful improvement of the student. Always
+evaluate independent held-out actual graphs against the same inference
+budget, including a real-only continuation control. See the
+[reflective generation white paper](REFLECTIVE_GENERATION.md) and
+[Notebook 07](../notebooks/07_reflective_learning.ipynb).
 
 ## Optimize an external graph oracle
 
@@ -201,6 +285,80 @@ One hierarchical `PipelineSettings` object collects the settings.
 | `TrainingSettings` | head/node steps, learning rate, graph/reverse/type loss weights, gradient clip, seed |
 | `ContextReconstructionSettings` | context_reconstruction, fitted estimator path, per-node normalization, correction steps, maximum displacement, damping |
 | `GenerationSettings` | draws, random seed, latent noise, dropout draws, refinement rounds |
+
+## Inject structural priors through the node representation
+
+The neural generator does not require NSPPK node embeddings. A domain expert
+can choose an AbstractGraph decomposition and vectorize its base-node
+memberships with the existing `AbstractGraphNodeTransformer`. The domain
+study accepts a scikit-learn-shaped node transformer
+(`fit(graphs)`, `transform(graphs)` returning one feature row per base node).
+
+```python
+from abstractgraph.operators import add, degree, neighborhood, cycle, union_of_shortest_paths
+from nodefield import AbstractStructureNodeEncoder
+from nodefield.domains.artificial.study import ArtificialStudy
+
+decomposition = add(
+    degree(value=(1, 2)),
+    neighborhood(radius=(1, 2)),
+    cycle(),
+    union_of_shortest_paths(length=(1, 4)),
+    dedup=False,
+)
+study = ArtificialStudy(
+    node_transformer=AbstractStructureNodeEncoder(
+        decomposition_function=decomposition, nbits=10,
+    )
+)
+# Fit with ExperimentConfig(context_mode="nonlinear") (or "linear").
+# The existing NodeField.fit()/generate()/reflect() APIs are unchanged.
+```
+
+`AbstractStructureNodeEncoder` wraps the AbstractGraph node transformer,
+strips semantic labels before decomposition and retains the same base-node
+ordering. Its optional topology cache uses a hash only as a bucket and
+exact isomorphism for row remapping. Custom operators do not cache by
+default. To retain node/edge labels, supply an ordinary
+`abstractgraph.vectorize.AbstractGraphNodeTransformer` directly.
+
+```python
+from abstractgraph.vectorize import AbstractGraphNodeTransformer
+from nodefield.domains.molecular.study import MolecularStudy
+
+study = MolecularStudy(node_transformer=AbstractGraphNodeTransformer(
+    nbits=10, decomposition_function=decomposition, return_dense=False,
+))
+# Use linear/nonlinear context mode: the conditioning vector is still the
+# exact molecular NSPPK descriptor, and no additive node-sum law is assumed.
+```
+
+For an opaque condition vector, the artificial study can also accept
+paired graph records with a custom getter, and fit a generic count planner
+rather than assuming the components of q have known meanings:
+
+```python
+opaque = ArtificialStudy(
+    node_transformer=AbstractStructureNodeEncoder(decomposition_function=decomposition),
+    condition_getter=lambda graph: graph.graph["q"],
+    learned_planner=True,
+)
+```
+
+The separate public `LearnedRequestPlanner.fit(q, node_counts, edge_counts,
+inventory=None)` accepts arbitrary paired data and predicts feasible graph
+sizes and optional integer category counts. Its training plan uses observed
+sizes; inference uses predicted sizes. It does not know whether q is a
+sum, a descriptor, or a separate external measurement. Use an independent
+`condition_evaluator` callback when evaluating custom conditions; the
+original artificial grammar checker is not applicable to arbitrary q.
+
+The default molecular representation remains its established exact additive
+NSPPK projection. A custom node transform is independent of that graph-level
+target: the fitted reverse map bridges the two feature spaces. Domain
+knowledge is in the decomposition, not in hand-coded generators or edit
+moves. See [observer diagnostics](experiments/shared/reflective_observer_diagnostics/README.md)
+for structural feedback and representation tests.
 
 ## Context reconstruction
 

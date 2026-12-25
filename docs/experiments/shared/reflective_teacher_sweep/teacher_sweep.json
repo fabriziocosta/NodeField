@@ -1,0 +1,4776 @@
+{
+  "checkpoint": "20261224T234143-2e6314",
+  "checkpoint_sha256": "31ec480ce85948ab155e3dba6ede66b9dba21f1760aaf4f664b3cc4270552014",
+  "source_training_classes": 154,
+  "source_split": "condition-disjoint",
+  "class_count": 48,
+  "class_seed": 271828,
+  "teacher_seed": 9783,
+  "teacher_draws": 3,
+  "batch_size": 16,
+  "teacher_workers": 1,
+  "device": "cpu",
+  "recorded_at_utc": "2026-12-25T13:14:41.365700+00:00",
+  "timing_note": "Arms ran in two concurrent groups on the Mac; wall times are descriptive.",
+  "conditions": [
+    [
+      3.0,
+      2.0,
+      2.0,
+      2.0
+    ],
+    [
+      4.0,
+      3.0,
+      5.0,
+      4.0
+    ],
+    [
+      5.0,
+      2.0,
+      3.0,
+      2.0
+    ],
+    [
+      3.0,
+      1.0,
+      2.0,
+      2.0
+    ],
+    [
+      5.0,
+      4.0,
+      5.0,
+      4.0
+    ],
+    [
+      4.0,
+      2.0,
+      4.0,
+      3.0
+    ],
+    [
+      5.0,
+      1.0,
+      5.0,
+      3.0
+    ],
+    [
+      3.0,
+      3.0,
+      4.0,
+      2.0
+    ],
+    [
+      6.0,
+      4.0,
+      4.0,
+      4.0
+    ],
+    [
+      5.0,
+      4.0,
+      2.0,
+      4.0
+    ],
+    [
+      4.0,
+      2.0,
+      2.0,
+      3.0
+    ],
+    [
+      6.0,
+      1.0,
+      2.0,
+      4.0
+    ],
+    [
+      6.0,
+      1.0,
+      3.0,
+      3.0
+    ],
+    [
+      4.0,
+      1.0,
+      4.0,
+      2.0
+    ],
+    [
+      3.0,
+      2.0,
+      3.0,
+      1.0
+    ],
+    [
+      5.0,
+      1.0,
+      5.0,
+      1.0
+    ],
+    [
+      3.0,
+      4.0,
+      5.0,
+      2.0
+    ],
+    [
+      3.0,
+      2.0,
+      5.0,
+      2.0
+    ],
+    [
+      4.0,
+      4.0,
+      2.0,
+      3.0
+    ],
+    [
+      6.0,
+      3.0,
+      2.0,
+      4.0
+    ],
+    [
+      5.0,
+      1.0,
+      2.0,
+      4.0
+    ],
+    [
+      6.0,
+      1.0,
+      2.0,
+      3.0
+    ],
+    [
+      4.0,
+      3.0,
+      4.0,
+      1.0
+    ],
+    [
+      5.0,
+      4.0,
+      4.0,
+      1.0
+    ],
+    [
+      4.0,
+      2.0,
+      3.0,
+      2.0
+    ],
+    [
+      5.0,
+      1.0,
+      4.0,
+      4.0
+    ],
+    [
+      5.0,
+      3.0,
+      5.0,
+      3.0
+    ],
+    [
+      3.0,
+      4.0,
+      2.0,
+      3.0
+    ],
+    [
+      6.0,
+      4.0,
+      3.0,
+      4.0
+    ],
+    [
+      5.0,
+      2.0,
+      5.0,
+      3.0
+    ],
+    [
+      6.0,
+      1.0,
+      4.0,
+      2.0
+    ],
+    [
+      6.0,
+      2.0,
+      5.0,
+      3.0
+    ],
+    [
+      5.0,
+      4.0,
+      5.0,
+      2.0
+    ],
+    [
+      3.0,
+      1.0,
+      3.0,
+      2.0
+    ],
+    [
+      6.0,
+      4.0,
+      4.0,
+      1.0
+    ],
+    [
+      6.0,
+      4.0,
+      5.0,
+      2.0
+    ],
+    [
+      6.0,
+      3.0,
+      2.0,
+      1.0
+    ],
+    [
+      5.0,
+      2.0,
+      2.0,
+      3.0
+    ],
+    [
+      4.0,
+      3.0,
+      5.0,
+      1.0
+    ],
+    [
+      3.0,
+      4.0,
+      2.0,
+      4.0
+    ],
+    [
+      5.0,
+      3.0,
+      4.0,
+      1.0
+    ],
+    [
+      3.0,
+      1.0,
+      2.0,
+      3.0
+    ],
+    [
+      6.0,
+      3.0,
+      5.0,
+      4.0
+    ],
+    [
+      6.0,
+      1.0,
+      5.0,
+      2.0
+    ],
+    [
+      6.0,
+      1.0,
+      3.0,
+      1.0
+    ],
+    [
+      5.0,
+      3.0,
+      4.0,
+      3.0
+    ],
+    [
+      3.0,
+      3.0,
+      3.0,
+      4.0
+    ],
+    [
+      5.0,
+      2.0,
+      2.0,
+      4.0
+    ]
+  ],
+  "matching_initial_scores": true,
+  "runs": {
+    "scorer_0_12": {
+      "summary": {
+        "objective": "scorer",
+        "relabel": false,
+        "budget": 12,
+        "n": 48,
+        "proxy_before": 1.420023988885914,
+        "proxy_after": 0.737439965095485,
+        "error_before": 62.5625,
+        "error_after": 60.520833333333336,
+        "exact_before": 0,
+        "exact_after": 0,
+        "improved": 23,
+        "worsened": 20,
+        "accepted": 47,
+        "attempts": 892,
+        "evals": 720,
+        "seconds": 22.267428583931178
+      },
+      "rows": [
+        {
+          "q": [
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 47.0,
+          "error_after": 44.0,
+          "proxy_before": 1.061954744523328,
+          "proxy_after": 0.7288439052991518,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 81.0,
+          "error_after": 83.0,
+          "proxy_before": 0.9251958519424854,
+          "proxy_after": 0.8344230906462565,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 52.0,
+          "error_after": 58.0,
+          "proxy_before": 1.7330674639204562,
+          "proxy_after": 1.4760163723603752,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 45.0,
+          "error_after": 42.0,
+          "proxy_before": 1.5855923459615502,
+          "proxy_after": 0.4186167143583821,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 80.0,
+          "proxy_before": 3.3042626869978817,
+          "proxy_after": 1.0910206364229096,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 59.0,
+          "error_after": 75.0,
+          "proxy_before": 0.6374583824421514,
+          "proxy_after": 0.3346206279732453,
+          "accepted": true,
+          "attempts": 16,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 73.0,
+          "error_after": 73.0,
+          "proxy_before": 0.7718104788960923,
+          "proxy_after": 0.7718104788960923,
+          "accepted": false,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 57.0,
+          "error_after": 59.0,
+          "proxy_before": 0.17103703035193255,
+          "proxy_after": 0.024886824980315518,
+          "accepted": true,
+          "attempts": 22,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 92.0,
+          "error_after": 74.0,
+          "proxy_before": 2.2903551048118347,
+          "proxy_after": 1.193343400209943,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 85.0,
+          "error_after": 68.0,
+          "proxy_before": 1.5577224773463776,
+          "proxy_after": 0.946218534399005,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 58.0,
+          "error_after": 52.0,
+          "proxy_before": 0.5844474413466882,
+          "proxy_after": 0.36961285469938304,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 51.0,
+          "error_after": 53.0,
+          "proxy_before": 0.6590224096380375,
+          "proxy_after": 0.39909086852575915,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            3.0
+          ],
+          "error_before": 72.0,
+          "error_after": 71.0,
+          "proxy_before": 2.266173841742877,
+          "proxy_after": 1.7096608151592343,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 55.0,
+          "error_after": 59.0,
+          "proxy_before": 1.3877261712630613,
+          "proxy_after": 0.932226665270549,
+          "accepted": true,
+          "attempts": 20,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 47.0,
+          "proxy_before": 1.8308780935562836,
+          "proxy_after": 0.8783782745838231,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 60.0,
+          "error_after": 49.0,
+          "proxy_before": 1.531524941832828,
+          "proxy_after": 1.1049452051287132,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 45.0,
+          "proxy_before": 0.1633976223672325,
+          "proxy_after": 0.021877522886183262,
+          "accepted": true,
+          "attempts": 20,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 53.0,
+          "error_after": 50.0,
+          "proxy_before": 0.33084025943952966,
+          "proxy_after": 0.20635849188339037,
+          "accepted": true,
+          "attempts": 22,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 54.0,
+          "error_after": 66.0,
+          "proxy_before": 1.305748628036842,
+          "proxy_after": 0.3949195130661783,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 71.0,
+          "proxy_before": 2.187549996128602,
+          "proxy_after": 0.9096223144217543,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 49.0,
+          "proxy_before": 1.0485290268215137,
+          "proxy_after": 0.8747967693326186,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 55.0,
+          "error_after": 55.0,
+          "proxy_before": 2.055943471439027,
+          "proxy_after": 1.8581604257750055,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 55.0,
+          "proxy_before": 0.9799370341470542,
+          "proxy_after": 0.3480519487344139,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 46.0,
+          "error_after": 51.0,
+          "proxy_before": 1.5735536434180202,
+          "proxy_after": 0.6724748671359814,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 65.0,
+          "proxy_before": 0.8246657510728002,
+          "proxy_after": 0.26376123509662575,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 60.0,
+          "error_after": 70.0,
+          "proxy_before": 1.1059852712138682,
+          "proxy_after": 0.043210119214833254,
+          "accepted": true,
+          "attempts": 20,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 86.0,
+          "error_after": 86.0,
+          "proxy_before": 0.6176734649695594,
+          "proxy_after": 0.15782809067558415,
+          "accepted": true,
+          "attempts": 22,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 56.0,
+          "error_after": 38.0,
+          "proxy_before": 2.611456334356839,
+          "proxy_after": 0.021950406599554745,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 66.0,
+          "error_after": 67.0,
+          "proxy_before": 2.826064178011445,
+          "proxy_after": 1.976785950105104,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 100.0,
+          "error_after": 78.0,
+          "proxy_before": 0.5486460260724112,
+          "proxy_after": 0.27556022039226635,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 71.0,
+          "error_after": 66.0,
+          "proxy_before": 3.0673727361487755,
+          "proxy_after": 2.7435817252494754,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 63.0,
+          "error_after": 69.0,
+          "proxy_before": 1.8759736964327753,
+          "proxy_after": 1.7194953041478114,
+          "accepted": true,
+          "attempts": 24,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 69.0,
+          "error_after": 87.0,
+          "proxy_before": 0.38629116280696496,
+          "proxy_after": 0.15828181849525022,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 48.0,
+          "error_after": 47.0,
+          "proxy_before": 1.1726444577752433,
+          "proxy_after": 0.6293936284866375,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 54.0,
+          "error_after": 60.0,
+          "proxy_before": 1.989767811449157,
+          "proxy_after": 0.714711858891791,
+          "accepted": true,
+          "attempts": 16,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 49.0,
+          "error_after": 60.0,
+          "proxy_before": 0.7709997051874369,
+          "proxy_after": 0.2893086995601373,
+          "accepted": true,
+          "attempts": 19,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          "error_before": 68.0,
+          "error_after": 59.0,
+          "proxy_before": 5.794484899940277,
+          "proxy_after": 1.0507802178603882,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 60.0,
+          "error_after": 51.0,
+          "proxy_before": 0.9037935651443619,
+          "proxy_after": 0.5420699293579586,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 67.0,
+          "error_after": 67.0,
+          "proxy_before": 0.6820629156473289,
+          "proxy_after": 0.5842011804867822,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 46.0,
+          "proxy_before": 0.19788551869755733,
+          "proxy_after": 0.05633022260178644,
+          "accepted": true,
+          "attempts": 22,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 62.0,
+          "proxy_before": 2.2512236161472496,
+          "proxy_after": 0.8766256810208599,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 44.0,
+          "error_after": 48.0,
+          "proxy_before": 0.37370178420596056,
+          "proxy_after": 0.10696217880043841,
+          "accepted": true,
+          "attempts": 20,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 106.0,
+          "error_after": 70.0,
+          "proxy_before": 1.2529759809366119,
+          "proxy_after": 0.6903846569064285,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 75.0,
+          "error_after": 52.0,
+          "proxy_before": 1.8042929929854263,
+          "proxy_after": 0.8065799303327454,
+          "accepted": true,
+          "attempts": 18,
+          "evals": 15
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 52.0,
+          "proxy_before": 2.6201206538800177,
+          "proxy_after": 2.031847379283343,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 76.0,
+          "error_after": 82.0,
+          "proxy_before": 1.1797414291154145,
+          "proxy_after": 0.4236484966524173,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 52.0,
+          "error_after": 41.0,
+          "proxy_before": 0.026616481023511704,
+          "proxy_after": 0.003999812832023464,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 78.0,
+          "error_after": 53.0,
+          "proxy_before": 1.3329818849311974,
+          "proxy_after": 0.7298424593843778,
+          "accepted": true,
+          "attempts": 17,
+          "evals": 15
+        }
+      ]
+    },
+    "verifier_0_24": {
+      "summary": {
+        "objective": "verifier",
+        "relabel": false,
+        "budget": 24,
+        "n": 48,
+        "proxy_before": 1.420023988885914,
+        "proxy_after": 1.1680421595276183,
+        "error_before": 62.5625,
+        "error_after": 50.708333333333336,
+        "exact_before": 0,
+        "exact_after": 0,
+        "improved": 43,
+        "worsened": 0,
+        "accepted": 43,
+        "attempts": 1643,
+        "evals": 1296,
+        "seconds": 21.151158249936998
+      },
+      "rows": [
+        {
+          "q": [
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 47.0,
+          "error_after": 45.0,
+          "proxy_before": 1.061954744523328,
+          "proxy_after": 1.1032835632065972,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 81.0,
+          "error_after": 52.0,
+          "proxy_before": 0.9251958519424854,
+          "proxy_after": 1.7878707871218489,
+          "accepted": true,
+          "attempts": 35,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 52.0,
+          "error_after": 43.0,
+          "proxy_before": 1.7330674639204562,
+          "proxy_after": 0.9245167598567345,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 45.0,
+          "error_after": 42.0,
+          "proxy_before": 1.5855923459615502,
+          "proxy_after": 0.6740453775410871,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 56.0,
+          "proxy_before": 3.3042626869978817,
+          "proxy_after": 3.3042626869978817,
+          "accepted": false,
+          "attempts": 39,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 59.0,
+          "error_after": 48.0,
+          "proxy_before": 0.6374583824421514,
+          "proxy_after": 0.6300912680422147,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 73.0,
+          "error_after": 60.0,
+          "proxy_before": 0.7718104788960923,
+          "proxy_after": 1.1150142639214653,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 57.0,
+          "error_after": 43.0,
+          "proxy_before": 0.17103703035193255,
+          "proxy_after": 0.12267937502275951,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 92.0,
+          "error_after": 72.0,
+          "proxy_before": 2.2903551048118347,
+          "proxy_after": 1.9858362553364501,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 85.0,
+          "error_after": 55.0,
+          "proxy_before": 1.5577224773463776,
+          "proxy_after": 1.3499549824649513,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 58.0,
+          "error_after": 50.0,
+          "proxy_before": 0.5844474413466882,
+          "proxy_after": 0.43870596974450304,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 51.0,
+          "error_after": 45.0,
+          "proxy_before": 0.6590224096380375,
+          "proxy_after": 0.4037426456850277,
+          "accepted": true,
+          "attempts": 30,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            3.0
+          ],
+          "error_before": 72.0,
+          "error_after": 61.0,
+          "proxy_before": 2.266173841742877,
+          "proxy_after": 1.9424391147794506,
+          "accepted": true,
+          "attempts": 35,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 55.0,
+          "error_after": 51.0,
+          "proxy_before": 1.3877261712630613,
+          "proxy_after": 1.0261072249294514,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 46.0,
+          "proxy_before": 1.8308780935562836,
+          "proxy_after": 1.0726692858128475,
+          "accepted": true,
+          "attempts": 38,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 60.0,
+          "error_after": 47.0,
+          "proxy_before": 1.531524941832828,
+          "proxy_after": 1.1906897945446497,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 40.0,
+          "proxy_before": 0.1633976223672325,
+          "proxy_after": 0.1633976223672325,
+          "accepted": false,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 53.0,
+          "error_after": 36.0,
+          "proxy_before": 0.33084025943952966,
+          "proxy_after": 0.2665580260639859,
+          "accepted": true,
+          "attempts": 38,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 54.0,
+          "error_after": 51.0,
+          "proxy_before": 1.305748628036842,
+          "proxy_after": 1.468222901479771,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 67.0,
+          "proxy_before": 2.187549996128602,
+          "proxy_after": 2.584269102998573,
+          "accepted": true,
+          "attempts": 39,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 47.0,
+          "proxy_before": 1.0485290268215137,
+          "proxy_after": 1.2837126258342,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 55.0,
+          "error_after": 55.0,
+          "proxy_before": 2.055943471439027,
+          "proxy_after": 2.055943471439027,
+          "accepted": false,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 47.0,
+          "proxy_before": 0.9799370341470542,
+          "proxy_after": 1.0589886105868285,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 46.0,
+          "error_after": 46.0,
+          "proxy_before": 1.5735536434180202,
+          "proxy_after": 1.5735536434180202,
+          "accepted": false,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 38.0,
+          "proxy_before": 0.8246657510728002,
+          "proxy_after": 0.3501545436721638,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 60.0,
+          "error_after": 56.0,
+          "proxy_before": 1.1059852712138682,
+          "proxy_after": 0.9670353559388033,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 86.0,
+          "error_after": 84.0,
+          "proxy_before": 0.6176734649695594,
+          "proxy_after": 0.19395321133682406,
+          "accepted": true,
+          "attempts": 41,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 56.0,
+          "error_after": 32.0,
+          "proxy_before": 2.611456334356839,
+          "proxy_after": 0.059860117127264,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 66.0,
+          "error_after": 65.0,
+          "proxy_before": 2.826064178011445,
+          "proxy_after": 2.822760785290369,
+          "accepted": true,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 100.0,
+          "error_after": 69.0,
+          "proxy_before": 0.5486460260724112,
+          "proxy_after": 0.7367490670174474,
+          "accepted": true,
+          "attempts": 30,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 71.0,
+          "error_after": 65.0,
+          "proxy_before": 3.0673727361487755,
+          "proxy_after": 3.0500713530774215,
+          "accepted": true,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 63.0,
+          "error_after": 59.0,
+          "proxy_before": 1.8759736964327753,
+          "proxy_after": 1.8679401054718694,
+          "accepted": true,
+          "attempts": 38,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 69.0,
+          "error_after": 45.0,
+          "proxy_before": 0.38629116280696496,
+          "proxy_after": 0.5022012264094723,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 48.0,
+          "error_after": 44.0,
+          "proxy_before": 1.1726444577752433,
+          "proxy_after": 2.0329160923020737,
+          "accepted": true,
+          "attempts": 44,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 54.0,
+          "error_after": 44.0,
+          "proxy_before": 1.989767811449157,
+          "proxy_after": 1.0431443513958245,
+          "accepted": true,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 49.0,
+          "error_after": 48.0,
+          "proxy_before": 0.7709997051874369,
+          "proxy_after": 1.1950798284700515,
+          "accepted": true,
+          "attempts": 35,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          "error_before": 68.0,
+          "error_after": 25.0,
+          "proxy_before": 5.794484899940277,
+          "proxy_after": 0.809213714819878,
+          "accepted": true,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 60.0,
+          "error_after": 47.0,
+          "proxy_before": 0.9037935651443619,
+          "proxy_after": 0.8087484584841478,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 67.0,
+          "error_after": 54.0,
+          "proxy_before": 0.6820629156473289,
+          "proxy_after": 1.0864879542551702,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 32.0,
+          "proxy_before": 0.19788551869755733,
+          "proxy_after": 0.5656214926354844,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 51.0,
+          "proxy_before": 2.2512236161472496,
+          "proxy_after": 1.770280470412543,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 44.0,
+          "error_after": 42.0,
+          "proxy_before": 0.37370178420596056,
+          "proxy_after": 0.27822005508035,
+          "accepted": true,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 106.0,
+          "error_after": 68.0,
+          "proxy_before": 1.2529759809366119,
+          "proxy_after": 0.7032831129911886,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 75.0,
+          "error_after": 50.0,
+          "proxy_before": 1.8042929929854263,
+          "proxy_after": 1.0283742533576334,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 48.0,
+          "proxy_before": 2.6201206538800177,
+          "proxy_after": 2.5575973423429597,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 76.0,
+          "error_after": 76.0,
+          "proxy_before": 1.1797414291154145,
+          "proxy_after": 1.1797414291154145,
+          "accepted": false,
+          "attempts": 39,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 52.0,
+          "error_after": 34.0,
+          "proxy_before": 0.026616481023511704,
+          "proxy_after": 0.0177701314324542,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 78.0,
+          "error_after": 53.0,
+          "proxy_before": 1.3329818849311974,
+          "proxy_after": 0.9122638456933186,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        }
+      ]
+    },
+    "verifier_1_24": {
+      "summary": {
+        "objective": "verifier",
+        "relabel": true,
+        "budget": 24,
+        "n": 48,
+        "proxy_before": 1.420023988885914,
+        "proxy_after": 1.1434577642198753,
+        "error_before": 62.5625,
+        "error_after": 48.0,
+        "exact_before": 0,
+        "exact_after": 0,
+        "improved": 45,
+        "worsened": 0,
+        "accepted": 45,
+        "attempts": 1558,
+        "evals": 1296,
+        "seconds": 21.141205959022045
+      },
+      "rows": [
+        {
+          "q": [
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 47.0,
+          "error_after": 41.0,
+          "proxy_before": 1.061954744523328,
+          "proxy_after": 0.7386123841779485,
+          "accepted": true,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 81.0,
+          "error_after": 52.0,
+          "proxy_before": 0.9251958519424854,
+          "proxy_after": 1.7911587928145483,
+          "accepted": true,
+          "attempts": 38,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 52.0,
+          "error_after": 46.0,
+          "proxy_before": 1.7330674639204562,
+          "proxy_after": 1.6507730626680035,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 45.0,
+          "error_after": 32.0,
+          "proxy_before": 1.5855923459615502,
+          "proxy_after": 0.5973762469048358,
+          "accepted": true,
+          "attempts": 30,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 46.0,
+          "proxy_before": 3.3042626869978817,
+          "proxy_after": 3.1444581148964232,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 59.0,
+          "error_after": 48.0,
+          "proxy_before": 0.6374583824421514,
+          "proxy_after": 0.3255908465692108,
+          "accepted": true,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 73.0,
+          "error_after": 50.0,
+          "proxy_before": 0.7718104788960923,
+          "proxy_after": 1.0104286126264854,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 57.0,
+          "error_after": 47.0,
+          "proxy_before": 0.17103703035193255,
+          "proxy_after": 0.25645196519574104,
+          "accepted": true,
+          "attempts": 28,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 92.0,
+          "error_after": 70.0,
+          "proxy_before": 2.2903551048118347,
+          "proxy_after": 2.0270851978942206,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 85.0,
+          "error_after": 47.0,
+          "proxy_before": 1.5577224773463776,
+          "proxy_after": 1.107724544955182,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 58.0,
+          "error_after": 41.0,
+          "proxy_before": 0.5844474413466882,
+          "proxy_after": 0.2689413954141222,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 51.0,
+          "error_after": 51.0,
+          "proxy_before": 0.6590224096380375,
+          "proxy_after": 0.6590224096380375,
+          "accepted": false,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            3.0
+          ],
+          "error_before": 72.0,
+          "error_after": 62.0,
+          "proxy_before": 2.266173841742877,
+          "proxy_after": 1.9244093415349788,
+          "accepted": true,
+          "attempts": 39,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 55.0,
+          "error_after": 42.0,
+          "proxy_before": 1.3877261712630613,
+          "proxy_after": 1.1102737861347434,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 46.0,
+          "proxy_before": 1.8308780935562836,
+          "proxy_after": 0.9972866723460249,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 60.0,
+          "error_after": 41.0,
+          "proxy_before": 1.531524941832828,
+          "proxy_after": 1.0118302698809416,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 37.0,
+          "proxy_before": 0.1633976223672325,
+          "proxy_after": 0.045346095709309926,
+          "accepted": true,
+          "attempts": 27,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 53.0,
+          "error_after": 36.0,
+          "proxy_before": 0.33084025943952966,
+          "proxy_after": 0.2665580260639859,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 54.0,
+          "error_after": 52.0,
+          "proxy_before": 1.305748628036842,
+          "proxy_after": 1.4197159793009728,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 63.0,
+          "proxy_before": 2.187549996128602,
+          "proxy_after": 2.1173201095741976,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 49.0,
+          "proxy_before": 1.0485290268215137,
+          "proxy_after": 0.9477642536139621,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 55.0,
+          "error_after": 49.0,
+          "proxy_before": 2.055943471439027,
+          "proxy_after": 2.193803208391919,
+          "accepted": true,
+          "attempts": 28,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 49.0,
+          "proxy_before": 0.9799370341470542,
+          "proxy_after": 0.9274328056075046,
+          "accepted": true,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 46.0,
+          "error_after": 42.0,
+          "proxy_before": 1.5735536434180202,
+          "proxy_after": 1.6139709194127287,
+          "accepted": true,
+          "attempts": 41,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 40.0,
+          "proxy_before": 0.8246657510728002,
+          "proxy_after": 0.8246657510728002,
+          "accepted": false,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 60.0,
+          "error_after": 48.0,
+          "proxy_before": 1.1059852712138682,
+          "proxy_after": 0.8268151888250505,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 86.0,
+          "error_after": 84.0,
+          "proxy_before": 0.6176734649695594,
+          "proxy_after": 0.19395321133682406,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 56.0,
+          "error_after": 31.0,
+          "proxy_before": 2.611456334356839,
+          "proxy_after": 0.17886200851447023,
+          "accepted": true,
+          "attempts": 28,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 66.0,
+          "error_after": 64.0,
+          "proxy_before": 2.826064178011445,
+          "proxy_after": 2.97982117428133,
+          "accepted": true,
+          "attempts": 36,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 100.0,
+          "error_after": 68.0,
+          "proxy_before": 0.5486460260724112,
+          "proxy_after": 0.5178337465012214,
+          "accepted": true,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 71.0,
+          "error_after": 56.0,
+          "proxy_before": 3.0673727361487755,
+          "proxy_after": 2.8987783487564576,
+          "accepted": true,
+          "attempts": 35,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 63.0,
+          "error_after": 59.0,
+          "proxy_before": 1.8759736964327753,
+          "proxy_after": 1.8679401054718694,
+          "accepted": true,
+          "attempts": 39,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 69.0,
+          "error_after": 42.0,
+          "proxy_before": 0.38629116280696496,
+          "proxy_after": 0.32012279873803545,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 48.0,
+          "error_after": 36.0,
+          "proxy_before": 1.1726444577752433,
+          "proxy_after": 2.0150524158565823,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 54.0,
+          "error_after": 41.0,
+          "proxy_before": 1.989767811449157,
+          "proxy_after": 1.6618324661545343,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 49.0,
+          "error_after": 48.0,
+          "proxy_before": 0.7709997051874369,
+          "proxy_after": 1.1950798284700515,
+          "accepted": true,
+          "attempts": 30,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          "error_before": 68.0,
+          "error_after": 27.0,
+          "proxy_before": 5.794484899940277,
+          "proxy_after": 0.8209584629685066,
+          "accepted": true,
+          "attempts": 27,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 60.0,
+          "error_after": 47.0,
+          "proxy_before": 0.9037935651443619,
+          "proxy_after": 0.8087484584841478,
+          "accepted": true,
+          "attempts": 33,
+          "evals": 27
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 67.0,
+          "error_after": 54.0,
+          "proxy_before": 0.6820629156473289,
+          "proxy_after": 1.0864879542551702,
+          "accepted": true,
+          "attempts": 30,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 32.0,
+          "proxy_before": 0.19788551869755733,
+          "proxy_after": 0.5656214926354844,
+          "accepted": true,
+          "attempts": 34,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 51.0,
+          "proxy_before": 2.2512236161472496,
+          "proxy_after": 1.704382875111035,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 44.0,
+          "error_after": 34.0,
+          "proxy_before": 0.37370178420596056,
+          "proxy_after": 0.34137537493475506,
+          "accepted": true,
+          "attempts": 32,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 106.0,
+          "error_after": 68.0,
+          "proxy_before": 1.2529759809366119,
+          "proxy_after": 0.7032831129911886,
+          "accepted": true,
+          "attempts": 31,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 75.0,
+          "error_after": 50.0,
+          "proxy_before": 1.8042929929854263,
+          "proxy_after": 0.9829333380163984,
+          "accepted": true,
+          "attempts": 29,
+          "evals": 27
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 52.0,
+          "proxy_before": 2.6201206538800177,
+          "proxy_after": 2.6201206538800177,
+          "accepted": false,
+          "attempts": 28,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 76.0,
+          "error_after": 50.0,
+          "proxy_before": 1.1797414291154145,
+          "proxy_after": 0.750061779168892,
+          "accepted": true,
+          "attempts": 37,
+          "evals": 27
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 52.0,
+          "error_after": 38.0,
+          "proxy_before": 0.026616481023511704,
+          "proxy_after": 0.024423750034496573,
+          "accepted": true,
+          "attempts": 30,
+          "evals": 27
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 78.0,
+          "error_after": 45.0,
+          "proxy_before": 1.3329818849311974,
+          "proxy_after": 0.8434833447686665,
+          "accepted": true,
+          "attempts": 27,
+          "evals": 27
+        }
+      ]
+    },
+    "verifier_1_48": {
+      "summary": {
+        "objective": "verifier",
+        "relabel": true,
+        "budget": 48,
+        "n": 48,
+        "proxy_before": 1.420023988885914,
+        "proxy_after": 1.1045235371263182,
+        "error_before": 62.5625,
+        "error_after": 45.145833333333336,
+        "exact_before": 0,
+        "exact_after": 0,
+        "improved": 48,
+        "worsened": 0,
+        "accepted": 48,
+        "attempts": 2928,
+        "evals": 2448,
+        "seconds": 23.526799875311553
+      },
+      "rows": [
+        {
+          "q": [
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 47.0,
+          "error_after": 38.0,
+          "proxy_before": 1.061954744523328,
+          "proxy_after": 0.5576915346046774,
+          "accepted": true,
+          "attempts": 63,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 81.0,
+          "error_after": 50.0,
+          "proxy_before": 0.9251958519424854,
+          "proxy_after": 1.7336772504430369,
+          "accepted": true,
+          "attempts": 70,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 52.0,
+          "error_after": 44.0,
+          "proxy_before": 1.7330674639204562,
+          "proxy_after": 1.6507813396313684,
+          "accepted": true,
+          "attempts": 63,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 45.0,
+          "error_after": 32.0,
+          "proxy_before": 1.5855923459615502,
+          "proxy_after": 0.5973762469048358,
+          "accepted": true,
+          "attempts": 56,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 46.0,
+          "proxy_before": 3.3042626869978817,
+          "proxy_after": 3.1444581148964232,
+          "accepted": true,
+          "attempts": 69,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 59.0,
+          "error_after": 44.0,
+          "proxy_before": 0.6374583824421514,
+          "proxy_after": 0.6551422394948655,
+          "accepted": true,
+          "attempts": 70,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 73.0,
+          "error_after": 50.0,
+          "proxy_before": 0.7718104788960923,
+          "proxy_after": 1.0104286126264854,
+          "accepted": true,
+          "attempts": 60,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 57.0,
+          "error_after": 38.0,
+          "proxy_before": 0.17103703035193255,
+          "proxy_after": 0.4522941008117972,
+          "accepted": true,
+          "attempts": 56,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 92.0,
+          "error_after": 69.0,
+          "proxy_before": 2.2903551048118347,
+          "proxy_after": 2.0015690070761236,
+          "accepted": true,
+          "attempts": 63,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 85.0,
+          "error_after": 45.0,
+          "proxy_before": 1.5577224773463776,
+          "proxy_after": 0.8713072483041542,
+          "accepted": true,
+          "attempts": 57,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 58.0,
+          "error_after": 37.0,
+          "proxy_before": 0.5844474413466882,
+          "proxy_after": 0.24193061244265104,
+          "accepted": true,
+          "attempts": 56,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 51.0,
+          "error_after": 49.0,
+          "proxy_before": 0.6590224096380375,
+          "proxy_after": 0.820708983066493,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            3.0
+          ],
+          "error_before": 72.0,
+          "error_after": 62.0,
+          "proxy_before": 2.266173841742877,
+          "proxy_after": 1.9244093415349788,
+          "accepted": true,
+          "attempts": 66,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 55.0,
+          "error_after": 38.0,
+          "proxy_before": 1.3877261712630613,
+          "proxy_after": 1.1714353669706445,
+          "accepted": true,
+          "attempts": 61,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 46.0,
+          "proxy_before": 1.8308780935562836,
+          "proxy_after": 0.9972866723460249,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 60.0,
+          "error_after": 35.0,
+          "proxy_before": 1.531524941832828,
+          "proxy_after": 1.0796432070882847,
+          "accepted": true,
+          "attempts": 61,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 37.0,
+          "proxy_before": 0.1633976223672325,
+          "proxy_after": 0.045346095709309926,
+          "accepted": true,
+          "attempts": 54,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 53.0,
+          "error_after": 36.0,
+          "proxy_before": 0.33084025943952966,
+          "proxy_after": 0.2665580260639859,
+          "accepted": true,
+          "attempts": 62,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 54.0,
+          "error_after": 47.0,
+          "proxy_before": 1.305748628036842,
+          "proxy_after": 1.0949295963618608,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 60.0,
+          "proxy_before": 2.187549996128602,
+          "proxy_after": 3.0390349883980874,
+          "accepted": true,
+          "attempts": 67,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 39.0,
+          "proxy_before": 1.0485290268215137,
+          "proxy_after": 1.2033870177862338,
+          "accepted": true,
+          "attempts": 66,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 55.0,
+          "error_after": 43.0,
+          "proxy_before": 2.055943471439027,
+          "proxy_after": 1.2625404688554929,
+          "accepted": true,
+          "attempts": 55,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 43.0,
+          "proxy_before": 0.9799370341470542,
+          "proxy_after": 0.8814546113889115,
+          "accepted": true,
+          "attempts": 60,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 46.0,
+          "error_after": 42.0,
+          "proxy_before": 1.5735536434180202,
+          "proxy_after": 1.6139709194127287,
+          "accepted": true,
+          "attempts": 77,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 38.0,
+          "proxy_before": 0.8246657510728002,
+          "proxy_after": 0.28840421291450896,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 60.0,
+          "error_after": 48.0,
+          "proxy_before": 1.1059852712138682,
+          "proxy_after": 0.8268151888250505,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 86.0,
+          "error_after": 82.0,
+          "proxy_before": 0.6176734649695594,
+          "proxy_after": 0.18964027446356696,
+          "accepted": true,
+          "attempts": 61,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 56.0,
+          "error_after": 22.0,
+          "proxy_before": 2.611456334356839,
+          "proxy_after": 0.049236097100466523,
+          "accepted": true,
+          "attempts": 57,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 66.0,
+          "error_after": 61.0,
+          "proxy_before": 2.826064178011445,
+          "proxy_after": 3.101421804539787,
+          "accepted": true,
+          "attempts": 66,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 100.0,
+          "error_after": 58.0,
+          "proxy_before": 0.5486460260724112,
+          "proxy_after": 0.41266024280822006,
+          "accepted": true,
+          "attempts": 60,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 71.0,
+          "error_after": 56.0,
+          "proxy_before": 3.0673727361487755,
+          "proxy_after": 2.8987783487564576,
+          "accepted": true,
+          "attempts": 65,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 63.0,
+          "error_after": 57.0,
+          "proxy_before": 1.8759736964327753,
+          "proxy_after": 2.0549466975225883,
+          "accepted": true,
+          "attempts": 67,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 69.0,
+          "error_after": 40.0,
+          "proxy_before": 0.38629116280696496,
+          "proxy_after": 0.24895919158168026,
+          "accepted": true,
+          "attempts": 62,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 48.0,
+          "error_after": 36.0,
+          "proxy_before": 1.1726444577752433,
+          "proxy_after": 2.0150524158565823,
+          "accepted": true,
+          "attempts": 61,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 54.0,
+          "error_after": 37.0,
+          "proxy_before": 1.989767811449157,
+          "proxy_after": 1.0481933915219277,
+          "accepted": true,
+          "attempts": 60,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 49.0,
+          "error_after": 44.0,
+          "proxy_before": 0.7709997051874369,
+          "proxy_after": 1.2166925855124273,
+          "accepted": true,
+          "attempts": 59,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          "error_before": 68.0,
+          "error_after": 27.0,
+          "proxy_before": 5.794484899940277,
+          "proxy_after": 0.8209584629685066,
+          "accepted": true,
+          "attempts": 52,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 60.0,
+          "error_after": 37.0,
+          "proxy_before": 0.9037935651443619,
+          "proxy_after": 0.19953633355104788,
+          "accepted": true,
+          "attempts": 59,
+          "evals": 51
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 67.0,
+          "error_after": 54.0,
+          "proxy_before": 0.6820629156473289,
+          "proxy_after": 1.0864879542551702,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 32.0,
+          "proxy_before": 0.19788551869755733,
+          "proxy_after": 0.5656214926354844,
+          "accepted": true,
+          "attempts": 67,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 39.0,
+          "proxy_before": 2.2512236161472496,
+          "proxy_after": 0.7609326177947308,
+          "accepted": true,
+          "attempts": 57,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 44.0,
+          "error_after": 33.0,
+          "proxy_before": 0.37370178420596056,
+          "proxy_after": 0.2561800860297358,
+          "accepted": true,
+          "attempts": 62,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 106.0,
+          "error_after": 65.0,
+          "proxy_before": 1.2529759809366119,
+          "proxy_after": 1.8259019974117943,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 75.0,
+          "error_after": 50.0,
+          "proxy_before": 1.8042929929854263,
+          "proxy_after": 0.9829333380163984,
+          "accepted": true,
+          "attempts": 59,
+          "evals": 51
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 50.0,
+          "proxy_before": 2.6201206538800177,
+          "proxy_after": 2.113696297547075,
+          "accepted": true,
+          "attempts": 58,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 76.0,
+          "error_after": 50.0,
+          "proxy_before": 1.1797414291154145,
+          "proxy_after": 0.750061779168892,
+          "accepted": true,
+          "attempts": 66,
+          "evals": 51
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 52.0,
+          "error_after": 38.0,
+          "proxy_before": 0.026616481023511704,
+          "proxy_after": 0.024423750034496573,
+          "accepted": true,
+          "attempts": 60,
+          "evals": 51
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 78.0,
+          "error_after": 43.0,
+          "proxy_before": 1.3329818849311974,
+          "proxy_after": 0.9622336190272317,
+          "accepted": true,
+          "attempts": 52,
+          "evals": 51
+        }
+      ]
+    },
+    "scorer_1_96": {
+      "summary": {
+        "objective": "scorer",
+        "relabel": true,
+        "budget": 96,
+        "n": 48,
+        "proxy_before": 1.420023988885914,
+        "proxy_after": 0.24395493987486908,
+        "error_before": 62.5625,
+        "error_after": 73.5,
+        "exact_before": 0,
+        "exact_after": 0,
+        "improved": 12,
+        "worsened": 35,
+        "accepted": 48,
+        "attempts": 5594,
+        "evals": 4752,
+        "seconds": 35.818360458128154
+      },
+      "rows": [
+        {
+          "q": [
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 47.0,
+          "error_after": 57.0,
+          "proxy_before": 1.061954744523328,
+          "proxy_after": 0.019471286230241334,
+          "accepted": true,
+          "attempts": 106,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 81.0,
+          "error_after": 77.0,
+          "proxy_before": 0.9251958519424854,
+          "proxy_after": 0.7341728376361403,
+          "accepted": true,
+          "attempts": 114,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 52.0,
+          "error_after": 85.0,
+          "proxy_before": 1.7330674639204562,
+          "proxy_after": 0.28927146985897495,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 45.0,
+          "error_after": 51.0,
+          "proxy_before": 1.5855923459615502,
+          "proxy_after": 0.007984344190116462,
+          "accepted": true,
+          "attempts": 119,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 106.0,
+          "proxy_before": 3.3042626869978817,
+          "proxy_after": 0.801625017041127,
+          "accepted": true,
+          "attempts": 122,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 59.0,
+          "error_after": 69.0,
+          "proxy_before": 0.6374583824421514,
+          "proxy_after": 0.058429894942492275,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 73.0,
+          "error_after": 85.0,
+          "proxy_before": 0.7718104788960923,
+          "proxy_after": 0.02885239212892635,
+          "accepted": true,
+          "attempts": 115,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 57.0,
+          "error_after": 69.0,
+          "proxy_before": 0.17103703035193255,
+          "proxy_after": 0.0011038267664113602,
+          "accepted": true,
+          "attempts": 117,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 92.0,
+          "error_after": 72.0,
+          "proxy_before": 2.2903551048118347,
+          "proxy_after": 0.6905615726842163,
+          "accepted": true,
+          "attempts": 124,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 85.0,
+          "error_after": 76.0,
+          "proxy_before": 1.5577224773463776,
+          "proxy_after": 0.6769391930316424,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 58.0,
+          "error_after": 64.0,
+          "proxy_before": 0.5844474413466882,
+          "proxy_after": 0.058471330765712634,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 51.0,
+          "error_after": 53.0,
+          "proxy_before": 0.6590224096380375,
+          "proxy_after": 0.44851519822904506,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            3.0
+          ],
+          "error_before": 72.0,
+          "error_after": 74.0,
+          "proxy_before": 2.266173841742877,
+          "proxy_after": 1.5013928054839876,
+          "accepted": true,
+          "attempts": 126,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 55.0,
+          "error_after": 73.0,
+          "proxy_before": 1.3877261712630613,
+          "proxy_after": 0.20178806695513857,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 69.0,
+          "proxy_before": 1.8308780935562836,
+          "proxy_after": 0.00423269178968967,
+          "accepted": true,
+          "attempts": 117,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 60.0,
+          "error_after": 89.0,
+          "proxy_before": 1.531524941832828,
+          "proxy_after": 0.01766490590804251,
+          "accepted": true,
+          "attempts": 111,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 47.0,
+          "proxy_before": 0.1633976223672325,
+          "proxy_after": 0.02401373798376106,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 53.0,
+          "error_after": 65.0,
+          "proxy_before": 0.33084025943952966,
+          "proxy_after": 0.005138931603040037,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 54.0,
+          "error_after": 71.0,
+          "proxy_before": 1.305748628036842,
+          "proxy_after": 0.14316337139115679,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 75.0,
+          "proxy_before": 2.187549996128602,
+          "proxy_after": 0.48794301280120356,
+          "accepted": true,
+          "attempts": 119,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 57.0,
+          "proxy_before": 1.0485290268215137,
+          "proxy_after": 0.11526431395234596,
+          "accepted": true,
+          "attempts": 121,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 55.0,
+          "error_after": 43.0,
+          "proxy_before": 2.055943471439027,
+          "proxy_after": 0.07429280100962496,
+          "accepted": true,
+          "attempts": 121,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 81.0,
+          "proxy_before": 0.9799370341470542,
+          "proxy_after": 0.04124210154004026,
+          "accepted": true,
+          "attempts": 109,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 46.0,
+          "error_after": 75.0,
+          "proxy_before": 1.5735536434180202,
+          "proxy_after": 0.09588984670391729,
+          "accepted": true,
+          "attempts": 112,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 85.0,
+          "proxy_before": 0.8246657510728002,
+          "proxy_after": 0.07253518790813084,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 60.0,
+          "error_after": 78.0,
+          "proxy_before": 1.1059852712138682,
+          "proxy_after": 0.001788903434003268,
+          "accepted": true,
+          "attempts": 122,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 86.0,
+          "error_after": 86.0,
+          "proxy_before": 0.6176734649695594,
+          "proxy_after": 0.12118580827869821,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 56.0,
+          "error_after": 43.0,
+          "proxy_before": 2.611456334356839,
+          "proxy_after": 0.00029594395313011857,
+          "accepted": true,
+          "attempts": 111,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 66.0,
+          "error_after": 100.0,
+          "proxy_before": 2.826064178011445,
+          "proxy_after": 0.5228776066071352,
+          "accepted": true,
+          "attempts": 115,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 100.0,
+          "error_after": 125.0,
+          "proxy_before": 0.5486460260724112,
+          "proxy_after": 0.013648832896121336,
+          "accepted": true,
+          "attempts": 113,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 71.0,
+          "error_after": 97.0,
+          "proxy_before": 3.0673727361487755,
+          "proxy_after": 1.4270313803449313,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 63.0,
+          "error_after": 105.0,
+          "proxy_before": 1.8759736964327753,
+          "proxy_after": 0.18046951019838517,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 69.0,
+          "error_after": 87.0,
+          "proxy_before": 0.38629116280696496,
+          "proxy_after": 0.06482126789297593,
+          "accepted": true,
+          "attempts": 117,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 48.0,
+          "error_after": 51.0,
+          "proxy_before": 1.1726444577752433,
+          "proxy_after": 0.03141464491368159,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 54.0,
+          "error_after": 77.0,
+          "proxy_before": 1.989767811449157,
+          "proxy_after": 0.04158248338073463,
+          "accepted": true,
+          "attempts": 119,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 49.0,
+          "error_after": 85.0,
+          "proxy_before": 0.7709997051874369,
+          "proxy_after": 0.12339819038637231,
+          "accepted": true,
+          "attempts": 125,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          "error_before": 68.0,
+          "error_after": 67.0,
+          "proxy_before": 5.794484899940277,
+          "proxy_after": 0.07982539592357765,
+          "accepted": true,
+          "attempts": 108,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 60.0,
+          "error_after": 56.0,
+          "proxy_before": 0.9037935651443619,
+          "proxy_after": 0.04532850231705891,
+          "accepted": true,
+          "attempts": 111,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 67.0,
+          "error_after": 89.0,
+          "proxy_before": 0.6820629156473289,
+          "proxy_after": 0.01363699026374893,
+          "accepted": true,
+          "attempts": 113,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 49.0,
+          "proxy_before": 0.19788551869755733,
+          "proxy_after": 0.0027448933835526853,
+          "accepted": true,
+          "attempts": 110,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 81.0,
+          "proxy_before": 2.2512236161472496,
+          "proxy_after": 0.26671295691310676,
+          "accepted": true,
+          "attempts": 117,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 44.0,
+          "error_after": 63.0,
+          "proxy_before": 0.37370178420596056,
+          "proxy_after": 0.002205670079771474,
+          "accepted": true,
+          "attempts": 118,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 106.0,
+          "error_after": 73.0,
+          "proxy_before": 1.2529759809366119,
+          "proxy_after": 0.4158695327519234,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 75.0,
+          "error_after": 85.0,
+          "proxy_before": 1.8042929929854263,
+          "proxy_after": 0.182946956677394,
+          "accepted": true,
+          "attempts": 109,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 65.0,
+          "proxy_before": 2.6201206538800177,
+          "proxy_after": 1.180335364181407,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 76.0,
+          "error_after": 85.0,
+          "proxy_before": 1.1797414291154145,
+          "proxy_after": 0.24182492423537535,
+          "accepted": true,
+          "attempts": 114,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 52.0,
+          "error_after": 42.0,
+          "proxy_before": 0.026616481023511704,
+          "proxy_after": 0.005014744798061288,
+          "accepted": true,
+          "attempts": 114,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 78.0,
+          "error_after": 71.0,
+          "proxy_before": 1.3329818849311974,
+          "proxy_after": 0.14491647164744417,
+          "accepted": true,
+          "attempts": 108,
+          "evals": 99
+        }
+      ]
+    },
+    "verifier_1_96": {
+      "summary": {
+        "objective": "verifier",
+        "relabel": true,
+        "budget": 96,
+        "n": 48,
+        "proxy_before": 1.420023988885914,
+        "proxy_after": 1.080780647846608,
+        "error_before": 62.5625,
+        "error_after": 41.583333333333336,
+        "exact_before": 0,
+        "exact_after": 0,
+        "improved": 48,
+        "worsened": 0,
+        "accepted": 48,
+        "attempts": 5694,
+        "evals": 4752,
+        "seconds": 25.173779624979943
+      },
+      "rows": [
+        {
+          "q": [
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 47.0,
+          "error_after": 32.0,
+          "proxy_before": 1.061954744523328,
+          "proxy_after": 0.43756400408892276,
+          "accepted": true,
+          "attempts": 115,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 81.0,
+          "error_after": 49.0,
+          "proxy_before": 0.9251958519424854,
+          "proxy_after": 1.7064989712011653,
+          "accepted": true,
+          "attempts": 135,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 52.0,
+          "error_after": 44.0,
+          "proxy_before": 1.7330674639204562,
+          "proxy_after": 1.6507813396313684,
+          "accepted": true,
+          "attempts": 128,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            2.0
+          ],
+          "error_before": 45.0,
+          "error_after": 32.0,
+          "proxy_before": 1.5855923459615502,
+          "proxy_after": 0.5973762469048358,
+          "accepted": true,
+          "attempts": 114,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 42.0,
+          "proxy_before": 3.3042626869978817,
+          "proxy_after": 3.3797874025533714,
+          "accepted": true,
+          "attempts": 136,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 59.0,
+          "error_after": 35.0,
+          "proxy_before": 0.6374583824421514,
+          "proxy_after": 0.5661956339187988,
+          "accepted": true,
+          "attempts": 129,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 73.0,
+          "error_after": 46.0,
+          "proxy_before": 0.7718104788960923,
+          "proxy_after": 0.9869020703106794,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 57.0,
+          "error_after": 38.0,
+          "proxy_before": 0.17103703035193255,
+          "proxy_after": 0.4522941008117972,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 92.0,
+          "error_after": 61.0,
+          "proxy_before": 2.2903551048118347,
+          "proxy_after": 2.1365778917266836,
+          "accepted": true,
+          "attempts": 118,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 85.0,
+          "error_after": 43.0,
+          "proxy_before": 1.5577224773463776,
+          "proxy_after": 1.424210694734028,
+          "accepted": true,
+          "attempts": 109,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 58.0,
+          "error_after": 37.0,
+          "proxy_before": 0.5844474413466882,
+          "proxy_after": 0.24193061244265104,
+          "accepted": true,
+          "attempts": 118,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 51.0,
+          "error_after": 45.0,
+          "proxy_before": 0.6590224096380375,
+          "proxy_after": 0.5963240744711391,
+          "accepted": true,
+          "attempts": 113,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            3.0
+          ],
+          "error_before": 72.0,
+          "error_after": 62.0,
+          "proxy_before": 2.266173841742877,
+          "proxy_after": 1.9244093415349788,
+          "accepted": true,
+          "attempts": 130,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 55.0,
+          "error_after": 34.0,
+          "proxy_before": 1.3877261712630613,
+          "proxy_after": 0.9303428590138663,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 46.0,
+          "proxy_before": 1.8308780935562836,
+          "proxy_after": 0.9972866723460249,
+          "accepted": true,
+          "attempts": 115,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 60.0,
+          "error_after": 35.0,
+          "proxy_before": 1.531524941832828,
+          "proxy_after": 1.0796432070882847,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 35.0,
+          "proxy_before": 0.1633976223672325,
+          "proxy_after": 0.04928414287295436,
+          "accepted": true,
+          "attempts": 105,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            2.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 53.0,
+          "error_after": 36.0,
+          "proxy_before": 0.33084025943952966,
+          "proxy_after": 0.2665580260639859,
+          "accepted": true,
+          "attempts": 122,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 54.0,
+          "error_after": 38.0,
+          "proxy_before": 1.305748628036842,
+          "proxy_after": 1.7186514294076267,
+          "accepted": true,
+          "attempts": 112,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 43.0,
+          "proxy_before": 2.187549996128602,
+          "proxy_after": 2.404743900827193,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 69.0,
+          "error_after": 37.0,
+          "proxy_before": 1.0485290268215137,
+          "proxy_after": 0.8312772120956531,
+          "accepted": true,
+          "attempts": 124,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 55.0,
+          "error_after": 39.0,
+          "proxy_before": 2.055943471439027,
+          "proxy_after": 0.27212242836893047,
+          "accepted": true,
+          "attempts": 107,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 39.0,
+          "proxy_before": 0.9799370341470542,
+          "proxy_after": 0.8865742292186641,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 46.0,
+          "error_after": 42.0,
+          "proxy_before": 1.5735536434180202,
+          "proxy_after": 1.6139709194127287,
+          "accepted": true,
+          "attempts": 135,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            2.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 40.0,
+          "error_after": 38.0,
+          "proxy_before": 0.8246657510728002,
+          "proxy_after": 0.28840421291450896,
+          "accepted": true,
+          "attempts": 109,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            1.0,
+            4.0,
+            4.0
+          ],
+          "error_before": 60.0,
+          "error_after": 40.0,
+          "proxy_before": 1.1059852712138682,
+          "proxy_after": 0.43875709806497215,
+          "accepted": true,
+          "attempts": 116,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 86.0,
+          "error_after": 70.0,
+          "proxy_before": 0.6176734649695594,
+          "proxy_after": 0.3813858460846594,
+          "accepted": true,
+          "attempts": 122,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 56.0,
+          "error_after": 18.0,
+          "proxy_before": 2.611456334356839,
+          "proxy_after": 0.10035228627676025,
+          "accepted": true,
+          "attempts": 110,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 66.0,
+          "error_after": 61.0,
+          "proxy_before": 2.826064178011445,
+          "proxy_after": 3.101421804539787,
+          "accepted": true,
+          "attempts": 118,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 100.0,
+          "error_after": 46.0,
+          "proxy_before": 0.5486460260724112,
+          "proxy_after": 0.3191847510135145,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            4.0,
+            2.0
+          ],
+          "error_before": 71.0,
+          "error_after": 56.0,
+          "proxy_before": 3.0673727361487755,
+          "proxy_after": 2.8987783487564576,
+          "accepted": true,
+          "attempts": 121,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            2.0,
+            5.0,
+            3.0
+          ],
+          "error_before": 63.0,
+          "error_after": 57.0,
+          "proxy_before": 1.8759736964327753,
+          "proxy_after": 2.0549466975225883,
+          "accepted": true,
+          "attempts": 127,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 69.0,
+          "error_after": 40.0,
+          "proxy_before": 0.38629116280696496,
+          "proxy_after": 0.24895919158168026,
+          "accepted": true,
+          "attempts": 126,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            3.0,
+            2.0
+          ],
+          "error_before": 48.0,
+          "error_after": 36.0,
+          "proxy_before": 1.1726444577752433,
+          "proxy_after": 2.0150524158565823,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 54.0,
+          "error_after": 35.0,
+          "proxy_before": 1.989767811449157,
+          "proxy_after": 0.8258015709250556,
+          "accepted": true,
+          "attempts": 113,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            4.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 49.0,
+          "error_after": 42.0,
+          "proxy_before": 0.7709997051874369,
+          "proxy_after": 1.3564138081512187,
+          "accepted": true,
+          "attempts": 121,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          "error_before": 68.0,
+          "error_after": 27.0,
+          "proxy_before": 5.794484899940277,
+          "proxy_after": 0.8209584629685066,
+          "accepted": true,
+          "attempts": 108,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 60.0,
+          "error_after": 31.0,
+          "proxy_before": 0.9037935651443619,
+          "proxy_after": 0.36610872849439535,
+          "accepted": true,
+          "attempts": 111,
+          "evals": 99
+        },
+        {
+          "q": [
+            4.0,
+            3.0,
+            5.0,
+            1.0
+          ],
+          "error_before": 67.0,
+          "error_after": 54.0,
+          "proxy_before": 0.6820629156473289,
+          "proxy_after": 1.0864879542551702,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            4.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 56.0,
+          "error_after": 32.0,
+          "proxy_before": 0.19788551869755733,
+          "proxy_after": 0.5656214926354844,
+          "accepted": true,
+          "attempts": 124,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            1.0
+          ],
+          "error_before": 63.0,
+          "error_after": 35.0,
+          "proxy_before": 2.2512236161472496,
+          "proxy_after": 0.9002529810116533,
+          "accepted": true,
+          "attempts": 112,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            1.0,
+            2.0,
+            3.0
+          ],
+          "error_before": 44.0,
+          "error_after": 30.0,
+          "proxy_before": 0.37370178420596056,
+          "proxy_after": 0.3200601102623155,
+          "accepted": true,
+          "attempts": 114,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            3.0,
+            5.0,
+            4.0
+          ],
+          "error_before": 106.0,
+          "error_after": 59.0,
+          "proxy_before": 1.2529759809366119,
+          "proxy_after": 2.0769536099082275,
+          "accepted": true,
+          "attempts": 120,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            5.0,
+            2.0
+          ],
+          "error_before": 75.0,
+          "error_after": 28.0,
+          "proxy_before": 1.8042929929854263,
+          "proxy_after": 0.7975326101589731,
+          "accepted": true,
+          "attempts": 123,
+          "evals": 99
+        },
+        {
+          "q": [
+            6.0,
+            1.0,
+            3.0,
+            1.0
+          ],
+          "error_before": 52.0,
+          "error_after": 50.0,
+          "proxy_before": 2.6201206538800177,
+          "proxy_after": 2.113696297547075,
+          "accepted": true,
+          "attempts": 109,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            3.0,
+            4.0,
+            3.0
+          ],
+          "error_before": 76.0,
+          "error_after": 50.0,
+          "proxy_before": 1.1797414291154145,
+          "proxy_after": 0.750061779168892,
+          "accepted": true,
+          "attempts": 125,
+          "evals": 99
+        },
+        {
+          "q": [
+            3.0,
+            3.0,
+            3.0,
+            4.0
+          ],
+          "error_before": 52.0,
+          "error_after": 37.0,
+          "proxy_before": 0.026616481023511704,
+          "proxy_after": 0.06262389900157661,
+          "accepted": true,
+          "attempts": 117,
+          "evals": 99
+        },
+        {
+          "q": [
+            5.0,
+            2.0,
+            2.0,
+            4.0
+          ],
+          "error_before": 78.0,
+          "error_after": 34.0,
+          "proxy_before": 1.3329818849311974,
+          "proxy_after": 0.8363477284908034,
+          "accepted": true,
+          "attempts": 102,
+          "evals": 99
+        }
+      ]
+    }
+  },
+  "replay_verification": {
+    "arm": "scorer_1_96",
+    "exact_matching_rows": 48,
+    "matched_fields": [
+      "q",
+      "error_before",
+      "error_after",
+      "proxy_before",
+      "proxy_after",
+      "accepted",
+      "attempts",
+      "evals"
+    ],
+    "replay_wall_seconds": 38.0232120831497,
+    "note": "Complete learned relabel96 replay through the module reproduced every original per-class measurement exactly; wall time varied."
+  }
+}

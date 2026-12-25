@@ -2,20 +2,28 @@
 
 The [numbered notebooks](../../notebooks/README.md) form the recommended
 reading sequence: setup, shared pipeline, artificial conditioning, molecular
-conditioning, molecular interpolation, scaling and oracle optimization.
+conditioning, molecular interpolation, scaling, oracle optimization and
+reflective learning.
 
 ## Measured results
+
+- **Structural priors and opaque context:** [observer/data scaling, generated-error calibration, AbstractGraph decomposition and matched node-transformer replacement](shared/reflective_observer_diagnostics/README.md), [Notebook 08](../../notebooks/08_abstract_structure_conditioning.ipynb).
 
 - **Shared:** [reverse conditioning](shared/condition_reverse_mapping/README.md),
   [direct/learned/hybrid feedback](shared/modular_condition_feedback/README.md),
   [refactor equivalence](shared/shared_pipeline_refactor/manifest.json),
-  [oracle optimization](shared/oracle_optimization/README.md).
+  [oracle optimization](shared/oracle_optimization/README.md),
+  [verified reflective learning](shared/reflective_learning/README.md),
+  [teacher observer sweep](shared/reflective_teacher_sweep/README.md),
+  [residual transfer ablation](shared/reflection_residual_transfer/README.md).
 - **Artificial:** [joint-set conditioning](artificial/artificial_joint_set/README.md),
   [grammar generation](artificial/ARTIFICIAL_GRAMMAR_EXPERIMENT.md).
 - **Molecular:** [vector-only generation](molecular/molecular_nsppk_conditioning/README.md),
   [joint-set realizability](molecular/JOINT_SET_REALIZABILITY.md),
   [algorithm comparison](molecular/MOLECULAR_ALGORITHMS.md),
-  [scaling](molecular/molecular_size_scaling/README.md).
+  [scaling](molecular/molecular_size_scaling/README.md),
+  [reflective interpolation](molecular/reflective_interpolation/),
+  [larger molecular checkpoint](molecular/reflective_latest_molecular/).
 
 Each domain folder contains the original detailed study reports, numerical
 tables and validation records. Each study records its own data split, budget
