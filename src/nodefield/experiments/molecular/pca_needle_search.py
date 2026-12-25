@@ -38,6 +38,8 @@ class PCASearchSettings:
     clip_counts: bool = True
     samples_per_point: int = 1
     fitness: str = "best"
+    initial_covariance: str = "identity"
+    covariance_shrinkage: float = .5
 
     def __post_init__(self):
         if self.dimensions < 1 or not np.isfinite(self.sigma) or self.sigma <= 0:
@@ -46,6 +48,8 @@ class PCASearchSettings:
             raise ValueError("samples_per_point must be a positive integer")
         if self.fitness not in ("best","mean"):
             raise ValueError("Fitness must be best or mean actual oracle distance")
+        if self.initial_covariance not in ("identity","visible") or not 0 < self.covariance_shrinkage <= 1:
+            raise ValueError("Choose identity or visible covariance with positive shrinkage")
 
 
 def molecular_conditions(chart, anchor, coordinates, *, clip_counts=True):
@@ -66,6 +70,22 @@ def molecular_conditions(chart, anchor, coordinates, *, clip_counts=True):
     q = q.astype(np.float32)
     exact_graph_counts(q)
     return q
+
+
+def visible_covariance(chart,anchor,visible,dimensions,shrinkage=.5):
+    """Warm covariance from visible seed descriptors; equal trace to identity.
+
+    Local sample covariance is rank-deficient when the seed population is
+    small. Shrink toward identity to retain exploration in every direction.
+    """
+    if not 0 < shrinkage <= 1:
+        raise ValueError("Covariance shrinkage must be in (0, 1]")
+    coords=chart.encode(anchor,np.stack([p.descriptor for p in visible]),dimensions)
+    centered=coords-coords.mean(0)
+    C=centered.T @ centered / max(1,len(coords)-1)
+    scale=np.trace(C)/dimensions
+    return (shrinkage*np.eye(dimensions)+(1-shrinkage)*C/scale
+            if scale>1e-12 else np.eye(dimensions))
 
 
 def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:PCAChart,
@@ -93,7 +113,11 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
         raise ValueError("Expected the distinct visible k-m neighbors")
     anchor = mean_condition(initial).astype(float)
     # A full residual-preserving chart through the centroid.
-    opt = (CMAES(pca.dimensions,population,pca.sigma,settings.seed)
+    if pca.initial_covariance!="identity" and strategy!="cma":
+        raise ValueError("Warm covariance is an optional CMA-ES initialization")
+    covariance=(visible_covariance(chart,anchor,initial,pca.dimensions,pca.covariance_shrinkage)
+                if pca.initial_covariance=="visible" else None)
+    opt = (CMAES(pca.dimensions,population,pca.sigma,settings.seed,covariance=covariance)
            if strategy=="cma" else GaussianSearch(pca.dimensions,population,
                pca.sigma,settings.seed,greedy=strategy=="greedy",rank_mean=strategy=="mean_es"))
     archive=list(initial)
@@ -102,6 +126,8 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
     total_calls=total_attempts=0
     from tqdm.auto import tqdm
     name = "fixed_population" if strategy=="fixed_population" else f"{strategy}_pca{pca.dimensions}_s{pca.sigma:g}"
+    if pca.initial_covariance=="visible":
+        name += "_visible"
     if pca.samples_per_point > 1:
         name += f"_r{pca.samples_per_point}_{pca.fitness}"
     if (settings.samples,settings.rounds)!=(12,8):
@@ -330,3 +356,67 @@ def show_recorded_budget_curves(summary,candidates):
         a.grid(alpha=.2)
     axes[1].legend(fontsize=8)
     return _figure_image(fig)
+
+
+def pca_geometry_diagnostics(study,pool,settings,chart,*,dimensions=(8,16,32,64),
+                             target_indices=None):
+    """Post-hoc only: quantify the target displacement expressible by the chart.
+
+    The target raw descriptor is accessed here exclusively for evaluation,
+    never for initializing or updating an optimizer. The ideal unconstrained
+    affine cosine/L2 point is a numerical reference, not a molecule.
+    """
+    import pandas as pd
+    if settings.distance not in ("cosine","relative_l2"):
+        raise ValueError("Expected a supported simulated descriptor metric")
+    if len({c.smiles for c in pool})!=len(pool):
+        raise ValueError("Geometry diagnostics require distinct held-out molecules")
+    q=study.conditions(pool)
+    indices=range(len(pool)) if target_indices is None else target_indices
+    rows=[]
+    for i in indices:
+        problem=prepare_needle(study,pool,settings,target_index=int(i),descriptors=q)
+        target=q[int(i)].astype(float)
+        anchor=mean_condition(problem.available).astype(float)
+        threshold=problem.removed[0].distance
+        base=float(problem.oracle([anchor])[0])
+        delta=target-anchor
+        delta_norm=np.linalg.norm(delta)
+        for d in dimensions:
+            if not 1<=d<=len(chart.scale):
+                raise ValueError("PCA geometry dimension exceeds fitted basis")
+            basis=chart.components[:d]
+            z=chart.encode(anchor,target,d)
+            projected=chart.decode(anchor,z)
+            leftover=np.linalg.norm(target-projected)
+            repaired=molecular_conditions(chart,anchor,z)[0]
+            # For cosine, write q=r+v with fixed r perpendicular to the
+            # subspace. If r·t>0, the affine optimum is
+            # r + ||r||²/(r·t) * proj_V(t). Otherwise the optimum is a
+            # limiting direction at infinity, so report the supremum only.
+            residual=anchor-(anchor@basis.T)@basis
+            tparallel=(target@basis.T)@basis
+            rr=float(residual@residual)
+            rt=float(residual@target)
+            if settings.distance=="relative_l2":
+                ideal=projected
+                ideal_distance=float(problem.oracle([ideal])[0])
+            elif rr<=1e-12 or rt<=1e-12:
+                ideal=None
+                ideal_distance=float(np.clip(1-np.linalg.norm(tparallel)/np.linalg.norm(target),0,2))
+            else:
+                ideal=residual+(rr/rt)*tparallel
+                ideal_distance=float(problem.oracle([ideal])[0])
+            ideal_repaired=None if ideal is None else float(problem.oracle(
+                molecular_conditions(chart,anchor,chart.encode(anchor,ideal,d)))[0])
+            rows.append(dict(target_index=int(i),pool_count=problem.pool_count,dimensions=d,
+                closest_removed=threshold,initial_virtual_distance=base,
+                projected_virtual_distance=float(problem.oracle([projected])[0]),
+                projected_repaired_distance=float(problem.oracle([repaired])[0]),
+                ideal_affine_virtual_distance=ideal_distance,ideal_affine_repaired_distance=ideal_repaired,
+                target_projection_sd_norm=float(np.linalg.norm(z)),
+                target_displacement_energy_fraction=float(np.clip(1-(leftover/delta_norm)**2,0,1)) if delta_norm else 1.,
+                initial_virtual_win=base<threshold-1e-9,
+                projected_virtual_win=float(problem.oracle([projected])[0])<threshold-1e-9,
+                ideal_virtual_win=ideal_distance<threshold-1e-9))
+    return pd.DataFrame(rows)

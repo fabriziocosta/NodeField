@@ -158,3 +158,57 @@ def test_pca_rejects_degenerate_training_directions():
     x=np.arange(1,10,dtype=float)[:,None]*np.array([[1,2,3]])
     with pytest.raises(ValueError,match="nonzero variance"):
         PCAChart.fit(x,2)
+
+
+def test_audited_panel_rejects_duplicates_and_matches_query_prefix():
+    from nodefield.experiments.molecular.needle_reporting import audited_panel,paired_oracle_comparison
+    cases,graphs,domain=fixture()
+    cfg=SearchSettings(k=4,m=1,samples=4,rounds=1,elite_size=1,use_feasibility=False,
+                       distance="relative_l2")
+    problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
+    goal=problem.removed[0].distance
+    def record(strategy,ids,distances):
+        best=min(distances)
+        return dict(trial=1,summary=dict(strategy=strategy,target_index=0,target_smiles=problem.target_smiles,
+            closest_removed=goal,closest_available=problem.available[0].distance,
+            best_generated=best,oracle_calls=len(ids),proposals=len(ids),beats_removed=best<goal-1e-9,
+            beats_available=best<problem.available[0].distance-1e-9,crossing_round=1,
+            exact_recovery=False,seconds=.1),
+            generated=[dict(round=1,smiles=cases[i].smiles,distance=d) for i,d in zip(ids,distances)],
+            rounds=[dict(round=1,oracle_calls=len(ids),proposals=len(ids),best_distance=best)])
+    a=record("a",[6],[goal*.8])
+    b=record("b",[7,6],[goal*1.2,goal*.4])
+    tables=audited_panel([a,b],["a","b"],{1:problem},expected_trials=1)
+    assert tables["matched"].oracle_budget.tolist()==[1,1]
+    assert tables["matched"].beats_removed.tolist()==[True,False]
+    pairs=paired_oracle_comparison(tables["summary"],tables["candidates"],"b")
+    assert pairs.exclusive_wins.tolist()==[1]
+    broken=record("b",[7,7],[goal*1.2,goal*.4])
+    with pytest.raises(ValueError,match="Duplicate"):
+        audited_panel([a,broken],["a","b"],{1:problem})
+
+
+def test_visible_covariance_shrinkage_is_positive_and_trace_matched():
+    from nodefield.experiments.molecular.pca_needle_search import visible_covariance
+    cases,graphs,domain=fixture()
+    cfg=SearchSettings(k=4,m=1,samples=4,rounds=1,elite_size=1,use_feasibility=False)
+    problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
+    chart=PCAChart.fit([[2,2,1],[3,4,0],[4,6,6],[5,10,3],[6,12,5],[7,14,10]],2)
+    C=visible_covariance(chart,problem.available[0].descriptor,problem.available,2,.5)
+    assert np.trace(C)==pytest.approx(2)
+    assert np.linalg.eigvalsh(C).min()>=.5-1e-12
+    opt=CMAES(2,6,covariance=C)
+    np.testing.assert_equal(opt.covariance,C)
+    with pytest.raises(ValueError,match="positive definite"):
+        CMAES(2,6,covariance=np.zeros((2,2)))
+
+
+def test_pca_geometry_is_posthoc_and_virtual_affine_optimum_not_worse_than_anchor():
+    from nodefield.experiments.molecular.pca_needle_search import pca_geometry_diagnostics
+    cases,graphs,domain=fixture()
+    cfg=SearchSettings(k=4,m=1,samples=4,rounds=1,elite_size=1,use_feasibility=False)
+    chart=PCAChart.fit([[2,2,1],[3,4,0],[4,6,6],[5,10,3],[6,12,5],[7,14,10]],2)
+    out=pca_geometry_diagnostics(domain,cases[:6],cfg,chart,dimensions=(1,2),target_indices=[0,1])
+    assert len(out)==4
+    assert np.all(out.ideal_affine_virtual_distance <= out.initial_virtual_distance+1e-6)
+    assert np.all(out.target_displacement_energy_fraction.between(0,1))

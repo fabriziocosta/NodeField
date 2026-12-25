@@ -54,13 +54,17 @@ class CMAES:
     not synthetic fitness values. An update with fewer than two finite
     observations is skipped, preserving the previous distribution.
     """
-    def __init__(self, dimensions, population, sigma=.25, seed=914):
+    def __init__(self, dimensions, population, sigma=.25, seed=914, *, covariance=None):
         if dimensions < 1 or population < 4 or not np.isfinite(sigma) or sigma <= 0:
             raise ValueError("CMA-ES requires positive dimensions, scale and population >= 4")
         self.dimension = dimensions
         self.population = population
         self.mean = np.zeros(dimensions)
-        self.covariance = np.eye(dimensions)
+        self.covariance = np.eye(dimensions) if covariance is None else np.asarray(covariance,dtype=float).copy()
+        if (self.covariance.shape!=(dimensions,dimensions) or not np.isfinite(self.covariance).all()
+                or not np.allclose(self.covariance,self.covariance.T)
+                or np.linalg.eigvalsh(self.covariance).min()<=0):
+            raise ValueError("Initial covariance must be finite, symmetric and positive definite")
         self.path_c = np.zeros(dimensions)
         self.path_sigma = np.zeros(dimensions)
         self.initial_sigma = self.sigma = float(sigma)
