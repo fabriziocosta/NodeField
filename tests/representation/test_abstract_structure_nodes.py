@@ -90,3 +90,14 @@ def test_direct_abstractgraph_transformer_with_opaque_condition_and_learned_coun
     assert batch.goal is None
     np.testing.assert_array_equal(batch.node_counts.numpy(),[len(g) for g in graphs])
     np.testing.assert_array_equal(batch.reverse_target.numpy(),study.conditions(graphs))
+
+
+def test_labeled_factory_preserves_chemical_labels():
+    from nodefield.representation.abstract_structure_nodes import labeled_abstract_node_transformer
+    a=nx.path_graph(4);b=nx.path_graph(4)
+    nx.set_node_attributes(a,"C","label");nx.set_node_attributes(b,"O","label")
+    nx.set_edge_attributes(a,"single","label");nx.set_edge_attributes(b,"single","label")
+    t=labeled_abstract_node_transformer(workers=1,nbits=8)
+    x,y=t.transform([a,b])
+    assert x.shape==y.shape==(4,256)
+    assert (x!=y).nnz>0

@@ -55,8 +55,10 @@ and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
 give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_abstract_structure_conditioning.ipynb) shows interchangeable AbstractGraph node transformers, learned opaque conditioning, and matched structural-prior results.
 
 For new training, use [molecular 02/03](notebooks/molecular/) or
-[artificial 01](notebooks/artificial/01_train.ipynb). Both call the same
-`run_experiment` protocol and produce a common run archive.
+[artificial 01](notebooks/artificial/01_train.ipynb). Both use the same fitted NodeField pipeline and produce a common run archive.
+The preferred artificial training notebook uses the structural AbstractGraph
+node representation (47% lower matched grammar error than NSPPK). Reflection
+is optional, not part of ordinary fit or generate.
 
 ## Verify
 

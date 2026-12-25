@@ -14,6 +14,19 @@ def structural_operator():
                degree(value=(3,2**31-1)),dedup=False)
 
 
+def labeled_abstract_node_transformer(*, nbits=10, workers=1, decomposition_function=None):
+    """Build an ordinary label-preserving AbstractGraph node feature transformer.
+
+    The caller chooses the decomposition; the default uses the same families
+    as the unlabeled structural encoder, but preserves chemical labels.
+    """
+    return AbstractGraphNodeTransformer(
+        nbits=nbits, decomposition_function=(
+            structural_operator() if decomposition_function is None else decomposition_function
+        ), return_dense=False, n_jobs=workers,
+    )
+
+
 class AbstractStructureNodeEncoder:
     """Scikit-learn-shaped adapter with exact topology cache and row alignment.
 

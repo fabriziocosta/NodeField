@@ -22,7 +22,7 @@ and outputs live under `.artifacts/`. See [experiment reports](../docs/experimen
 ## Train and generate from ZINC
 
 1. [02 – Train ZINC](molecular/02_train_zinc.ipynb): set inclusive
-   `MIN_NODES`, `MAX_NODES`, training count, budget and `VERBOSE` (0 silent, 1 progress bar, 2 per-step loss). The notebook calls `NodeField.fit()` and `NodeField.save()` directly. The fitted joint-set
+   `MIN_NODES`, `MAX_NODES`, training count, budget and `VERBOSE` (0 silent, 1 progress bar, 2 per-step loss). The notebook calls `NodeField.fit()` and `NodeField.save()` directly. Node representation is selectable; exact-sum NSPPK remains the baseline and labeled AbstractGraph uses learned context. The fitted joint-set
    model and provenance are saved to a timestamped run.
 2. [04 – Generate](molecular/04_generate.ipynb): load the saved `NodeField`, randomly
    sample one molecule from its original held-out size range, embed that
@@ -43,7 +43,7 @@ for full training). The final held-out partition is not used for weight selectio
 
 ## Train and generate artificial graphs
 
-1. [01 – Train artificial](artificial/01_train.ipynb): select independent cycle sizes, path lengths, branching factors and branch lengths, plus the budget; call `NodeField.fit()` with independent validation,
+1. [01 – Train artificial](artificial/01_train.ipynb): defaults to the unlabeled AbstractGraph structural decomposition; select independent cycle sizes, path lengths, branching factors and branch lengths, plus the budget; call `NodeField.fit()` with independent validation,
    then `NodeField.save()`.
 2. [02 – Generate artificial](artificial/02_generate.ipynb): call
    `NodeField.load()` and `NodeField.generate()` for an explicit four-element
