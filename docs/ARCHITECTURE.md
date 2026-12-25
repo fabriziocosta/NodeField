@@ -56,6 +56,21 @@ second is additive and matches the projected conditioning vector exactly.
 The raw graph descriptor is unchanged, and fitted checkpoints keep their
 original encoders.
 
+## Optional sequential initialization
+
+A pretrained orderless autoregressive mixture can initialize a joint
+residual field. It is not required by the default joint-set architecture.
+The optional differentiable training mode retains hard component draws in
+the forward pass, uses a straight-through categorical gradient and
+reparameterized Gaussian samples, and passes the sampled prefix into each
+subsequent decision without detaching it. Node, typed graph-head and
+reverse-context losses can then update the proposer and the collective field
+together. The fitted graph head and context model are differentiable
+with respect to inputs but frozen during field training. The actual graph
+decoder and exact evaluation remain discrete. Inference returns to ordinary
+hard sampling. See the [paired study](experiments/shared/end_to_end_proposal/README.md)
+for gradient diagnostics and measured graph-quality evidence.
+
 ## Structural expertise as a representation prior
 
 Both study adapters accept an optional node transformer that returns one

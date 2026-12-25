@@ -121,8 +121,11 @@ def plot_factorial(reports):
     return fig
 
 
-def graph_examples(report, count=3):
-    names=[x for x in ("A0F0D0","A1F0D0","A0F1D0","A1F1D0","A1F1D1") if x in report["evaluations"]]
+def graph_examples(report, count=3, names=None):
+    if names is None:
+        names=[x for x in ("A0F0D0","A1F0D0","A0F1D0","A1F1D0","A1F1D1") if x in report["evaluations"]]
+    else:
+        names=list(names)
     evaluation=[report["evaluations"][name][0] for name in names]
     rowsets=[{r["query"]:r for r in e["rows"] if r["stage"]=="final"} for e in evaluation]
     queries=list(rowsets[0])[:count]

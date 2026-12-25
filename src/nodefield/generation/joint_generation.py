@@ -1,6 +1,7 @@
 """Generic condition-only node set and typed graph proposal inference."""
 
 from __future__ import annotations
+from contextlib import nullcontext
 import numpy as np
 import torch
 from nodefield.generation.joint_set import slot_labels
@@ -62,13 +63,15 @@ def infer_joint_batch(
     # During stochastic draws, use its differentiable attention path and
     # immediately discard the graph. This preserves the trained dropout
     # distribution rather than silently disabling it on Apple hardware.
-    if q.device.type == "mps" and backbone.training:
-        with torch.enable_grad():
-            z, mask = backbone(q.detach().requires_grad_(True), goal, n, e, counts,
-                               slots, context_reconstruction=selected)
-        z = z.detach()
-    else:
-        z, mask = backbone(q, goal, n, e, counts, slots, context_reconstruction=selected)
+    proposal_scope = getattr(backbone, "hard_proposal_sampling", nullcontext)
+    with proposal_scope():
+        if q.device.type == "mps" and backbone.training:
+            with torch.enable_grad():
+                z, mask = backbone(q.detach().requires_grad_(True), goal, n, e, counts,
+                                   slots, context_reconstruction=selected)
+            z = z.detach()
+        else:
+            z, mask = backbone(q, goal, n, e, counts, slots, context_reconstruction=selected)
     if latent_noise:
         if latent_noise < 0:
             raise ValueError("Node perturbation must be nonnegative")

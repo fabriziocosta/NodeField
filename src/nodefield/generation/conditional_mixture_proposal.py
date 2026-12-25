@@ -289,6 +289,74 @@ class ConditionalMixtureProposal(nn.Module):
         return self.complete(embeddings, condition, torch.zeros_like(presence), presence,
                              generator=generator, independent=independent)
 
+    def _prefix_logits(self, prefix, condition, counts):
+        """Equivalent next-node logits using only the already sampled prefix."""
+        width = prefix.shape[1]
+        visible = torch.arange(width, device=prefix.device)[None] < counts[:, None]
+        populations = torch.stack((counts, visible.sum(1)), dim=1).to(condition.dtype)
+        query = self.query_encoder(torch.cat((condition, populations.log1p()), dim=1))
+        tokens = torch.cat((query[:, None], self.node_encoder(prefix)), dim=1)
+        padding = torch.cat((torch.zeros((len(counts), 1), dtype=torch.bool,
+                                        device=prefix.device), ~visible), dim=1)
+        return self.gate(self.transformer(tokens, src_key_padding_mask=padding)[:, 0])
+
+    def sample_differentiable(self, condition, node_counts, *, capacity=None,
+                              temperature=1.0, generator=None, independent=False):
+        """Sequential hard Gaussian-mixture draws with surrogate gradients.
+
+        Gumbel-max chooses an actual component in the forward pass. A
+        straight-through softmax supplies the backward derivative of the
+        categorical choice; the Gaussian is reparameterized. Previously
+        sampled nodes remain attached to the computation graph, so later
+        decisions can backpropagate into earlier ones. No target nodes are
+        visible. This is a biased gradient estimator, not an exact gradient
+        of discrete sampling.
+        """
+        if not math.isfinite(temperature) or temperature <= 0:
+            raise ValueError("Temperature must be finite and positive")
+        if condition.ndim != 2 or condition.shape[-1] != self.condition_dim:
+            raise ValueError("Invalid conditioning shape")
+        counts = torch.as_tensor(node_counts, device=condition.device)
+        if (counts.shape != (len(condition),) or counts.numel() == 0
+                or counts.dtype == torch.bool or not torch.isfinite(counts).all()
+                or (counts != counts.long()).any() or (counts < 1).any()):
+            raise ValueError("Node counts must be positive integers")
+        counts = counts.long()
+        largest = int(counts.max())
+        capacity = largest if capacity is None else capacity
+        if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < largest:
+            raise ValueError("Invalid capacity")
+        if not torch.isfinite(condition).all():
+            raise ValueError("Condition must be finite")
+        prefix = condition.new_zeros((len(condition), 0, self.embedding_dim))
+        was_training = self.training
+        # Match the distribution of the standard sampler, which disables
+        # proposal dropout even during field training. Eval does not detach.
+        self.eval()
+        try:
+            scales = self.scales
+            for position in range(largest):
+                visible = prefix[:, :0] if independent else prefix
+                logits = self._prefix_logits(visible, condition, counts)
+                u = _random(torch.rand, logits.shape, device=logits.device,
+                            dtype=logits.dtype, generator=generator).clamp(1e-6, 1-1e-6)
+                noisy = logits - (-u.log()).log()
+                soft = (noisy / temperature).softmax(-1)
+                hard = F.one_hot(noisy.argmax(-1), self.components).to(soft.dtype)
+                weights = hard + (soft - soft.detach())
+                eps = _random(torch.randn, (len(condition), self.embedding_dim),
+                              device=condition.device, dtype=condition.dtype, generator=generator)
+                node = weights @ self.centers + (weights @ scales) * eps
+                node = node * (counts > position)[:, None]
+                # No in-place writes or detached prefix: both corrupt the
+                # backpropagation path through subsequent proposals.
+                prefix = torch.cat((prefix, node[:, None]), dim=1)
+            values = F.pad(prefix, (0, 0, 0, capacity-largest))
+            presence = torch.arange(capacity, device=condition.device)[None] < counts[:, None]
+            return NodeMixtureProposal(values, presence)
+        finally:
+            self.train(was_training)
+
 
 def fit_mixture_proposal(model, embeddings, condition, presence, *, steps=1000,
                          batch_size=64, learning_rate=2e-3, seed=0,

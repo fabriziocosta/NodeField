@@ -13,6 +13,7 @@ Read in order, using the py312 kernel:
 9. [08 – AbstractGraph structural priors](08_abstract_structure_conditioning.ipynb): specified node transformers, learned opaque conditioning, and matched representation comparison.
 10. [09 – Prioritize the node representation](09_abstractgraph_priority.ipynb): full-size artificial and matched molecular comparisons.
 11. [10 – Full component ablation](10_component_ablation.ipynb): factorial autoregressive, feedback and self-distillation comparison.
+12. [11 – End-to-end proposal learning](11_end_to_end_proposal.ipynb): differentiable sampling, measured gradients and matched field/mixture continuation.
 
 [Molecular workflows](molecular/) and [artificial workflows](artificial/) contain
 dataset preparation, training, sampling and evaluation notebooks. The earlier

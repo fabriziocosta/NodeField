@@ -25,6 +25,7 @@ _EXPORT_GROUPS = {
         "ConditionalMixtureProposal",
         "NodeMixtureProposal",
     ),
+    "generation.mixture_initialized_field": ("MixtureInitializedField",),
     "generation.score_field": ("ConditionalNodeFieldGenerator",),
     "reconstruction.score_field_decoder": ("ConditionalNodeFieldGraphDecoder",),
     "generation.score_field_graph": ("ConditionalNodeFieldGraphGenerator",),

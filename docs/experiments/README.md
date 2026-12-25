@@ -7,6 +7,8 @@ reflective learning.
 
 ## Measured results
 
+- **End-to-end autoregressive learning:** [controlled gradient-flow experiment](shared/end_to_end_proposal/README.md), [Notebook 11](../../notebooks/11_end_to_end_proposal.ipynb).
+
 - **Full component ablation:** [matched factorial study](shared/component_ablation/README.md), [Notebook 10](../../notebooks/10_component_ablation.ipynb).
 
 - **Representation priorities:** [wide artificial and matched molecular comparison](shared/abstractgraph_priority/README.md), [Notebook 09](../../notebooks/09_abstractgraph_priority.ipynb).

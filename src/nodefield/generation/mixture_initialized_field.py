@@ -2,11 +2,13 @@
 
 Only the proposal is sequential. The Transformer field jointly revises every
 seed node and uses the same masked graph-balanced training loss and decoder.
-The mixture is pretrained on real node sets and frozen; no target nodes enter
+The mixture is pretrained on real node sets and may optionally learn jointly; no target nodes enter
 the sampled initialization. Transient condition-only training caches avoid
 repeating the autoregressive sampling on every optimizer update.
 """
 from __future__ import annotations
+
+from contextlib import contextmanager
 
 import numpy as np
 import torch
@@ -23,7 +25,7 @@ def mixture_condition(q, n, e, counts):
 
 
 class MixtureInitializedField(ConditionalJointSet):
-    """Joint residual field whose initial nodes come from a frozen set proposer."""
+    """Joint residual field whose initial nodes come from a sequential set proposer."""
 
     def __init__(self, mixture, *, independent=False, **config):
         super().__init__(**config)
@@ -31,13 +33,52 @@ class MixtureInitializedField(ConditionalJointSet):
         self.independent = independent
         self.initial_projection = nn.Linear(self.node_dim, self.config["width"])
         self._proposal_cache = None
+        self._proposal_temperature = None
+        self._proposal_inference = False
 
     def _keys(self, condition, n):
         return [(row.tobytes(), int(size)) for row, size in
                 zip(condition.detach().cpu().numpy(), n.detach().cpu().numpy())]
 
-    @torch.no_grad()
+    def configure_proposal_training(self, *, trainable=True, temperature=1.0):
+        """Enable differentiable sequential proposals during joint training.
+
+        Identical hard-forward samples can also be used with trainable=False
+        as a matched frozen-proposal control. Legacy checkpoints remain
+        frozen unless this method is explicitly called. Passing
+        trainable=False, temperature=None restores legacy frozen sampling.
+        """
+        import math
+        if temperature is None and trainable:
+            raise ValueError("Trainable proposal requires a differentiable temperature")
+        if temperature is not None and (not math.isfinite(temperature) or temperature <= 0):
+            raise ValueError("Temperature must be finite and positive")
+        self._proposal_temperature = None if temperature is None else float(temperature)
+        self._proposal_cache = None
+        self.mixture.requires_grad_(trainable)
+        return self
+
+    @contextmanager
+    def hard_proposal_sampling(self):
+        """Avoid the training surrogate during inference, including MPS."""
+        previous = getattr(self, "_proposal_inference", False)
+        self._proposal_inference = True
+        try:
+            yield
+        finally:
+            self._proposal_inference = previous
+
     def _initial(self, condition, n, width):
+        temperature = getattr(self, "_proposal_temperature", None)
+        if (temperature is not None and self.training and torch.is_grad_enabled()
+                and not getattr(self, "_proposal_inference", False)):
+            return self.mixture.sample_differentiable(
+                condition, n, capacity=width, temperature=temperature,
+                independent=self.independent).embeddings
+        return self._initial_frozen(condition, n, width)
+
+    @torch.no_grad()
+    def _initial_frozen(self, condition, n, width):
         if self._proposal_cache is None:
             return self.mixture.sample(condition, n, capacity=width,
                                        independent=self.independent).embeddings

@@ -140,8 +140,9 @@ In fact, the maintained implementation currently learns a conditional
 joint set directly with a Transformer, combining proposal and collective
 organization into one mechanism. Earlier sequential experiments motivated
 the separation of the two roles. A separate, jointly trained autoregressive
-proposer remains a valid research direction, but we should not describe it
-as a stage executed by the current default.
+proposer is now available experimentally through differentiable sequential
+sampling ([Notebook 11](../notebooks/11_end_to_end_proposal.ipynb)), but it
+is not a stage executed by the current default.
 
 ## 4. The node field: context within the emerging whole
 
@@ -444,9 +445,11 @@ learned graph head. The context reconstruction module generalizes exact
 additive projection through learned linear and nonlinear variants;
 the domain supplies node features, feasibility and any available exact
 measurement. Optional verified reflection adjusts the existing joint
-proposer. The separate sequential Transformer plus field, with feedback
-distilled into the sequential model, is an architectural extension rather
-than an already validated default.
+proposer. An experimental separate sequential Transformer plus field can
+now be trained end-to-end through surrogate sampling gradients, so that
+node, graph and learned context losses reach both modules. Distilling
+verified discrete corrections into the sequential model is still a
+separate outer-loop research direction, not an established default.
 
 A separate outer *search* loop can optimize an external oracle over
 generated objects: explore conditioning vectors, realize candidates,
