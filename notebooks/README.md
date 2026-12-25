@@ -25,6 +25,8 @@ and outputs live under `.artifacts/`. See [experiment reports](../docs/experimen
    sample one molecule from its original held-out size range, embed that
    reference once and generate multiple molecules from the NSPPK vector.
    The notebook renders the reference, generated molecules and fidelity metrics.
+3. [06 – Needle in the haystack](molecular/06_needle_in_haystack.ipynb): compare fixed and iterative synthesis against a deliberately withheld nearest neighbor.
+4. [07 – PCA–CMA-ES conditioning search](molecular/07_pca_cma_needle_search.ipynb): optimize conditioning vectors in a training-only PCA chart using actual generated graphs and scalar oracle scores.
 
 Set `SMOKE_TEST = False` for the full training schedule. The executed notebook
 outputs are smoke checks, not full-scale quality estimates.
