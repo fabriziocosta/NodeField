@@ -1,0 +1,92 @@
+import pickle
+import networkx as nx
+import numpy as np
+
+from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
+
+
+def test_cached_unlabeled_node_features_follow_actual_node_order():
+    g=nx.cycle_graph(4);g.add_edge(0,4);g.add_edge(4,5)
+    nx.set_node_attributes(g,"ignored","label")
+    perm=[3,0,5,1,4,2]
+    h=nx.Graph()
+    h.add_nodes_from((i,{"label":"different"}) for i in perm)
+    h.add_edges_from(g.edges())
+    encoder=AbstractStructureNodeEncoder(nbits=8,cache_size=8)
+    original,reordered=encoder.transform([g,h])
+    assert original.shape==(6,256)
+    np.testing.assert_array_equal(original.toarray()[perm],reordered.toarray())
+    assert len(encoder.cache)==1
+    # Also check uncached vectorizer rather than only cached row permutation.
+    fresh=AbstractStructureNodeEncoder(nbits=8,cache_size=0).transform([h])[0]
+    np.testing.assert_array_equal(reordered.toarray(),fresh.toarray())
+    assert not encoder.__getstate__()["cache"]
+
+
+def test_artificial_study_accepts_supplied_node_transformer():
+    from nodefield.domains.artificial.study import ArtificialStudy
+    from nodefield.domains.artificial.grammar import ArtificialCondition
+    from nodefield.domains.artificial.corpus import training_graph
+    from nodefield.experiments.runner import ExperimentConfig
+    rng=np.random.default_rng(44)
+    graphs=[training_graph(ArtificialCondition(n,2,2,1),rng) for n in (3,4,5,6)]
+    transformer=AbstractStructureNodeEncoder(nbits=8)
+    study=ArtificialStudy(node_transformer=transformer)
+    study.fit(graphs,ExperimentConfig("test",embedding_dim=4))
+    embedded=study.embeddings(graphs)
+    assert study.kernel is transformer
+    assert all(x.shape==(len(g),4) for x,g in zip(embedded,graphs))
+    assert all(np.isfinite(x).all() for x in embedded)
+
+
+def test_molecular_custom_node_transformer_keeps_raw_nsppk_request():
+    import pytest
+    pytest.importorskip("rdkit")
+    from rdkit import Chem
+    from abstractgraph.vectorize import AbstractGraphNodeTransformer
+    from nodefield.representation.abstract_structure_nodes import structural_operator
+    from nodefield.domains.molecular.adapter import case_from_mol
+    from nodefield.domains.molecular.study import MolecularStudy
+    from nodefield.experiments.runner import ExperimentConfig
+    cases=[case_from_mol(Chem.MolFromSmiles(s),min_size=3,max_size=8)
+           for s in ("CCC","CCO","CCN","CC(C)O","C1CC1","CC(=O)O")]
+    assert all(c is not None for c in cases)
+    transform=AbstractGraphNodeTransformer(nbits=8,decomposition_function=structural_operator(),
+                                           return_dense=False,n_jobs=1)
+    study=MolecularStudy(node_transformer=transform)
+    with pytest.raises(ValueError,match="linear or nonlinear"):
+        study.fit(cases,ExperimentConfig("custom",embedding_dim=4,context_mode="sum"))
+    study.fit(cases,ExperimentConfig("custom",embedding_dim=4,context_mode="nonlinear"))
+    q=study.conditions(cases)
+    records=study.encode(cases)
+    assert study.node_dim==8 and study.local_dim==8
+    assert study.plan(q).additive_goal is None
+    np.testing.assert_array_equal(study.plan(q).reverse_target,q)
+    assert all(r.nodes.shape==(len(c.atoms),8) for r,c in zip(records,cases))
+    np.testing.assert_array_equal(np.stack([r.condition for r in records]),q)
+
+
+def test_direct_abstractgraph_transformer_with_opaque_condition_and_learned_counts():
+    from abstractgraph.vectorize import AbstractGraphNodeTransformer
+    from nodefield.representation.abstract_structure_nodes import structural_operator
+    from nodefield.domains.artificial.study import ArtificialStudy
+    from nodefield.domains.artificial.grammar import ArtificialCondition
+    from nodefield.domains.artificial.corpus import training_graph
+    from nodefield.experiments.runner import ExperimentConfig,_batch
+    rng=np.random.default_rng(46)
+    graphs=[training_graph(ArtificialCondition(n,2,2,1),rng) for n in (3,4,5,6,7,8)]
+    # External values: opaque to the domain and planner; no grammar metadata.
+    for g in graphs:
+        n=len(g);g.graph.clear();g.graph["q"]=np.array([n**2,n*.31+3,(-1)**n],np.float32)
+    direct=AbstractGraphNodeTransformer(nbits=8,decomposition_function=structural_operator(),
+                                        return_dense=True,n_jobs=1)
+    study=ArtificialStudy(node_transformer=direct,learned_planner=True,
+                          condition_getter=lambda g:g.graph["q"])
+    cfg=ExperimentConfig("opaque",capacity=20,embedding_dim=4,context_mode="linear")
+    study.fit(graphs,cfg)
+    batch=_batch(study,graphs,cfg)
+    assert study.condition_dim==3
+    assert batch.q.shape==(6,3)
+    assert batch.goal is None
+    np.testing.assert_array_equal(batch.node_counts.numpy(),[len(g) for g in graphs])
+    np.testing.assert_array_equal(batch.reverse_target.numpy(),study.conditions(graphs))

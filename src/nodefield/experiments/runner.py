@@ -98,7 +98,10 @@ def _chunks(values, size):
 def _batch(domain: Domain, examples, config: ExperimentConfig, *, raw=None):
     records=domain.encode(examples) if raw is None else raw
     q=np.stack([r.condition for r in records]).astype(np.float32)
-    plan=domain.plan(q)
+    training_plan=getattr(domain.plan,"training_plan",None)
+    plan=(training_plan(q,[len(r.nodes) for r in records],
+                       [np.count_nonzero(np.triu(r.adjacency,1)) for r in records])
+          if callable(training_plan) else domain.plan(q))
     n=np.asarray(plan.node_counts,int);e=np.asarray(plan.edge_counts,int)
     if n.max()>config.capacity:
         raise ValueError("Training graph exceeds configured capacity")

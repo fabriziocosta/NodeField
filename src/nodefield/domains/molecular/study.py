@@ -115,8 +115,10 @@ class MolecularStudy:
     n_edge_types = 3
 
     def __init__(self, *, workers=1, hybrid_feedback=False, root_only=False,
-                 local_from_root=True, root_graph_weight=1., root_projection_steps=0):
+                 local_from_root=True, root_graph_weight=1., root_projection_steps=0,
+                 node_transformer=None):
         self.workers = workers
+        self.node_transformer = node_transformer
         self.feasibility_estimator = None
         self.hybrid_feedback = hybrid_feedback
         self.root_only = root_only
@@ -127,12 +129,16 @@ class MolecularStudy:
         if root_projection_steps < 0 or (root_projection_steps and not root_only):
             raise ValueError("Task-aware projection requires root_only and nonnegative steps")
         self.root_projection_steps = root_projection_steps
+        if node_transformer is not None and (root_only or root_projection_steps or root_graph_weight != 1.):
+            raise ValueError("Custom node representation and root-projection options are mutually exclusive")
 
     def optimization_space(self, model, seeds, settings):
         from .optimization import MolecularOptimizationSpace
         return MolecularOptimizationSpace(model, seeds, settings)
 
     def fit(self, examples, config):
+        if getattr(self, "node_transformer", None) is not None:
+            return self._fit_custom_nodes(examples, config)
         block_dim = min(config.embedding_dim, len(examples))
         self.local_dim = 0 if self.root_only else block_dim
         self.node_dim = min(2 * block_dim, len(examples)) if self.root_only else 2 * block_dim
@@ -154,13 +160,42 @@ class MolecularStudy:
         self.condition_dim = q.shape[1]
         rows = self.raw.node_rows(examples)
         self.scaler = StandardScaler().fit(np.vstack([r.toarray() for r in rows]))
+        self._fit_inventory(examples, q)
+        self.raw.cache.clear()
+        return self
+
+    def _fit_inventory(self, examples, q):
         self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
         inventory = np.stack([np.r_[np.bincount(c.atoms, minlength=self.n_labels),
                     np.bincount(c.adjacency[np.triu_indices(len(c.atoms), 1)], minlength=4)[1:]]
                     for c in examples])
         self.inventory = Ridge(alpha=1.).fit(q/self.q_scale, inventory)
         self.decoder = MolecularDecoder(bond_inventory=self.bond_inventory)
-        self.raw.cache.clear()
+
+    def _fit_custom_nodes(self, examples, config):
+        """Keep raw NSPPK as the request, but learn a general inverse node map."""
+        from scipy.sparse import csr_matrix, vstack
+        from sklearn.decomposition import TruncatedSVD
+        from nsppk import NSPPK
+        from .features import GRAPH_KERNEL
+
+        if config.context_mode == "sum":
+            raise ValueError("A custom node transformer requires linear or nonlinear context reconstruction")
+        graphs = [typed_graph(c.atoms, c.adjacency) for c in examples]
+        # The target graph descriptor is independent of the node transformer.
+        self.graph_kernel = NSPPK(**GRAPH_KERNEL).fit(graphs[:1])
+        q = fast_graph_transform(graphs, self.graph_kernel).toarray().astype(np.float32)
+        self.condition_dim = q.shape[1]
+        self.custom_kernel = self.node_transformer.fit(graphs)
+        rows = [csr_matrix(r) for r in self.custom_kernel.transform(graphs)]
+        if len(rows) != len(graphs) or any(r.shape[0] != len(g) for r, g in zip(rows, graphs)):
+            raise ValueError("Custom transformer must return one row per actual base node")
+        self.node_dim = min(2 * config.embedding_dim, rows[0].shape[1], sum(r.shape[0] for r in rows))
+        self.local_dim = self.node_dim  # No additive root block is assumed.
+        self.custom_projection = TruncatedSVD(n_components=self.node_dim,
+                                              random_state=config.seed).fit(vstack(rows))
+        self.scaler = StandardScaler().fit(np.vstack([self.custom_projection.transform(r) for r in rows]))
+        self._fit_inventory(examples, q)
         return self
 
     def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
@@ -183,9 +218,16 @@ class MolecularStudy:
         return make_molecular_deduplicator()
 
     def descriptor(self, graphs):
-        return fast_graph_transform(list(graphs), self.raw.graph_kernel).toarray().astype(np.float32)
+        kernel = getattr(self, "graph_kernel", None)
+        if kernel is None:
+            kernel = self.raw.graph_kernel
+        return fast_graph_transform(list(graphs), kernel).toarray().astype(np.float32)
 
     def embeddings(self, graphs):
+        if getattr(self, "custom_kernel", None) is not None:
+            rows = self.custom_kernel.transform(list(graphs))
+            return [self.scaler.transform(self.custom_projection.transform(r)).astype(np.float32)
+                    for r in rows]
         return [self.scaler.transform(r.toarray()).astype(np.float32)
                 for r in self.raw.node_kernel.transform(list(graphs))]
 
@@ -194,6 +236,9 @@ class MolecularStudy:
 
     def encode(self, examples):
         graphs = [typed_graph(c.atoms, c.adjacency) for c in examples]
+        if getattr(self, "custom_kernel", None) is not None:
+            return [EncodedGraph(q, x, c.atoms, c.adjacency)
+                    for c, q, x in zip(examples, self.descriptor(graphs), self.embeddings(graphs))]
         rows, raw = self.raw.node_kernel.transform_with_graph(graphs)
         return [EncodedGraph(q, self.scaler.transform(r.toarray()).astype(np.float32),
                              c.atoms, c.adjacency) for c, r, q in zip(examples, rows, raw.toarray())]
@@ -224,6 +269,8 @@ class MolecularStudy:
         if inventory_noise:
             y = y + rng.normal(0.,inventory_noise,size=y.shape)
         inventory = np.stack([project_integer_counts(v, k) for v,k in zip(y,n)])
+        if getattr(self, "custom_kernel", None) is not None:
+            return RequestPlan(n, e, inventory, None, q)
         goal = (self.raw.root_projection(q) - n[:,None]*self.scaler.mean_[self.local_dim:]) / self.scaler.scale_[self.local_dim:]
         return RequestPlan(n, e, inventory, goal.astype(np.float32), q)
 

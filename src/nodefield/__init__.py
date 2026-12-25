@@ -49,6 +49,7 @@ _EXPORT_GROUPS = {
     "generation.joint_generation": ("predict_joint_packets",),
     "generation.joint_set": ("ConditionalJointSet",),
     "generation.learned_inventory": ("LearnedLabelInventory",),
+    "generation.learned_request": ("LearnedRequestPlanner",),
     "generation.node_set_codebook": ("NodeSetCodebook",),
     "context.node_set_condition": (
         "NodeSetConditionEstimator",
@@ -57,6 +58,7 @@ _EXPORT_GROUPS = {
     ),
     "generation.node_set_flow": ("ConditionalNodeSetFlow",),
     "context.node_set_support": ("NodeSetSupportEstimator",),
+    "representation.abstract_structure_nodes": ("AbstractStructureNodeEncoder",),
     "training.reflection": (
         "ReflectionSettings", "ReflectionResult", "ReflectionRound", "ReflectionExample",
     ),

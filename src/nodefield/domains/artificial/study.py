@@ -125,26 +125,60 @@ class ArtificialStudy:
     n_labels = 9
     n_edge_types = 3
 
-    def __init__(self, *, motif_inventory=False):
+    def __init__(self, *, motif_inventory=False, node_transformer=None,
+                 learned_planner=False, condition_getter=None, condition_evaluator=None):
         self.plan = ArtificialRequestPlanner(motif_inventory)
         self.decoder = GenericTypedDecoder()
+        self.node_transformer = node_transformer
+        self.learned_planner = learned_planner
+        self.condition_getter = condition_getter
+        self.condition_evaluator = condition_evaluator
+        if condition_getter is not None and not learned_planner:
+            raise ValueError("Custom opaque conditions require a learned request planner")
+        if learned_planner and motif_inventory:
+            raise ValueError("Learn opaque graph counts without requiring known motif inventories")
 
     def optimization_space(self, model, seeds, settings):
         from .optimization import ArtificialOptimizationSpace
         return ArtificialOptimizationSpace(model, seeds, settings)
 
     def fit(self, examples, config):
-        self.kernel = NodeNSPPK(radius=1, distance=2, connector=0, nbits=10,
-                                dense=False, parallel=False).fit(examples[:1])
-        rows = self.kernel.transform(examples)
+        transformer = getattr(self, "node_transformer", None)
+        if transformer is None:
+            self.kernel = NodeNSPPK(radius=1, distance=2, connector=0, nbits=10,
+                                    dense=False, parallel=False).fit(examples[:1])
+            rows = self.kernel.transform(examples)
+        else:
+            # A domain expert supplies a node-level feature transform. The
+            # joint generator, reverse map and decoder training stay unchanged.
+            from scipy.sparse import csr_matrix
+            self.kernel = transformer.fit(examples)
+            rows = [csr_matrix(r) for r in self.kernel.transform(examples)]
+            if len(rows) != len(examples) or any(r.shape[0] != len(g)
+                                                 for r, g in zip(rows, examples)):
+                raise ValueError("Custom transformer must return one row per actual base node")
         self.svd = TruncatedSVD(n_components=config.embedding_dim, random_state=config.seed).fit(vstack(rows))
         self.scaler = MinMaxScaler().fit(np.vstack([self.svd.transform(r) for r in rows]
                                                     + [np.zeros((1, config.embedding_dim))]))
         self.node_dim = self.local_dim = config.embedding_dim
-        self.q_scale = np.maximum(1, np.max(np.abs(self.conditions(examples)), axis=0)).astype(np.float32)
+        q = self.conditions(examples)
+        self.condition_dim = q.shape[1]
+        self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
+        if getattr(self,"learned_planner",False):
+            from nodefield.generation.learned_request import LearnedRequestPlanner
+            if config.context_mode == "sum":
+                raise ValueError("Opaque conditions use a learned linear/nonlinear reverse mapping")
+            self.plan = LearnedRequestPlanner(config.capacity).fit(
+                q, [len(g) for g in examples], [g.number_of_edges() for g in examples])
         return self
 
     def conditions(self, examples):
+        getter = getattr(self,"condition_getter",None)
+        if getter is not None:
+            rows = np.asarray([getter(g) for g in examples],dtype=np.float32)
+            if rows.ndim != 2 or not np.isfinite(rows).all():
+                raise ValueError("A custom condition getter must return finite vector rows")
+            return rows
         return np.asarray([g.graph["training_condition"][:4] for g in examples], dtype=np.float32)
 
     def embeddings(self, graphs):
@@ -180,6 +214,11 @@ class ArtificialStudy:
                                  embeddings=self.embeddings)
 
     def evaluate(self, q, candidate):
+        evaluator=getattr(self,"condition_evaluator",None)
+        if evaluator is not None:
+            return evaluator(q,candidate)
+        if getattr(self,"condition_getter",None) is not None:
+            return dict(decoded=candidate is not None)
         error = ArtificialGrammar(ArtificialCondition.from_vector(q)).error(
             None if candidate is None else candidate.graph)
         return dict(exact=error.valid, structural_error=error.total, error_vector=list(error.vector))
