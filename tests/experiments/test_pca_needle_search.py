@@ -212,3 +212,51 @@ def test_pca_geometry_is_posthoc_and_virtual_affine_optimum_not_worse_than_ancho
     assert len(out)==4
     assert np.all(out.ideal_affine_virtual_distance <= out.initial_virtual_distance+1e-6)
     assert np.all(out.target_displacement_energy_fraction.between(0,1))
+
+
+def test_nelder_mead_regular_simplex_converges_on_quadratic():
+    from nodefield.experiments.shared.continuous_search import NelderMead
+    opt=NelderMead(4,.6,seed=17)
+    np.testing.assert_allclose(opt.vertices.mean(0),0,atol=1e-12)
+    np.testing.assert_allclose(np.linalg.norm(opt.vertices,axis=1),1.2,atol=1e-12)
+    t=np.array([.7,-.5,1.,.3])
+    for _ in range(400):
+        x=opt.ask()
+        opt.tell(np.sum((x-t)**2,axis=1))
+    assert opt.values.min()<1e-7
+    assert opt.moves>10
+
+
+def test_nelder_mead_failed_scores_can_be_replaced():
+    from nodefield.experiments.shared.continuous_search import NelderMead
+    opt=NelderMead(2,sigma=.5)
+    opt.ask()
+    opt.tell([np.inf,np.inf,np.inf])
+    opt.ask()
+    opt.tell([.4])
+    opt.ask()
+    opt.tell([.2])
+    assert opt.values.min()==pytest.approx(.2)
+
+
+def test_simplex_search_counts_only_actual_graph_queries_and_caps_slots():
+    from nodefield.experiments.molecular.simplex_needle_search import simplex_search_needle
+    cases,graphs,domain=fixture()
+    cfg=SearchSettings(k=4,m=1,samples=4,rounds=2,elite_size=1,attempts_per_sample=2,use_feasibility=False)
+    problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
+    chart=PCAChart.fit([[2,2,1],[3,4,0],[4,6,6],[5,10,3],[6,12,5],[7,14,10]],2)
+    class Model:
+        domain_adapter=domain
+        def __init__(self):self.calls=0
+        def generate_population_samples(self,q,**kwargs):
+            out=[None]*len(q)
+            if self.calls<2:
+                out[0]=SimpleNamespace(graph=graphs[6+self.calls])
+            self.calls+=1
+            return PopulationSampleResult(tuple(out),np.full(len(q),2),sum(x is not None for x in out),sum(x is not None for x in out),0)
+    m=Model()
+    result=simplex_search_needle(m,problem.available,problem.oracle,cfg,chart,PCASearchSettings(2),verbose=0)
+    assert result.rounds[-1].oracle_calls==2
+    assert result.rounds[-1].proposals==16
+    assert len(result.rounds)==2
+    assert len({p.smiles for r in result.rounds for p in r.generated})==2

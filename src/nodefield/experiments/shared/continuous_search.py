@@ -169,3 +169,108 @@ class GaussianSearch:
             self.updates += 1
             return True
         return False
+
+
+class NelderMead:
+    """Ask/tell Nelder–Mead: reflection, expansion, contraction and shrink.
+
+    Use a regular simplex of d+1 vertices around the initial centroid.
+    Each ask returns the point(s) needed by the next standard simplex move;
+    each tell receives only scalar objective values (nonfinite = failed).
+    """
+    def __init__(self,dimensions,sigma=.25,seed=914):
+        if dimensions<1 or not np.isfinite(sigma) or sigma<=0:
+            raise ValueError("Simplex dimension and scale must be positive")
+        from scipy.linalg import helmert
+        rng=np.random.default_rng(seed)
+        # Helmert rows span the zero-mean subspace in R^(d+1), producing
+        # equal-radius vertices. Random orthogonal orientation is seeded.
+        rotation,_=np.linalg.qr(rng.normal(size=(dimensions,dimensions)))
+        self.vertices=sigma*np.sqrt(dimensions+1)*helmert(dimensions+1,full=False).T @ rotation
+        self.values=np.full(dimensions+1,np.inf)
+        self.dimension=dimensions
+        self.state="initial"
+        self.pending=None
+        self.moves=0
+        self.last_move="initial"
+
+    @property
+    def mean(self):
+        return self.vertices.mean(0)
+
+    def ask(self):
+        if self.pending is not None:
+            raise RuntimeError("Call tell before ask")
+        if self.state=="initial":
+            x=self.vertices.copy()
+        elif self.state=="reflect":
+            order=np.argsort(self.values,kind="stable")
+            self.vertices=self.vertices[order]
+            self.values=self.values[order]
+            self.centroid=self.vertices[:-1].mean(0)
+            self.reflection=self.centroid+(self.centroid-self.vertices[-1])
+            x=self.reflection[None]
+        elif self.state=="expand":
+            x=(self.centroid+2*(self.reflection-self.centroid))[None]
+        elif self.state=="contract_out":
+            x=(self.centroid+.5*(self.reflection-self.centroid))[None]
+        elif self.state=="contract_in":
+            x=(self.centroid+.5*(self.vertices[-1]-self.centroid))[None]
+        elif self.state=="shrink":
+            x=self.vertices[0]+.5*(self.vertices[1:]-self.vertices[0])
+        else:
+            raise RuntimeError("Unknown simplex state")
+        self.pending=x.copy()
+        return x
+
+    def _accept(self,x,f,move):
+        self.vertices[-1]=x
+        self.values[-1]=f
+        self.state="reflect"
+        self.moves+=1
+        self.last_move=move
+
+    def tell(self,scores):
+        if self.pending is None:
+            raise RuntimeError("Call ask before tell")
+        values=np.asarray(scores,float)
+        if values.shape!=(len(self.pending),):
+            raise ValueError("One scalar per requested simplex point")
+        values=np.where(np.isfinite(values),values,np.inf)
+        x,self.pending=self.pending,None
+        state=self.state
+        f=values[0]
+        if state=="initial":
+            self.values=values.copy()
+            self.state="reflect"
+        elif state=="reflect":
+            self.reflection_value=f
+            if f<self.values[0]:
+                self.state="expand"
+            elif f<self.values[-2]:
+                self._accept(x[0],f,"reflection")
+            elif f<self.values[-1]:
+                self.state="contract_out"
+            else:
+                self.state="contract_in"
+        elif state=="expand":
+            if f<self.reflection_value:
+                self._accept(x[0],f,"expansion")
+            else:
+                self._accept(self.reflection,self.reflection_value,"reflection")
+        elif state=="contract_out":
+            if f<=self.reflection_value:
+                self._accept(x[0],f,"outside contraction")
+            else:
+                self.state="shrink"
+        elif state=="contract_in":
+            if f<self.values[-1]:
+                self._accept(x[0],f,"inside contraction")
+            else:
+                self.state="shrink"
+        elif state=="shrink":
+            self.vertices[1:]=x
+            self.values[1:]=values
+            self.moves+=1
+            self.last_move="shrink"
+            self.state="reflect"

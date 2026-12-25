@@ -132,6 +132,8 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
         name += f"_r{pca.samples_per_point}_{pca.fitness}"
     if (settings.samples,settings.rounds)!=(12,8):
         name += f"_p{settings.samples}g{settings.rounds}"
+    if settings.proposal_draws is not None:
+        name += f"_draw{settings.proposal_draws}"
     for generation in tqdm(range(1,settings.rounds+1),desc=name,unit="generation",disable=not verbose):
         start=time.perf_counter()
         mean_before=opt.mean.copy()
@@ -214,7 +216,7 @@ def pca_round_table(result):
     import pandas as pd
     table=round_table(result)
     fields=("pca_dimensions","points","samples_per_point","mean_coordinate_alignment","sigma","sigma_after","updated","updates","mean_displacement",
-            "covariance_condition","mean_step_distance","condition_count","mean_nodes","mean_edges")
+            "covariance_condition","mean_step_distance","condition_count","mean_nodes","mean_edges","simplex_radius","last_move")
     return pd.concat([table,pd.DataFrame([{k:r.sampling.get(k) for k in fields} for r in result.rounds])],axis=1)
 
 
@@ -232,8 +234,10 @@ def benchmark_pca_needles(model,pool,settings,chart,*,configurations,baselines=(
     for trial,i in enumerate(tqdm(indices,desc="Held-out needles",disable=not verbose)):
         cfg=replace(settings,seed=(settings.seed+trial*100003)%(2**31-1))
         problem=prepare_needle(model.domain_adapter,pool,cfg,target_index=int(i),descriptors=q)
-        results=[pca_search_needle(model,problem.available,problem.oracle,cfg,chart,p, strategy=s,verbose=verbose)
-                 for s,p in configurations]
+        from .simplex_needle_search import simplex_search_needle
+        results=[(simplex_search_needle(model,problem.available,problem.oracle,cfg,chart,p,verbose=verbose)
+                  if s=="simplex" else pca_search_needle(model,problem.available,problem.oracle,cfg,chart,p,
+                  strategy=s,verbose=verbose)) for s,p in configurations]
         results.extend(search_needle(model,problem.available,problem.oracle,cfg,strategy=s,verbose=verbose)
                        for s in baselines)
         trials.append((problem,tuple(results)))
@@ -354,7 +358,11 @@ def show_recorded_budget_curves(summary,candidates):
     axes[1].axhline(1,ls="--",color="tab:red")
     for a in axes:
         a.grid(alpha=.2)
-    axes[1].legend(fontsize=8)
+    if len(summary.strategy.unique())>5:
+        handles,labels=axes[1].get_legend_handles_labels()
+        fig.legend(handles,labels,loc="outside lower center",ncol=3,fontsize=8)
+    else:
+        axes[1].legend(fontsize=8)
     return _figure_image(fig)
 
 

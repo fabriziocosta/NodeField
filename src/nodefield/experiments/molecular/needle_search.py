@@ -547,7 +547,11 @@ def plot_search(problem, results):
         ax.axhline(problem.removed[0].distance,ls="--",color="tab:red",label="Nearest removed (goal)")
         ax.set(xlabel=label,ylabel=f"Oracle {problem.oracle.distance} distance")
         ax.grid(alpha=.2)
-    axes[0].legend()
+    if len(results)>5:
+        handles,labels=axes[0].get_legend_handles_labels()
+        fig.legend(handles,labels,loc="outside lower center",ncol=3,fontsize=8)
+    else:
+        axes[0].legend()
     return fig
 
 
@@ -750,7 +754,11 @@ def show_recorded_trajectory(table, rounds, trial):
         ax.axhline(goal,ls="--",color="tab:red",label="Nearest removed (goal)")
         ax.set(xlabel=label,ylabel="Oracle cosine distance")
         ax.grid(alpha=.2)
-    axes[0].legend()
+    if len(rows)>5:
+        handles,labels=axes[0].get_legend_handles_labels()
+        fig.legend(handles,labels,loc="outside lower center",ncol=3,fontsize=8)
+    else:
+        axes[0].legend()
     return _figure_image(fig)
 
 
