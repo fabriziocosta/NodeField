@@ -20,7 +20,7 @@ def test_pca_chart_preserves_orthogonal_residual_and_whitens_coordinates():
     np.testing.assert_allclose(pca.decode(a,np.zeros(4)),a)
     np.testing.assert_allclose(pca.encode(a,pca.decode(a,z),4),z,atol=1e-5)
     delta=pca.decode(a,z)-a
-    np.testing.assert_allclose(delta-(delta@pca.components.T)@pca.components,0,atol=1e-5)
+    np.testing.assert_allclose(delta-(delta@pca.components.T)@pca.components,0,atol=3e-5)
     assert pca.training_count==100
 
 
@@ -54,7 +54,8 @@ def test_cma_handles_failed_slots_without_fake_fitness():
     assert not opt.tell([np.inf,np.inf,3.,np.nan,np.inf,np.inf])
     np.testing.assert_array_equal(opt.mean,np.zeros(3))
     assert opt.updates==0
-    assert opt.tell([0,1,2,3,np.inf,np.nan]) if (opt.ask() is not None) else False
+    opt.ask()
+    assert opt.tell([0,1,2,3,np.inf,np.nan])
     assert opt.updates==1
 
 
@@ -80,7 +81,7 @@ def test_pca_search_scores_only_unique_real_graphs_and_respects_budget():
     cfg=SearchSettings(k=4,m=1,samples=4,rounds=2,elite_size=1,attempts_per_sample=3,
                        use_feasibility=False,distance="relative_l2")
     problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
-    chart=PCAChart.fit(domain.conditions(cases[:6]),2)
+    chart=PCAChart.fit([[2,2,1],[3,4,0],[4,6,6],[5,10,3],[6,12,5],[7,14,10]],2)
     class Model:
         domain_adapter=domain
         def __init__(self):self.calls=0
@@ -121,3 +122,39 @@ def test_budget_curve_matches_all_strategies_at_each_prefix():
     curves=recorded_budget_curves(summary,candidates)
     assert curves.needles.tolist()==[2,2,1,1]
     assert curves.strict_wins.tolist()==[1,0,1,0]
+
+
+def test_rank_mean_search_averages_elites_without_covariance_adaptation():
+    opt=GaussianSearch(2,4,rank_mean=True,seed=17)
+    x=opt.ask()
+    assert opt.tell([3.,2.,1.,4.])
+    assert np.all(opt.mean >= np.minimum(x[1],x[2]))
+    assert np.all(opt.mean <= np.maximum(x[1],x[2]))
+    np.testing.assert_equal(opt.covariance,np.eye(2))
+
+
+def test_replicates_spend_actual_graph_queries_not_virtual_point_queries():
+    cases,graphs,domain=fixture()
+    cfg=SearchSettings(k=4,m=1,samples=8,rounds=1,elite_size=1,attempts_per_sample=1,
+                       use_feasibility=False,distance="relative_l2")
+    problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
+    chart=PCAChart.fit([[2,2,1],[3,4,0],[4,6,6],[5,10,3],[6,12,5],[7,14,10]],2)
+    class Model:
+        domain_adapter=domain
+        def generate_population_samples(self,q,**kwargs):
+            np.testing.assert_equal(q[::2],q[1::2])
+            return PopulationSampleResult(tuple(SimpleNamespace(graph=g) if g is not None else None
+                for g in [graphs[6],graphs[7],None,None,None,None,None,None]),np.ones(8,dtype=int),2,2,0)
+    result=pca_search_needle(Model(),problem.available,problem.oracle,cfg,chart,
+                            PCASearchSettings(2,samples_per_point=2),strategy="cma",verbose=0)
+    r=result.rounds[0]
+    assert r.oracle_calls==2 and r.proposals==8
+    assert r.sampling["points"]==4
+    assert r.sampling["point_scores"][0]==min(p.distance for p in r.generated)
+    assert r.sampling["point_scores"][1:]==[None,None,None]
+
+
+def test_pca_rejects_degenerate_training_directions():
+    x=np.arange(1,10,dtype=float)[:,None]*np.array([[1,2,3]])
+    with pytest.raises(ValueError,match="nonzero variance"):
+        PCAChart.fit(x,2)

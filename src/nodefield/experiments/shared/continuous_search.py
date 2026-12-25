@@ -25,7 +25,7 @@ class PCAChart:
         if x.ndim != 2 or not np.isfinite(x).all() or not 1 <= dimensions < min(x.shape):
             raise ValueError("PCA requires finite training rows and dimensions below both axes")
         pca = PCA(n_components=dimensions, svd_solver="randomized", random_state=seed).fit(x)
-        if np.any(pca.explained_variance_ <= 0):
+        if np.any(pca.explained_variance_ <= np.finfo(x.dtype).eps*pca.explained_variance_[0]):
             raise ValueError("PCA search directions must have nonzero variance")
         return cls(pca.components_.astype(float), np.sqrt(pca.explained_variance_).astype(float),
                    pca.explained_variance_ratio_.astype(float), len(x), x.min(0), x.max(0))
@@ -120,8 +120,8 @@ class CMAES:
 
 
 class GaussianSearch:
-    """Matched fixed Gaussian exploration or greedy incumbent search."""
-    def __init__(self, dimensions, population, sigma=.25, seed=914, *, greedy=False):
+    """Matched fixed, greedy incumbent or rank-mean Gaussian exploration."""
+    def __init__(self, dimensions, population, sigma=.25, seed=914, *, greedy=False, rank_mean=False):
         if dimensions < 1 or population < 1 or sigma <= 0:
             raise ValueError("Invalid Gaussian search shape or scale")
         self.mean = np.zeros(dimensions)
@@ -130,6 +130,9 @@ class GaussianSearch:
         self.sigma = float(sigma)
         self.rng = np.random.default_rng(seed)
         self.greedy = greedy
+        self.rank_mean = rank_mean
+        if greedy and rank_mean:
+            raise ValueError("Choose greedy or rank-mean updates")
         self.best = np.inf
         self.updates = 0
         self._sample = None
@@ -149,6 +152,14 @@ class GaussianSearch:
         x, self._sample = self._sample, None
         f = np.where(np.isfinite(f),f,np.inf)
         i = int(np.argmin(f))
+        if self.rank_mean:
+            order = np.flatnonzero(np.isfinite(f))
+            order = order[np.argsort(f[order], kind="stable")][:self.population//2]
+            if len(order) >= 2:
+                weights = np.log(len(order)+.5)-np.log(np.arange(1,len(order)+1))
+                self.mean = (weights/weights.sum()) @ x[order]
+                self.updates += 1
+                return True
         if self.greedy and f[i] < self.best:
             self.best, self.mean = float(f[i]), x[i].copy()
             self.updates += 1

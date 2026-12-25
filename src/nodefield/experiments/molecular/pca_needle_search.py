@@ -36,10 +36,16 @@ class PCASearchSettings:
     dimensions: int = 16
     sigma: float = .25
     clip_counts: bool = True
+    samples_per_point: int = 1
+    fitness: str = "best"
 
     def __post_init__(self):
         if self.dimensions < 1 or not np.isfinite(self.sigma) or self.sigma <= 0:
             raise ValueError("PCA dimensions and search scale must be positive")
+        if not isinstance(self.samples_per_point,(int,np.integer)) or self.samples_per_point < 1:
+            raise ValueError("samples_per_point must be a positive integer")
+        if self.fitness not in ("best","mean"):
+            raise ValueError("Fitness must be best or mean actual oracle distance")
 
 
 def molecular_conditions(chart, anchor, coordinates, *, clip_counts=True):
@@ -71,12 +77,15 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
     are evaluated by the oracle. All strategies share the initial centroid,
     per-condition raw cap and seed schedule.
     """
-    if strategy not in ("cma","greedy","random","fixed_population"):
+    if strategy not in ("cma","greedy","random","mean_es","fixed_population"):
         raise ValueError("Unknown conditioning-space strategy")
     if pca.dimensions > len(chart.scale):
         raise ValueError("Requested more PCA directions than fitted")
-    if settings.samples < 4 and strategy == "cma":
-        raise ValueError("CMA needs at least four population slots")
+    if settings.samples % pca.samples_per_point:
+        raise ValueError("Total sample slots must be divisible by samples_per_point")
+    population = settings.samples // pca.samples_per_point
+    if population < 4 and strategy in ("cma","mean_es"):
+        raise ValueError("Evolutionary search needs at least four distinct points")
     if settings.inventory_noise or settings.refinement_evals:
         raise ValueError("This controlled population search uses saved inventory and no extra refinement")
     initial = tuple(sorted(available,key=lambda p:p.distance))
@@ -84,22 +93,27 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
         raise ValueError("Expected the distinct visible k-m neighbors")
     anchor = mean_condition(initial).astype(float)
     # A full residual-preserving chart through the centroid.
-    opt = (CMAES(pca.dimensions,settings.samples,pca.sigma,settings.seed)
-           if strategy=="cma" else GaussianSearch(pca.dimensions,settings.samples,
-               pca.sigma,settings.seed,greedy=strategy=="greedy"))
+    opt = (CMAES(pca.dimensions,population,pca.sigma,settings.seed)
+           if strategy=="cma" else GaussianSearch(pca.dimensions,population,
+               pca.sigma,settings.seed,greedy=strategy=="greedy",rank_mean=strategy=="mean_es"))
     archive=list(initial)
     history=[]
     all_generated=[]
     total_calls=total_attempts=0
     from tqdm.auto import tqdm
     name = "fixed_population" if strategy=="fixed_population" else f"{strategy}_pca{pca.dimensions}_s{pca.sigma:g}"
+    if pca.samples_per_point > 1:
+        name += f"_r{pca.samples_per_point}_{pca.fitness}"
+    if (settings.samples,settings.rounds)!=(12,8):
+        name += f"_p{settings.samples}g{settings.rounds}"
     for generation in tqdm(range(1,settings.rounds+1),desc=name,unit="generation",disable=not verbose):
         start=time.perf_counter()
         mean_before=opt.mean.copy()
         sigma_before=opt.sigma
-        coords=opt.ask()
+        points=opt.ask()
         if strategy=="fixed_population":
-            coords.fill(0)
+            points.fill(0)
+        coords=np.repeat(points,pca.samples_per_point,axis=0)
         conditions=molecular_conditions(chart,anchor,coords,clip_counts=pca.clip_counts)
         centre=molecular_conditions(chart,anchor,mean_before,clip_counts=pca.clip_counts)[0]
         deduper=_SeededDeduplicator(model.domain_adapter.make_deduplicator,archive)
@@ -112,12 +126,14 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
         scores=np.full(settings.samples,np.inf)
         new=[]
         realizations=[]
+        realized_coords=[]
         if valid:
             desc=model.domain_adapter.descriptor([g for _,g in valid])
             distances=np.asarray(oracle(desc))
             if distances.shape!=(len(valid),) or not np.isfinite(distances).all():
                 raise ValueError("Oracle must provide one finite scalar per actual graph")
             seen={p.smiles for p in archive}
+            realized_coords=chart.encode(anchor,desc,pca.dimensions)
             for (i,g),d,score in zip(valid,desc,distances):
                 key=canonical_molecular_identity(g)
                 if key in seen:
@@ -126,14 +142,28 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
                 scores[i]=score
                 new.append(ScoredMolecule(key,d.copy(),float(score),g,generation))
                 realizations.append(float(DescriptorOracle(conditions[i],settings.distance)([d])[0]))
-        changed=opt.tell(scores)
+        point_scores=np.full(population,np.inf)
+        for j, group in enumerate(scores.reshape(population,pca.samples_per_point)):
+            accepted=group[np.isfinite(group)]
+            if len(accepted):
+                point_scores[j]=float(accepted.min() if pca.fitness=="best" else accepted.mean())
+        changed=opt.tell(point_scores)
         archive.extend(new)
         archive.sort(key=lambda p:p.distance)
         all_generated.extend(new)
         total_calls+=len(new)
         total_attempts+=int(sampled.attempts.sum())
         own_distance=DescriptorOracle(anchor,settings.distance)(conditions)
+        proposed_valid=coords[[i for i,_ in valid]]
+        alignment=None
+        if valid:
+            denom=np.linalg.norm(proposed_valid,axis=1)*np.linalg.norm(realized_coords,axis=1)
+            positive=denom>1e-12
+            if np.any(positive):
+                alignment=float(np.mean(np.sum(proposed_valid[positive]*realized_coords[positive],axis=1)/denom[positive]))
         diagnostic=dict(sampled.statistics,neural_proposals=int(sampled.attempts.sum()),
+            points=population,samples_per_point=pca.samples_per_point,
+            mean_coordinate_alignment=alignment,
             pca_dimensions=pca.dimensions, sigma=sigma_before, sigma_after=opt.sigma,
             updated=changed,updates=opt.updates,mean_displacement=float(np.linalg.norm(opt.mean)),
             covariance_condition=float(np.linalg.cond(opt.covariance)),
@@ -142,7 +172,10 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
             mean_nodes=float(conditions[:,0].mean()),mean_edges=float(conditions[:,1].mean()/2),
             mean_coordinates=mean_before.tolist(),mean_after_coordinates=opt.mean.tolist(),
             covariance_2d=opt.covariance[:2,:2].tolist(),
-            coordinates=coords.tolist(),slot_scores=[float(x) if np.isfinite(x) else None for x in scores])
+            coordinates=coords.tolist(),slot_scores=[float(x) if np.isfinite(x) else None for x in scores],
+            point_scores=[float(x) if np.isfinite(x) else None for x in point_scores],
+            realized_coordinates=np.asarray(realized_coords).tolist(),
+            realized_slots=[i for i,_ in valid])
         history.append(SearchRound(generation,centre,tuple(p.smiles for p in initial),tuple(new),
             archive[0],min(all_generated,key=lambda p:p.distance) if all_generated else None,
             total_attempts,total_calls,time.perf_counter()-start,diagnostic,None,
@@ -154,7 +187,7 @@ def pca_round_table(result):
     from .needle_search import round_table
     import pandas as pd
     table=round_table(result)
-    fields=("pca_dimensions","sigma","sigma_after","updated","updates","mean_displacement",
+    fields=("pca_dimensions","points","samples_per_point","mean_coordinate_alignment","sigma","sigma_after","updated","updates","mean_displacement",
             "covariance_condition","mean_step_distance","condition_count","mean_nodes","mean_edges")
     return pd.concat([table,pd.DataFrame([{k:r.sampling.get(k) for k in fields} for r in result.rounds])],axis=1)
 
