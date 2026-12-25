@@ -291,7 +291,11 @@ class InterleavedFeasibilityLearner:
             feasible += int(not risk.any())
             # Bounded actual local risk; failed decodes incur maximal cost.
             severity.append(float(-np.expm1(-np.log1p(risk).mean())))
-            score = float(self.model._score(proposal.condition, [candidate])[0])
+            verifier = getattr(self.model.domain_adapter, "feasibility_validation_score", None)
+            measured = verifier(proposal.condition, candidate) if callable(verifier) else None
+            score = float(self.model._score(proposal.condition, [candidate])[0] if measured is None else measured)
+            if not math.isfinite(score):
+                raise ValueError("Feasibility validation discrepancy must be finite")
             score = max(0., score)
             discrepancies.append(score / (1. + score))
         return dict(validation_feasibility_penalty=float(np.mean(severity)),

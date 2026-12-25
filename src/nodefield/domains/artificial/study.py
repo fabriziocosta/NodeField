@@ -126,13 +126,16 @@ class ArtificialStudy:
     n_edge_types = 3
 
     def __init__(self, *, motif_inventory=False, node_transformer=None,
-                 learned_planner=False, condition_getter=None, condition_evaluator=None):
+                 learned_planner=False, condition_getter=None, condition_evaluator=None,
+                 feasibility_workers=1, feasibility_decomposition=None):
         self.plan = ArtificialRequestPlanner(motif_inventory)
         self.decoder = GenericTypedDecoder()
         self.node_transformer = node_transformer
         self.learned_planner = learned_planner
         self.condition_getter = condition_getter
         self.condition_evaluator = condition_evaluator
+        self.feasibility_workers = feasibility_workers
+        self.feasibility_decomposition = feasibility_decomposition
         if condition_getter is not None and not learned_planner:
             raise ValueError("Custom opaque conditions require a learned request planner")
         if learned_planner and motif_inventory:
@@ -172,6 +175,22 @@ class ArtificialStudy:
             self.plan = LearnedRequestPlanner(config.capacity).fit(
                 q, [len(g) for g in examples], [g.number_of_edges() for g in examples])
         return self
+
+    def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
+        """Fit positive structural support, independent of conditioning semantics."""
+        from .feasibility import fit_artificial_feasibility
+        self.feasibility_estimator = fit_artificial_feasibility(
+            examples, workers=getattr(self, "feasibility_workers", 1),
+            decomposition=getattr(self, "feasibility_decomposition", None),
+            batch_size=batch_size, verbose=verbose)
+        return self.feasibility_estimator
+
+    def feasibility_validation_score(self, q, candidate):
+        """Independent grammar fidelity for standard artificial conditions only."""
+        if getattr(self, "condition_getter", None) is not None:
+            return None  # The opaque condition must use the caller's generic scorer.
+        score = self.evaluate(q, candidate).get("structural_error")
+        return None if score is None else float(score) / max(1, len(candidate.graph))
 
     def conditions(self, examples):
         getter = getattr(self,"condition_getter",None)

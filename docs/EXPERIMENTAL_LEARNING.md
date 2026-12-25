@@ -928,3 +928,40 @@ supports this direction but did not establish an improvement relative to
 matched additional imitation. The new interleaved schedule is not yet a
 demonstrated quality improvement; compare it against the same training
 budget without this term using independently decoded held-out graphs.
+
+### 9.6 Artificial graphs: reuse the same training loop
+
+[Notebook 01](../notebooks/artificial/01_train.ipynb) enables the same
+`FeasibilityLearningSettings` schedule. Both domains use the shared
+`StructuralFeasibilityEstimator` to measure forbidden feature incidences
+at actual base nodes. The domain determines the decomposition and how to
+obtain training graphs, not the feasibility learner.
+
+For artificial graphs, the default decomposition is unlabeled: radius-one
+and radius-two neighborhoods, cycles, unions of short shortest paths, and
+degree patterns. The estimator learns the union of observed feature
+support on the training partition only. The four conditioning parameters,
+motif labels and exact grammar are not supplied to the estimator. Because
+repeated unlabeled isomorphic graphs contribute the same support under the
+default decomposition for trees and unicyclic graphs, fitting verifies
+isomorphism and processes one representative per shape. Multicyclic or
+custom-decomposition graphs are processed without this shortcut.
+
+The same node-local readout and replay loop supervise the generator. The
+condition reconstruction and typed decoder still learn the requested
+structural and label information from imitation. For standard artificial
+conditions, independent validation additionally measures exact grammar
+discrepancy on the actual decoded graphs (normalized by graph size);
+opaque external conditions fall back to their supplied scorer. This grammar
+score is a checkpoint-selection metric, not a forbidden-fragment training
+label. A feasible graph can belong to the wrong condition, so both
+measurements are necessary.
+
+The artificial notebook's final held-out evaluation is deliberately
+unfiltered: it reports exact grammar fidelity and learned structural
+support acceptance separately, including the acceptance of the real held-out
+reference graphs as a coverage calibration. `USE_FEASIBILITY=True` can additionally
+enable rejection during generation, but rejection must not be confused
+with learned improvement. A condition-disjoint split can contain novel
+fragment types not present in training; the learned support estimator is
+not a certificate of grammatical membership or extrapolation.

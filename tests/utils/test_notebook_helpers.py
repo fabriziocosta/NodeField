@@ -160,3 +160,12 @@ def test_select_device_prefers_available_accelerator(monkeypatch):
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     assert select_device() == "cuda"
     assert select_device("cpu") == "cpu"
+
+
+def test_artificial_training_enables_interleaved_feasibility_without_hiding_failures():
+    notebook = json.loads((NOTEBOOK_ROOT/"artificial/01_train.ipynb").read_text())
+    source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
+    assert "LEARN_FEASIBILITY = True" in source
+    assert "feasibility_learning=FeasibilityLearningSettings(" in source
+    assert "feasibility_examples=corpus.train() if (USE_FEASIBILITY or LEARN_FEASIBILITY) else None" in source
+    assert "model.generate(conditions, use_feasibility=False)" in source
