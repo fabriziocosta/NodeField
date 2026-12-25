@@ -12,6 +12,7 @@ import numpy as np
 from .candidates import CandidatePool, Scored, _choose, _describe, _score
 from .global_search import AdaptiveAllocation, _global_sample
 from .local import PersistentLocalSearch
+from .screening import ScreeningController
 from .spaces import LabelledGraphSpace
 from .types import (
     GraphObservation,
@@ -72,6 +73,10 @@ def optimize_graphs(
     for name, value in (("maximize", maximize), ("batch_oracle", batch_oracle)):
         if not isinstance(value, (bool, np.bool_)):
             raise TypeError(f"{name} must be Boolean")
+    if (config.surrogate == "cosine_distance" and maximize) or (
+        config.surrogate == "cosine_similarity" and not maximize
+    ):
+        raise ValueError("Choose minimize for cosine_distance or maximize for cosine_similarity")
     if not callable(oracle):
         raise TypeError("oracle must be callable")
     seed = _integer("seed", seed, 0)
@@ -131,6 +136,7 @@ def optimize_graphs(
     local_attempts = global_attempts = 0
     oracle_seconds = proposal_seconds = descriptor_seconds = surrogate_seconds = 0.0
     allocation = AdaptiveAllocation(config)
+    screening = ScreeningController(config)
     reserve = []
     cost_sign = -1.0 if maximize else 1.0
     best_cost = patience_cost = float("inf")
@@ -143,6 +149,10 @@ def optimize_graphs(
                 calls += 1
             score = float(value)
             cost = cost_sign * score
+            if config.surrogate == "cosine_distance" and not -1e-6 <= score <= 2.0 + 1e-6:
+                raise ValueError("cosine_distance oracle scores must lie in [0, 2]")
+            if config.surrogate == "cosine_similarity" and not -1.0 - 1e-6 <= score <= 1.0 + 1e-6:
+                raise ValueError("cosine_similarity oracle scores must lie in [-1, 1]")
             obs = GraphObservation(
                 c.graph, score, c.source, calls if counted else None, time.perf_counter() - start
             )
@@ -156,6 +166,10 @@ def optimize_graphs(
 
     def describe(items):
         nonlocal encoded, descriptor_seconds
+        # Pure unscreened local search never needs a representation. In
+        # particular it remains usable with a graph-only custom domain.
+        if config.strategy == "local" and config.screen_factor == 1:
+            return
         tick = time.perf_counter()
         encoded += _describe(space, items)
         descriptor_seconds += time.perf_counter() - tick
@@ -175,7 +189,7 @@ def optimize_graphs(
     else:
         observe(candidates, [supplied[index_by_key[c.key]] for c in candidates], False)
 
-    def step(i, selected):
+    def step(i, selected, factor=1, correlation=None, quota=0):
         return OptimizationStep(
             i,
             calls,
@@ -186,6 +200,9 @@ def optimize_graphs(
             sum(c.source == "global" for c in selected),
             len(reserve),
             time.perf_counter() - start,
+            factor,
+            correlation,
+            quota,
         )
 
     def stop():
@@ -213,7 +230,8 @@ def optimize_graphs(
             slots = min(batch_size, budget - calls)
             cap = min(max_attempts - attempts, config.attempts_per_query * slots)
             global_quota = allocation.quota(round_no, slots, stale_rounds, space.supports_global)
-            need = max(0, config.screen_factor * slots - len(reserve))
+            factor = screening.factor(round_no, archive)
+            need = max(0, factor * slots - len(reserve))
             global_need = (
                 need
                 if config.strategy == "global"
@@ -265,14 +283,18 @@ def optimize_graphs(
             describe(new)
             reserve.extend(new)
             tick = time.perf_counter()
-            chosen = _choose(reserve, archive, slots, global_quota, config, rng)
+            chosen, predictions = _choose(
+                reserve, archive, slots, global_quota, config, rng, factor, space
+            )
             surrogate_seconds += time.perf_counter() - tick
             selected = [reserve[i] for i in chosen]
             picked = set(chosen)
             reserve = [c for i, c in enumerate(reserve) if i not in picked]
             before = best_cost
+            correlation = None
             if selected:
                 values = score(selected)
+                correlation = screening.observe(round_no, predictions, cost_sign * values)
                 global_improved = any(
                     c.source == "global" and cost_sign * v < before - min_delta
                     for c, v in zip(selected, values)
@@ -283,7 +305,7 @@ def optimize_graphs(
                 global_improved = False
             allocation.record(round_no, attempted_global, global_improved)
             stale_rounds = 0 if best_cost < before - min_delta else stale_rounds + 1
-            history.append(step(round_no, selected))
+            history.append(step(round_no, selected, factor, correlation, global_quota))
             if verbose:
                 bar.set_postfix(best=f"{cost_sign * best_cost:.5g}", attempts=attempts)
             if not selected and used == 0:

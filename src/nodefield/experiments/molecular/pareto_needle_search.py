@@ -8,6 +8,7 @@ import numpy as np
 
 from nodefield.domains.molecular.mutation import MolecularNeighborhood,MolecularMutationSettings
 from nodefield.domains.molecular.adapter import canonical_molecular_identity
+from nodefield.optimization.surrogate import CosineOracleSurrogate
 from .needle_search import (
     SearchSettings,SearchResult,SearchRound,ScoredMolecule,mean_condition,
     DescriptorOracle,_SeededDeduplicator,
@@ -138,54 +139,15 @@ class PersistentExplorer:
         return accepted,dict(stats),tuple(p.smiles for p in parents)
 
 
-class OracleRanker:
-    """Learn a scalar oracle from *observed* descriptors and scores only.
+class OracleRanker(CosineOracleSurrogate):
+    """Historical needle-study interface to the shared explicit cosine surrogate."""
 
-    For cosine distance, unit descriptors make similarity linear; estimate
-    its coefficients with a regularized dual solve around the visible mean.
-    A small bounded archive keeps fitting fast. No hidden descriptor access.
-    """
     def __init__(self,initial,ridge=.005,max_rows=192):
-        self.ridge=ridge;self.max_rows=max_rows
-        anchor=mean_condition(initial).astype(float)
-        self.prior=anchor/np.linalg.norm(anchor)
-        self.coef=self.prior.copy()
-
-    @staticmethod
-    def normalize(x):
-        x=np.atleast_2d(np.asarray(x,dtype=float))
-        return x/np.maximum(np.linalg.norm(x,axis=1,keepdims=True),1e-12)
+        super().__init__(mean_condition(initial).astype(float),max_rows,ridge,distance=True)
 
     def fit(self,archive):
-        from scipy.linalg import cho_factor,cho_solve
-        if len(archive)>self.max_rows:
-            ordered=sorted(range(len(archive)),key=lambda i:archive[i].distance)
-            best=ordered[:self.max_rows//3]
-            best_set=set(best)
-            remaining=[i for i in range(len(archive)) if i not in best_set]
-            idx=np.linspace(0,len(remaining)-1,self.max_rows-len(best),dtype=int)
-            selected=[archive[i] for i in best+[remaining[i] for i in idx]]
-        else:selected=archive
-        x=self.normalize(np.stack([p.descriptor for p in selected]))
-        y=1-np.asarray([p.distance for p in selected])
-        K=x@x.T
-        K.flat[::len(K)+1]+=self.ridge
-        residual=y-x@self.prior
-        self._x=x
-        self._factor=cho_factor(K,check_finite=False)
-        self.coef=self.prior+x.T@cho_solve(self._factor,residual,check_finite=False)
-        return self
-
-    def predict(self,descriptors):
-        return 1-self.normalize(descriptors)@self.coef
-
-    def uncertainty(self,descriptors):
-        """Posterior residual in the normalized descriptor span."""
-        from scipy.linalg import cho_solve
-        x=self.normalize(descriptors)
-        k=self._x@x.T
-        variance=1-np.sum(k*cho_solve(self._factor,k,check_finite=False),axis=0)
-        return np.sqrt(np.clip(variance,0,1))
+        return super().fit(np.stack([p.descriptor for p in archive]),
+                           np.asarray([p.distance for p in archive]))
 
     def proposed_condition(self,anchor,*,min_nodes,max_nodes,blend=.65):
         """A plausible raw count vector from the estimated cosine direction.

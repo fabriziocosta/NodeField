@@ -8,6 +8,7 @@ Read in order, using the py312 kernel:
 4. [03 – Molecular conditioning](03_molecular_conditioning.ipynb)
 5. [04 – Molecular interpolation](04_molecular_interpolation.ipynb)
 6. [05 – Molecular scaling](05_molecular_scaling.ipynb)
+7. [06 – Oracle optimization](06_oracle_optimization.ipynb): optimize arbitrary graph scores with one public API in both domains.
 
 [Molecular workflows](molecular/) and [artificial workflows](artificial/) contain
 dataset preparation, training, sampling and evaluation notebooks. The earlier

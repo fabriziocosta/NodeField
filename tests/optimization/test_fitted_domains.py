@@ -50,7 +50,14 @@ def test_fitted_artificial_optimizer_uses_learned_reverse_and_generic_edits(tmp_
         assert "training_condition" not in g.graph  # reverse map, not seed metadata
         return len(g) - 0.1 * nx.diameter(g)
 
-    result = model.optimize(seeds, oracle, budget=15, batch_size=4, seed=1)
+    result = model.optimize(
+        seeds,
+        oracle,
+        budget=15,
+        batch_size=4,
+        seed=1,
+        settings=OptimizationSettings(global_interval=1),
+    )
     assert len(result.observations) == result.oracle_calls <= 15
     assert result.statistics["local_calls"] > 0
     # Global generation was attempted through an actual trained NodeField.
@@ -116,7 +123,7 @@ def test_fitted_molecular_optimizer_validity_identity_and_arbitrary_batch_oracle
         batch_oracle=True,
         batch_size=4,
         use_feasibility=False,
-        settings=OptimizationSettings(strategy="adaptive"),
+        settings=OptimizationSettings(strategy="adaptive", global_interval=1),
     )
     assert 3 < r.oracle_calls == len(seen) <= 15
     assert r.global_attempts > 0 and r.local_attempts > 0

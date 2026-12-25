@@ -103,3 +103,28 @@ Their source and reports remain in the pre-retirement
 [Git revision](https://github.com/fabriziocosta/NodeField/tree/ca8f246).
 
 See the [API](API.md) and [experiments](experiments/README.md).
+
+
+## Oracle-driven optimization
+
+The public `NodeField.optimize` method is an independent, domain-neutral
+search controller. The fitted model is fixed during optimization.
+
+1. Evaluate distinct starting graphs (or use their supplied measured scores).
+2. Propose persistent typed graph edits around diverse good observations.
+3. Periodically propose new conditions using observed graph representations and
+   the existing conditional field. Shift allocation away from unsuccessful
+   global excursions and increase exploration on stagnation.
+4. Deduplicate and validate all proposal sources in one request-local pool.
+   Learn a bounded scalar regression from only real evaluated observations,
+   screening actual graphs before spending additional external oracle calls.
+5. Query the external oracle on an actual graph batch and update the archive.
+   Retain the best measured graph and cost/convergence trace.
+
+A `SearchSpace` adapter supplies domain validity, exact identity, graph edits
+and a graph-to-condition/feature representation. Molecular generation uses raw
+NSPPK; artificial generation uses the fitted reverse context map. The scalar
+oracle is independent of both. The query budget and raw proposal budget are
+hard caps, and all optional early stopping depends solely on observed scores
+or elapsed time. The earlier needle-search experiments remain separately
+reproducible as controlled comparisons, not alternative public APIs.

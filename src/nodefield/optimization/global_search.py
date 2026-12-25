@@ -12,7 +12,7 @@ class AdaptiveAllocation:
 
     def __init__(self, config):
         self.config = config
-        self.last_global_round = -config.global_interval
+        self.last_global_round = 0
         self.global_stale = 0
 
     def quota(self, round_no, slots, stale_rounds, supports_global):

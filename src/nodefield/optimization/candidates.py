@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import networkx as nx
 import numpy as np
 
-from .surrogate import OracleSurrogate
+from .surrogate import fit_oracle_surrogate
 from .types import GraphObservation
 
 
@@ -79,16 +79,14 @@ def _describe(space, candidates):
     return len(candidates)
 
 
-def _choose(reserve, archive, count, global_quota, config, rng):
+def _choose(reserve, archive, count, global_quota, config, rng, factor, space):
     """Score only actual graphs; choose a mixture of predicted best and exploration."""
     count = min(count, len(reserve))
     if count == 0:
-        return []
-    if len(reserve) > count and config.screen_factor > 1 and len(archive) >= 2:
-        surrogate = OracleSurrogate(
-            config.surrogate_rows, config.surrogate_ridge, config.nonlinear_weight
-        )
-        surrogate.fit(np.stack([r.candidate.features for r in archive]), [r.cost for r in archive])
+        return [], None
+    pred = None
+    if len(reserve) > count and factor > 1 and len(archive) >= 2:
+        surrogate = fit_oracle_surrogate(config, archive, space)
         pred = surrogate.predict(np.stack([c.features for c in reserve]))
         order = np.argsort(pred, kind="stable")
     else:
@@ -108,7 +106,7 @@ def _choose(reserve, archive, count, global_quota, config, rng):
     selected.extend(remaining[:exploit].tolist())
     if need > exploit:
         selected.extend(rng.choice(remaining[exploit:], need - exploit, replace=False).tolist())
-    return selected
+    return selected, None if pred is None else pred[selected]
 
 
 def _score(oracle, candidates, batch_oracle):

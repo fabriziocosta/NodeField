@@ -5,7 +5,7 @@ from __future__ import annotations
 import networkx as nx
 import numpy as np
 
-from nodefield.optimization.spaces import connected_simple, size_bounds
+from nodefield.optimization.spaces import connected_simple, size_bounds, structural_features
 from nodefield.optimization.types import GraphDescription
 
 from .adapter import molecule_from_graph
@@ -18,6 +18,7 @@ class MolecularOptimizationSpace:
 
     def __init__(self, model, seeds, settings):
         self.model = model
+        self.settings = settings
         self.min_nodes, self.max_nodes = size_bounds(model, seeds, settings)
         self.mutation = MolecularMutationSettings(
             variable_edges=settings.variable_edges,
@@ -53,7 +54,18 @@ class MolecularOptimizationSpace:
 
     def describe(self, graphs):
         q = self.model.domain_adapter.descriptor(graphs)
-        return GraphDescription(q, q)
+        if self.settings.surrogate != "generic":
+            # An explicit cosine oracle uses the unchanged raw descriptor.
+            return GraphDescription(q, q)
+        structure = structural_features(graphs, ELEMENTS, tuple(BONDS.values()), self.max_nodes)
+        # Balance the low-dimensional topology block with the raw NSPPK block.
+        scale = np.linalg.norm(q, axis=1, keepdims=True) / np.maximum(
+            np.linalg.norm(structure, axis=1, keepdims=True), 1e-12
+        )
+        return GraphDescription(np.column_stack((q, 0.7 * scale * structure)), q)
+
+    def cosine_prior(self, features):
+        return self.repair_condition(features)
 
     def perturb_condition(self, condition, rng):
         q = np.asarray(condition, float).copy()

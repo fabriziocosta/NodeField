@@ -47,6 +47,132 @@ estimators. Supply batches in the fitted coordinates on the chosen device.
 A learned molecular inventory may supply atom and bond counts from q;
 it must not read a reference molecule at generation time.
 
+## Optimize an external graph oracle
+
+A fitted model can optimize **any finite scalar graph objective**, not only its
+training condition. Pass an initial population of actual NetworkX graphs and a
+callable. The same public method works on molecules and artificial graphs:
+
+```python
+result = model.optimize(
+    seeds=graphs,
+    oracle=score_graph,       # NetworkX graph -> float
+    budget=384,               # maximum number of newly evaluated graphs
+    maximize=True,
+    seed=914,
+    verbose=1,
+)
+
+best_graph = result.best_graph
+best_score = result.best_score
+top_five = result.top(5)      # GraphObservation objects (graph, score, source, query)
+print(result.statistics)
+```
+
+The adaptive policy predominantly improves actual graphs through persistent
+node/edge edits, uses a learned scalar-oracle surrogate to screen new
+candidates, and periodically explores conditioning space through the original
+NodeField generator. Unproductive global excursions become less frequent;
+local stagnation increases their allocation. Screening also backs off when
+pre-query surrogate ranks fail to correlate with the subsequently measured
+scores, and periodically rechecks the model. The pretrained generator and
+context model are not retrained. Surrogate predictions are **never** reported
+as measured scores or counted as oracle calls.
+
+### Budgets, constraints and stopping
+
+| Argument | Contract |
+|---|---|
+| `budget` | Hard cap on **individual graph evaluations**, including each distinct feasible initial seed unless its score was supplied. A batched oracle still costs one evaluation per graph. |
+| `seed_scores` | Already-measured finite scores aligned with input seeds. They cost zero new calls, and may be used with `budget=0`. Duplicate seeds with inconsistent scores are rejected. |
+| `batch_oracle=True` | Oracle receives a list of actual graphs and returns a one-dimensional list/array of finite scalar scores. Otherwise the oracle receives one graph per invocation. No implicit parallel calls are made into a user oracle. |
+| `batch_size` | Maximum graph evaluations in one oracle batch (default 12). Smaller batches adapt more often. |
+| `max_attempts` | Independent hard cap on raw generated/mutated proposals, default 10 × budget. The optimizer may return fewer evaluations rather than relaxing constraints. |
+| `maximize` | `True` for maximization; `False` for minimization. Result scores retain the caller's original sign and units. |
+| `target_score`, `patience`, `min_delta` | Optional observed-score target and stagnation stop. Patience is consecutive new graph evaluations without a meaningful improvement. Checked at completed batch boundaries; never uses an unseen target. |
+| `time_limit` | Optional soft wall-clock limit in seconds, checked between batches; an in-flight decoder or oracle cannot be preempted. |
+| `use_feasibility`, `candidate_filter` | By default inherit the model's learned Boolean feasibility setting. An explicit batch Boolean filter can replace it. All generated candidates must satisfy hard domain checks and the chosen filter. |
+| `settings` | Optional `OptimizationSettings` for advanced configuration (see below). |
+
+Exact graph deduplication is shared across both search routes and the initial
+population. For molecules the identity is canonical non-isomeric SMILES;
+for artificial/general labeled graphs the hash only selects a bucket, followed
+by exact labeled isomorphism. The oracle receives a copy of each actual
+connected, simple, typed graph. It should depend on graph topology and node/
+edge labels rather than IDs or stale generation metadata. Repeated identities
+are deliberately not rescored, so use a deterministic oracle or perform
+replicate/noise averaging inside the oracle.
+
+By default initial seeds also pass the feasibility filter. If they are known
+real, previously scored graphs that should remain as starting points even
+outside the learned support, set `filter_seeds=False` explicitly; **all new
+proposals still pass the gate**. A rejected/duplicate seed is counted separately
+from generated proposal rejections.
+
+```python
+from nodefield import OptimizationSettings
+
+result = model.optimize(
+    graphs, batch_oracle_function,
+    budget=1536, seed_scores=previous_scores,
+    batch_oracle=True, maximize=False, target_score=0.0,
+    patience=384, max_attempts=20_000,
+    settings=OptimizationSettings(
+        strategy="adaptive",   # "local" or "global" for controlled ablations
+        screen_factor=3,       # 1 disables surrogate screening
+        adaptive_screening=True,
+        filter_seeds=False,    # known real initial graphs
+    ),
+)
+```
+
+For an arbitrary scalar oracle the default generic surrogate is a bounded
+regularized regression on actual-graph features, with a linear/polynomial
+kernel and a magnitude coordinate. Molecular generic features combine raw
+NSPPK with generic labeled graph-incidence statistics; artificial features
+pool fitted node embeddings and graph statistics. Set
+`OptimizationSettings(strategy="local", screen_factor=1)` for an inexpensive
+graph-only baseline that does not need descriptor encodings.
+
+If the oracle is **known** to be cosine distance or similarity in the
+domain's actual descriptor coordinates, opt in to
+`OptimizationSettings(surrogate="cosine_distance")` with `maximize=False`
+(or `surrogate="cosine_similarity"` with `maximize=True`). This uses the
+stronger analytic linear relationship and the visible seed centroid as a
+prior. It does not receive the unknown target descriptor. Do not use this
+specialized option for an arbitrary property oracle.
+
+The result retains the best observation including seeds; use
+`best_new_graph` / `best_new_score` to inspect the best *new* candidate.
+They are `None` when no novel graph was evaluated. `history` contains one
+cumulative best-score record per completed batch; `observations` contains
+every evaluated graph, including seed scores and query indices, with source
+`seed`, `local` or `global`. `statistics` separates query count, proposal
+attempts, duplicate/invalid/infeasible rejections, descriptor and gate costs,
+oracle time, and the explicit stop reason (`budget`, `target_score`,
+`patience`, `time_limit`, `attempt_budget`, or `exhausted`).
+The best observed result is always retained, including when search exhausts.
+Feasibility time is a subcomponent of proposal handling and should not be
+added to proposal time. The history additionally records screening factor,
+pre-query rank correlation (when available), and planned global quota.
+
+### Domain extension
+
+The optimizer has no molecular property or artificial grammar embedded in
+its selection loop. The domain adapter supplies a request-local
+`SearchSpace`: prepare/identify/validate graphs, provide a persistent local
+neighborhood, compute actual-graph `GraphDescription(features, conditions)`,
+and repair a proposed condition for decoding. Molecular conditions come from
+raw NSPPK; artificial conditions come from the fitted differentiable reverse
+context estimator (not the grammar checker or seed metadata). For another
+domain implement `domain_adapter.optimization_space(model, seeds, settings)`
+or pass an explicit `space=` object. Without a graph-to-condition map, the
+default labeled graph space performs local search; explicit `strategy="global"`
+requires such a map. All the core search mechanics and accounting are shared.
+
+See [Notebook 06: oracle optimization](../notebooks/06_oracle_optimization.ipynb)
+for executable molecular and artificial examples and the policy comparison.
+
 ## Configuration
 
 One hierarchical `PipelineSettings` object collects the settings.

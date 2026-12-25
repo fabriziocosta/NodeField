@@ -22,6 +22,8 @@ class OptimizationSettings:
 
     strategy: str = "adaptive"
     screen_factor: int = 3
+    surrogate: str = "generic"
+    adaptive_screening: bool = True
     exploration_fraction: float = 0.25
     exploration_weight: float = 1.0
     inventory_diversity: float = 0.5
@@ -41,9 +43,11 @@ class OptimizationSettings:
     node_move_fraction: float = 0.35
 
     def __post_init__(self):
-        for name in ("filter_seeds", "variable_nodes", "variable_edges"):
+        for name in ("filter_seeds", "variable_nodes", "variable_edges", "adaptive_screening"):
             if not isinstance(getattr(self, name), (bool, np.bool_)):
                 raise TypeError(f"{name} must be Boolean")
+        if self.surrogate not in ("generic", "cosine_distance", "cosine_similarity"):
+            raise ValueError("Select generic, cosine_distance or cosine_similarity surrogate")
         if self.strategy not in ("adaptive", "local", "global"):
             raise ValueError("strategy must be adaptive, local or global")
         for name in (
@@ -108,6 +112,9 @@ class OptimizationStep:
     global_scored: int
     reserve: int
     elapsed: float
+    screening_factor: int = 1
+    surrogate_correlation: float | None = None
+    global_quota: int = 0
 
 
 @dataclass(frozen=True)

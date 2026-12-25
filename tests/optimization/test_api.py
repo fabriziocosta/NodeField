@@ -296,3 +296,73 @@ def test_soft_time_limit_is_observed_between_batches():
     r = model().optimize(graph(), oracle, budget=20, time_limit=0.001)
     assert r.stop_reason == "time_limit" and r.oracle_calls == 1
     assert r.oracle_seconds >= 0.01
+
+
+def test_cosine_surrogate_recovers_observed_linear_direction():
+    from nodefield.optimization.surrogate import CosineOracleSurrogate
+
+    rng = np.random.default_rng(8)
+    x = rng.normal(size=(40, 8))
+    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    target = rng.normal(size=8)
+    target /= np.linalg.norm(target)
+    distance = 1 - x @ target
+    estimator = CosineOracleSurrogate(x[:5].mean(0), ridge=1e-6).fit(x, distance)
+    np.testing.assert_allclose(estimator.predict(x), distance, atol=2e-6)
+    similarity = CosineOracleSurrogate(x[:5].mean(0), ridge=1e-6, distance=False).fit(
+        x, distance - 1
+    )
+    np.testing.assert_allclose(similarity.predict(x), distance - 1, atol=2e-6)
+
+
+def test_screening_controller_backs_off_when_predictions_are_bad():
+    from nodefield.optimization.screening import ScreeningController
+
+    cfg = OptimizationSettings(screen_factor=3)
+    controller = ScreeningController(cfg)
+    pred = np.arange(6.0)
+    actual = -pred
+    assert controller.factor(1, []) == 3
+    assert controller.observe(1, pred, actual) < 0
+    assert controller.observe(2, pred, actual) < 0
+    assert controller.factor(3, []) == 1
+    assert controller.factor(5, []) == 1
+    assert controller.factor(6, []) == 3
+
+
+def test_cosine_requires_correct_objective_direction():
+    with pytest.raises(ValueError, match="cosine_distance"):
+        model().optimize(
+            graph(),
+            lambda g: 0.0,
+            budget=3,
+            settings=OptimizationSettings(surrogate="cosine_distance"),
+        )
+
+
+def test_unscreened_local_does_not_encode_graphs():
+    m = model()
+    cfg = OptimizationSettings(strategy="local", screen_factor=1)
+    seeds = [graph()]
+    space = LabelledGraphSpace(m, seeds, cfg)
+
+    def forbidden(gs):
+        raise AssertionError("Local search need not encode graphs when screening is disabled")
+
+    space.describe = forbidden
+    r = m.optimize(seeds, lambda g: len(g), budget=12, settings=cfg, space=space)
+    assert r.descriptor_encodings == 0
+    assert r.oracle_calls == 12
+
+
+def test_large_neighborhood_index_stream_unique_and_small_order_unchanged():
+    from itertools import combinations
+    from nodefield.reconstruction.neighborhood import _random_indices, _pair_at
+
+    a = np.random.default_rng(7)
+    b = np.random.default_rng(7)
+    assert list(_random_indices(32, a)) == b.permutation(32).tolist()
+    stream = list(_random_indices(1001, np.random.default_rng(2), dense_limit=10))
+    assert len(set(stream)) == 1001 and min(stream) == 0 and max(stream) == 1000
+    expected = list(combinations(range(23), 2))
+    assert [_pair_at(i, 23) for i in range(len(expected))] == expected

@@ -79,6 +79,39 @@ def size_bounds(model, seeds, config):
     return lower, upper
 
 
+def structural_features(graphs, node_labels, edge_labels, max_nodes):
+    """Generic size, degree and typed incidence histograms for scalar regression."""
+    node_map = {v: i for i, v in enumerate(node_labels)}
+    edge_map = {v: i for i, v in enumerate(edge_labels)}
+    rows = []
+    for g in graphs:
+        n, m = len(g), g.number_of_edges()
+        degree = np.array(list(dict(g.degree()).values()), int)
+        types = np.array([node_map[d["label"]] for _, d in g.nodes(data=True)], int)
+        incidence = np.bincount(types * max_nodes + degree, minlength=len(node_labels) * max_nodes)
+        pairs = np.zeros((len(edge_labels), len(node_labels), len(node_labels)), float)
+        for u, v, d in g.edges(data=True):
+            a, b = sorted((node_map[g.nodes[u]["label"]], node_map[g.nodes[v]["label"]]))
+            pairs[edge_map[d["label"]], a, b] += 1
+        rows.append(
+            np.r_[
+                n,
+                m,
+                m - n + 1,
+                degree.max(),
+                degree.std(),
+                (degree == 1).sum(),
+                (degree >= 3).sum(),
+                sum(nx.triangles(g).values()) / 3,
+                np.bincount(types, minlength=len(node_labels)),
+                np.bincount(degree, minlength=max_nodes),
+                incidence,
+                pairs.ravel(),
+            ]
+        )
+    return np.asarray(rows, float)
+
+
 class LabelledGraphSpace:
     """Connected labeled graphs, exact isomorphism, and generic mutations.
 
@@ -158,29 +191,7 @@ class LabelledGraphSpace:
         return self.prepare(h)
 
     def structural_features(self, graphs):
-        """Fixed-size structural/label histograms, never inferred oracle scores."""
-        rows = []
-        for g in graphs:
-            n, m = len(g), g.number_of_edges()
-            degree = np.array(list(dict(g.degree()).values()), float)
-            labels = Counter(d["label"] for _, d in g.nodes(data=True))
-            bonds = Counter(d["label"] for _, _, d in g.edges(data=True))
-            rows.append(
-                np.r_[
-                    n,
-                    m,
-                    m - n + 1,
-                    degree.max(),
-                    degree.std(),
-                    (degree == 1).sum(),
-                    (degree >= 3).sum(),
-                    np.array(list(nx.triangles(g).values())).sum() / 3,
-                    [labels[t] for t in self.node_labels],
-                    [bonds[t] for t in self.edge_labels],
-                    np.bincount(degree.astype(int), minlength=self.max_nodes),
-                ]
-            )
-        return np.asarray(rows, dtype=float)
+        return structural_features(graphs, self.node_labels, self.edge_labels, self.max_nodes)
 
     def describe(self, graphs):
         return GraphDescription(self.structural_features(graphs))

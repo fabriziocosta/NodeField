@@ -35,12 +35,16 @@ from nodefield import NodeField
 # joint node generator, graph head and decoder. See the API guide.
 model.fit(train_batches)
 graphs = model.generate(conditions)
+
+# Optimize an arbitrary external scalar score on actual graphs.
+result = model.optimize(seeds, oracle, budget=384, maximize=True)
+best_graph = result.best_graph
 ```
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): the shared algorithm, modular stages and feedback.
-- [API](docs/API.md): settings, typed inputs, training and generation.
+- [API](docs/API.md): settings, training, generation, and oracle optimization.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
 Start with [Notebook 01](notebooks/01_shared_pipeline.ipynb) for the
