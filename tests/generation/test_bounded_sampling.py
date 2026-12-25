@@ -129,3 +129,27 @@ def test_proposal_draw_override_can_avoid_surplus_ranking():
     assert field.settings.generation.draws==4
     with pytest.raises(ValueError,match="proposal_draws"):
         field.generate_samples([1.,2.],n_samples=3,proposal_draws=0)
+
+
+def test_population_sampling_keeps_one_aligned_candidate_and_per_slot_caps():
+    field, observed = toy_field(draws=2)
+    result = field.generate_population_samples([[1.,2.],[3.,4.],[5.,6.]],
+        max_attempts_per_condition=3,batch_size=3,
+        candidate_filter=lambda gs: np.array([g.graph["id"] % 2 == 0 for g in gs],bool))
+    assert len(result.candidates)==3
+    assert len(observed)==int(result.attempts.sum())
+    assert np.all(result.attempts<=3)
+    assert all(c is None or c.graph.graph["id"]%2==0 for c in result.candidates)
+
+
+def test_population_deduplicates_globally_and_reports_failed_slots():
+    hashing=pytest.importorskip("abstractgraph.hashing")
+    field,observed=toy_field(draws=2)
+    deduper=hashing.GraphHashDeduper(hash_func=lambda g:g.graph["id"]%2,parallel=False)
+    result=field.generate_population_samples([[1.,2.]]*3,
+        max_attempts_per_condition=5,deduplicator=deduper)
+    kept=[c.graph.graph["id"]%2 for c in result.candidates if c is not None]
+    assert len(kept)==len(set(kept))==2
+    assert any(c is None for c in result.candidates)
+    assert all(a<=5 for a in result.attempts)
+    assert int(result.attempts.sum())==len(observed)

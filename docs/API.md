@@ -37,6 +37,7 @@ pipeline = NodeField(
 | `RequestPlan` | Requested N/E, optional typed inventory, additive goal and reverse target. The planner sees only q. |
 | `NodeField.propose(q)` | Return typed node proposals before decoding. |
 | `NodeField.generate(q)` | Return one `GraphCandidate` per request, or `None` if decoding fails. |
+| `NodeField.generate_population_samples(q, max_attempts_per_condition=...)` | Batched, bounded sampling of one accepted candidate per distinct request slot. Returns aligned candidates (including failed slots), per-slot raw proposal counts, and optional population-wide deduplication. |
 | `NodeField.to(device)` | Move the neural modules to CPU, CUDA, or Apple Metal (MPS). |
 | `NodeField.save(path)` / `NodeField.load(path, device=...)` | Save an accelerator-independent CPU checkpoint; optionally load onto a chosen device. |
 | `GraphCandidate` | NetworkX graph, initial node proposal, decoder diagnostics. |

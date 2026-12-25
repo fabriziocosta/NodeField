@@ -1,0 +1,299 @@
+"""Optimize raw molecular conditioning with training-only PCA and scalar feedback."""
+from __future__ import annotations
+from dataclasses import dataclass, replace
+import time
+import numpy as np
+
+from nodefield.domains.molecular.adapter import canonical_molecular_identity
+from nodefield.domains.molecular.representation import exact_graph_counts
+from nodefield.experiments.shared.continuous_search import PCAChart, CMAES, GaussianSearch
+from .needle_search import (
+    SearchSettings, SearchRound, SearchResult, ScoredMolecule, DescriptorOracle,
+    _SeededDeduplicator, mean_condition, prepare_needle, search_needle,
+)
+
+
+def training_descriptors(model, provenance, *, max_training=None, batch_size=512):
+    """Recreate the original training split, excluding validation and test scaffolds."""
+    from nodefield.domains.molecular.study import molecular_corpus
+    p = provenance
+    count = p["train_count"] if max_training is None else min(p["train_count"], max_training)
+    corpus = molecular_corpus(p["path"], train_count=count, heldout_count=p["heldout_count"],
+        seed=p["seed"], min_size=p["min_size"], max_size=p["max_size"],
+        validation_count=p.get("validation_count",0), validation_fraction=p.get("validation_fraction",.15))
+    from itertools import islice
+    cases = iter(corpus.train())
+    rows = []
+    while batch := list(islice(cases,batch_size)):
+        rows.append(model.domain_adapter.conditions(batch))
+    if not rows:
+        raise ValueError("No training descriptors available")
+    return np.concatenate(rows)
+
+
+@dataclass(frozen=True)
+class PCASearchSettings:
+    dimensions: int = 16
+    sigma: float = .25
+    clip_counts: bool = True
+
+    def __post_init__(self):
+        if self.dimensions < 1 or not np.isfinite(self.sigma) or self.sigma <= 0:
+            raise ValueError("PCA dimensions and search scale must be positive")
+
+
+def molecular_conditions(chart, anchor, coordinates, *, clip_counts=True):
+    """Inverse chart, repair raw count coordinates; do not fabricate graphs.
+
+    Raw NSPPK hashed counts cannot be negative. Nonnegative clipping is a
+    boundary repair, not a claim that the condition is graph-realizable.
+    Training N bounds and maximum observed edge count restrict requests
+    to the range the existing decoder learned. Other coordinates are not
+    rounded or upper-clipped.
+    """
+    q = np.atleast_2d(chart.decode(anchor, coordinates))
+    if clip_counts:
+        q = np.maximum(q, np.minimum(chart.lower,0))
+    n = np.clip(np.rint(q[:,0]), max(1,chart.lower[0]),chart.upper[0]).astype(int)
+    e = np.clip(np.rint(q[:,1]/2),n-1,np.minimum(n*(n-1)//2,chart.upper[1]/2)).astype(int)
+    q[:,0],q[:,1] = n,2*e
+    q = q.astype(np.float32)
+    exact_graph_counts(q)
+    return q
+
+
+def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:PCAChart,
+                      pca:PCASearchSettings, *, strategy="cma", verbose=1):
+    """One actual unique graph per proposed point; rank by scalar oracle only.
+
+    The same candidate/attempt budgets apply to CMA-ES, greedy, random and
+    the fixed-population control. No discarded proposals or virtual points
+    are evaluated by the oracle. All strategies share the initial centroid,
+    per-condition raw cap and seed schedule.
+    """
+    if strategy not in ("cma","greedy","random","fixed_population"):
+        raise ValueError("Unknown conditioning-space strategy")
+    if pca.dimensions > len(chart.scale):
+        raise ValueError("Requested more PCA directions than fitted")
+    if settings.samples < 4 and strategy == "cma":
+        raise ValueError("CMA needs at least four population slots")
+    if settings.inventory_noise or settings.refinement_evals:
+        raise ValueError("This controlled population search uses saved inventory and no extra refinement")
+    initial = tuple(sorted(available,key=lambda p:p.distance))
+    if len(initial)!=settings.k-settings.m or len({p.smiles for p in initial})!=len(initial):
+        raise ValueError("Expected the distinct visible k-m neighbors")
+    anchor = mean_condition(initial).astype(float)
+    # A full residual-preserving chart through the centroid.
+    opt = (CMAES(pca.dimensions,settings.samples,pca.sigma,settings.seed)
+           if strategy=="cma" else GaussianSearch(pca.dimensions,settings.samples,
+               pca.sigma,settings.seed,greedy=strategy=="greedy"))
+    archive=list(initial)
+    history=[]
+    all_generated=[]
+    total_calls=total_attempts=0
+    from tqdm.auto import tqdm
+    name = "fixed_population" if strategy=="fixed_population" else f"{strategy}_pca{pca.dimensions}_s{pca.sigma:g}"
+    for generation in tqdm(range(1,settings.rounds+1),desc=name,unit="generation",disable=not verbose):
+        start=time.perf_counter()
+        mean_before=opt.mean.copy()
+        sigma_before=opt.sigma
+        coords=opt.ask()
+        if strategy=="fixed_population":
+            coords.fill(0)
+        conditions=molecular_conditions(chart,anchor,coords,clip_counts=pca.clip_counts)
+        centre=molecular_conditions(chart,anchor,mean_before,clip_counts=pca.clip_counts)[0]
+        deduper=_SeededDeduplicator(model.domain_adapter.make_deduplicator,archive)
+        sampled=model.generate_population_samples(conditions,
+            max_attempts_per_condition=settings.attempts_per_sample,
+            batch_size=settings.batch_size,proposal_draws=settings.proposal_draws,
+            use_feasibility=settings.use_feasibility,deduplicator=deduper,
+            seed=(settings.seed+generation*104729)%(2**31-1))
+        valid=[(i,c.graph) for i,c in enumerate(sampled.candidates) if c is not None]
+        scores=np.full(settings.samples,np.inf)
+        new=[]
+        realizations=[]
+        if valid:
+            desc=model.domain_adapter.descriptor([g for _,g in valid])
+            distances=np.asarray(oracle(desc))
+            if distances.shape!=(len(valid),) or not np.isfinite(distances).all():
+                raise ValueError("Oracle must provide one finite scalar per actual graph")
+            seen={p.smiles for p in archive}
+            for (i,g),d,score in zip(valid,desc,distances):
+                key=canonical_molecular_identity(g)
+                if key in seen:
+                    raise RuntimeError("Duplicate population candidate")
+                seen.add(key)
+                scores[i]=score
+                new.append(ScoredMolecule(key,d.copy(),float(score),g,generation))
+                realizations.append(float(DescriptorOracle(conditions[i],settings.distance)([d])[0]))
+        changed=opt.tell(scores)
+        archive.extend(new)
+        archive.sort(key=lambda p:p.distance)
+        all_generated.extend(new)
+        total_calls+=len(new)
+        total_attempts+=int(sampled.attempts.sum())
+        own_distance=DescriptorOracle(anchor,settings.distance)(conditions)
+        diagnostic=dict(sampled.statistics,neural_proposals=int(sampled.attempts.sum()),
+            pca_dimensions=pca.dimensions, sigma=sigma_before, sigma_after=opt.sigma,
+            updated=changed,updates=opt.updates,mean_displacement=float(np.linalg.norm(opt.mean)),
+            covariance_condition=float(np.linalg.cond(opt.covariance)),
+            mean_step_distance=float(own_distance.mean()),
+            condition_count=len({tuple(q) for q in conditions}),
+            mean_nodes=float(conditions[:,0].mean()),mean_edges=float(conditions[:,1].mean()/2),
+            mean_coordinates=mean_before.tolist(),mean_after_coordinates=opt.mean.tolist(),
+            covariance_2d=opt.covariance[:2,:2].tolist(),
+            coordinates=coords.tolist(),slot_scores=[float(x) if np.isfinite(x) else None for x in scores])
+        history.append(SearchRound(generation,centre,tuple(p.smiles for p in initial),tuple(new),
+            archive[0],min(all_generated,key=lambda p:p.distance) if all_generated else None,
+            total_attempts,total_calls,time.perf_counter()-start,diagnostic,None,
+            float(np.mean(realizations)) if realizations else None))
+    return SearchResult(name,initial,tuple(history))
+
+
+def pca_round_table(result):
+    from .needle_search import round_table
+    import pandas as pd
+    table=round_table(result)
+    fields=("pca_dimensions","sigma","sigma_after","updated","updates","mean_displacement",
+            "covariance_condition","mean_step_distance","condition_count","mean_nodes","mean_edges")
+    return pd.concat([table,pd.DataFrame([{k:r.sampling.get(k) for k in fields} for r in result.rounds])],axis=1)
+
+
+def benchmark_pca_needles(model,pool,settings,chart,*,configurations,baselines=("fixed","local_only"),
+                          num_needles=5,target_indices=None,verbose=1):
+    """Paired panel: one predeclared target set and common maximum budgets."""
+    from tqdm.auto import tqdm
+    q=model.domain_adapter.conditions(pool)
+    count=len({c.smiles for c in pool})
+    indices=(np.random.default_rng(settings.seed).choice(count,num_needles,replace=False)
+             if target_indices is None else list(target_indices))
+    if not len(indices) or len(set(indices))!=len(indices):
+        raise ValueError("Need distinct target indices")
+    trials=[]
+    for trial,i in enumerate(tqdm(indices,desc="Held-out needles",disable=not verbose)):
+        cfg=replace(settings,seed=(settings.seed+trial*100003)%(2**31-1))
+        problem=prepare_needle(model.domain_adapter,pool,cfg,target_index=int(i),descriptors=q)
+        results=[pca_search_needle(model,problem.available,problem.oracle,cfg,chart,p, strategy=s,verbose=verbose)
+                 for s,p in configurations]
+        results.extend(search_needle(model,problem.available,problem.oracle,cfg,strategy=s,verbose=verbose)
+                       for s in baselines)
+        trials.append((problem,tuple(results)))
+    return trials
+
+
+def show_pca_variance(chart):
+    import matplotlib.pyplot as plt
+    from .needle_search import _figure_image
+    fig,ax=plt.subplots(figsize=(7,3.5),layout="constrained")
+    x=np.arange(1,len(chart.scale)+1)
+    ax.plot(x,100*np.cumsum(chart.variance_ratio),color="tab:blue")
+    for d in (8,16,32,64):
+        if d<=len(x):
+            v=100*chart.variance_ratio[:d].sum()
+            ax.scatter(d,v,color="tab:orange")
+            ax.annotate(f"{d}: {v:.1f}%",(d,v),xytext=(3,-13),textcoords="offset points")
+    ax.set(xlabel="Retained PCA directions",ylabel="Training variance explained (%)",
+           title=f"PCA fit on {chart.training_count:,} real training graphs",ylim=(0,100))
+    ax.grid(alpha=.2)
+    return _figure_image(fig)
+
+
+def show_pca_dynamics(result, chart, *, target_descriptor=None):
+    """Post-search visualization. Target is optional and never used in search."""
+    import matplotlib.pyplot as plt
+    from .needle_search import _figure_image
+    rows=result.rounds
+    if not rows or "coordinates" not in rows[0].sampling:
+        raise ValueError("Expected a live PCA-search result")
+    d=rows[0].sampling["pca_dimensions"]
+    if d<2:
+        raise ValueError("A two-dimensional view requires at least two PCA coordinates")
+    anchor=mean_condition(result.initial)
+    fig,axes=plt.subplots(1,2,figsize=(12,4.5),layout="constrained")
+    ax=axes[0]
+    for row in rows:
+        c=np.asarray(row.sampling["coordinates"])
+        scores=np.array([np.nan if s is None else s for s in row.sampling["slot_scores"]])
+        valid=np.isfinite(scores)
+        ax.scatter(*c[~valid,:2].T,marker="x",color="grey",s=15,alpha=.35)
+        ax.scatter(*c[valid,:2].T,c=np.full(valid.sum(),row.round),cmap="viridis",
+                   vmin=1,vmax=len(rows),s=16,alpha=.55)
+    centers=np.array([rows[0].sampling["mean_coordinates"]]+
+                     [row.sampling["mean_after_coordinates"] for row in rows])
+    ax.plot(*centers[:,:2].T,"o-",color="black",lw=1.5,ms=4,label="Optimizer mean")
+    visible=chart.encode(anchor,np.stack([p.descriptor for p in result.initial]),d)
+    ax.scatter(*visible[:,:2].T,marker="s",facecolors="none",edgecolors="tab:blue",label="Visible real molecules")
+    if result.best_generated is not None:
+        point=chart.encode(anchor,result.best_generated.descriptor,d)
+        ax.scatter(*point[:2],marker="*",s=130,color="tab:green",label="Best actual generated")
+    if target_descriptor is not None:
+        point=chart.encode(anchor,target_descriptor,d)
+        ax.scatter(*point[:2],marker="*",s=130,color="tab:red",label="Hidden needle (post hoc)")
+    ax.set(xlabel="PC1 displacement (training SD)",ylabel="PC2 displacement (training SD)",
+           title="Two-dimensional view of the search")
+    ax.legend(fontsize=8);ax.grid(alpha=.2)
+    ax=axes[1]
+    g=[r.round for r in rows]
+    ax.plot(g,[r.sampling["sigma_after"] for r in rows],marker="o",label="Sampling scale σ")
+    ax.plot(g,[r.sampling["mean_displacement"] for r in rows],marker="s",label="Mean displacement")
+    ax.set(xlabel="Generation",ylabel="Whitened PCA units",title="Distribution adaptation")
+    ax.grid(alpha=.2);ax.legend()
+    return _figure_image(fig)
+
+
+def recorded_budget_curves(summary, candidates, *, max_calls=None):
+    """Cumulative strict-win rates at a common actual oracle-query prefix.
+
+    Use the subset of needles for which *every* displayed arm reached each
+    budget, so the numerator and denominator are matched across strategies.
+    The common-support sample size is explicitly returned at every budget.
+    """
+    import pandas as pd
+    strategies=summary.strategy.unique()
+    counts=summary.pivot(index="trial",columns="strategy",values="oracle_calls")
+    if counts.isna().any().any():
+        raise ValueError("Budget curves require a fully paired panel")
+    common=counts.min(axis=1)
+    limit=int(common.max()) if max_calls is None else int(max_calls)
+    by_trial=summary.set_index(["trial","strategy"])
+    arrays={(t,s):g.sort_values("oracle_query").distance.to_numpy()
+            for (t,s),g in candidates.groupby(["trial","strategy"])}
+    out=[]
+    for budget in range(1,limit+1):
+        eligible=common[common>=budget].index
+        if not len(eligible):
+            break
+        for strategy in strategies:
+            ratios=[]; wins=0
+            for trial in eligible:
+                row=by_trial.loc[trial,strategy]
+                best=float(np.min(arrays[trial,strategy][:budget]))
+                wins+=best<row.closest_removed-1e-9
+                if row.closest_removed>1e-12:
+                    ratios.append(best/row.closest_removed)
+            out.append(dict(strategy=strategy,oracle_budget=budget,needles=len(eligible),
+                            strict_wins=wins,win_rate=wins/len(eligible),
+                            median_distance_ratio=np.median(ratios) if ratios else np.nan))
+    return pd.DataFrame(out)
+
+
+def show_recorded_budget_curves(summary,candidates):
+    from .needle_search import _figure_image
+    import matplotlib.pyplot as plt
+    curves=recorded_budget_curves(summary,candidates)
+    fig,axes=plt.subplots(1,2,figsize=(12,4.5),layout="constrained")
+    for strategy,g in curves.groupby("strategy",sort=False):
+        axes[0].plot(g.oracle_budget,100*g.win_rate,label=strategy)
+        axes[1].plot(g.oracle_budget,g.median_distance_ratio,label=strategy)
+    if len(curves):
+        a=axes[0].twinx()
+        support=curves.groupby("oracle_budget").needles.first()
+        a.plot(support.index,support.values,ls=":",color="grey",alpha=.7)
+        a.set_ylabel("Common-support needles",color="grey")
+    axes[0].set(xlabel="Unique oracle calls",ylabel="Strict wins (%)")
+    axes[1].set(xlabel="Unique oracle calls",ylabel="Median best / removed distance")
+    axes[1].axhline(1,ls="--",color="tab:red")
+    for a in axes:
+        a.grid(alpha=.2)
+    axes[1].legend(fontsize=8)
+    return _figure_image(fig)

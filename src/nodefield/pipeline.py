@@ -110,6 +110,24 @@ class SampleResult:
                     exhausted=len(self.candidates)<self.requested)
 
 
+@dataclass(frozen=True)
+class PopulationSampleResult:
+    """One optional candidate per condition, with individual raw-attempt counts."""
+
+    candidates: tuple[GraphCandidate | None, ...]
+    attempts: np.ndarray
+    decoded: int
+    feasible: int
+    duplicates: int
+
+    @property
+    def statistics(self):
+        return dict(requested=len(self.candidates),
+                    returned=sum(c is not None for c in self.candidates),
+                    attempts=int(self.attempts.sum()), decoded=self.decoded,
+                    feasible=self.feasible, rejected_duplicates=self.duplicates)
+
+
 class CandidateFilter(Protocol):
     def __call__(self, graphs: Sequence[nx.Graph]) -> np.ndarray: ...
 
@@ -732,3 +750,66 @@ class NodeField:
                     progress.set_postfix(accepted=f'{len(result)}/{n_samples}', feasible=feasible, duplicates=duplicates)
         return SampleResult(result, int(n_samples), int(max_attempts), attempts, decoded, feasible,
                             duplicates, deduplicator is not None)
+
+
+    def generate_population_samples(self, conditions, *, max_attempts_per_condition=10,
+                                    batch_size=64, proposal_draws=None, seed=None,
+                                    candidate_filter=None, deduplicator=None,
+                                    use_feasibility=None, deduplicate=None):
+        """Draw one accepted graph per proposed condition in parallel batches.
+
+        Each slot has its own strict raw-proposal budget; failed slots are
+        returned as None, never reassigned silently. Surplus accepted graphs
+        are ranked by the model's condition scorer, without an external oracle.
+        Deduplication, if enabled, is shared across the returned population.
+        """
+        q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
+        settings = self.settings.generation
+        draws = settings.draws if proposal_draws is None else proposal_draws
+        for name, value in (("max_attempts_per_condition", max_attempts_per_condition),
+                            ("batch_size", batch_size), ("proposal_draws", draws)):
+            if not isinstance(value, (int, np.integer)) or value < 1:
+                raise ValueError(f"{name} must be a positive integer")
+        if q.ndim != 2 or not len(q) or not np.isfinite(q).all():
+            raise ValueError("Expected nonempty finite condition rows")
+        if settings.refine_rounds and (self.refiner is None or self.scorer is None):
+            raise ValueError("Refinement requires a refiner and scorer")
+        candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility)
+        deduper = self._resolve_deduplicator(deduplicator, deduplicate)
+        seed = settings.seed if seed is None else int(seed)
+        attempts = np.zeros(len(q), dtype=int)
+        result = [None] * len(q)
+        decoded = feasible = duplicates = 0
+        while True:
+            pending = [i for i, c in enumerate(result)
+                       if c is None and attempts[i] < max_attempts_per_condition]
+            if not pending:
+                break
+            slots = np.repeat(pending, np.minimum(draws, max_attempts_per_condition-attempts[pending]))
+            pools = {i: [] for i in pending}
+            for start in range(0, len(slots), batch_size):
+                ids = slots[start:start+batch_size]
+                proposals = self.propose(q[ids], seed=seed+int(attempts.sum()))
+                np.add.at(attempts, ids, 1)
+                pairs = [(i, self._validate_candidate(self.decoder(p), p))
+                         for i, p in zip(ids, proposals)]
+                pairs = [(i, c) for i, c in pairs if c is not None]
+                decoded += len(pairs)
+                keep = self._accepted([c for _, c in pairs], candidate_filter)
+                for (i, c), accepted in zip(pairs, keep):
+                    if accepted:
+                        feasible += 1
+                        pools[i].append(self._refine_candidate(q[i], c, candidate_filter))
+            for i in pending:
+                pool = pools[i]
+                if not pool:
+                    continue
+                if deduper is not None:
+                    deduper.fit([c.graph for c in result if c is not None])
+                    kept = deduper.filter([c.graph for c in pool])
+                    by_id = {id(c.graph): c for c in pool}
+                    duplicates += len(pool)-len(kept)
+                    pool = [by_id[id(g)] for g in kept]
+                if pool:
+                    result[i] = pool[int(np.argmin(self._score(q[i], pool)))] if len(pool)>1 else pool[0]
+        return PopulationSampleResult(tuple(result), attempts, decoded, feasible, duplicates)
