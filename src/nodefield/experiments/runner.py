@@ -255,7 +255,8 @@ def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
     field,batches=prepare_experiment(domain,corpus,config)
     validation_batches=prepare_validation_batches(domain,corpus,config)
     start=time.perf_counter()
-    history=field.fit(batches,validation_batches=validation_batches)
+    history=field.fit(batches,validation_batches=validation_batches,
+                      feasibility_examples=corpus.train() if config.generation.use_feasibility else None)
     seconds=time.perf_counter()-start
     return FittedExperiment(config,domain,field,history,json.loads(json.dumps(corpus.provenance)),seconds),history,seconds
 

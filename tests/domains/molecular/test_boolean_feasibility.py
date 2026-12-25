@@ -72,3 +72,34 @@ def test_molecular_deduper_uses_canonical_identity_not_node_order():
     assert len(deduper.fit_filter([a,b,c]))==2
     deduper.fit([a])
     assert deduper.filter([b,c])==[c]
+
+
+def test_nodefield_owns_feasibility_fit_and_saved_generation_settings(tmp_path):
+    pytest.importorskip("abstractgraph_ml.feasibility")
+    pytest.importorskip("rdkit")
+    pytest.importorskip("nsppk")
+    from rdkit import Chem
+    from nodefield import NodeField
+    from nodefield.domains.molecular.adapter import case_from_mol
+    from nodefield.domains.molecular.study import MolecularStudy
+    from nodefield.experiments.runner import Corpus, ExperimentConfig, prepare_experiment
+    from nodefield.pipeline import GenerationSettings, TrainingSettings
+    cases=[case_from_mol(Chem.MolFromSmiles(s)) for s in ["CCCCCC","CCCCCO","CCCCCN","C1CCCCC1"]]
+    corpus=Corpus(lambda: iter(cases),lambda:iter(cases[:1]),{"source":"test"})
+    config=ExperimentConfig("screening",capacity=8,embedding_dim=2,width=16,layers=1,
+                            heads=2,batch_size=2,representation_examples=4,context_mode="sum",
+                            training=TrainingSettings(head_steps=1,node_steps=1),
+                            generation=GenerationSettings(use_feasibility=True,deduplicate=True))
+    model,batches=prepare_experiment(MolecularStudy(),corpus,config)
+    model.fit(batches,feasibility_examples=corpus.train())
+    assert model.feasibility_estimator.training_count==4
+    model.save(tmp_path/"model.pkl")
+    restored=NodeField.load(tmp_path/"model.pkl")
+    assert restored.feasibility_estimator.training_count==4
+    assert restored.settings.generation.use_feasibility
+    assert restored.settings.generation.deduplicate
+    q=restored.domain_adapter.conditions(cases[:1])[0]
+    result=restored.generate_samples(q,n_samples=2,max_attempts=4)
+    assert result.deduplicated
+    assert result.attempts <= 4
+    assert all(restored.feasibility_estimator.predict([c.graph])[0] for c in result.candidates)

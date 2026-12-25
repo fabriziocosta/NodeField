@@ -92,3 +92,30 @@ def test_sampling_duplicates_do_not_consume_requested_unique_count():
     assert result.attempts > 3
     assert result.statistics["rejected_duplicates"] >= 1
     assert not result.statistics["exhausted"]
+
+
+def test_model_settings_enable_domain_screening_and_can_be_overridden():
+    hashing = pytest.importorskip("abstractgraph.hashing")
+    field, _ = toy_field(draws=2)
+    field.settings = PipelineSettings(generation=GenerationSettings(
+        draws=2, use_feasibility=True, deduplicate=True))
+    calls = []
+    def make_deduplicator():
+        calls.append("new")
+        return hashing.GraphHashDeduper(hash_func=lambda g: g.graph["id"] % 2, parallel=False)
+    field.domain_adapter = SimpleNamespace(
+        feasibility_estimator=SimpleNamespace(
+            predict=lambda gs: np.array([g.graph["id"] % 2 == 0 for g in gs], bool)),
+        make_deduplicator=make_deduplicator,
+    )
+    result = field.generate_samples([1.,2.], n_samples=2, max_attempts=8)
+    assert len(result.candidates) == 1
+    assert result.statistics["rejected_duplicates"] > 0
+    assert result.statistics["exhausted"]
+    assert calls == ["new"]
+    off = field.generate_samples([1.,2.], n_samples=2, max_attempts=8,
+                                 use_feasibility=False, deduplicate=False)
+    assert len(off.candidates) == 2
+    assert calls == ["new"]
+    assert off.statistics["rejected_infeasible"] == 0
+    assert off.statistics["rejected_duplicates"] == 0

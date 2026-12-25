@@ -190,18 +190,22 @@ Fit the five-level structural support estimator using only the original
 training corpus, then save the fitted NodeField as usual:
 
 ```python
-study.fit_feasibility(corpus.train(), verbose=1)
+model.fit(batches, validation_batches=validation_batches,
+          feasibility_examples=corpus.train(), verbose=1)
 model.save(run / "model.pkl")
 result = model.generate_samples(
     condition, n_samples=12, max_attempts=120,
-    candidate_filter=study.feasibility_estimator.predict,
-    deduplicator=study.make_deduplicator(),
+    use_feasibility=True, deduplicate=True,
     seed=42, verbose=1,
 )
 print(result.statistics)
 ```
 
-The feasibility predicate returns one Boolean per decoded graph. There is
+`GenerationSettings(use_feasibility=True, deduplicate=True)` sets persistent
+model defaults. The generation methods may override them per call.
+NodeField owns the estimator fitting and recovery lifecycle, and delegates
+the construction of domain-specific validators and duplicate keys to its
+adapter. The feasibility predicate returns one Boolean per decoded graph. There is
 no probability threshold and no negative training corpus. Rejection sampling
 counts every individual proposal, stops at the requested count or strict
 budget, and never returns a rejected graph. Surplus feasible proposals in

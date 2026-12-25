@@ -168,6 +168,8 @@ class GenerationSettings:
     refine_rounds: int = 0
     latent_noise: float = 0.0
     draw_dropout: bool = True
+    use_feasibility: bool = False
+    deduplicate: bool = False
 
     def __post_init__(self):
         if self.draws < 1 or self.refine_rounds < 0 or self.latent_noise < 0:
@@ -343,30 +345,89 @@ class NodeField:
                 path = path / json.loads((path / "latest.json").read_text())["run"]
             path = path / "model.pkl"
         manifest = path.parent / "manifest.json"
-        if manifest.exists():
-            expected = json.loads(manifest.read_text())["model_sha256"]
+        metadata = json.loads(manifest.read_text()) if manifest.exists() else None
+        if metadata is not None:
+            expected = metadata["model_sha256"]
             if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError("Saved model checksum does not match")
         with path.open("rb") as stream:
             model = load_trusted_artifact(stream)
-        if isinstance(model, cls):
-            return model
-        # Existing trusted research archives stored the NodeField alongside
-        # its fitted domain in the old experiment container.
-        legacy = getattr(model, "field", None)
-        if isinstance(legacy, cls):
+        if not isinstance(model, cls):
+            # Existing trusted research archives stored the NodeField alongside
+            # its fitted domain in the old experiment container.
+            legacy = getattr(model, "field", None)
+            if not isinstance(legacy, cls):
+                raise TypeError("Archive does not contain a NodeField model")
             legacy.domain_adapter = model.domain
-            return legacy
-        raise TypeError("Archive does not contain a NodeField model")
+            model = legacy
+        # The manifest provides the original training split for older models
+        # that predate saved feasibility estimators.
+        model._loaded_run = path.parent.resolve() if metadata is not None else None
+        model._loaded_provenance = metadata.get("dataset") if metadata is not None else None
+        return model
+
+    @property
+    def feasibility_estimator(self):
+        """The fitted domain-specific Boolean feasibility estimator, if any."""
+        return getattr(getattr(self, "domain_adapter", None), "feasibility_estimator", None)
+
+    def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
+        """Fit the optional domain support estimator on real training examples."""
+        adapter = getattr(self, "domain_adapter", None)
+        fitter = getattr(adapter, "fit_feasibility", None)
+        if fitter is None:
+            raise ValueError("This NodeField domain has no feasibility estimator")
+        return fitter(examples, batch_size=batch_size, verbose=verbose)
+
+    def ensure_feasibility(self, *, verbose=0):
+        """Return the fitted estimator, or recover it from a loaded run."""
+        estimator = self.feasibility_estimator
+        if estimator is not None:
+            return estimator
+        adapter = getattr(self, "domain_adapter", None)
+        ensure = getattr(adapter, "ensure_feasibility", None)
+        run = getattr(self, "_loaded_run", None)
+        dataset = getattr(self, "_loaded_provenance", None)
+        if ensure is None or run is None or dataset is None:
+            raise ValueError("No fitted feasibility estimator; fit it on training examples first")
+        return ensure(run, dataset, verbose=verbose)
+
+    def _resolve_candidate_filter(self, candidate_filter, use_feasibility, *, verbose=0):
+        if candidate_filter is not None:
+            if use_feasibility is True:
+                raise ValueError("Choose a custom candidate filter or domain feasibility, not both")
+            return candidate_filter
+        if use_feasibility is None:
+            use_feasibility = getattr(self.settings.generation, "use_feasibility", False)
+        return self.ensure_feasibility(verbose=verbose).predict if use_feasibility else None
+
+    def _resolve_deduplicator(self, deduplicator, deduplicate):
+        if deduplicator is not None:
+            if deduplicate is True:
+                raise ValueError("Choose a custom deduplicator or domain deduplication, not both")
+            return deduplicator
+        if deduplicate is None:
+            deduplicate = getattr(self.settings.generation, "deduplicate", False)
+        if not deduplicate:
+            return None
+        factory = getattr(getattr(self, "domain_adapter", None), "make_deduplicator", None)
+        if factory is None:
+            raise ValueError("This NodeField domain has no graph deduplicator")
+        return factory()
 
     def fit(
         self, batches: Callable[[], Iterable[EncodedBatch]], *,
         validation_batches: Callable[[], Iterable[EncodedBatch]] | None = None,
+        feasibility_examples: Iterable | None = None,
         verbose: int = 0,
     ) -> list[dict]:
-        """Train on repeatable batches, optionally using a distinct validation set."""
+        """Train the field and optionally fit feasibility on raw training examples."""
         if self.settings.training.patience is not None and validation_batches is None:
             raise ValueError("Early stopping requires separate validation_batches")
+        if feasibility_examples is not None:
+            self.fit_feasibility(feasibility_examples, verbose=verbose)
+        elif getattr(self.settings.generation, "use_feasibility", False):
+            raise ValueError("Enabled feasibility requires raw training feasibility_examples")
         flags = [p.requires_grad for p in self.head.parameters()]
         try:
             return self._fit_batches(batches, validation_batches=validation_batches, verbose=verbose)
@@ -547,8 +608,10 @@ class NodeField:
             best, score = proposed, value
         return best
 
-    def generate(self, conditions, *, seed=None, candidate_filter=None) -> list[GraphCandidate | None]:
+    def generate(self, conditions, *, seed=None, candidate_filter=None,
+                 use_feasibility=None) -> list[GraphCandidate | None]:
         """Decode, select and refine exactly one candidate per request."""
+        candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility)
         q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
         settings = self.settings.generation
         if settings.draws > 1 and self.scorer is None:
@@ -583,7 +646,8 @@ class NodeField:
         return output
 
     def generate_samples(self, condition, *, n_samples, max_attempts=None,
-                         candidate_filter=None, deduplicator=None, seed=None, batch_size=64, verbose=0) -> SampleResult:
+                         candidate_filter=None, deduplicator=None, use_feasibility=None,
+                         deduplicate=None, seed=None, batch_size=64, verbose=0) -> SampleResult:
         """Generate accepted samples for one condition, with a strict proposal cap.
 
         Every valid decoded graph is tested by the optional Boolean filter.
@@ -606,6 +670,8 @@ class NodeField:
         settings = self.settings.generation
         if settings.refine_rounds and (self.refiner is None or self.scorer is None):
             raise ValueError("Refinement requires a refiner and scorer")
+        candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility, verbose=verbose)
+        deduplicator = self._resolve_deduplicator(deduplicator, deduplicate)
         seed = settings.seed if seed is None else int(seed)
         result = []
         attempts = decoded = feasible = duplicates = 0
