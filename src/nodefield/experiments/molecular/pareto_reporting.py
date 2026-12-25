@@ -265,3 +265,33 @@ def show_exact_hit(summary,candidates,*,trial=None,strategy=None):
     labels=["Hidden needle",f"Closest removed: {r.closest_removed:.4f}",
             f"Closest available: {r.closest_available:.4f}",f"Exact hit at query {chosen.oracle_query}"]
     return Draw.MolsToGridImage(mols,legends=labels,molsPerRow=4,subImgSize=(245,210))
+
+
+def fixed_split_portfolio(prefixes,strategies,*,budgets=(192,384,768,1536,3072)):
+    """Retrospective fixed equal-budget portfolio of independent trajectories.
+
+    No per-needle hindsight routing: allocate equal requested slots to both
+    policies before scoring. Count all queried molecules and summed wall
+    time, including any cross-policy duplicates, conservatively. This is
+    not a new search or a claim about a shared online cache.
+    """
+    if len(strategies)!=2 or strategies[0]==strategies[1]:
+        raise ValueError("Choose two different measured strategies")
+    rows=[]
+    for budget in budgets:
+        q=prefixes[(prefixes.kind=="requested")&(prefixes.budget==budget//2)]
+        a=q[q.strategy==strategies[0]].set_index("trial")
+        b=q[q.strategy==strategies[1]].set_index("trial")
+        if not len(a) or not len(b):continue
+        for t in a.index.intersection(b.index):
+            x,y=a.loc[t],b.loc[t]
+            if abs(x.closest_removed-y.closest_removed)>1e-10:
+                raise ValueError("Portfolio members must share the hidden benchmark")
+            bests=[v for v in (x.best_generated,y.best_generated) if pd.notna(v)]
+            best=min(bests) if bests else np.nan
+            rows.append(dict(trial=t,strategy="+".join(strategies),kind="portfolio",budget=budget,
+                oracle_calls=x.oracle_calls+y.oracle_calls,raw_proposals=x.raw_proposals+y.raw_proposals,
+                seconds=x.seconds+y.seconds,descriptor_encodings=x.descriptor_encodings+y.descriptor_encodings,
+                strict_win=bool(x.strict_win or y.strict_win),exact_recovery=bool(x.exact_recovery or y.exact_recovery),
+                beats_available=bool(x.beats_available or y.beats_available),ratio=best/x.closest_removed if x.closest_removed>1e-12 else np.nan))
+    return pd.DataFrame(rows)

@@ -148,3 +148,18 @@ def test_delayed_feasibility_never_queries_rejected_candidate():
     assert 0<r.rounds[-1].oracle_calls<=16
     assert gate.total==sum(x.sampling.get('feasibility_checks',0) for x in r.rounds)
     assert all(len(p.graph)%2==0 for row in r.rounds for p in row.generated)
+
+
+def test_fixed_split_portfolio_counts_both_query_costs_and_no_hindsight_routing():
+    import pandas as pd
+    from nodefield.experiments.molecular.pareto_reporting import fixed_split_portfolio
+    rows=[]
+    for s,win,exact in [('a',True,False),('b',False,False)]:
+        rows.append(dict(trial=1,strategy=s,kind='requested',budget=96,oracle_calls=90,
+           raw_proposals=120,seconds=1.,descriptor_encodings=100,strict_win=win,exact_recovery=exact,
+           beats_available=True,best_generated=.2 if win else .4,closest_removed=.3))
+    q=fixed_split_portfolio(pd.DataFrame(rows),['a','b'],budgets=(192,))
+    assert q.oracle_calls.tolist()==[180]
+    assert q.seconds.tolist()==[2.]
+    assert q.strict_win.tolist()==[True]
+    assert q.exact_recovery.tolist()==[False]
