@@ -14,8 +14,11 @@ by a conditioning vector; a proposal mechanism introduces candidate parts;
 a collective node field organizes them in relation to one another; a decoder
 constructs a realizable object; and a reverse interpretation of that object
 provides feedback about the extent to which the intention has been fulfilled.
-An optional outer learning loop attempts to internalize successful corrections
-so that future proposals require less refinement.
+Learning proceeds along two complementary paths: imitation of observed
+structures and experimentation with new intentions. The latter uses independent
+evaluation of generated alternatives to select discoveries for further learning.
+Self-distillation is the mechanism that assimilates verified outcomes, not
+the purpose of the outer loop.
 
 The other central principle is that domain knowledge should enter through an
 explicit representation of structure, rather than through a proliferation of
@@ -353,60 +356,64 @@ Training on generated and perturbed graphs with independently labeled
 errors instead improved the real structural objective. This is why
 representation, interpretation and verification are distinct responsibilities.
 
-## 7. Self-distillation: the possibility of learning from reflection
+## 7. Learning through imitation and experimentation
 
-There is a second timescale on which feedback can operate. A system that
-repeatedly corrects the same kinds of mistakes might eventually learn how
-to avoid making those mistakes in the first place.
+There are two complementary sources of knowledge.
 
-Consider a proposal that yields G0 and a refinement procedure that produces
-G1, under the same original condition q. If an independent evaluator
-establishes that G1 is feasible and better realizes q, the correction
-contains information about a direction of improvement. There are two
-possible ways to use it:
+**Learning from imitation** begins with observed pairs of structures and
+conditioning vectors. The system learns which parts occur, how they fit
+together and how a coherent whole realizes a given intention. This is ordinary
+supervised fitting of the node field, decoder and interpretation machinery.
 
-- Teach a dedicated editor to perform that type of correction more
-  efficiently in the future.
-- Teach the initial proposer to generate a better configuration without
-  needing the edit.
+**Learning from experimentation** begins instead with a question: what would
+happen if we changed the conditioning vector? A new intention is a hypothesis
+about a possible structure, not a claim that such a structure is necessarily
+realizable. Generate alternative graphs, examine and refine them, and use an
+independent evaluator to decide which outcomes actually satisfy the intention
+and domain constraints. The conditioning vector need not have originated from
+an observed graph.
 
-The second is the broader self-distillation proposal. Re-encode the
-improved actual graph, align its node representations to the original
-proposal, and use the resulting example alongside the original supervised
-data. The generator can then produce new candidates with its updated
-weights, and the process can be repeated.
+The outcome of an experiment is an actual graph together with its requested
+condition, feasibility and measured quality. A good experiment can provide
+a new training pair that imitation alone could not provide. Re-encode that
+verified graph and train the generator on it **alongside observed examples**.
+This is self-distillation: the mechanism for assimilating the result of the
+experiment into the weights of the generator.
 
-This resembles on-policy imitation learning in the sense that training
-examples can arise from states visited by the learner itself. The
-[DAgger](https://proceedings.mlr.press/v15/ross11a.html) method offers a
-related motivation for training on a learner-induced distribution, although
-NodeField's graph corrections are not expert actions in that algorithm's
-formal setting and its guarantees do not follow.
+The two forms of learning should be interleaved, rather than replacing one
+with the other. Observations ground the model in real structures; experiments
+extend what it knows about plausible but unobserved intentions. Each update
+can improve the next round of hypotheses and candidate proposals.
 
-The process has important limits:
+This is a counterfactual or hypothesis-testing perspective in a constructive
+sense: vary the intention, generate possible realizations and test them.
+It does not imply causal identification or that an intervention on an
+arbitrary descriptor corresponds to a physical causal intervention.
 
-- A better generated example is not necessarily better than an existing
-  real training example for the same condition.
-- If the judge and the generated training labels share a bias, repeated
-  distillation may reinforce it.
-- A collection of selected winners may eliminate useful diversity.
-- A useful change in discrete graph space need not translate into a useful
-  change in latent proposal space.
+The distinction explains an important negative result. If q came from an
+observed graph G, a corrected synthetic graph may be better than the original
+proposal but worse than G as a realization of q. Distilling that graph adds
+no necessarily superior supervision. Our teachers improved actual training
+proposals, but the resulting students did not show reliable improvement on
+independent held-out graphs. This limits the case for correction-only replay.
 
-It is therefore important to keep a substantial amount of real-data
-replay, verify improvement in the realized graph, hold the representation
-and evaluator fixed during a student update, and compare against an
-equal-budget real-only continuation. Validation must precede held-out
-evaluation. Learning should not be inferred merely from the teacher's
-success at correcting individual graphs.
+A more compelling use is to explore new, training-side conditioning states,
+for example interpolations, deliberately varied structural parameters, or
+conditions suggested by an external oracle. Independent verification is
+essential: an inaccurate learned observer can reward its own blind spots.
+The method should retain real examples, ensure feasibility and meaningful
+fidelity, preserve diversity, and keep held-out evaluation separate.
 
-Our current experiments did not establish reliable held-out improvement
-from reflective distillation, even when substantially stronger teachers
-found better actual graphs. The extension remains optional. Its strongest
-potential application may instead lie in unexplored but plausible
-conditions, such as interpolations or externally requested properties for
-which no exact supervised construction is available. That possibility is
-a hypothesis, not an established advantage.
+The optional implementation already accepts caller-supplied conditions and
+an independent graph-level verifier, with real-example replay in each mixed
+batch. It does not yet autonomously select hypotheses or establish a benefit
+for a general exploration curriculum. The new interpretation motivates that
+research direction, not a claim that the prior experiments demonstrated it.
+
+The on-policy aspect is related to [DAgger](https://proceedings.mlr.press/v15/ross11a.html),
+but its expert-action setting and guarantees do not transfer directly.
+The essential hypothesis here is that learning from independently verified
+experiments complements learning from observations.
 
 ## 8. One architecture, two timescales
 
@@ -430,7 +437,9 @@ flowchart TD
     Q --> O
     O --> V["Verify fidelity and feasibility"]
     V -. "Refine or resample" .-> F
-    V -. "Verified better example" .-> T["Optional outer learning, with real replay"]
+    V -. "Verified experimental outcome" .-> T["Experimental learning: distil outcomes"]
+    I["Observed training examples: imitation"] --> T
+    H["New hypotheses: vary q"] -.-> Q
     T -. "Improve future proposals" .-> P
     E -. "Represent training parts" .-> F
 ```
@@ -446,19 +455,19 @@ The maintained model uses a joint conditional set Transformer and a
 learned graph head. The context reconstruction module generalizes exact
 additive projection through learned linear and nonlinear variants;
 the domain supplies node features, feasibility and any available exact
-measurement. Optional verified reflection adjusts the existing joint
-proposer. There is no separate sequential generator in the maintained
+measurement. Optional experimental learning adjusts the existing joint
+proposer using verified outcomes and imitation replay. There is no separate sequential generator in the maintained
 graph pipeline. The historical end-to-end experiment did not establish a
 benefit over joint generation, and the sequential components have been
-retired. Reflective learning remains a separate, optional research loop.
+retired. Experimental learning remains a separate, optional research loop.
 
 A separate outer *search* loop can optimize an external oracle over
 generated objects: explore conditioning vectors, realize candidates,
 score them, and refine locally. In that setting the trained generator
 can remain fixed. This is particularly useful when the user knows how
 to evaluate a desired property but cannot directly specify a condition
-that will produce it. It is distinct from self-distillation, which
-changes the generator's learned parameters. See
+that will produce it. The search itself does not change the generator. Its verified discoveries can
+be used in experimental learning, which does change the generator's parameters. See
 [Oracle-driven graph optimization](OPTIMIZATION.md).
 
 ## 9. Cognitive inspiration: construction, interpretation and revision
@@ -516,7 +525,7 @@ protocols; they are not interchangeable.
 | Should we use the same decomposition for every domain? | On 4,096 ZINC training molecules, final ungated cosine was .8346 for exact-sum NSPPK, .8488 for learned-context NSPPK, and .8375 for learned-context labeled AbstractGraph. | Retain the established molecular NSPPK default and test the promising nonlinear alternative at larger scale. No universal win for the alternative decomposition. |
 | Must the system know how the condition was calculated? | With 1,536 artificial graphs and an externally supplied 24-dimensional condition, the learned planner predicted both counts for 50/51 held-out requests. On real held-out objects, the linear observer reconstructed the external vector with 0.63% mean relative error; actual four-draw graph error was 0.245. | Opaque conditioning is operationally possible. Interpreting an existing graph is much easier than generating one. |
 | Is a learned feedback score sufficient? | Better prediction on clean graphs did not guarantee better feedback on generated graphs; training with independently scored imperfect examples improved the search. | Preserve an independent verifier where available and evaluate under the learner's induced distribution. |
-| Can we learn from our own corrections? | In the held-out artificial reflection study, baseline grammar error was 56.83 versus 59.13 for the validation-selected reflective student. In the molecular study, 133/200 requests passed feasibility for the baseline versus 120/200 for the selected reflective variant. | Keep self-distillation optional. The teacher's improved results did not transfer reliably to the generator. |
+| Can we learn from our own corrections? | In the held-out artificial reflection study, baseline grammar error was 56.83 versus 59.13 for the validation-selected reflective student. In the molecular study, 133/200 requests passed feasibility for the baseline versus 120/200 for the selected reflective variant. | Keep experimental learning optional. The correction-only distillation results did not transfer reliably to the generator. |
 
 These findings do not establish that each architectural module is individually
 necessary. Nor do they justify comparative claims about training speed when
@@ -552,7 +561,7 @@ gradient from the learned observer leads toward genuine improvement, not
 merely toward its own score optimum. Calibrate uncertainty and consider
 rejecting or escalating proposals outside its reliable domain.
 
-**Can reflection become part of the generator's competence?**
+**Can experimentation expand the generator's competence beyond imitation?**
 Distil only verified improvements, measure diversity and feasibility as
 well as fidelity, retain matched real-data controls, and distinguish
 learning supported training conditions from learning new conditions
@@ -605,10 +614,10 @@ realize a specified intention.
 ### Implementation and experimental companions
 
 - [Architecture](ARCHITECTURE.md) — the maintained modules and interfaces.
-- [Reflective generation](REFLECTIVE_GENERATION.md) — architectural history,
+- [Learning from experimentation](EXPERIMENTAL_LEARNING.md) — architectural history,
   feedback pathways, optional outer learning and controlled experiments.
 - [Notebook 08](../notebooks/08_abstract_structure_conditioning.ipynb) — domain
   decomposition, interchangeable node transformers and opaque conditioning.
 - [Notebook 09](../notebooks/09_abstractgraph_priority.ipynb) — the executed
   artificial and molecular representation comparison.
-- [API](API.md) — fit, generation, reflection and oracle optimization.
+- [API](API.md) — imitation, generation, experimental learning and oracle optimization.

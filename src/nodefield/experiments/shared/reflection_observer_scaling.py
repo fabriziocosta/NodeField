@@ -17,7 +17,7 @@ import hashlib
 import numpy as np
 import torch
 
-from nodefield import NodeField, ReflectionSettings
+from nodefield import NodeField, ExperimentalLearningSettings
 from nodefield.context.context_reconstruction import ContextReconstruction
 from nodefield.context.node_set_condition import NodeSetConditionEstimator
 from nodefield.domains.artificial.corpus import training_graph
@@ -26,8 +26,8 @@ from nodefield.experiments.shared.reflection_teacher_sweep import (
     DEFAULT_MODEL, EXPECTED_SHA256, CLASS_COUNT, CLASS_SEED, TEACHER_SEED,
     DRAW_COUNT, BATCH_SIZE, training_conditions, exact_grammar_error, write_report,
 )
-from nodefield.training.reflection import _backbone_digest
-from nodefield.training.reflection_teacher import _teacher_examples
+from nodefield.training.experimental_learning import _backbone_digest
+from nodefield.training.experimental_learning_teacher import _teacher_examples
 
 
 def balanced_condition_pool(classes, count, rng):
@@ -91,7 +91,7 @@ def evaluate_in_search(model, observer, conditions, *, budget=96):
     """Replace scoring readout, not the original latent context inside propose."""
     context=ContextReconstruction(model.context.settings,observer)
     model.scorer=model.domain_adapter.scorer(context)
-    cfg=ReflectionSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
+    cfg=ExperimentalLearningSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
         search_budget=budget,teacher_objective="scorer",teacher_relabel_nodes=True,
         batch_size=BATCH_SIZE,seed=TEACHER_SEED)
     before=_backbone_digest(model)

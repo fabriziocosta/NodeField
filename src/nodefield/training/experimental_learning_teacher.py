@@ -5,7 +5,7 @@ from dataclasses import replace
 import numpy as np
 
 from nodefield.optimization.types import OptimizationSettings
-from nodefield.training.reflection_types import ReflectionExample
+from nodefield.training.experimental_learning_types import ExperimentalExample
 
 
 def _verified_scores(model, condition, candidates, verifier):
@@ -29,7 +29,7 @@ def _finish_teacher(model, candidate_filter, verifier, settings, round_no, query
                     initial, pool, baseline_feasible, search_seed):
     """Finish one condition from already decoded proposals and its fixed seed."""
     if initial is None:
-        return ReflectionExample(
+        return ExperimentalExample(
             round_no, query, q.copy(), None, None, None, None,
             None, None, False, teacher_attempts=1,
             teacher_objective=settings.teacher_objective)
@@ -100,7 +100,7 @@ def _finish_teacher(model, candidate_filter, verifier, settings, round_no, query
         if result.best_score < teacher_score:
             teacher = replace(
                 teacher, graph=result.best_graph,
-                diagnostics=dict(teacher.diagnostics, reflection_local_search=result.statistics),
+                diagnostics=dict(teacher.diagnostics, experimental_local_search=result.statistics),
             )
             model._validate_candidate(teacher, proposal)
             teacher_score = float(result.best_score)
@@ -124,7 +124,7 @@ def _finish_teacher(model, candidate_filter, verifier, settings, round_no, query
     # objective, the independently measured improvement is authoritative.
     keep = teacher_feasible and teacher_score < initial_score and _improvement(
         float(before), float(after), settings)
-    return ReflectionExample(
+    return ExperimentalExample(
         round_no, query, q.copy(), initial, teacher, float(before), float(after),
         float(readout_before), float(readout_after), bool(keep), bool(baseline_feasible),
         bool(teacher_feasible), teacher_attempts=attempts, teacher_graph_evaluations=evaluations,
@@ -190,7 +190,7 @@ def _teacher_examples(model, conditions, settings, round_no, candidate_filter, v
                 env={name: "1" for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                                             "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")},
             ))
-        bar = stack.enter_context(tqdm(total=len(conditions), desc=f"Reflection {round_no}: teacher",
+        bar = stack.enter_context(tqdm(total=len(conditions), desc=f"Experiment {round_no}: teacher",
                                        unit="condition", disable=not verbose))
         # A hard-valid first draw supplies a measured baseline even when a
         # learned feasibility filter rejects it. Every teacher target must
@@ -243,7 +243,7 @@ def _reuse_teachers(model, conditions, cached_examples, settings, candidate_filt
         raise ValueError("Cached teacher examples must align to the supplied condition rows")
     current = []
     for i, (q, row) in enumerate(zip(conditions, cached_examples)):
-        if not isinstance(row, ReflectionExample) or row.query != i or not np.array_equal(row.condition, q):
+        if not isinstance(row, ExperimentalExample) or row.query != i or not np.array_equal(row.condition, q):
             raise ValueError("Cached teachers must retain the original condition order")
         if row.teacher_objective != settings.teacher_objective:
             raise ValueError("Cached teachers must use the original teacher_objective")

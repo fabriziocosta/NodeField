@@ -457,7 +457,7 @@ class NodeField:
         feasibility_examples: Iterable | None = None,
         verbose: int = 0,
     ) -> list[dict]:
-        """Train the field and optionally fit feasibility on raw training examples."""
+        """Learn by imitation from observed examples and optionally fit feasibility."""
         if self.settings.training.patience is not None and validation_batches is None:
             raise ValueError("Early stopping requires separate validation_batches")
         if feasibility_examples is not None:
@@ -644,22 +644,27 @@ class NodeField:
             best, score = proposed, value
         return best
 
-    def reflect(
+    def learn_from_experiments(
         self, conditions, replay_batches, *, settings=None, validation_batches=None,
         use_feasibility=None, candidate_filter=None, verifier=None, cached_examples=None, verbose=0,
     ):
-        """Learn from verified actual-graph corrections in place.
+        """Interleave learning from experiments with imitation, in place.
+
+        Generate, refine and score graphs under supplied hypotheses; distil
+        accepted outcomes alongside real examples. The conditions may be
+        newly proposed, rather than tied to an observed graph. An independent
+        verifier can judge actual outcomes.
 
         Use training-side raw conditions and a repeatable real replay factory
         yielding EncodedBatch objects in the fitted coordinates. Optional
         validation batches must be separate. The trained backbone alone is
         updated; graph head, inventory, encoder and reverse map remain fixed.
-        See ReflectionSettings for the bounded teacher and student schedule.
+        See ExperimentalLearningSettings for the bounded teacher and student schedule.
         For matched student ablations, cached_examples can reuse a one-round
         verified teacher set from precisely the same starting checkpoint.
         """
-        from nodefield.training.reflection import reflect
-        return reflect(self, conditions, replay_batches, settings=settings,
+        from nodefield.training.experimental_learning import learn_from_experiments
+        return learn_from_experiments(self, conditions, replay_batches, settings=settings,
                        validation_batches=validation_batches, use_feasibility=use_feasibility,
                        candidate_filter=candidate_filter, verifier=verifier,
                        cached_examples=cached_examples, verbose=verbose)

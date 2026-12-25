@@ -16,10 +16,10 @@ import time
 
 import numpy as np
 
-from nodefield import NodeField, ReflectionSettings
+from nodefield import NodeField, ExperimentalLearningSettings
 from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
-from nodefield.training.reflection import _backbone_digest
-from nodefield.training.reflection_teacher import _teacher_examples
+from nodefield.training.experimental_learning import _backbone_digest
+from nodefield.training.experimental_learning_teacher import _teacher_examples
 
 
 PINNED_RUN = "20261224T234143-2e6314"
@@ -107,7 +107,7 @@ def run_arm(model_path, arm, *, count=CLASS_COUNT, class_seed=CLASS_SEED,
     model.context.eval()
     model.backbone.eval()
     conditions = training_conditions(model, count=count, seed=class_seed)
-    cfg = ReflectionSettings(
+    cfg = ExperimentalLearningSettings(
         teacher_draws=teacher_draws, teacher_workers=1,
         search_budget=arm.budget, teacher_objective=arm.objective,
         teacher_relabel_nodes=arm.relabel, batch_size=batch_size, seed=teacher_seed,

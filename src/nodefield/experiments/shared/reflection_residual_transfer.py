@@ -16,11 +16,11 @@ import time
 import numpy as np
 import torch
 
-from nodefield import ReflectionResult, ReflectionRound
+from nodefield import ExperimentalLearningResult, ExperimentalRound
 from nodefield.generation.joint_set import project_root_sum
 from nodefield.training.node_matching import align_node_sets
-from nodefield.training.reflection import _backbone_digest, encode_teacher_batch, _fit_student
-from nodefield.training.reflection_teacher import _reuse_teachers
+from nodefield.training.experimental_learning import _backbone_digest, encode_teacher_batch, _fit_student
+from nodefield.training.experimental_learning_teacher import _reuse_teachers
 
 
 @dataclass(frozen=True)
@@ -133,7 +133,7 @@ def fit_residual_transfer(model, conditions, cached_examples, replay_batches, *,
                 row.update(residual_beta=transfer.beta, residual_correction_rms=transfer.correction_rms,
                            residual_target_shift_rms=transfer.target_shift_rms)
         paired = [r for r in rows if r.initial is not None]
-        round_summary = ReflectionRound(
+        round_summary = ExperimentalRound(
             round=1, requested=len(rows), decoded=len(paired), accepted=len(accepted),
             mean_initial_error=float(np.mean([r.initial_error for r in paired])) if paired else None,
             mean_final_error=float(np.mean([r.final_error for r in paired])) if paired else None,
@@ -145,7 +145,7 @@ def fit_residual_transfer(model, conditions, cached_examples, replay_batches, *,
             teacher_seconds=teacher_seconds, training_seconds=time.perf_counter() - start,
             teacher_objective=settings.teacher_objective, readout_evaluations=sum(r.readout_evaluations for r in rows),
         )
-        return ReflectionResult((round_summary,), tuple(rows), tuple(history))
+        return ExperimentalLearningResult((round_summary,), tuple(rows), tuple(history))
     finally:
         model.backbone.eval()
         for module, mode in modes:
@@ -159,8 +159,8 @@ def run_residual_validation(model_path, source_report, teacher_cache, output, *,
     """Repeat matched cached-teacher continuations on validation only."""
     from dataclasses import asdict
     from pathlib import Path
-    import pickle
-    from nodefield import NodeField, ReflectionSettings
+    from nodefield.utils.artifact_io import load_trusted_artifact
+    from nodefield import NodeField, ExperimentalLearningSettings
     from .reflection_study_data import ReflectionStudySettings, prepare_data
     from .reflection_study_evaluation import (
         load_report, evaluate_stages, summarize, _write_json, _teacher_diagnostics,
@@ -170,11 +170,11 @@ def run_residual_validation(model_path, source_report, teacher_cache, output, *,
     # not its test results, and never modify it or the held-out selection.
     protocol = load_report(source_report)
     settings = ReflectionStudySettings(**protocol["settings"])
-    cfg = ReflectionSettings(**protocol["training"][settings_arm]["settings"])
+    cfg = ExperimentalLearningSettings(**protocol["training"][settings_arm]["settings"])
     data = prepare_data(model_path, settings=settings)
     with Path(teacher_cache).open("rb") as stream:
         # Our own previously saved teacher cache for the identical checkpoint.
-        cached = pickle.load(stream)
+        cached = load_trusted_artifact(stream)
     result = dict(domain=data.domain, checkpoint=data.model_path.name, source_settings_arm=settings_arm,
                   settings=asdict(settings), training={}, evaluations={}, validation_only=True)
     for beta in betas:

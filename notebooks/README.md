@@ -9,7 +9,7 @@ Read in order, using the py312 kernel:
 5. [04 – Molecular interpolation](04_molecular_interpolation.ipynb)
 6. [05 – Molecular scaling](05_molecular_scaling.ipynb)
 7. [06 – Oracle optimization](06_oracle_optimization.ipynb): optimize arbitrary graph scores with one public API in both domains.
-8. [07 – Reflective learning](07_reflective_learning.ipynb): learn from verified generated-graph corrections and compare to the original generator.
+8. [07 – Learning from experimentation](07_experimental_learning.ipynb): interleave imitation with verified experiments; historical correction-only ablations.
 9. [08 – AbstractGraph structural priors](08_abstract_structure_conditioning.ipynb): specified node transformers, learned opaque conditioning, and matched representation comparison.
 10. [09 – Prioritize the node representation](09_abstractgraph_priority.ipynb): full-size artificial and matched molecular comparisons.
 11. [10 – Full component ablation](10_component_ablation.ipynb): historical factorial results (read-only).

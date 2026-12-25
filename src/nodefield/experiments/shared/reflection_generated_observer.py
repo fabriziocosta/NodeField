@@ -17,7 +17,7 @@ import numpy as np
 import torch
 from scipy.stats import spearmanr
 
-from nodefield import NodeField, ReflectionSettings, OptimizationSettings
+from nodefield import NodeField, ExperimentalLearningSettings, OptimizationSettings
 from nodefield.domains.artificial.corpus import training_graph
 from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
 from nodefield.experiments.shared.reflection_teacher_sweep import (
@@ -27,8 +27,8 @@ from nodefield.experiments.shared.reflection_teacher_sweep import (
 from nodefield.experiments.shared.reflection_observer_scaling import (
     balanced_condition_pool, fit_observer,
 )
-from nodefield.training.reflection_teacher import _teacher_examples
-from nodefield.training.reflection import _backbone_digest
+from nodefield.training.experimental_learning_teacher import _teacher_examples
+from nodefield.training.experimental_learning import _backbone_digest
 
 
 def critic_tensors(domain, graphs, conditions, capacity=None):
@@ -122,7 +122,7 @@ def error_validation(estimator,data):
 
 def search_eval(model,estimator,q,budget):
     model.scorer=LearnedErrorObserver(model.domain_adapter,estimator)
-    cfg=ReflectionSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
+    cfg=ExperimentalLearningSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
         search_budget=budget,teacher_objective="scorer",teacher_relabel_nodes=True,
         batch_size=BATCH_SIZE,seed=TEACHER_SEED)
     start=time.perf_counter()

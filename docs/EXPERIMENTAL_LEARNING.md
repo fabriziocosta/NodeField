@@ -1,10 +1,10 @@
-# NodeField: generation, reflection and learning from correction
+# NodeField: learning through imitation and experimentation
 
 > **Current architecture.** The graph generator is the joint node field;
 > the sequential and stationary-score alternatives described in the history
 > below are retired. Their experimental results remain available at
 > [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c).
-> The optional reflective learning loop still applies to the joint field.
+> The optional experimental-learning loop still applies to the joint field.
 
 **Research white paper · 25 December 2026**
 
@@ -18,7 +18,22 @@ organization, discrete graph realization, and a reverse mapping from the
 realized structure to the requested conditioning space. An error in that
 space provides a signal for reflection and correction.
 
-This paper describes an optional extension of this inner loop into an outer learning loop.
+This paper describes an optional extension of this inner loop into an outer
+learning loop that interleaves imitation of observed examples with
+experimentation on proposed conditioning vectors. The central question is
+not just how to correct a failed proposal, but how to learn from a new
+hypothesis: change the conditioning, generate alternatives, evaluate them
+independently, and assimilate successful outcomes alongside real examples.
+Self-distillation is the transfer mechanism. No causal interpretation of an
+arbitrary conditioning-vector intervention is assumed.
+
+The earlier correction-only studies motivate this change of emphasis.
+They failed to establish held-out student improvement despite stronger
+teachers. The experimental-learning API accepts novel training-side
+conditions and independent verifiers; choosing exploratory hypotheses
+automatically and demonstrating their learning benefit remain open research.
+
+
 A verified improvement made by the refinement procedure becomes a teaching
 example for the initial proposal network. The objective is to amortize
 expensive reflection: produce better initial candidates at unchanged inference
@@ -54,8 +69,9 @@ Two distinct timescales follow:
 
 - **Reflection:** improve the structure being generated *now*. The model
   parameters need not change.
-- **Learning from reflection:** improve the ability to make a good initial
-  proposal *next time*. This requires changes to the model parameters.
+- **Learning from experimentation:** improve future proposals by assimilating
+  independently evaluated outcomes of generated hypotheses, interleaved with
+  imitation of real examples. This changes model parameters.
 
 If a powerful refinement procedure repairs every weak initial proposal, final
 reconstruction can appear good even though the generator has learned little
@@ -78,7 +94,7 @@ Transformer for its proposal, rather than requiring an autoregressive stage.
 | IV. General reverse context | Learn a permutation-invariant function from a node set to the requested conditioning coordinates. The linear sum is a special case. | An arbitrary condition need not be an additive graph descriptor. |
 | V. Graph realization and reflection | Decode a feasible graph, re-encode it, measure realized conditions, and search or edit the graph. | Continuous node embeddings are not themselves discrete graph structures. Correct latent context does not guarantee correct actual context. |
 | VI. Amortized correction | Distil expensive structural repairs into a conditional graph denoiser. | Search at generation time can be expensive. A learned editor may approximate useful repairs with fewer evaluations. |
-| VII. Reflective learning (optional implementation) | Use improvements verified on actual outputs as new training targets for the initial generator; repeat on its updated proposal distribution. | Successful repairs otherwise need to be rediscovered for each future proposal. |
+| VII. Experimental learning (optional implementation; formerly reflective learning) | Use improvements verified on actual outputs as new training targets for the initial generator; repeat on its updated proposal distribution. | Successful repairs otherwise need to be rediscovered for each future proposal. |
 
 ### 2.1 Sequential proposal and the node field
 
@@ -343,9 +359,9 @@ a learned score is not proof of satisfying the real-world goal.
 
 ## 5. Closing the outer loop
 
-### 5.1 Verified reflective self-distillation
+### 5.1 Experimental learning via verified self-distillation
 
-At reflection round $t$, draw training requests using the current proposer
+At experimental-learning round $t$, draw training requests using the current proposer
 $P_{\theta_t}$. Realize initial graphs $G_0$ and run a bounded teacher
 procedure starting from each actual graph. The teacher may use the latent
 field, graph-level feedback or an existing valid structural search. Let
@@ -372,10 +388,10 @@ directly teach it to satisfy the original request. When the corrected graph
 only approximately matches the intended condition, this is intentionally
 noisy supervision and its weight and acceptance threshold matter.
 
-The updated generator sees both ordinary real pairs and accepted corrected
-pairs. A schematic objective is
+The updated generator sees both ordinary real pairs (imitation) and accepted
+experimental pairs (self-distillation). A schematic objective is
 
-$L_{t+1}=(1-\alpha)L_{\mathrm{real}}+\alpha L_{\mathrm{reflect}}$.
+$L_{t+1}=(1-\alpha)L_{\mathrm{real}}+\alpha L_{\mathrm{experiment}}$.
 
 Both losses operate on the same fitted coordinate systems and masked,
 permutation-matched target-set representation. Training must preserve a
@@ -384,12 +400,12 @@ initially be kept frozen, so a changing measurement or decoder cannot
 explain the apparent improvement. Different synthetic weights and optional
 anchoring can be studied on development conditions.
 
-The next reflection round uses the updated proposal network, not merely
+The next experimental-learning round uses the updated proposal network, not merely
 the same static archive. New errors can be exposed as its distribution
 changes. The improvement criterion applies to the actual start of each
 round, rather than to arbitrary unrelated alternatives.
 
-### 5.2 Why a synthetic teacher can help even when the training graph is known
+### 5.2 Why experimentation should explore new conditioning states
 
 On a training condition derived from a real graph, a genuine reference
 already exists, and its node vectors are usually the strongest direct
@@ -403,7 +419,9 @@ of a previously seen graph. They expose the distribution of errors the
 generator actually makes, and may regularize training around feasible
 solutions the existing decoder understands.
 
-This is a hypothesis, not a dominance argument. Imperfect synthetic teachers
+The strongest motivation is a new conditioning state for which no observed
+reference is available: an independent evaluator can establish useful new
+supervision. This is a hypothesis, not a dominance argument. Imperfect synthetic teachers
 can be inferior to ordinary real targets. Too much synthetic replay can
 collapse modes, move the decoder off its trained distribution, perpetuate
 wrong inverse mappings, or merely teach local neighborhoods already easy to
@@ -654,7 +672,7 @@ supervision. The architecture supports reflection, but it should not
 automatically modify a fitted generator just because its internal
 proxy has improved.
 
-See executed [Notebook 07](../notebooks/07_reflective_learning.ipynb)
+See executed [Notebook 07](../notebooks/07_experimental_learning.ipynb)
 and [Notebook 08](../notebooks/08_abstract_structure_conditioning.ipynb).
 
 ## 8. Where this may lead
@@ -674,10 +692,11 @@ General-purpose does not mean assumption-free: object representation,
 validity checks and condition interpretation must be appropriate to the
 domain, and good extrapolation is not guaranteed.
 
-The empirical question is whether reflection can do more than repair a single
-sample. The proposed outer loop asks it to change the generator's future
-behaviour, retaining both real examples and independent evidence of
-progress. This is a concrete, testable notion of learning from correction.
+The empirical question is whether interleaving imitation and independently
+evaluated experimentation expands the generator's competence beyond
+observed examples. Measure this on untouched conditions, against matched
+imitation-only continuation and with fidelity, feasibility and diversity
+reported separately.
 
 ## References and primary sources
 

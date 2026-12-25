@@ -35,3 +35,18 @@ def test_retired_generator_is_not_loaded():
     payload=b"cnodefield.generation.mixture_initialized_field\nMixtureInitializedField\n."
     with pytest.raises(ModuleNotFoundError):
         load_trusted_artifact(io.BytesIO(payload))
+
+
+def test_experimental_result_cache_relocation():
+    from nodefield import ExperimentalLearningSettings, ExperimentalExample, ExperimentalRound, ExperimentalLearningResult
+
+    for old, new in (
+        ("ReflectionSettings", ExperimentalLearningSettings),
+        ("ReflectionExample", ExperimentalExample),
+        ("ReflectionRound", ExperimentalRound),
+        ("ReflectionResult", ExperimentalLearningResult),
+    ):
+        payload = f"cnodefield.training.reflection_types\n{old}\n.".encode()
+        assert load_trusted_artifact(io.BytesIO(payload)) is new
+    cached = ExperimentalLearningResult((), (), ())
+    assert load_trusted_artifact(io.BytesIO(pickle.dumps(cached))) == cached

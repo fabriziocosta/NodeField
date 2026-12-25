@@ -1,4 +1,4 @@
-"""Contracts for optional, bounded reflective self-distillation."""
+"""Contracts for bounded experimentation with real-example imitation replay."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,8 +10,8 @@ from nodefield.pipeline import GraphCandidate
 
 
 @dataclass(frozen=True)
-class ReflectionSettings:
-    """Bounded outer-loop schedule and conservative teacher acceptance.
+class ExperimentalLearningSettings:
+    """Bounded experimentation schedule and conservative outcome acceptance.
 
     `teacher_draws` includes the baseline draw; `search_budget` caps additional
     local-search graph scores for each decoded baseline. The retained real
@@ -80,7 +80,7 @@ class ReflectionSettings:
 
 
 @dataclass(frozen=True)
-class ReflectionExample:
+class ExperimentalExample:
     """The actual initial and teacher graph; no hidden target graph is stored."""
 
     round: int
@@ -108,7 +108,7 @@ class ReflectionExample:
 
 
 @dataclass(frozen=True)
-class ReflectionRound:
+class ExperimentalRound:
     round: int
     requested: int
     decoded: int
@@ -135,11 +135,11 @@ class ReflectionRound:
 
 
 @dataclass(frozen=True)
-class ReflectionResult:
+class ExperimentalLearningResult:
     """Round diagnostics, measured teacher examples and optimizer history."""
 
-    rounds: tuple[ReflectionRound, ...]
-    examples: tuple[ReflectionExample, ...]
+    rounds: tuple[ExperimentalRound, ...]
+    examples: tuple[ExperimentalExample, ...]
     history: tuple[dict, ...]
 
     @property

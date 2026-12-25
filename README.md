@@ -29,12 +29,20 @@ any datasets or saved weights.
 ## Use
 
 ```python
-from nodefield import NodeField
+from nodefield import NodeField, ExperimentalLearningSettings
 
 # Construct the pipeline with a fitted representation, request planner,
 # joint node generator, graph head and decoder. See the API guide.
+# Learn from imitation.
 model.fit(train_batches)
 graphs = model.generate(conditions)
+
+# Optional: learn from experiments on new conditioning hypotheses.
+# independent_error(q, candidates) scores actual graphs (smaller is better).
+report = model.learn_from_experiments(
+    exploration_conditions, train_batches, verifier=independent_error,
+    settings=ExperimentalLearningSettings(teacher_objective="verifier"),
+)
 
 # Optimize an arbitrary external scalar score on actual graphs.
 result = model.optimize(seeds, oracle, budget=384, maximize=True)
@@ -46,7 +54,7 @@ best_graph = result.best_graph
 - [Philosophy: From Intention to Structure](docs/PHILOSOPHY.md): the conceptual principles of conditional construction, collective organization, structural expertise, feedback and learning.
 - [Architecture](docs/ARCHITECTURE.md): the shared algorithm, modular stages and feedback.
 - [API](docs/API.md): settings, training, generation, and oracle optimization.
-- [Reflective generation](docs/REFLECTIVE_GENERATION.md): architecture evolution, reciprocal context feedback, and learning from verified corrections.
+- [Learning from experimentation](docs/EXPERIMENTAL_LEARNING.md): interleave imitation and independent hypothesis testing; distil verified outcomes.
 - [Oracle optimization](docs/OPTIMIZATION.md): search algorithm, surrogate learning, and budgets.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
@@ -58,7 +66,7 @@ give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_a
 For new training, use [molecular 02/03](notebooks/molecular/) or
 [artificial 01](notebooks/artificial/01_train.ipynb). Both use the same fitted NodeField pipeline and produce a common run archive.
 The preferred artificial training notebook uses the structural AbstractGraph
-node representation (47% lower matched grammar error than NSPPK). Reflection
+node representation (47% lower matched grammar error than NSPPK). Experimental learning
 is optional, not part of ordinary fit or generate.
 
 ## Verify

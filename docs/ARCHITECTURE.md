@@ -76,7 +76,7 @@ of degrees, ego neighborhoods, cycles, unions of shortest paths or other
 meaningful structural objects. The node vectors record which objects each
 vertex participates in. A shared, permutation-invariant context estimator
 learns to predict the intention from these rows. The joint neural Transformer,
-graph-head loss, decoder, and outer reflection loop do not need specialized
+graph-head loss, decoder, and experimental learning loop do not need specialized
 graph-construction rules.
 
 For custom molecular node transforms, the requested descriptor is still raw
@@ -103,30 +103,35 @@ A teacher that performs costly graph-space search can train a fast denoiser
 on generated mistakes. The inference refiner works on the actual graph, not
 the hidden target.
 
-## Learning from reflection
+## Learning from imitation and experimentation
 
-The preceding pipeline has an inner feedback loop. Its context estimator can
-correct continuous node proposals, and its graph scorer can select or refine
-discrete realizations. Neither inference operation has to change the model's
-parameters.
+Ordinary `NodeField.fit()` learns by imitation of observed condition/graph
+pairs. The inner feedback loop corrects candidate structures at inference
+time without changing model parameters.
 
-An optional outer learning loop uses the same fitted generator as a student:
-generate an actual graph under a training-only request, spend extra search on
-that graph, verify improved agreement with the original request, and re-encode
-the accepted realization into the fitted node coordinates. Replay real graph
-examples when training the joint proposer on these corrected outcomes. The
-head, encoders and reverse map stay fixed, so the learning target and scoring
-system are not moving together. Refresh candidate graphs after an update.
+The optional `NodeField.learn_from_experiments()` method adds a second route
+to learning. Supply raw conditions as hypotheses (including newly proposed
+training-side conditions), generate alternatives, refine actual graphs and
+score them. Prefer an independent external verifier, especially for opaque
+conditioning. Accepted, feasible improvements are re-encoded and distilled
+under the original requested condition. Real imitation examples occupy a
+positive fraction of each training batch. The representation, planner, head
+and context estimator stay fixed; only the joint proposer changes. Each
+round uses its updated generator to obtain fresh examples.
 
-This is distinct from the independent oracle optimizer below, which keeps the
-generator fixed. It is also distinct from graph denoising, which learns a
-dedicated graph-to-graph editor. The aim is to amortize some of the expensive
-refinement into the original proposal so that fewer corrections are needed at
-inference time. It is a research hypothesis, not a guarantee that distillation
-improves actual graphs.
+This is learning from experimentation, not merely repair. The self-distillation
+step assimilates selected results. It does not itself guarantee better
+generalization: experiments on observed conditions may add weaker supervision
+than the original real graphs. New conditions with no observed target are
+the motivating research direction. The present API accepts those conditions;
+automatic hypothesis selection is not yet implemented.
 
-See [Reflective generation](REFLECTIVE_GENERATION.md) for the rationale,
-historical experiments, formal treatment, and controlled evaluation.
+The independent oracle optimizer can search for valuable candidates without
+changing weights. It is complementary to experimental learning; graph
+denoising is instead training a dedicated graph-to-graph editor.
+
+See [Learning from experimentation](EXPERIMENTAL_LEARNING.md) for the
+rationale and controlled evaluation.
 
 ## Code boundaries
 

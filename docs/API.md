@@ -33,8 +33,8 @@ pipeline = NodeField(
 | Type / method | Contract |
 |---|---|
 | `EncodedBatch` | q, node embeddings, node categories, typed adjacency, node/edge counts, inventory, slot labels; optional additive goal, reverse target and matching groups. Padding is excluded by the mask. |
-| `NodeField.reflect(conditions, replay_batches)` | Optionally improve the fitted joint proposer using verified corrections and real training replay; returns a reflection report. |
-| `NodeField.fit(batch_factory)` | Train the typed head and then the matched node generator on a re-iterable factory of encoded training batches. Returns loss history. |
+| `NodeField.learn_from_experiments(conditions, replay_batches)` | Optionally improve the fitted joint proposer using verified corrections and real training replay; returns an experimental-learning report. |
+| `NodeField.fit(batch_factory)` | Learn by imitation: train the typed head and then the matched node generator on a re-iterable factory of encoded training batches. Returns loss history. |
 | `RequestPlan` | Requested N/E, optional typed inventory, additive goal and reverse target. The planner sees only q. |
 | `NodeField.propose(q)` | Return typed node proposals before decoding. |
 | `NodeField.generate(q)` | Return one `GraphCandidate` per request, or `None` if decoding fails. |
@@ -48,25 +48,30 @@ estimators. Supply batches in the fitted coordinates on the chosen device.
 A learned molecular inventory may supply atom and bond counts from q;
 it must not read a reference molecule at generation time.
 
-## Learn from verified reflection
+## Learn from experimentation
 
-After fitting, optionally spend extra offline compute to teach the joint
-generator to anticipate corrections. Supply **training-side conditions only**
+After fitting by imitation, optionally explore new hypotheses by supplying raw
+conditioning vectors. The caller chooses the conditions; they need not have
+a known reference graph, but must not come from the held-out evaluation split.
+Supply **training-side conditions only**
 and a repeatable factory of real, already-encoded training batches. The
 representation, planner, graph head, context estimator and feasibility model
 are not refitted. Only the joint generator's parameters change.
 
 ```python
-from nodefield import ReflectionSettings
+from nodefield import ExperimentalLearningSettings
 
-# q_train_raw is the original, unscaled condition matrix.
+# q_explore_raw contains unscaled training-side hypotheses, possibly novel.
+# independent_error(q, candidates) returns one scalar error per actual graph.
 # train_batches and validation_batches yield EncodedBatch in fitted coordinates.
-report = model.reflect(
-    q_train_raw, train_batches,
+report = model.learn_from_experiments(
+    q_explore_raw, train_batches,
+    verifier=independent_error,
     validation_batches=validation_batches,
-    settings=ReflectionSettings(
+    settings=ExperimentalLearningSettings(
         rounds=2,
         teacher_draws=2,
+        teacher_objective="verifier",
         search_budget=12,
         steps_per_round=100,
         batch_size=32,
@@ -78,7 +83,7 @@ report = model.reflect(
     verbose=1,
 )
 print(report.statistics)
-model.save("reflected_model.pkl")
+model.save("experimentally_trained_model.pkl")
 ```
 
 Each round starts from the current generator. Extra proposals, configured
@@ -92,7 +97,10 @@ objective is available. The acceptance discrepancy must meet the gain threshold.
 The accepted graph is
 re-embedded using the existing representation and trained under the
 **original requested condition**, not the teacher's own inferred condition.
-Real replay supplies a positive fraction of each optimizer batch.
+Real replay supplies a positive fraction of each optimizer batch. This interleaves
+imitation and experimentation; self-distillation is the transfer mechanism.
+The optional learner-driven scorer remains available, but may be unreliable
+on novel conditions. The API does not autonomously choose hypotheses.
 
 | Setting | Meaning |
 |---|---|
@@ -128,8 +136,8 @@ original conditions. A learned scorer may be wrong off-distribution; its
 improvement does not prove a meaningful improvement of the student. Always
 evaluate independent held-out actual graphs against the same inference
 budget, including a real-only continuation control. See the
-[reflective generation white paper](REFLECTIVE_GENERATION.md) and
-[Notebook 07](../notebooks/07_reflective_learning.ipynb).
+[experimental learning white paper](EXPERIMENTAL_LEARNING.md) and
+[Notebook 07](../notebooks/07_experimental_learning.ipynb).
 
 ## Optimize an external graph oracle
 
@@ -312,7 +320,7 @@ study = ArtificialStudy(
     )
 )
 # Fit with ExperimentConfig(context_mode="nonlinear") (or "linear").
-# The existing NodeField.fit()/generate()/reflect() APIs are unchanged.
+# The existing NodeField.fit()/generate()/learn_from_experiments() APIs are unchanged.
 ```
 
 `AbstractStructureNodeEncoder` wraps the AbstractGraph node transformer,

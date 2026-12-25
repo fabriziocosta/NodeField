@@ -3,7 +3,7 @@
 The [numbered notebooks](../../notebooks/README.md) form the recommended
 reading sequence: setup, shared pipeline, artificial conditioning, molecular
 conditioning, molecular interpolation, scaling, oracle optimization and
-reflective learning.
+experimental learning.
 
 ## Measured results
 
@@ -19,7 +19,7 @@ reflective learning.
   [direct/learned/hybrid feedback](shared/modular_condition_feedback/README.md),
   [refactor equivalence](shared/shared_pipeline_refactor/manifest.json),
   [oracle optimization](shared/oracle_optimization/README.md),
-  [verified reflective learning](shared/reflective_learning/README.md),
+  [experimental learning: historical correction-only studies](shared/reflective_learning/README.md),
   [teacher observer sweep](shared/reflective_teacher_sweep/README.md),
   [residual transfer ablation](shared/reflection_residual_transfer/README.md).
 - **Artificial:** [joint-set conditioning](artificial/artificial_joint_set/README.md),

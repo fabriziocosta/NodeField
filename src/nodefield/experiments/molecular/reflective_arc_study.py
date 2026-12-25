@@ -184,7 +184,7 @@ def arc_summary(evaluation):
 
 
 def _run_arc_policy(args, policy):
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     torch.set_num_threads(max(1, args.threads//max(1,args.grid_workers)))
     name, fraction, lr, min_gain, preference = policy
     path=args.output/f"grid_{name}.json"
@@ -202,11 +202,11 @@ def _run_arc_policy(args, policy):
     if name.startswith("align"):
         extra.update(teacher_alignment_steps=8, teacher_alignment_lr=.02,
                      teacher_alignment_anchor=.5, teacher_alignment_radius=.1)
-    settings = ReflectionSettings(rounds=1, steps_per_round=args.steps,
+    settings = ExperimentalLearningSettings(rounds=1, steps_per_round=args.steps,
         teacher_draws=args.teacher_draws, search_budget=args.search_budget,
         batch_size=32, replay_fraction=fraction, learning_rate=lr,
         min_relative_gain=min_gain, seed=args.seed, restore_best=False, **extra)
-    result=model.reflect(q,lambda:iter(replay),settings=settings,
+    result=model.learn_from_experiments(q,lambda:iter(replay),settings=settings,
                validation_batches=lambda:iter(validation),cached_examples=examples,verbose=0)
     model.save(args.output/f"grid_{name}.pkl")
     evals={
@@ -224,7 +224,7 @@ def _run_arc_policy(args, policy):
 def run_validation_grid(args, replay, validation, train, val, test):
     """Select a student from cached *training-only* teachers; never tune on test."""
     from dataclasses import fields
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     # Common optimizer graph-count budget; replay-only is an explicit control.
     policies = [
         ("real", 1.0, 1e-4, .025, 0.0),
@@ -234,10 +234,10 @@ def run_validation_grid(args, replay, validation, train, val, test):
         ("mix75_low_lr", .75, 5e-5, .025, 0.0),
         ("mix75_high_gain", .75, 1e-4, .15, 0.0),
     ]
-    if "preference_weight" in {f.name for f in fields(ReflectionSettings)}:
+    if "preference_weight" in {f.name for f in fields(ExperimentalLearningSettings)}:
         policies += [("prefer75", .75, 1e-4, .025, .2),
                      ("prefer50", .5, 1e-4, .025, .2)]
-    if "teacher_alignment_steps" in {f.name for f in fields(ReflectionSettings)}:
+    if "teacher_alignment_steps" in {f.name for f in fields(ExperimentalLearningSettings)}:
         policies += [("align75", .75, 1e-4, .025, 0.0),
                      ("align_prefer75", .75, 1e-4, .025, .2)]
     if args.grid_workers > 1:
@@ -496,13 +496,13 @@ def main():
         (args.output/"baseline.json").write_text(json.dumps(baseline, indent=2, allow_nan=False))
     if args.prepare_only:
         return
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     if args.variant == "teacher-cache":
-        settings = ReflectionSettings(rounds=1, steps_per_round=1,
+        settings = ExperimentalLearningSettings(rounds=1, steps_per_round=1,
             teacher_draws=args.teacher_draws, search_budget=args.search_budget,
             batch_size=32, replay_fraction=.5, learning_rate=args.learning_rate,
             seed=args.seed, restore_best=False)
-        result = model.reflect(np.stack([r[-1] for r in train]), lambda: iter(replay),
+        result = model.learn_from_experiments(np.stack([r[-1] for r in train]), lambda: iter(replay),
                                settings=settings, verbose=1)
         # Reusable only with the original starting checkpoint, not the updated student.
         torch.save(result.examples, args.output/"teacher_cache.pt")
@@ -516,13 +516,13 @@ def main():
     if args.variant == "portfolio":
         run_arc_portfolio(args,val,test)
         return
-    settings = ReflectionSettings(rounds=args.rounds, steps_per_round=args.steps,
+    settings = ExperimentalLearningSettings(rounds=args.rounds, steps_per_round=args.steps,
         teacher_draws=args.teacher_draws, search_budget=args.search_budget,
         batch_size=32, replay_fraction=1.0 if args.variant=="real" else args.replay_fraction,
         learning_rate=args.learning_rate, min_relative_gain=.025,
         seed=args.seed, restore_best=False)
     # Predeclare the update count and do not select weights using test arcs.
-    result = model.reflect(np.stack([r[-1] for r in train]), lambda: iter(replay),
+    result = model.learn_from_experiments(np.stack([r[-1] for r in train]), lambda: iter(replay),
                            settings=settings, validation_batches=lambda: iter(validation),
                            verbose=1)
     reflection = dict(settings=asdict(settings), statistics=result.statistics,

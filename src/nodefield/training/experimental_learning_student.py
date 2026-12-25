@@ -11,10 +11,10 @@ from nodefield.generation.joint_set import slot_labels
 from nodefield.pipeline import EncodedBatch, joint_training_loss
 from nodefield.training.early_stopping import EarlyStopping
 from nodefield.training.node_matching import align_node_sets
-from nodefield.training.reflection_types import ReflectionExample
+from nodefield.training.experimental_learning_types import ExperimentalExample
 
 
-def encode_teacher_batch(model, records: Sequence[ReflectionExample], *, initial=False) -> EncodedBatch:
+def encode_teacher_batch(model, records: Sequence[ExperimentalExample], *, initial=False) -> EncodedBatch:
     """Construct a training batch from actual graph features and original q.
 
     A domain adapter supplies `encode_generated(graphs, conditions)`: it must
@@ -25,7 +25,7 @@ def encode_teacher_batch(model, records: Sequence[ReflectionExample], *, initial
     """
     encode = getattr(model.domain_adapter, "encode_generated", None)
     if not callable(encode):
-        raise ValueError("Reflection requires domain_adapter.encode_generated(graphs, conditions)")
+        raise ValueError("Experimental learning requires domain_adapter.encode_generated(graphs, conditions)")
     if not records or any(not r.accepted or r.final is None for r in records):
         raise ValueError("Encode only nonempty verified teacher examples")
     q = np.stack([r.condition for r in records]).astype(np.float32)
@@ -151,7 +151,7 @@ def _fit_student(model, teacher, negative, replay_batches, validation_batches, s
             mean += value * len(batch.q)
             n += len(batch.q)
         if not n:
-            raise ValueError("Empty reflection validation batch factory")
+            raise ValueError("Empty experimental learning validation batch factory")
         return mean / n
 
     stopper = (
@@ -186,13 +186,13 @@ def _fit_student(model, teacher, negative, replay_batches, validation_batches, s
             try:
                 batch = next(stream)
             except StopIteration as exc:
-                raise ValueError("Reflection needs nonempty real replay batches") from exc
+                raise ValueError("Experimental learning needs nonempty real replay batches") from exc
         if not len(batch.q):
             raise ValueError("Empty real replay batch")
         indices = rng.choice(len(batch.q), replay_count, replace=len(batch.q) < replay_count)
         return _batch_to(batch, model.device, indices)
 
-    with tqdm(range(settings.steps_per_round), desc=f"Reflection {round_no}: student",
+    with tqdm(range(settings.steps_per_round), desc=f"Experiment {round_no}: student",
               unit="step", disable=not verbose) as bar:
         for step in bar:
             model.backbone.train()
@@ -216,7 +216,7 @@ def _fit_student(model, teacher, negative, replay_batches, validation_batches, s
                     pseudo_loss = imitation + settings.preference_weight * preference
                 total = total + pseudo_loss * synthetic_count / size
             if not torch.isfinite(total):
-                raise ValueError("Non-finite reflection training loss")
+                raise ValueError("Non-finite experimental learning training loss")
             total.backward()
             torch.nn.utils.clip_grad_norm_(model.backbone.parameters(), training.gradient_clip)
             optimizer.step()

@@ -1,4 +1,4 @@
-"""Optional outer-loop learning from verified actual graph realizations.
+"""Learning from experimentation interleaved with imitation of observed graphs.
 
 Teacher search, public contracts, encoding and student losses are separated
 from orchestration and from the ordinary inference pipeline.
@@ -14,19 +14,19 @@ import numpy as np
 import torch
 
 from nodefield.pipeline import EncodedBatch, joint_training_loss
-from nodefield.training.reflection_types import (
-    ReflectionSettings, ReflectionExample, ReflectionRound, ReflectionResult,
+from nodefield.training.experimental_learning_types import (
+    ExperimentalLearningSettings, ExperimentalExample, ExperimentalRound, ExperimentalLearningResult,
 )
-from nodefield.training.reflection_teacher import _teacher_examples, _reuse_teachers
-from nodefield.training.reflection_alignment import align_teacher_targets
-from nodefield.training.reflection_student import (
+from nodefield.training.experimental_learning_teacher import _teacher_examples, _reuse_teachers
+from nodefield.training.experimental_learning_alignment import align_teacher_targets
+from nodefield.training.experimental_learning_student import (
     encode_teacher_batch, _fit_student, matched_preference_loss,
 )
 
-# Stable import surface for earlier research notebooks and cached teachers.
+# Public contracts and shared student/teacher operations.
 __all__ = [
-    "ReflectionSettings", "ReflectionExample", "ReflectionRound", "ReflectionResult",
-    "encode_teacher_batch", "matched_preference_loss", "reflect",
+    "ExperimentalLearningSettings", "ExperimentalExample", "ExperimentalRound", "ExperimentalLearningResult",
+    "encode_teacher_batch", "matched_preference_loss", "learn_from_experiments",
 ]
 
 
@@ -40,15 +40,16 @@ def _backbone_digest(model):
     return h.hexdigest()
 
 
-def reflect(
+def learn_from_experiments(
     model, conditions, replay_batches: Callable[[], Iterable[EncodedBatch]], *,
-    settings: ReflectionSettings | None = None,
+    settings: ExperimentalLearningSettings | None = None,
     validation_batches: Callable[[], Iterable[EncodedBatch]] | None = None,
     use_feasibility=None, candidate_filter=None, verifier=None, cached_examples=None, verbose=0,
-) -> ReflectionResult:
-    """Teach the fitted proposer from strictly improved actual graphs.
+) -> ExperimentalLearningResult:
+    """Distil verified experimental outcomes alongside real imitation examples.
 
-    Conditions must be training-side raw requests. Callers own the holdout
+    Conditions must be training-side raw hypotheses (observed or new).
+    Callers choose exploratory conditions and own the holdout
     partition. The normal scorer drives the teacher by default. A supplied
     verifier is then a second independent graph-level acceptance gate.
     Explicitly setting teacher_objective="verifier" makes the external
@@ -65,13 +66,13 @@ def reflect(
     repeating expensive teacher search. Reusing stale teachers in a new
     on-policy round would violate the procedure, so cached use is one round.
     """
-    settings = settings or ReflectionSettings()
-    if not isinstance(settings, ReflectionSettings):
-        raise TypeError("settings must be ReflectionSettings")
+    settings = settings or ExperimentalLearningSettings()
+    if not isinstance(settings, ExperimentalLearningSettings):
+        raise TypeError("settings must be ExperimentalLearningSettings")
     if not callable(replay_batches):
         raise TypeError("Pass a repeatable real replay batch factory")
     if settings.patience is not None and validation_batches is None:
-        raise ValueError("Reflection patience requires independent validation_batches")
+        raise ValueError("Experimental learning patience requires independent validation_batches")
     if verifier is not None and not callable(verifier):
         raise TypeError("verifier must be a graph-level candidate scorer")
     if settings.teacher_objective == "verifier" and verifier is None and settings.replay_fraction < 1:
@@ -84,14 +85,14 @@ def reflect(
     if q.ndim != 2 or not len(q) or not np.isfinite(q).all():
         raise ValueError("Expected nonempty finite training condition rows")
     if q.shape[1] != model.backbone.config["q_dim"]:
-        raise ValueError("Reflection condition dimension differs from the fitted backbone")
+        raise ValueError("Experimental learning condition dimension differs from the fitted backbone")
     if settings.replay_fraction < 1:
         if settings.teacher_relabel_nodes and model.backbone.n_types != 1:
             raise ValueError("Teacher node relabels require untyped proposal slots to preserve inferred type inventories")
         if model.scorer is None:
-            raise ValueError("Reflection requires a fitted actual-graph condition scorer")
+            raise ValueError("Experimental learning requires a fitted actual-graph condition scorer")
         if not callable(getattr(model.domain_adapter, "encode_generated", None)):
-            raise ValueError("Reflection requires a fitted generated-graph encoder")
+            raise ValueError("Experimental learning requires a fitted generated-graph encoder")
         if model.settings.generation.refine_rounds and model.refiner is None:
             raise ValueError("Configured graph refinement requires a refiner")
         gate = model._resolve_candidate_filter(candidate_filter, use_feasibility, verbose=verbose)
@@ -139,7 +140,7 @@ def reflect(
                 loss_fn=joint_training_loss,
             )
             paired = [row for row in current if row.initial is not None]
-            all_rounds.append(ReflectionRound(
+            all_rounds.append(ExperimentalRound(
                 round_no, len(current), len(paired), len(accepted),
                 float(np.mean([r.initial_error for r in paired])) if paired else None,
                 float(np.mean([r.final_error for r in paired])) if paired else None,
@@ -161,4 +162,4 @@ def reflect(
             module.training = mode
         for p, flag in flags:
             p.requires_grad_(flag)
-    return ReflectionResult(tuple(all_rounds), tuple(examples), tuple(history))
+    return ExperimentalLearningResult(tuple(all_rounds), tuple(examples), tuple(history))

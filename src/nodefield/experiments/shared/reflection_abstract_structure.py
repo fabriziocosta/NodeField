@@ -21,15 +21,15 @@ from abstractgraph.operators import (
     degree_decomposition_function, get_reachable_nodes_bfs,
     cycle_decomposition_function,
 )
-from nodefield import NodeField, ReflectionSettings
+from nodefield import NodeField, ExperimentalLearningSettings
 from nodefield.domains.artificial.grammar import ArtificialCondition
 from nodefield.domains.artificial.corpus import training_graph
 from nodefield.experiments.shared.reflection_teacher_sweep import (
     DEFAULT_MODEL, EXPECTED_SHA256, CLASS_COUNT, CLASS_SEED, TEACHER_SEED,
     DRAW_COUNT, BATCH_SIZE, exact_grammar_error, training_conditions, write_report,
 )
-from nodefield.training.reflection import _backbone_digest
-from nodefield.training.reflection_teacher import _teacher_examples
+from nodefield.training.experimental_learning import _backbone_digest
+from nodefield.training.experimental_learning_teacher import _teacher_examples
 
 
 FAMILIES=("degree","edge_degree","neighborhood1","neighborhood2",
@@ -169,7 +169,7 @@ def run(checkpoint, output, *, budget=96, seed=20261225, count=CLASS_COUNT):
         variants={})
     for name,targets in (("reference_structure",exact_targets),("learned_structure",learned_targets)):
         verifier=StructuralVerifier(targets)
-        cfg=ReflectionSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
+        cfg=ExperimentalLearningSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
             search_budget=budget,teacher_objective="verifier",teacher_relabel_nodes=True,
             batch_size=BATCH_SIZE,seed=TEACHER_SEED)
         digest=_backbone_digest(model);start=time.perf_counter()

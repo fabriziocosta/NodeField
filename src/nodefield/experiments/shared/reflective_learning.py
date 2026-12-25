@@ -48,7 +48,7 @@ def run_study(model_path, report_path, *, settings=ReflectionStudySettings(),
     fixed draws/seeds for every arm. All models keep the original graph head,
     planner, descriptor and condition map. Only backbone weights are changed.
     """
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
 
     data = prepare_data(model_path, settings=settings, csv_path=csv_path)
     domain = data.domain
@@ -65,7 +65,7 @@ def run_study(model_path, report_path, *, settings=ReflectionStudySettings(),
     # fitted coordinates as the reflective model; no extra teacher generation.
     for arm in ("real_only", "reflective"):
         model = NodeField.load(data.model_path, device=settings.device)
-        cfg = ReflectionSettings(rounds=settings.rounds,
+        cfg = ExperimentalLearningSettings(rounds=settings.rounds,
             teacher_draws=1 if arm == "real_only" else settings.teacher_draws,
             search_budget=0 if arm == "real_only" else settings.search_budget,
             steps_per_round=settings.steps, learning_rate=settings.learning_rate,
@@ -74,7 +74,7 @@ def run_study(model_path, report_path, *, settings=ReflectionStudySettings(),
             min_gain=settings.min_gain, seed=settings.seed)
         print(f"{domain}: training {arm}", flush=True)
         t0 = time.perf_counter()
-        result = model.reflect(data.teacher_conditions,
+        result = model.learn_from_experiments(data.teacher_conditions,
             data.batches(model, batch_size=settings.batch_size, seed=settings.seed),
             settings=cfg, use_feasibility=settings.use_feasibility, verbose=1,
             validation_batches=data.batches(model, validation=True, batch_size=settings.batch_size))

@@ -11,11 +11,11 @@ import torch
 
 from nodefield import (
     EncodedBatch, GenerationSettings, GraphCandidate, NodeField, NodeProposal,
-    PipelineSettings, ReflectionSettings, RequestPlan, TrainingSettings,
+    PipelineSettings, ExperimentalLearningSettings, RequestPlan, TrainingSettings,
 )
 from nodefield.generation.joint_set import ConditionalJointSet
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead
-from nodefield.training.reflection import encode_teacher_batch
+from nodefield.training.experimental_learning import encode_teacher_batch
 
 
 def graph(star):
@@ -99,7 +99,7 @@ def same(module, state):
 
 
 def settings(**kwargs):
-    return replace(ReflectionSettings(rounds=1, teacher_draws=2, search_budget=0,
+    return replace(ExperimentalLearningSettings(rounds=1, teacher_draws=2, search_budget=0,
                                      steps_per_round=2, learning_rate=.01, batch_size=2), **kwargs)
 
 
@@ -108,7 +108,7 @@ def test_verified_actual_graph_reencoding_and_on_policy_refresh(monkeypatch):
     head_before = states(model.head)
     before = states(model.backbone)
     original = np.array([[3.]], dtype=np.float32)
-    result = model.reflect(original, replay, settings=settings(rounds=2))
+    result = model.learn_from_experiments(original, replay, settings=settings(rounds=2))
     assert len(result.rounds) == 2
     assert result.statistics["accepted"] == 2
     assert result.statistics["optimizer_steps"] == 4
@@ -131,12 +131,32 @@ def test_verified_actual_graph_reencoding_and_on_policy_refresh(monkeypatch):
     assert any(not torch.equal(snapshots[0][k], snapshots[2][k]) for k in snapshots[0])
 
 
+def test_novel_hypothesis_interleaves_verified_outcome_with_imitation(monkeypatch):
+    model, replay, _ = fixture(monkeypatch)
+    # Observed examples have raw q=3. A new hypothesis need not have a
+    # corresponding real graph: the evaluator can score actual alternatives.
+    hypothesis = np.array([[2.9]], dtype=np.float32)
+    assert not np.any(np.isclose(next(replay()).q.numpy() * 3, hypothesis[0]))
+
+    def independent_error(q, candidates):
+        return [abs(max(dict(c.graph.degree()).values()) - q[0]) for c in candidates]
+
+    result = model.learn_from_experiments(
+        hypothesis, replay, settings=settings(teacher_objective="verifier"),
+        verifier=independent_error,
+    )
+    row, = result.examples
+    assert row.accepted and row.final_error < row.initial_error
+    np.testing.assert_array_equal(row.condition, hypothesis[0])
+    assert all(r["real_examples"] == 1 and r["pseudo_examples"] == 1 for r in result.history)
+
+
 def test_real_only_continuation_never_proposes_or_encodes(monkeypatch):
     model, replay, snapshots = fixture(monkeypatch)
     before = states(model.backbone)
     model.scorer = None
     model.domain_adapter = None
-    result = model.reflect([[3.]], replay, settings=settings(replay_fraction=1.))
+    result = model.learn_from_experiments([[3.]], replay, settings=settings(replay_fraction=1.))
     assert not snapshots and not result.examples
     assert result.statistics["optimizer_steps"] == 2
     assert all(r["real_examples"] == 2 and r["pseudo_examples"] == 0 for r in result.history)
@@ -151,7 +171,7 @@ def test_verifier_rejects_a_proxy_improvement_and_leaves_proposer_alone(monkeypa
         # Lower is better; it disagrees with model.scorer.
         return [max(dict(c.graph.degree()).values()) for c in candidates]
 
-    result = model.reflect([[3.]], replay, settings=settings(), verifier=independent_verifier)
+    result = model.learn_from_experiments([[3.]], replay, settings=settings(), verifier=independent_verifier)
     row, = result.examples
     assert row.initial_score == 1 and row.final_score == 0
     assert row.initial_error == 2 and row.final_error == 3
@@ -163,14 +183,14 @@ def test_verifier_rejects_a_proxy_improvement_and_leaves_proposer_alone(monkeypa
 
 def test_feasibility_is_required_for_teacher_but_not_measured_baseline(monkeypatch):
     model, replay, _ = fixture(monkeypatch)
-    result = model.reflect(
+    result = model.learn_from_experiments(
         [[3.]], replay, settings=settings(),
         candidate_filter=lambda graphs: np.asarray([max(dict(g.degree()).values()) == 3 for g in graphs]),
     )
     row, = result.examples
     assert not row.initial_feasible and row.final_feasible and row.accepted
     model, replay, _ = fixture(monkeypatch)
-    result = model.reflect(
+    result = model.learn_from_experiments(
         [[3.]], replay, settings=settings(),
         candidate_filter=lambda graphs: np.zeros(len(graphs), dtype=bool),
     )
@@ -181,7 +201,7 @@ def test_feasibility_is_required_for_teacher_but_not_measured_baseline(monkeypat
 
 def test_local_teacher_respects_budget_counts_and_improves_actual_graph(monkeypatch):
     model, replay, _ = fixture(monkeypatch)
-    result = model.reflect([[3.]], replay, settings=settings(teacher_draws=1, search_budget=12))
+    result = model.learn_from_experiments([[3.]], replay, settings=settings(teacher_draws=1, search_budget=12))
     row, = result.examples
     assert row.accepted and row.gain == 1
     assert row.final.graph.number_of_edges() == row.initial.graph.number_of_edges() == 3
@@ -194,7 +214,7 @@ def test_local_teacher_respects_budget_counts_and_improves_actual_graph(monkeypa
 def test_validation_can_restore_initial_step_and_patience_requires_validation(monkeypatch):
     model, replay, _ = fixture(monkeypatch)
     before = states(model.backbone)
-    real_joint_training_loss = __import__("nodefield.training.reflection", fromlist=["joint_training_loss"])
+    real_joint_training_loss = __import__("nodefield.training.experimental_learning", fromlist=["joint_training_loss"])
     old = real_joint_training_loss.joint_training_loss
     seen = []
 
@@ -207,26 +227,26 @@ def test_validation_can_restore_initial_step_and_patience_requires_validation(mo
         return result
 
     monkeypatch.setattr(real_joint_training_loss, "joint_training_loss", controlled)
-    result = model.reflect([[3.]], replay, settings=settings(validation_interval=1, patience=1),
+    result = model.learn_from_experiments([[3.]], replay, settings=settings(validation_interval=1, patience=1),
                            validation_batches=replay)
     stage, = result.rounds
     assert stage.optimizer_steps == 1 and stage.best_step == 0 and stage.restored_best
     assert same(model.backbone, before)
     with pytest.raises(ValueError, match="validation_batches"):
-        model.reflect([[3.]], replay, settings=settings(patience=2))
+        model.learn_from_experiments([[3.]], replay, settings=settings(patience=2))
 
 
 def test_no_synthetic_examples_on_failed_first_decode_or_too_small_gain(monkeypatch):
     model, replay, _ = fixture(monkeypatch)
     before = states(model.backbone)
     model.decoder = lambda p: None
-    result = model.reflect([[3.]], replay, settings=settings())
+    result = model.learn_from_experiments([[3.]], replay, settings=settings())
     row, = result.examples
     assert row.initial is row.final is None and not row.accepted
     assert result.statistics["decoded"] == 0
     assert same(model.backbone, before)
     model, replay, _ = fixture(monkeypatch)
-    result = model.reflect([[3.]], replay, settings=settings(min_gain=1.))
+    result = model.learn_from_experiments([[3.]], replay, settings=settings(min_gain=1.))
     assert not result.examples[0].accepted
 
 
@@ -237,15 +257,15 @@ def test_no_synthetic_examples_on_failed_first_decode_or_too_small_gain(monkeypa
 ])
 def test_invalid_schedule_rejected(kwargs):
     with pytest.raises(ValueError):
-        ReflectionSettings(**kwargs)
+        ExperimentalLearningSettings(**kwargs)
 
 
 def test_cached_teacher_reuse_rechecks_scores_and_obeys_stricter_threshold(monkeypatch):
     baseline, replay, _ = fixture(monkeypatch)
     q = np.array([[3.]], dtype=np.float32)
-    original = baseline.reflect(q, replay, settings=settings())
+    original = baseline.learn_from_experiments(q, replay, settings=settings())
     student, replay, snapshots = fixture(monkeypatch)
-    result = student.reflect(q, replay, settings=settings(), cached_examples=original.examples)
+    result = student.learn_from_experiments(q, replay, settings=settings(), cached_examples=original.examples)
     assert not snapshots
     assert result.rounds[0].cached_teacher
     assert result.statistics["accepted"] == 1
@@ -253,19 +273,19 @@ def test_cached_teacher_reuse_rechecks_scores_and_obeys_stricter_threshold(monke
     assert result.statistics["teacher_graph_evaluations"] == 2
     assert result.statistics["optimizer_steps"] == 2
     student, replay, snapshots = fixture(monkeypatch)
-    result = student.reflect(q, replay, settings=settings(min_gain=1.), cached_examples=original.examples)
+    result = student.learn_from_experiments(q, replay, settings=settings(min_gain=1.), cached_examples=original.examples)
     assert not snapshots and not result.examples[0].accepted
     assert result.statistics["optimizer_steps"] == 0
     with pytest.raises(ValueError, match="condition order"):
-        student.reflect([[2.]], replay, settings=settings(), cached_examples=original.examples)
+        student.learn_from_experiments([[2.]], replay, settings=settings(), cached_examples=original.examples)
     with pytest.raises(ValueError, match="single"):
-        student.reflect(q, replay, settings=settings(rounds=2), cached_examples=original.examples)
+        student.learn_from_experiments(q, replay, settings=settings(rounds=2), cached_examples=original.examples)
 
 
 def test_paired_preference_matches_each_actual_graph_independently(monkeypatch):
-    from nodefield.training.reflection import matched_preference_loss
+    from nodefield.training.experimental_learning import matched_preference_loss
     baseline, replay, _ = fixture(monkeypatch)
-    result = baseline.reflect([[3.]], replay, settings=settings())
+    result = baseline.learn_from_experiments([[3.]], replay, settings=settings())
     teacher = encode_teacher_batch(baseline, result.examples)
     initial = encode_teacher_batch(baseline, result.examples, initial=True)
     # An exact teacher receives no penalty, while an exact inferior
@@ -283,7 +303,7 @@ def test_paired_preference_matches_each_actual_graph_independently(monkeypatch):
     assert nodes.grad is not None and nodes.grad.norm() > 0
 
     student, replay, snapshots = fixture(monkeypatch)
-    fitted = student.reflect([[3.]], replay, settings=settings(preference_weight=.4),
+    fitted = student.learn_from_experiments([[3.]], replay, settings=settings(preference_weight=.4),
                              cached_examples=result.examples)
     assert fitted.rounds[0].optimizer_steps == 2 and not snapshots
     assert all(r["preference_loss"] is not None for r in fitted.history)
@@ -292,9 +312,9 @@ def test_paired_preference_matches_each_actual_graph_independently(monkeypatch):
 
 
 def test_decoder_alignment_optimizes_latent_only_and_preserves_actual_graph(monkeypatch):
-    from nodefield.training.reflection import align_teacher_targets
+    from nodefield.training.experimental_learning import align_teacher_targets
     baseline, replay, _ = fixture(monkeypatch)
-    result = baseline.reflect([[3.]], replay, settings=settings())
+    result = baseline.learn_from_experiments([[3.]], replay, settings=settings())
     teacher = encode_teacher_batch(baseline, result.examples)
     before = states(baseline.head)
     backbone_before = states(baseline.backbone)
@@ -310,7 +330,7 @@ def test_decoder_alignment_optimizes_latent_only_and_preserves_actual_graph(monk
     assert not torch.equal(teacher.nodes, aligned.nodes)
 
     student, replay, snapshots = fixture(monkeypatch)
-    fitted = student.reflect([[3.]], replay, settings=replace(cfg, preference_weight=.25),
+    fitted = student.learn_from_experiments([[3.]], replay, settings=replace(cfg, preference_weight=.25),
                              cached_examples=result.examples)
     assert not snapshots
     stage, = fitted.rounds
@@ -320,7 +340,7 @@ def test_decoder_alignment_optimizes_latent_only_and_preserves_actual_graph(monk
 
 def test_alignment_keeps_exact_sum_and_active_mask(monkeypatch):
     from nodefield.context.context_reconstruction import ContextReconstruction, ContextReconstructionSettings
-    from nodefield.training.reflection import align_teacher_targets
+    from nodefield.training.experimental_learning import align_teacher_targets
     model, replay, _ = fixture(monkeypatch)
     model.context = ContextReconstruction(ContextReconstructionSettings("sum"), local_dim=1)
     model.backbone.local_dim = 1
@@ -339,19 +359,19 @@ def test_cached_source_digest_and_reverse_eval_modes(monkeypatch):
         ContextReconstruction, ContextReconstructionSettings, LinearContextEstimator,
     )
     baseline, replay, _ = fixture(monkeypatch)
-    result = baseline.reflect([[3.]], replay, settings=settings())
+    result = baseline.learn_from_experiments([[3.]], replay, settings=settings())
     assert result.examples[0].source_digest
     student, replay, _ = fixture(monkeypatch)
     with torch.no_grad():
         next(student.backbone.parameters()).add_(.1)
     with pytest.raises(ValueError, match="Cached teacher source"):
-        student.reflect([[3.]], replay, settings=settings(), cached_examples=result.examples)
+        student.learn_from_experiments([[3.]], replay, settings=settings(), cached_examples=result.examples)
     student.context = ContextReconstruction(
         ContextReconstructionSettings("linear"), LinearContextEstimator(2, 1))
     student.context.training = True
     student.context.estimators.eval()
     modes = [m.training for m in student.context.modules()]
-    student.reflect([[3.]], replay, settings=settings(replay_fraction=1.))
+    student.learn_from_experiments([[3.]], replay, settings=settings(replay_fraction=1.))
     assert [m.training for m in student.context.modules()] == modes
 
 
@@ -359,9 +379,9 @@ def test_parallel_teacher_uses_same_ordered_seeds_and_acceptance(monkeypatch):
     q = np.full((4, 1), 3., dtype=np.float32)
     model, replay, _ = fixture(monkeypatch)
     cfg = settings(teacher_draws=1, search_budget=12, batch_size=4)
-    serial = model.reflect(q, replay, settings=cfg)
+    serial = model.learn_from_experiments(q, replay, settings=cfg)
     model, replay, _ = fixture(monkeypatch)
-    parallel = model.reflect(q, replay, settings=replace(cfg, teacher_workers=2))
+    parallel = model.learn_from_experiments(q, replay, settings=replace(cfg, teacher_workers=2))
     assert [e.query for e in parallel.examples] == list(range(len(q)))
     assert [e.accepted for e in serial.examples] == [e.accepted for e in parallel.examples]
     assert [e.initial_error for e in serial.examples] == [e.initial_error for e in parallel.examples]
@@ -379,7 +399,7 @@ def test_verifier_objective_can_improve_independent_error_when_readout_disagrees
     model.scorer = lambda q, cs: [max(dict(c.graph.degree()).values()) - 2 for c in cs]
     verifier = lambda q, cs: [3 - max(dict(c.graph.degree()).values()) for c in cs]
     cfg = settings(teacher_draws=1, search_budget=12, teacher_objective="verifier")
-    result = model.reflect([[3.]], replay, settings=cfg, verifier=verifier)
+    result = model.learn_from_experiments([[3.]], replay, settings=cfg, verifier=verifier)
     row, = result.examples
     assert row.accepted and row.teacher_objective == "verifier"
     assert row.initial_error == 1 and row.final_error == 0
@@ -390,10 +410,10 @@ def test_verifier_objective_can_improve_independent_error_when_readout_disagrees
 
     student, replay, _ = fixture(monkeypatch)
     student.scorer = model.scorer
-    cached = student.reflect([[3.]], replay, settings=cfg, verifier=verifier, cached_examples=result.examples)
+    cached = student.learn_from_experiments([[3.]], replay, settings=cfg, verifier=verifier, cached_examples=result.examples)
     assert cached.examples[0].accepted and cached.examples[0].teacher_attempts == 0
     with pytest.raises(ValueError, match="requires an external verifier"):
-        student.reflect([[3.]], replay, settings=cfg)
+        student.learn_from_experiments([[3.]], replay, settings=cfg)
 
 
 def test_optional_untyped_teacher_relabels_without_changing_graph_counts(monkeypatch):
@@ -405,9 +425,9 @@ def test_optional_untyped_teacher_relabels_without_changing_graph_counts(monkeyp
     model.scorer = lambda q, cs: [sum(d["label"]==0 for _, d in c.graph.nodes(data=True)) for c in cs]
     before = states(model.backbone)
     cfg = settings(teacher_draws=1, search_budget=24)
-    fixed = model.reflect([[3.]], replay, settings=cfg)
+    fixed = model.learn_from_experiments([[3.]], replay, settings=cfg)
     assert not fixed.examples[0].accepted and same(model.backbone, before)
-    flexible = model.reflect([[3.]], replay, settings=replace(cfg, teacher_relabel_nodes=True))
+    flexible = model.learn_from_experiments([[3.]], replay, settings=replace(cfg, teacher_relabel_nodes=True))
     row, = flexible.examples
     assert row.accepted and row.gain > 0
     assert len(row.initial.graph) == len(row.final.graph) == 4
@@ -415,4 +435,4 @@ def test_optional_untyped_teacher_relabels_without_changing_graph_counts(monkeyp
     assert nx.is_connected(row.final.graph)
     model.backbone.n_types = 2
     with pytest.raises(ValueError, match="untyped"):
-       model.reflect([[3.]], replay, settings=replace(cfg, teacher_relabel_nodes=True))
+       model.learn_from_experiments([[3.]], replay, settings=replace(cfg, teacher_relabel_nodes=True))

@@ -14,7 +14,7 @@ from pathlib import Path
 import time
 import numpy as np
 
-from nodefield import NodeField, ReflectionSettings
+from nodefield import NodeField, ExperimentalLearningSettings
 from nodefield.domains.artificial.corpus import training_graph
 from nodefield.domains.artificial.grammar import ArtificialCondition
 from nodefield.experiments.shared.reflection_teacher_sweep import (
@@ -22,8 +22,8 @@ from nodefield.experiments.shared.reflection_teacher_sweep import (
     DRAW_COUNT, BATCH_SIZE, exact_grammar_error, training_conditions,
     write_report, matching_initial_scores,
 )
-from nodefield.training.reflection import _backbone_digest
-from nodefield.training.reflection_teacher import _teacher_examples
+from nodefield.training.experimental_learning import _backbone_digest
+from nodefield.training.experimental_learning_teacher import _teacher_examples
 
 
 class ConcreteDescriptorVerifier:
@@ -52,7 +52,7 @@ def run(checkpoint, output, *, seed=20261225, budget=96, count=CLASS_COUNT,
     rng=np.random.default_rng(seed)
     refs=[training_graph(ArtificialCondition.from_vector(c),rng) for c in q]
     verifier=ConcreteDescriptorVerifier(model.domain_adapter.kernel,q,refs)
-    cfg=ReflectionSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
+    cfg=ExperimentalLearningSettings(teacher_draws=DRAW_COUNT,teacher_workers=1,
         search_budget=budget,teacher_objective="verifier",
         teacher_relabel_nodes=True,batch_size=BATCH_SIZE,seed=TEACHER_SEED)
     digest=_backbone_digest(model)

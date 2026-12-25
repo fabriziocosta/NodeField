@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, replace
 from pathlib import Path
-import pickle
+from nodefield.utils.artifact_io import load_trusted_artifact
 import time
 
 import numpy as np
@@ -31,7 +31,7 @@ def tune_cached_teacher(model_path, report_path, *, save_dir, csv_path=None,
     training-side teacher outcomes; the validation criterion is realized
     graph quality, not the teacher's learned score. No test evaluation here.
     """
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     report = load_report(report_path)
     if any(e["panel"] == "test" for values in report["evaluations"].values() for e in values):
         raise ValueError("Do not tune on a report after held-out evaluation")
@@ -40,7 +40,7 @@ def tune_cached_teacher(model_path, report_path, *, save_dir, csv_path=None,
     cache_path = Path(save_dir) / data.domain / "verified_teacher.pkl"
     with cache_path.open("rb") as stream:
         # Only our own local output from the identical pinned checkpoint.
-        cached = pickle.load(stream)
+        cached = load_trusted_artifact(stream)
     audit_model = NodeField.load(data.model_path, device="cpu")
     report["training"]["reflective"]["teacher"] = _teacher_diagnostics(audit_model, data, cached)
     del audit_model
@@ -48,7 +48,7 @@ def tune_cached_teacher(model_path, report_path, *, save_dir, csv_path=None,
     if not len(good):
         print(f"{data.domain}: no verified teacher examples to tune", flush=True)
         return report
-    base_cfg = ReflectionSettings(**report["training"]["reflective"]["settings"])
+    base_cfg = ExperimentalLearningSettings(**report["training"]["reflective"]["settings"])
     variants = {}
     if include_light:
         variants["reflective_light"] = replace(base_cfg, rounds=1,
@@ -91,7 +91,7 @@ def tune_cached_teacher(model_path, report_path, *, save_dir, csv_path=None,
                 checker = ArtificialGrammar(ArtificialCondition.from_vector(condition))
                 return np.array([checker(c.graph) for c in candidates], float)
             extra["verifier"] = verifier
-        result = model.reflect(data.teacher_conditions,
+        result = model.learn_from_experiments(data.teacher_conditions,
             data.batches(model, batch_size=settings.batch_size, seed=settings.seed),
             settings=cfg, use_feasibility=settings.use_feasibility,
             cached_examples=matched if arm == "reflective_matched" else cached.examples,
@@ -110,7 +110,7 @@ def tune_cached_teacher(model_path, report_path, *, save_dir, csv_path=None,
         _write_json(report_path, report)
         del model
     if include_initial_control and matched_count:
-        from nodefield.training.reflection import encode_teacher_batch, _fit_student
+        from nodefield.training.experimental_learning import encode_teacher_batch, _fit_student
         arm = "initial_only"
         cfg = replace(base_cfg, rounds=1)
         model = NodeField.load(data.model_path, device=settings.device)
@@ -163,7 +163,7 @@ def run_artificial_observer_ablation(model_path, report_path, *, save_dir,
     settings. Only the score guiding search differs. The exact-grammar arm is
     an explicitly task-aware oracle upper bound, not a generic method.
     """
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
 
     report = load_report(report_path)
@@ -173,7 +173,7 @@ def run_artificial_observer_ablation(model_path, report_path, *, save_dir,
         raise ValueError("Cannot tune observers after the held-out evaluation starts")
     settings = ReflectionStudySettings(**report["settings"])
     data = prepare_data(model_path, settings=settings)
-    base = ReflectionSettings(**report["training"]["reflective"]["settings"])
+    base = ExperimentalLearningSettings(**report["training"]["reflective"]["settings"])
 
     def verifier(condition, candidates):
         checker = ArtificialGrammar(ArtificialCondition.from_vector(condition))
@@ -194,7 +194,7 @@ def run_artificial_observer_ablation(model_path, report_path, *, save_dir,
                       teacher_objective=objective)
         print(f"artificial: fresh paired observer-ablation {arm}", flush=True)
         tick = time.perf_counter()
-        result = model.reflect(teacher_conditions,
+        result = model.learn_from_experiments(teacher_conditions,
             data.batches(model, batch_size=settings.batch_size, seed=settings.seed),
             settings=cfg, use_feasibility=settings.use_feasibility,
             verifier=verifier if objective == "verifier" else None,
@@ -247,7 +247,7 @@ def run_second_round(model_path, report_path, *, save_dir, csv_path=None, worker
     backbone under a fresh seed, then corrected and verified again. A matched
     second real-only continuation uses the same extra update budget.
     """
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     report = load_report(report_path)
     if any(e["panel"] == "test" for values in report["evaluations"].values() for e in values):
         raise ValueError("Do not continue training after opening the held-out panel")
@@ -262,12 +262,12 @@ def run_second_round(model_path, report_path, *, save_dir, csv_path=None, worker
             continue
         model = NodeField.load(Path(save_dir) / data.domain / f"{source}.pkl",
                                device=settings.device)
-        source_config = ReflectionSettings(**report["training"][source]["settings"])
+        source_config = ExperimentalLearningSettings(**report["training"][source]["settings"])
         cfg = replace(source_config, rounds=1, seed=source_config.seed + 1,
                       teacher_workers=workers)
         print(f"{data.domain}: new on-policy continuation {source} → {arm}", flush=True)
         tick = time.perf_counter()
-        result = model.reflect(data.teacher_conditions,
+        result = model.learn_from_experiments(data.teacher_conditions,
             data.batches(model, batch_size=settings.batch_size, seed=settings.seed + 1),
             settings=cfg, use_feasibility=settings.use_feasibility, verbose=1,
             validation_batches=data.batches(model, validation=True, batch_size=settings.batch_size))
@@ -304,7 +304,7 @@ def run_molecular_support_objective(model_path, report_path, *, save_dir, csv_pa
     first orders Boolean support and then orders the same exact discrepancy.
     No hidden target or threshold relaxation is used.
     """
-    from nodefield import ReflectionSettings
+    from nodefield import ExperimentalLearningSettings
     report = load_report(report_path)
     if report["domain"] != "molecular":
         raise ValueError("This support experiment needs the molecular adapter")
@@ -315,7 +315,7 @@ def run_molecular_support_objective(model_path, report_path, *, save_dir, csv_pa
     arm = "reflective_support"
     model = NodeField.load(data.model_path, device=settings.device)
     estimator = model.ensure_feasibility()
-    config = ReflectionSettings(**report["training"]["reflective"]["settings"])
+    config = ExperimentalLearningSettings(**report["training"]["reflective"]["settings"])
     config = replace(config, rounds=1, teacher_objective="verifier",
                      teacher_draws=3, search_budget=12, teacher_workers=workers,
                      replay_fraction=.9, learning_rate=5e-5,
@@ -330,7 +330,7 @@ def run_molecular_support_objective(model_path, report_path, *, save_dir, csv_pa
 
     q = data.teacher_conditions[:teacher_count]
     tick = time.perf_counter()
-    result = model.reflect(q,
+    result = model.learn_from_experiments(q,
         data.batches(model, batch_size=settings.batch_size, seed=settings.seed),
         settings=config, use_feasibility=True, verifier=support_first, verbose=1,
         validation_batches=data.batches(model, validation=True, batch_size=settings.batch_size))

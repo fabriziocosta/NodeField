@@ -44,8 +44,8 @@ _EXPORT_GROUPS = {
         "refine_node_conditions",
     ),
     "representation.abstract_structure_nodes": ("AbstractStructureNodeEncoder",),
-    "training.reflection": (
-        "ReflectionSettings", "ReflectionResult", "ReflectionRound", "ReflectionExample",
+    "training.experimental_learning": (
+        "ExperimentalLearningSettings", "ExperimentalLearningResult", "ExperimentalRound", "ExperimentalExample",
     ),
     "optimization.types": (
         "OptimizationSettings", "OptimizationResult", "OptimizationStep", "GraphObservation",

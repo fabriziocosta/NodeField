@@ -7,7 +7,7 @@ import torch
 
 from nodefield.generation.joint_set import graph_balanced_mse, project_root_sum
 from nodefield.reconstruction.typed_graph_head import typed_loss
-from nodefield.training.reflection_student import _batch_to
+from nodefield.training.experimental_learning_student import _batch_to
 
 
 @dataclass(frozen=True)
