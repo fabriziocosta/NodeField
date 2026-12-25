@@ -285,6 +285,69 @@ def _refine_samples(model, q, candidates, archive, settings):
     return results,evaluations,changed
 
 
+def sample_local_neighbors(parents, occupied, *, n_samples, max_attempts,
+                           seed, feasibility=None):
+    """Generic typed-edge edits around actual elite graphs; no oracle calls.
+
+    Interleave move streams from the closest few observed molecules. The
+    domain chemistry/feasibility checks are the same as for generated graphs.
+    All raw attempted edits, including rejected and duplicate ones, are counted.
+    """
+    from collections import deque
+    from nodefield.domains.molecular.adapter import molecule_from_graph
+    from nodefield.domains.molecular.features import BONDS
+    from nodefield.reconstruction.graph_reencoding import GraphMatrixCodec
+    from nodefield.reconstruction.reencoding import GraphConstraints, MoveContext, RewireMoves
+
+    if n_samples<1 or max_attempts<1:
+        return [],0
+    rng=np.random.default_rng(seed)
+    streams=deque()
+    labels=tuple({"label":label} for label in BONDS.values())
+    for parent in parents:
+        codec=GraphMatrixCodec(parent.graph,extra_edge_attributes=labels)
+        a=codec.adjacency
+        constraints=GraphConstraints(a,preserve_edge_labels=False)
+        moves=RewireMoves(targeting=False,relabel_values=tuple(range(1,len(codec.edge_attributes)+1)))
+        stream=iter(moves(a,MoveContext(np.zeros(len(a)),rng,max_attempts)))
+        streams.append((codec,a,constraints,stream))
+    seen=set(occupied)
+    accepted=[]
+    attempts=0
+    # Score valid unique proposals in small batches. Only accepted graphs go
+    # to the external oracle; learned support remains an independent gate.
+    pending=[]
+    def flush():
+        if pending:
+            mask=np.ones(len(pending),dtype=bool) if feasibility is None else np.asarray(feasibility.predict(pending))
+            if mask.shape!=(len(pending),) or mask.dtype!=np.bool_:
+                raise ValueError("Feasibility must provide one Boolean per local graph")
+            accepted.extend(g for g,keep in zip(pending,mask) if keep)
+            pending.clear()
+    while streams and attempts<max_attempts and len(accepted)<n_samples:
+        codec,a,constraints,stream=streams.popleft()
+        move=next(stream,None)
+        if move is None:
+            continue
+        streams.append((codec,a,constraints,stream))
+        attempts+=1
+        proposal=move.apply(a)
+        if constraints.rejection_reason(proposal) is not None:
+            continue
+        g=codec.decode(proposal)
+        if molecule_from_graph(g) is None:
+            continue
+        identity=canonical_molecular_identity(g)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        pending.append(g)
+        if len(pending)>=max(1,min(8,n_samples-len(accepted))):
+            flush()
+    flush()
+    return accepted[:n_samples],attempts
+
+
 def search_needle(model, available, oracle: Callable, settings: SearchSettings, *,
                   strategy="adaptive", verbose=1) -> SearchResult:
     """Generate from a centroid; measure actual outputs via scalar oracle only.
@@ -298,12 +361,14 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
     only the best observed molecule after the first round. Anchor-mix stays
     mostly at that observed descriptor while mixing in 25% of the elite mean.
     Restart-mix alternates that exploitation with the initial full centroid.
-    All begin from exactly the same visible neighbors, with the same seed
+    Hybrid spends half the later oracle budget on generic typed-edge edits of
+    elite graphs, and half on the generator. Local-only is a mutation baseline
+    with no neural generation. All begin from exactly the same visible neighbors, with the same seed
     schedule and proposal ceilings. No target/removed molecules or benchmark
     score enter this function; no training or oracle-gradient access occurs.
     """
-    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix"):
-        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix or restart_mix")
+    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix", "hybrid", "local_only"):
+        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix, restart_mix, hybrid or local_only")
     if strategy in ("cosine_weighted", "cosine_archive") and settings.distance != "cosine":
         raise ValueError("Cosine weighting requires the cosine-distance oracle")
     initial = tuple(sorted(available, key=lambda p:p.distance))
@@ -331,15 +396,34 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         q = mean_condition(parents, weights)
         proxy = cosine_centroid_proxy(parents, weights) if settings.distance == "cosine" else None
         start = time.perf_counter()
-        deduper = _SeededDeduplicator(model.domain_adapter.make_deduplicator, archive)
-        result = model.generate_samples(q, n_samples=settings.samples,
-            max_attempts=settings.samples*settings.attempts_per_sample,
-            batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
-            deduplicator=deduper, seed=(settings.seed+round_index*104729) % (2**31-1),
-            verbose=0)
-        candidates, refinement_evaluations, refinement_changed = _refine_samples(
-            model, q, result.candidates, archive, settings)
-        graphs = [c.graph for c in candidates]
+        local_count = (settings.samples if strategy == "local_only" else
+                       settings.samples//2 if strategy == "hybrid" and round_index>1 else 0)
+        neural_count = settings.samples-local_count
+        round_seed=(settings.seed+round_index*104729)%(2**31-1)
+        graphs=[]
+        neural_attempts=refinement_evaluations=refinement_changed=0
+        sampling={}
+        if neural_count:
+            deduper = _SeededDeduplicator(model.domain_adapter.make_deduplicator, archive)
+            result = model.generate_samples(q, n_samples=neural_count,
+                max_attempts=neural_count*settings.attempts_per_sample,
+                batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
+                deduplicator=deduper, seed=round_seed, verbose=0)
+            candidates, refinement_evaluations, refinement_changed = _refine_samples(
+                model,q,result.candidates,archive,settings)
+            graphs=[c.graph for c in candidates]
+            sampling=result.statistics
+            neural_attempts=result.attempts
+        local_attempts=0
+        local_graphs=[]
+        if local_count:
+            feasibility=model.ensure_feasibility() if settings.use_feasibility else None
+            occupied={p.smiles for p in archive}|{canonical_molecular_identity(g) for g in graphs}
+            local_graphs,local_attempts=sample_local_neighbors(
+                archive[:min(settings.elite_size,3)],occupied,n_samples=local_count,
+                max_attempts=local_count*settings.attempts_per_sample,
+                seed=(round_seed+1)%(2**31-1),feasibility=feasibility)
+            graphs.extend(local_graphs)
         new = []
         realization = None
         if graphs:
@@ -359,12 +443,13 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         generated.extend(new)
         archive.sort(key=lambda p:p.distance)
         best_generated = min(generated,key=lambda p:p.distance) if generated else None
-        total_attempts += result.attempts
+        total_attempts += neural_attempts+local_attempts
         total_calls += len(new)
         history.append(SearchRound(round_index, q, tuple(p.smiles for p in parents),
                        tuple(new), archive[0], best_generated, total_attempts, total_calls,
                        time.perf_counter()-start,
-                       dict(result.statistics, refinement_evaluations=refinement_evaluations,
+                       dict(sampling, neural_proposals=neural_attempts, local_proposals=local_attempts,
+                            local_returned=len(local_graphs), refinement_evaluations=refinement_evaluations,
                             refinement_changed=refinement_changed), proxy, realization))
         if strategy != "fixed":
             keep = (1 if strategy == "best_anchor" else len(archive)
@@ -397,6 +482,8 @@ def summarize_search(problem: NeedleProblem, result: SearchResult) -> dict:
                 oracle_calls=final.oracle_calls, proposals=final.proposals,
                 refinement_evaluations=sum(r.sampling.get("refinement_evaluations",0) for r in result.rounds),
                 refinement_changed=sum(r.sampling.get("refinement_changed",0) for r in result.rounds),
+                local_proposals=sum(r.sampling.get("local_proposals",0) for r in result.rounds),
+                local_returned=sum(r.sampling.get("local_returned",0) for r in result.rounds),
                 seconds=sum(r.seconds for r in result.rounds))
 
 
@@ -411,6 +498,8 @@ def round_table(result: SearchResult):
         mean_realization_distance=r.mean_realization_distance,
         refinement_evaluations=r.sampling.get("refinement_evaluations",0),
         refinement_changed=r.sampling.get("refinement_changed",0),
+        local_proposals=r.sampling.get("local_proposals",0),
+        local_returned=r.sampling.get("local_returned",0),
         seconds=r.seconds) for r in result.rounds])
 
 
@@ -463,15 +552,21 @@ def show_search_molecules(problem, results):
 
 
 def benchmark_needles(model, pool, settings: SearchSettings, *, num_needles=1,
-                      fixed_baseline=True, extra_strategies=(), verbose=1):
+                      target_indices=None, fixed_baseline=True, extra_strategies=(), verbose=1):
     """Run a reproducible panel of random distinct needles, without cherry picking."""
     from dataclasses import replace
     from tqdm.auto import tqdm
-    if not 1 <= num_needles <= len({c.smiles for c in pool}):
-        raise ValueError("Invalid number of distinct needle trials")
-    q = model.domain_adapter.conditions(pool)
     count = len({c.smiles for c in pool})
-    indices = np.random.default_rng(settings.seed).choice(count,size=num_needles,replace=False)
+    if target_indices is None:
+        if not 1 <= num_needles <= count:
+            raise ValueError("Invalid number of distinct needle trials")
+        indices = np.random.default_rng(settings.seed).choice(count,size=num_needles,replace=False)
+    else:
+        indices = list(target_indices)
+        if not indices or len(set(indices))!=len(indices) or any(
+                not isinstance(i,(int,np.integer)) or not 0<=i<count for i in indices):
+            raise ValueError("Explicit target indices must be distinct and in the held-out pool")
+    q = model.domain_adapter.conditions(pool)
     trials = []
     for trial, index in enumerate(tqdm(indices,desc="Held-out needles",unit="needle",disable=not verbose)):
         trial_settings=replace(settings,seed=(settings.seed+trial*100003)%(2**31-1))
@@ -624,16 +719,19 @@ def show_recorded_trajectory(table, rounds, trial):
     return _figure_image(fig)
 
 
-def show_recorded_molecules(problem, table, trial):
-    """Reveal the recorded needle, hidden benchmark, and each arm's best actual graph."""
+def show_recorded_molecules(table, trial):
+    """Reveal an archived case without requiring its original trained model."""
     from rdkit import Chem
     from rdkit.Chem import Draw
     rows=table[table.trial==trial]
-    mols=[Chem.MolFromSmiles(problem.target_smiles),
-          Chem.MolFromSmiles(problem.removed[0].smiles),
-          Chem.MolFromSmiles(problem.available[0].smiles)]
-    labels=["Hidden needle",f"Closest removed: {problem.removed[0].distance:.4f}",
-            f"Closest available: {problem.available[0].distance:.4f}"]
+    if rows.empty:
+        raise ValueError("Unknown recorded trial")
+    first=rows.iloc[0]
+    mols=[Chem.MolFromSmiles(first.target_smiles),
+          Chem.MolFromSmiles(first.removed_smiles),
+          Chem.MolFromSmiles(first.available_smiles)]
+    labels=["Hidden needle",f"Closest removed: {first.closest_removed:.4f}",
+            f"Closest available: {first.closest_available:.4f}"]
     for row in rows.itertuples():
         if isinstance(row.best_smiles,str):
             mols.append(Chem.MolFromSmiles(row.best_smiles))

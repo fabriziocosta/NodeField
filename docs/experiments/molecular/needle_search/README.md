@@ -14,6 +14,8 @@ Strategies:
 - **Cosine archive:** same weighting but uses the whole scored archive rather than only elites.
 - **Anchor mix:** 75% best actual descriptor plus 25% elite mean.
 - **Restart mix:** alternate anchor-mix exploitation and the original broad centroid.
+- **Hybrid:** use the first centroid, then split each round equally between neural generation and generic typed-edge edits around the closest three observed graphs.
+- **Local only:** no neural generation; walk the same generic typed-edge edits from the closest observed graphs. This is a critical control for the value of the generative model. Both use the same caps on actual oracle queries and on attempted graph proposals.
 
 For cosine distance, if the unit hidden target is t and unit observed descriptor rows are U, the oracle gives s = U t = 1 − distance. A nonnegative projection onto the span of observed rows is found by minimizing aᵀ(U Uᵀ)a − 2sᵀa over nonnegative a. Convert a to convex raw-descriptor weights using row norms. This uses only observed rows and scalar scores; it does not access t. The continuous projection is not necessarily realizable by a molecule.
 

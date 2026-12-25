@@ -140,3 +140,16 @@ def test_cosine_proxy_matches_actual_unrounded_centroid_distance():
     for w in (None,np.array([.2,.3,.5])):
         expected=oracle(np.average(x,axis=0,weights=w))[0]
         assert cosine_centroid_proxy(points,w)==pytest.approx(expected,abs=1e-12)
+
+
+def test_local_neighbors_respect_unique_proposal_budget_and_chemistry():
+    from nodefield.experiments.molecular.needle_search import sample_local_neighbors
+    from nodefield.domains.molecular.adapter import molecule_from_graph
+    cases,graphs,domain=fixture()
+    p=ScoredMolecule(cases[4].smiles,domain.conditions([cases[4]])[0],.2,graphs[4])
+    out,attempts=sample_local_neighbors([p],{p.smiles},n_samples=4,max_attempts=40,seed=123)
+    assert 0 < len(out)<=4 and attempts<=40
+    assert all(molecule_from_graph(g) is not None for g in out)
+    identities={canonical_molecular_identity(g) for g in out}
+    assert len(identities)==len(out) and p.smiles not in identities
+    assert all(len(g)==len(p.graph) and g.number_of_edges()==p.graph.number_of_edges() for g in out)
