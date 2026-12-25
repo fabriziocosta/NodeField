@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import sys
 import warnings
 from pathlib import Path
@@ -111,3 +112,29 @@ __all__ = [
     "find_repo_root",
     "import_nsppk",
 ]
+
+
+@contextmanager
+def filter_highs_output():
+    """Hide the native HiGHS debug print during a notebook generation call."""
+    import ctypes
+    import os
+    import tempfile
+
+    # HiGHS writes directly to C stdout, bypassing Python's warning filters.
+    flush = ctypes.CDLL(None).fflush
+    noise = b"HighsMipSolverData::transformNewIntegerFeasibleSolution tmpSolver.run();"
+    with tempfile.TemporaryFile() as output:
+        flush(None)
+        saved = os.dup(1)
+        try:
+            os.dup2(output.fileno(), 1)
+            yield
+        finally:
+            flush(None)
+            os.dup2(saved, 1)
+            os.close(saved)
+            output.seek(0)
+            for line in output:
+                if line.strip() != noise:
+                    os.write(1, line)
