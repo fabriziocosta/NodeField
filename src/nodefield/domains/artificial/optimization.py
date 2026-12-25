@@ -27,14 +27,19 @@ class ArtificialOptimizationSpace(LabelledGraphSpace):
         )
         self.supports_global = model.context is not None and model.context.mode != "sum"
         self.include_conditions = self.supports_global and settings.strategy != "local"
+        self.opaque = getattr(model.domain_adapter, "condition_getter", None) is not None
         data = (
             getattr(model, "_loaded_provenance", None)
             or getattr(model, "_optimization_provenance", None)
             or {}
         )
         classes = np.asarray(data.get("train_classes", []), dtype=float)
-        self.classes = classes if classes.ndim == 2 and len(classes) else None
-        if self.classes is not None:
+        self.classes = classes if not self.opaque and classes.ndim == 2 and len(classes) else None
+        if self.opaque:
+            scale=np.asarray(model.domain_adapter.q_scale,float)
+            self.lower=np.asarray(getattr(model.domain_adapter,"condition_lower",-scale),float)
+            self.upper=np.asarray(getattr(model.domain_adapter,"condition_upper",scale),float)
+        elif self.classes is not None:
             self.lower, self.upper = classes.min(0), classes.max(0)
         else:
             self.lower = np.array([0, 0, 0, 0], float)
@@ -64,7 +69,7 @@ class ArtificialOptimizationSpace(LabelledGraphSpace):
                     self.model.context.predict(
                         torch.as_tensor(padded, device=device),
                         torch.as_tensor(mask, device=device),
-                        target_dim=4,
+                        target_dim=self.model.domain_adapter.condition_dim,
                     )
                     .cpu()
                     .numpy()
@@ -82,14 +87,17 @@ class ArtificialOptimizationSpace(LabelledGraphSpace):
         q = np.asarray(condition, float).copy()
         if rng.random() < 0.5:
             i = int(rng.integers(len(q)))
-            q[i] += rng.choice((-1, 1))
+            if self.opaque:
+                q[i] += rng.normal(0., .05 * max(self.upper[i]-self.lower[i], 1e-6))
+            else:
+                q[i] += rng.choice((-1, 1))
         return q
 
     def repair_condition(self, condition):
         q = np.asarray(condition, dtype=float)
         if q.shape != self.lower.shape or not np.isfinite(q).all():
             return None
-        q = np.clip(np.rint(q), self.lower, self.upper)
+        q = np.clip(q if self.opaque else np.rint(q), self.lower, self.upper)
         if self._valid_condition(q):
             return q.astype(np.float32)
         # Back off to a real training request if extrapolation is inadmissible.

@@ -600,7 +600,7 @@ can exploit errors of an approximate interpretation.
 
 The [matched reflective-learning experiments](experiments/shared/reflective_learning/README.md)
 do not establish an outer-loop generative improvement. On 51 unseen
-artificial classes with two matched draws-seeds and eight draws per
+artificial classes with two matched random seeds and eight draws per
 request, the validation-selected reflective model attained mean grammar
 error 59.13 versus 56.83 for the frozen model and 58.60 for real-only
 continuation. The exact artificial teachers produced much better training

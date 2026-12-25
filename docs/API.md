@@ -352,6 +352,9 @@ sizes; inference uses predicted sizes. It does not know whether q is a
 sum, a descriptor, or a separate external measurement. Use an independent
 `condition_evaluator` callback when evaluating custom conditions; the
 original artificial grammar checker is not applicable to arbitrary q.
+The artificial optimization adapter preserves continuous opaque condition
+coordinates and clips to observed training bounds instead of rounding four
+structural controls.
 
 The default molecular representation remains its established exact additive
 NSPPK projection. A custom node transform is independent of that graph-level

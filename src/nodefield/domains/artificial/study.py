@@ -163,6 +163,7 @@ class ArtificialStudy:
         self.node_dim = self.local_dim = config.embedding_dim
         q = self.conditions(examples)
         self.condition_dim = q.shape[1]
+        self.condition_lower, self.condition_upper = q.min(0), q.max(0)
         self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
         if getattr(self,"learned_planner",False):
             from nodefield.generation.learned_request import LearnedRequestPlanner
