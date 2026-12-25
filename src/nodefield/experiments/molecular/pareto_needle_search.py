@@ -30,14 +30,20 @@ class ParetoSearchSettings:
     acquisition: str="random"
     restart_mode: str="centroid"
     surrogate_blend: float=.65
+    stop_at_zero: bool=False
+    stop_patience: int=0
+    minimum_rounds: int=4
+    defer_feasibility: bool=False
 
     def __post_init__(self):
         if (self.exploration_weight<0 or self.inventory_diversity<0 or self.screen_factor<1
                 or self.surrogate_ridge<=0 or self.surrogate_max_rows<4
-                or not 0<=self.exploration_fraction<=1 or min(self.neural_initial_rounds,self.restart_patience)<0):
+                or not 0<=self.exploration_fraction<=1 or min(self.neural_initial_rounds,self.restart_patience,self.stop_patience)<0 or self.minimum_rounds<1):
             raise ValueError("Invalid Pareto search settings")
         if self.acquisition not in ("random","uncertainty") or self.restart_mode not in ("centroid","surrogate") or not 0<=self.surrogate_blend<=1:
             raise ValueError("Invalid acquisition or neural restart mode")
+        if self.defer_feasibility and self.screen_factor<2:
+            raise ValueError("Delayed feasibility is useful for a screened candidate pool")
 
 
 def inventory_key(point):
@@ -102,6 +108,7 @@ class PersistentExplorer:
                   else np.asarray(self.feasibility.predict(graphs)))
             if mask.shape!=(len(graphs),) or mask.dtype!=np.bool_:
                 raise ValueError("Feasibility must return one Boolean per proposal")
+            stats["feasibility_checks"]+=len(graphs) if self.feasibility is not None else 0
             stats["infeasible"]+=int((~mask).sum())
             stats["feasible"]+=int(mask.sum())
             accepted.extend(p for p,keep in zip(pending,mask) if keep)
@@ -221,9 +228,9 @@ def pareto_search_needle(model,available,oracle,settings:SearchSettings,config:P
         raise ValueError("Expected distinct visible seed molecules")
     archive=list(initial);generated=[];history=[]
     feasibility=model.ensure_feasibility() if settings.use_feasibility else None
-    explorer=PersistentExplorer(initial,config,settings.seed,feasibility)
+    explorer=PersistentExplorer(initial,config,settings.seed,None if config.defer_feasibility else feasibility)
     ranker=OracleRanker(initial,config.surrogate_ridge,config.surrogate_max_rows) if config.screen_factor>1 or config.restart_mode=="surrogate" else None
-    reserve=[];total_calls=total_attempts=0;stale=0
+    reserve=[];total_calls=total_attempts=0;stale=0;stop_stale=0
     if config.neural_initial_rounds:
         from .pca_needle_search import pca_search_needle,PCASearchSettings
         seed_result=pca_search_needle(model,initial,oracle,
@@ -233,6 +240,12 @@ def pareto_search_needle(model,available,oracle,settings:SearchSettings,config:P
         generated.extend(p for row in history for p in row.generated)
         archive.extend(generated);explorer.seen.update(p.smiles for p in generated)
         total_calls=history[-1].oracle_calls;total_attempts=history[-1].proposals
+        previous_best=min(p.distance for p in initial)
+        for row in history:
+            stop_stale=0 if row.best.distance<previous_best-1e-9 else stop_stale+1
+            previous_best=row.best.distance
+        if config.stop_at_zero and generated and min(p.distance for p in generated)<=1e-12:
+            return SearchResult(strategy,initial,tuple(history))
     from tqdm.auto import tqdm
     for round_number in tqdm(range(len(history)+1,settings.rounds+1),desc=strategy,disable=not verbose):
         start=time.perf_counter()
@@ -289,19 +302,43 @@ def pareto_search_needle(model,available,oracle,settings:SearchSettings,config:P
                         chosen.extend(explorer.rng.choice(rest,count-exploit,replace=False).tolist())
             else:
                 chosen=list(range(count));pred=None
+            checked=set(chosen)
+            if config.defer_feasibility and feasibility is not None:
+                # Chemical validity and identity were already verified.
+                # Delay the expensive learned gate until after surrogate
+                # ranking. Unchecked candidates stay in the reserve; every
+                # actual oracle-scored graph still passes the same gate.
+                chosen_set=set(chosen)
+                fallback=(np.argsort(pred,kind="stable") if pred is not None
+                          else np.arange(len(reserve)))
+                priority=chosen+[int(i) for i in fallback if i not in chosen_set]
+                selected_ids=[];checked=set();cursor=0
+                while len(selected_ids)<count and cursor<len(priority):
+                    batch=priority[cursor:cursor+min(16,count-len(selected_ids))]
+                    cursor+=len(batch);checked.update(batch)
+                    mask=np.asarray(feasibility.predict([reserve[i][1] for i in batch]))
+                    if mask.shape!=(len(batch),) or mask.dtype!=np.bool_:
+                        raise ValueError("Feasibility must return Boolean decisions")
+                    selected_ids.extend(i for i,keep in zip(batch,mask) if keep)
+                stats["feasibility_checks"]=len(checked)
+                stats["infeasible"]=len(checked)-len(selected_ids)
+                stats["feasible"]=len(selected_ids)
+                chosen=selected_ids
             selected=[reserve[i] for i in chosen]
-            chosen_set=set(chosen)
-            reserve=[v for i,v in enumerate(reserve) if i not in chosen_set]
-            distances=np.asarray(oracle(np.stack([p[2] for p in selected])))
-            if distances.shape!=(len(selected),) or not np.isfinite(distances).all():
-                raise ValueError("Expected one finite oracle score per selected molecule")
-            if pred is not None and len(selected)>2 and np.std(distances)>1e-12 and np.std(pred[chosen])>1e-12:
-                rank_correlation=float(np.corrcoef(pred[chosen],distances)[0,1])
-            new=[ScoredMolecule(key,d,float(score),g,round_number)
-                 for (key,g,d),score in zip(selected,distances)]
+            reserve=[v for i,v in enumerate(reserve) if i not in checked]
+            if selected:
+                distances=np.asarray(oracle(np.stack([p[2] for p in selected])))
+                if distances.shape!=(len(selected),) or not np.isfinite(distances).all():
+                    raise ValueError("Expected one finite oracle score per selected molecule")
+                if pred is not None and len(selected)>2 and np.std(distances)>1e-12 and np.std(pred[chosen])>1e-12:
+                    rank_correlation=float(np.corrcoef(pred[chosen],distances)[0,1])
+                new=[ScoredMolecule(key,d,float(score),g,round_number)
+                     for (key,g,d),score in zip(selected,distances)]
         archive.extend(new);generated.extend(new)
         best=min(archive,key=lambda p:p.distance)
-        stale=0 if best.distance<best_before.distance-1e-9 else stale+1
+        improved=best.distance<best_before.distance-1e-9
+        stale=0 if improved else stale+1
+        stop_stale=0 if improved else stop_stale+1
         total_calls+=len(new);total_attempts+=local_attempts+neural_attempts
         history.append(SearchRound(round_number,condition,parents,tuple(new),best,
             min(generated,key=lambda p:p.distance) if generated else None,
@@ -310,6 +347,10 @@ def pareto_search_needle(model,available,oracle,settings:SearchSettings,config:P
                 local_returned=0 if restart else len(new),encoded_candidates=encoded,
                 reserve_count=len(reserve),stale=stale,neighborhoods=len(explorer.streams),rank_correlation=rank_correlation,
                 exhausted=sum(x.exhausted for x in explorer.streams.values()),restart=bool(restart))))
+        # These optional stopping rules depend only on observed oracle
+        # scores, never the deliberately removed neighbor's threshold.
+        if config.stop_at_zero and generated and min(p.distance for p in generated)<=1e-12:break
+        if config.stop_patience and round_number>=config.minimum_rounds and stop_stale>=config.stop_patience:break
         # Exhaustion is safe: do not loop forever if no local candidate remains.
         if not new and not reserve and not local_attempts and not neural_attempts and not config.restart_patience:break
     return SearchResult(strategy,initial,tuple(history))
@@ -319,7 +360,48 @@ def pareto_trial_record(problem,result,settings,trial):
     from .needle_reporting import trial_record
     row=trial_record(problem,result,settings,trial)
     for d,r in zip(row["rounds"],result.rounds):
+        d["requested_slots"]=r.round*settings.samples
         for k in ("attempts","invalid","duplicates","infeasible","feasible","encoded_candidates",
-                  "reserve_count","stale","neighborhoods","exhausted","restart","rank_correlation"):
+                  "reserve_count","stale","neighborhoods","exhausted","restart","rank_correlation","feasibility_checks"):
             d[k]=r.sampling.get(k)
     return row
+
+
+def benchmark_pareto_needles(model,pool,settings,policies,*,chart=None,baselines=("local_only",),
+                             num_needles=1,target_indices=None,verbose=1):
+    """Use identical held-out requests and budgets across local policies."""
+    from tqdm.auto import tqdm
+    from .needle_search import prepare_needle,search_needle
+    descriptors=model.domain_adapter.conditions(pool)
+    if len({c.smiles for c in pool})!=len(pool):raise ValueError("Held-out pool must be distinct")
+    indices=(np.random.default_rng(settings.seed).choice(len(pool),num_needles,replace=False)
+             if target_indices is None else list(target_indices))
+    if len(indices)==0 or len(set(indices))!=len(indices):raise ValueError("Need distinct held-out indices")
+    trials=[]
+    for trial,idx in enumerate(tqdm(indices,desc="Needles",disable=not verbose)):
+        cfg=replace(settings,seed=(settings.seed+trial*100003)%(2**31-1))
+        problem=prepare_needle(model.domain_adapter,pool,cfg,target_index=int(idx),descriptors=descriptors)
+        results=[search_needle(model,problem.available,problem.oracle,cfg,strategy=s,verbose=verbose) for s in baselines]
+        results.extend(pareto_search_needle(model,problem.available,problem.oracle,cfg,
+            config,strategy=s,chart=chart,verbose=verbose) for s,config in policies.items())
+        trials.append((problem,tuple(results)))
+    return trials
+
+
+def pareto_live_tables(trials,settings):
+    """Audited summary and cost curves, only after the live searches finish."""
+    from .needle_reporting import audited_panel
+    from .pareto_reporting import budget_prefixes,summarize_prefixes,first_crossing_table
+    records=[];problems={}
+    for i,(problem,results) in enumerate(trials,1):
+        problems[i]=problem
+        cfg=replace(settings,seed=(settings.seed+(i-1)*100003)%(2**31-1))
+        records.extend(pareto_trial_record(problem,r,cfg,i) for r in results)
+    strategies=[r.strategy for r in trials[0][1]]
+    tables=audited_panel(records,strategies,problems,expected_trials=len(trials))
+    caps=[b for b in (12,24,48,96,192,384,768,1536) if b<=settings.samples*settings.rounds]
+    tables["prefixes"]=budget_prefixes(tables["summary"],tables["rounds"],tables["candidates"],
+        samples=settings.samples,requested=caps,query_budgets=caps)
+    tables["budget_summary"]=summarize_prefixes(tables["prefixes"])
+    tables["first_crossing"]=first_crossing_table(tables["summary"],tables["rounds"],tables["candidates"])
+    return tables

@@ -113,3 +113,38 @@ def test_oracle_ranker_uncertainty_and_proposed_count_repair():
     proposal=ranker.proposed_condition(q[0],min_nodes=3,max_nodes=7)
     assert 3<=proposal[0]<=7 and proposal[0].is_integer()
     assert proposal[1]%2==0 and np.all(proposal>=0)
+
+
+def test_zero_oracle_stopping_is_an_observed_score_rule():
+    gs=[make(s) for s in ['CCCC','CCCO','CCCN']]
+    q=descriptor(gs)
+    from nodefield.domains.molecular.adapter import canonical_molecular_identity
+    points=[ScoredMolecule(canonical_molecular_identity(g),d,.4,g) for g,d in zip(gs,q)]
+    model=SimpleNamespace(domain_adapter=SimpleNamespace(descriptor=descriptor))
+    settings=SearchSettings(k=4,m=1,samples=4,rounds=8,elite_size=2,attempts_per_sample=20,use_feasibility=False)
+    cfg=ParetoSearchSettings(MolecularMutationSettings(True,True,3,7),stop_at_zero=True)
+    r=pareto_search_needle(model,points,lambda x:np.zeros(len(x)),settings,cfg,verbose=0)
+    assert len(r.rounds)==1 and r.best_generated.distance==0
+
+
+def test_delayed_feasibility_never_queries_rejected_candidate():
+    gs=[make(s) for s in ['CCCC','CCCO','CCCN']]
+    q=descriptor(gs);oracle=DescriptorOracle([5,8,4,1,0])
+    from nodefield.domains.molecular.adapter import canonical_molecular_identity
+    points=[ScoredMolecule(canonical_molecular_identity(g),d,float(s),g) for g,d,s in zip(gs,q,oracle(q))]
+    class Gate:
+        def __init__(self):self.total=0
+        def predict(self,graphs):
+            self.total+=len(graphs)
+            return np.array([len(g)%2==0 for g in graphs],bool)
+    gate=Gate()
+    model=SimpleNamespace(domain_adapter=SimpleNamespace(descriptor=descriptor),ensure_feasibility=lambda:gate)
+    def verified(d):
+        assert np.all(d[:,0]%2==0)
+        return oracle(d)
+    settings=SearchSettings(k=4,m=1,samples=4,rounds=4,elite_size=2,attempts_per_sample=30,use_feasibility=True)
+    cfg=ParetoSearchSettings(MolecularMutationSettings(True,True,3,7),screen_factor=3,defer_feasibility=True)
+    r=pareto_search_needle(model,points,verified,settings,cfg,verbose=0)
+    assert 0<r.rounds[-1].oracle_calls<=16
+    assert gate.total==sum(x.sampling.get('feasibility_checks',0) for x in r.rounds)
+    assert all(len(p.graph)%2==0 for row in r.rounds for p in row.generated)

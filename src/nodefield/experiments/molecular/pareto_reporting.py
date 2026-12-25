@@ -42,8 +42,10 @@ def budget_prefixes(summary,rounds,candidates,*,samples=12,requested=(12,24,48,9
                 exact_recovery=bool(r.target_smiles in identities[:queried]),
                 ratio=best/goal if best is not None and goal>1e-12 else np.nan))
         zero_blocks=np.flatnonzero(blocks.best_distance.to_numpy()<=1e-12)
+        requested_slots=(blocks.requested_slots.fillna(blocks["round"]*samples).to_numpy()
+                         if "requested_slots" in blocks else blocks["round"].to_numpy()*samples)
         for budget in requested:
-            block=int(np.searchsorted(blocks["round"].to_numpy(),budget//samples,side="right")-1)
+            block=int(np.searchsorted(requested_slots,budget,side="right")-1)
             emit("requested",budget,block)
             # A known minimum of the nonnegative metric is a legal stop
             # signal even though the true molecular identity is hidden.
@@ -115,7 +117,7 @@ def first_crossing_table(summary,rounds,candidates):
 def show_pareto_front(table,*,kind="requested"):
     import matplotlib.pyplot as plt
     from .needle_search import _figure_image
-    a=table[table.kind==kind]
+    a=table[(table.kind==kind)&(table.mean_calls>0)&(table.mean_seconds>0)]
     fig,axes=plt.subplots(1,3,figsize=(15,5.2),layout="constrained")
     for ax,c,label in zip(axes,("mean_calls","mean_raw","mean_seconds"),
                          ("Mean oracle calls","Mean raw proposals","Mean search seconds")):
@@ -198,7 +200,7 @@ def show_stopping_front(table):
     """Compare the Pareto envelope across oracle-independent stopping rules."""
     import matplotlib.pyplot as plt
     from .needle_search import _figure_image
-    a=table[table.kind.isin(["requested","zero_stop","patience"])]
+    a=table[table.kind.isin(["requested","zero_stop","patience"])&(table.mean_calls>0)&(table.mean_seconds>0)]
     fig,axes=plt.subplots(1,2,figsize=(12,4.8),layout="constrained")
     for ax,c,label in zip(axes,("mean_calls","mean_seconds"),("Mean oracle calls","Mean search seconds")):
         for kind,marker in (("requested","o"),("zero_stop","s"),("patience","^")):
@@ -210,3 +212,54 @@ def show_stopping_front(table):
         ax.set(xscale="log",xlabel=label,ylabel="Strict wins (%)",ylim=(-3,103))
         ax.grid(alpha=.2);ax.legend(fontsize=8)
     return _figure_image(fig)
+
+
+def show_exact_front(table):
+    """Exact molecular identity is a separate objective from strict wins."""
+    import matplotlib.pyplot as plt
+    from .needle_search import _figure_image
+    a=table[(table.kind=="requested")&(table.mean_calls>0)].copy()
+    a["exact_rate"]=a.exact/a.needles
+    fig,axes=plt.subplots(1,2,figsize=(12,4.7),layout="constrained")
+    for ax,c,label in zip(axes,("mean_calls","mean_seconds"),("Mean oracle calls","Mean search seconds")):
+        for s,g in a.groupby("strategy",sort=False):
+            g=g.sort_values(c)
+            ax.plot(g[c],100*g.exact_rate,marker="o",label=s)
+        front=nondominated(a,costs=(c,),benefit="exact_rate").sort_values(c)
+        ax.plot(front[c],100*front.exact_rate,color="black",ls="--",label="Exact Pareto envelope")
+        ax.set(xscale="log",xlabel=label,ylabel="Exact molecular recoveries (%)")
+        ax.grid(alpha=.2)
+    h,l=axes[0].get_legend_handles_labels()
+    fig.legend(h,l,loc="outside lower center",ncol=3,fontsize=8)
+    return _figure_image(fig)
+
+
+def show_anytime_curves(table):
+    """Wins by at-most actual oracle calls or by completed wall-clock blocks."""
+    import matplotlib.pyplot as plt
+    from .needle_search import _figure_image
+    fig,axes=plt.subplots(1,2,figsize=(12,4.7),layout="constrained")
+    for ax,kind,label in zip(axes,("oracle","time"),("Actual oracle-call cap","Search time cap (s)")):
+        for s,g in table[table.kind==kind].groupby("strategy",sort=False):
+            ax.plot(g.budget,100*g.win_rate,marker="o",label=s)
+        ax.set(xscale="log",xlabel=label,ylabel="Strict wins (%)",ylim=(0,105));ax.grid(alpha=.2)
+    h,l=axes[0].get_legend_handles_labels()
+    fig.legend(h,l,loc="outside lower center",ncol=3,fontsize=8)
+    return _figure_image(fig)
+
+
+def show_exact_hit(summary,candidates,*,trial=None,strategy=None):
+    """Display an actual exact identity reported by the search, if one exists."""
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+    rows=summary[summary.exact_recovery]
+    if trial is not None:rows=rows[rows.trial==trial]
+    if strategy is not None:rows=rows[rows.strategy==strategy]
+    if rows.empty:return None
+    r=rows.sort_values(["trial","strategy"]).iloc[0]
+    hits=candidates[(candidates.trial==r.trial)&(candidates.strategy==r.strategy)&(candidates.smiles==r.target_smiles)]
+    chosen=hits.sort_values("oracle_query").iloc[0]
+    mols=[Chem.MolFromSmiles(s) for s in (r.target_smiles,r.removed_smiles,r.available_smiles,chosen.smiles)]
+    labels=["Hidden needle",f"Closest removed: {r.closest_removed:.4f}",
+            f"Closest available: {r.closest_available:.4f}",f"Exact hit at query {chosen.oracle_query}"]
+    return Draw.MolsToGridImage(mols,legends=labels,molsPerRow=4,subImgSize=(245,210))
