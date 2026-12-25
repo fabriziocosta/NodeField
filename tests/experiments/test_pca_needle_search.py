@@ -260,3 +260,30 @@ def test_simplex_search_counts_only_actual_graph_queries_and_caps_slots():
     assert result.rounds[-1].proposals==16
     assert len(result.rounds)==2
     assert len({p.smiles for r in result.rounds for p in r.generated})==2
+
+
+def test_cma_hybrid_uses_local_edits_only_after_two_neural_blocks(monkeypatch):
+    from nodefield.experiments.molecular import pca_needle_search as search
+    cases,graphs,domain=fixture()
+    cfg=SearchSettings(k=4,m=1,samples=4,rounds=3,elite_size=1,attempts_per_sample=1,use_feasibility=False)
+    problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
+    chart=PCAChart.fit([[2,2,1],[3,4,0],[4,6,6],[5,10,3],[6,12,5],[7,14,10]],2)
+    class Model:
+        domain_adapter=domain
+        def __init__(self):self.calls=0
+        def generate_population_samples(self,q,**kwargs):
+            g=graphs[6+self.calls]
+            self.calls+=1
+            return PopulationSampleResult((SimpleNamespace(graph=g),None,None,None),np.ones(4,dtype=int),1,1,0)
+    local_calls=[]
+    def fake_local(parents,occupied,**kwargs):
+        local_calls.append(set(occupied))
+        return [],4
+    monkeypatch.setattr(search,'sample_local_neighbors',fake_local)
+    m=Model()
+    result=search.pca_search_needle(m,problem.available,problem.oracle,cfg,chart,
+        PCASearchSettings(2),strategy='cma_hybrid',verbose=0)
+    assert m.calls==2 and len(local_calls)==1
+    assert cases[6].smiles in local_calls[0] and cases[7].smiles in local_calls[0]
+    assert result.rounds[-1].proposals==12
+    assert result.rounds[-1].oracle_calls==2

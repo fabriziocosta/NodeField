@@ -9,7 +9,7 @@ from nodefield.domains.molecular.representation import exact_graph_counts
 from nodefield.experiments.shared.continuous_search import PCAChart, CMAES, GaussianSearch
 from .needle_search import (
     SearchSettings, SearchRound, SearchResult, ScoredMolecule, DescriptorOracle,
-    _SeededDeduplicator, mean_condition, prepare_needle, search_needle,
+    _SeededDeduplicator, mean_condition, prepare_needle, search_needle, sample_local_neighbors,
 )
 
 
@@ -97,14 +97,14 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
     are evaluated by the oracle. All strategies share the initial centroid,
     per-condition raw cap and seed schedule.
     """
-    if strategy not in ("cma","greedy","random","mean_es","fixed_population"):
+    if strategy not in ("cma","cma_hybrid","greedy","random","mean_es","fixed_population"):
         raise ValueError("Unknown conditioning-space strategy")
     if pca.dimensions > len(chart.scale):
         raise ValueError("Requested more PCA directions than fitted")
     if settings.samples % pca.samples_per_point:
         raise ValueError("Total sample slots must be divisible by samples_per_point")
     population = settings.samples // pca.samples_per_point
-    if population < 4 and strategy in ("cma","mean_es"):
+    if population < 4 and strategy in ("cma","cma_hybrid","mean_es"):
         raise ValueError("Evolutionary search needs at least four distinct points")
     if settings.inventory_noise or settings.refinement_evals:
         raise ValueError("This controlled population search uses saved inventory and no extra refinement")
@@ -113,12 +113,12 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
         raise ValueError("Expected the distinct visible k-m neighbors")
     anchor = mean_condition(initial).astype(float)
     # A full residual-preserving chart through the centroid.
-    if pca.initial_covariance!="identity" and strategy!="cma":
+    if pca.initial_covariance!="identity" and strategy not in ("cma","cma_hybrid"):
         raise ValueError("Warm covariance is an optional CMA-ES initialization")
     covariance=(visible_covariance(chart,anchor,initial,pca.dimensions,pca.covariance_shrinkage)
                 if pca.initial_covariance=="visible" else None)
     opt = (CMAES(pca.dimensions,population,pca.sigma,settings.seed,covariance=covariance)
-           if strategy=="cma" else GaussianSearch(pca.dimensions,population,
+           if strategy in ("cma","cma_hybrid") else GaussianSearch(pca.dimensions,population,
                pca.sigma,settings.seed,greedy=strategy=="greedy",rank_mean=strategy=="mean_es"))
     archive=list(initial)
     history=[]
@@ -138,6 +138,44 @@ def pca_search_needle(model, available, oracle, settings:SearchSettings, chart:P
         start=time.perf_counter()
         mean_before=opt.mean.copy()
         sigma_before=opt.sigma
+        # Two genuine CMA generations first. Then exploit the best actual
+        # graphs while they improve; a stalled local block resumes the
+        # learned continuous search distribution rather than the old mean.
+        if strategy=="cma_hybrid" and generation>2:
+            previous=history[-1]
+            previous_local=previous.sampling.get("local_block",False)
+            earlier=history[-2].best.distance
+            stalled=previous_local and previous.best.distance>=earlier-1e-9
+            if not stalled:
+                centre=molecular_conditions(chart,anchor,mean_before,clip_counts=pca.clip_counts)[0]
+                feasibility=model.ensure_feasibility() if settings.use_feasibility else None
+                local_parents=tuple(archive[:min(settings.elite_size,3)])
+                graphs,attempts=sample_local_neighbors(
+                    local_parents,{p.smiles for p in archive},
+                    n_samples=settings.samples,max_attempts=settings.samples*settings.attempts_per_sample,
+                    seed=(settings.seed+generation*104729+1)%(2**31-1),feasibility=feasibility)
+                new=[]
+                if graphs:
+                    desc=model.domain_adapter.descriptor(graphs)
+                    scores=np.asarray(oracle(desc))
+                    if scores.shape!=(len(graphs),) or not np.isfinite(scores).all():
+                        raise ValueError("Oracle must provide one finite scalar per actual graph")
+                    seen={p.smiles for p in archive}
+                    for g,d,score in zip(graphs,desc,scores):
+                        key=canonical_molecular_identity(g)
+                        if key in seen:raise RuntimeError("Duplicate local candidate")
+                        seen.add(key)
+                        new.append(ScoredMolecule(key,d.copy(),float(score),g,generation))
+                archive.extend(new);archive.sort(key=lambda p:p.distance);all_generated.extend(new)
+                total_calls+=len(new);total_attempts+=attempts
+                history.append(SearchRound(generation,centre,tuple(p.smiles for p in local_parents),
+                    tuple(new),archive[0],min(all_generated,key=lambda p:p.distance) if all_generated else None,
+                    total_attempts,total_calls,time.perf_counter()-start,
+                    dict(local_block=True,local_proposals=attempts,local_returned=len(new),neural_proposals=0,
+                        pca_dimensions=pca.dimensions,sigma=sigma_before,sigma_after=opt.sigma,
+                        updated=False,updates=opt.updates,mean_displacement=float(np.linalg.norm(opt.mean)),
+                        covariance_condition=float(np.linalg.cond(opt.covariance))),None,None))
+                continue
         points=opt.ask()
         if strategy=="fixed_population":
             points.fill(0)
