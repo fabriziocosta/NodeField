@@ -128,7 +128,9 @@ def test_molecular_notebooks_enable_optional_boolean_feasibility():
         source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
         assert "USE_FEASIBILITY = True" in source
         if name.startswith("02"):
-            assert "feasibility_examples=corpus.train() if USE_FEASIBILITY else None" in source
+            assert "feasibility_examples=corpus.train() if (USE_FEASIBILITY or LEARN_FEASIBILITY) else None" in source
+            assert "LEARN_FEASIBILITY = True" in source
+            assert "feasibility_learning=FeasibilityLearningSettings(" in source
             assert "model.fit(" in source
             assert "use_feasibility=USE_FEASIBILITY" in source
             assert "study.fit_feasibility(" not in source

@@ -872,3 +872,59 @@ benefit to generator learning.
 See [API](API.md#learn-from-experimentation) for the optional
 `FeasibilityGuidance`, `local_preference_weight`, `achieved_fraction`
 and neighbor hypothesis utilities.
+
+### 9.5 Interleaving feasibility learning with ordinary NodeField training
+
+Notebook [02_train_zinc](../notebooks/molecular/02_train_zinc.ipynb) now
+enables this option by default. Unlike an extra distillation pass, the
+generator and its learned feasibility readout alternate updates during
+the same node-training stage. The general API is:
+
+```python
+from nodefield import FeasibilityLearningSettings, TrainingSettings
+
+training = TrainingSettings(
+    node_steps=10_000,
+    patience=8,
+    feasibility_learning=FeasibilityLearningSettings(
+        weight=.2, warmup_steps=500, refresh_interval=250,
+        conditions_per_refresh=64, draws=2, workers=8,
+    ),
+)
+# Set training in PipelineSettings (or ExperimentConfig), then call
+# model.fit(batches, validation_batches=validation_batches,
+#           feasibility_examples=training_examples).
+```
+
+1. Fit the exact feasibility estimator only on the observed training
+   graphs, and train the graph head and node field by imitation.
+2. After warm-up, periodically generate from a bounded sample of the current
+   training batch's **original, unnormalized** conditions. Decode and measure
+   per-node forbidden-feature incidences. Failed decodes have no meaningful
+   local labels and are counted but not assigned invented targets.
+3. Fit the equivariant readout on a bounded FIFO buffer of recent proposals
+   and actual violation labels, reserving half of each minibatch for fresh
+   measurements when available. Freeze its parameters. Add the mean
+   predicted log-incidence to the ordinary graph-balanced node, graph and
+   context loss, weighted by the configured coefficient. Repeat using newly
+   decoded fields, rather than relying on a permanently stale surrogate.
+4. Use the same independent validation conditions and generation seed at
+   each checkpoint. Select by imitation validation plus weighted measured
+   feasibility severity and actual condition discrepancy; each measured
+   penalty is bounded, and failed decodes incur maximum penalty. The
+   evolving readout is never used as the validation authority. Patience does
+   not terminate the field before its feasibility warm-up completes.
+
+The readout is a training-time auxiliary network; the saved generator and
+exact feasibility estimator suffice for inference. Generation still uses
+the Boolean estimator and optional deduplication, with no relaxed feasibility
+threshold. A decoder must preserve proposal slot identifiers and an estimator
+must expose `node_violations(graphs)`. No NSPPK-specific assumption is made
+by the feasibility learner.
+
+Set `feasibility_learning=None` (or `LEARN_FEASIBILITY=False` in the
+notebook) for ordinary imitation. The earlier frozen-readout ablation
+supports this direction but did not establish an improvement relative to
+matched additional imitation. The new interleaved schedule is not yet a
+demonstrated quality improvement; compare it against the same training
+budget without this term using independently decoded held-out graphs.

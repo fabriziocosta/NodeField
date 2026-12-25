@@ -15,7 +15,6 @@ import warnings
 import numpy as np
 import torch
 from torch import nn
-from torch.nn import functional as F
 
 from nodefield import NodeField, ExperimentalLearningSettings
 from nodefield.pipeline import joint_training_loss
@@ -26,41 +25,7 @@ from nodefield.training.experimental_learning_teacher import _reuse_teachers
 from nodefield.experiments.molecular.feasibility_experiment import evaluate_arm, _json, config
 
 
-class FeasibilityReadout(nn.Module):
-    """Permutation-equivariant readout with graph or node-supervised targets."""
-
-    def __init__(self, node_dim, mode="local", width=64):
-        super().__init__()
-        if mode not in ("count","local"):
-            raise ValueError("Choose count or local readout")
-        self.mode=mode
-        self.input=nn.Sequential(nn.Linear(node_dim,width),nn.LayerNorm(width),nn.GELU())
-        self.attention=nn.MultiheadAttention(width,4,batch_first=True)
-        self.norm=nn.LayerNorm(width)
-        self.output=nn.Sequential(nn.Linear(width,width),nn.GELU(),nn.Linear(width,1))
-
-    def forward(self,nodes,mask):
-        h=self.input(nodes)
-        update,_=self.attention(h,h,h,key_padding_mask=~mask,need_weights=False)
-        h=self.norm(h+update)
-        if self.mode=="local":
-            return F.softplus(self.output(h).squeeze(-1))*mask
-        pooled=(h*mask.unsqueeze(-1)).sum(1)/mask.sum(1,keepdim=True).clamp_min(1)
-        return F.softplus(self.output(pooled).squeeze(-1))
-
-    def loss(self,nodes,mask,risk):
-        output=self(nodes,mask)
-        if self.mode=="local":
-            error=F.smooth_l1_loss(output,torch.log1p(risk),reduction="none")*mask
-            return (error.sum(1)/mask.sum(1).clamp_min(1)).mean()
-        target=torch.log1p((risk*mask).sum(1)/mask.sum(1).clamp_min(1))
-        return F.smooth_l1_loss(output,target)
-
-    def penalty(self,nodes,mask):
-        output=self(nodes,mask)
-        if self.mode=="local":
-            return (output.sum(1)/mask.sum(1).clamp_min(1)).mean()
-        return output.mean()
+from nodefield.training.feasibility_learning import FeasibilityReadout
 
 
 _WORKER=None

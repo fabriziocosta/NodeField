@@ -122,7 +122,8 @@ def _batch(domain: Domain, examples, config: ExperimentConfig, *, raw=None):
         tensor(n,torch.long),tensor(e,torch.float32),tensor(counts,torch.float32),
         tensor(slot_labels(counts,width),torch.long),
         goal=None if plan.additive_goal is None else tensor(plan.additive_goal,torch.float32),
-        reverse_target=tensor(plan.additive_goal if config.context_mode=="sum" else q))
+        reverse_target=tensor(plan.additive_goal if config.context_mode=="sum" else q),
+        raw_condition=tensor(q))
 
 
 def _fit_context(domain, warmup_batch, config):
@@ -263,7 +264,8 @@ def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
     validation_batches=prepare_validation_batches(domain,corpus,config)
     start=time.perf_counter()
     history=field.fit(batches,validation_batches=validation_batches,
-                      feasibility_examples=corpus.train() if config.generation.use_feasibility else None)
+                      feasibility_examples=corpus.train() if (config.generation.use_feasibility or
+                          getattr(config.training, "feasibility_learning", None) is not None) else None)
     seconds=time.perf_counter()-start
     return FittedExperiment(config,domain,field,history,json.loads(json.dumps(corpus.provenance)),seconds),history,seconds
 

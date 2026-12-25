@@ -46,6 +46,7 @@ _EXPORT_GROUPS = {
     "representation.abstract_structure_nodes": ("AbstractStructureNodeEncoder",),
     "training.condition_exploration": ("ConditionHypothesis", "sample_nearby_interpolations", "ConditionDisplacement", "sample_neighbor_displacements"),
     "training.feasibility_exploration": ("FeasibilityGuidance",),
+    "training.feasibility_learning": ("FeasibilityLearningSettings",),
     "training.experimental_learning": (
         "ExperimentalLearningSettings", "ExperimentalLearningResult", "ExperimentalRound", "ExperimentalExample",
     ),

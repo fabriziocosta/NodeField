@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import ExitStack
 from typing import Protocol
 from pathlib import Path
 import hashlib
@@ -27,6 +28,7 @@ from nodefield.generation.joint_generation import predict_joint_packets
 from nodefield.generation.joint_set import ConditionalJointSet, graph_balanced_mse
 from nodefield.training.node_matching import align_node_sets
 from nodefield.training.early_stopping import EarlyStopping
+from nodefield.training.feasibility_learning import FeasibilityLearningSettings
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead, typed_loss
 from nodefield.optimization.types import OptimizationSettings, OptimizationResult, SearchSpace
 
@@ -165,6 +167,7 @@ class TrainingSettings:
     validation_interval: int = 50
     min_delta: float = 1e-4
     restore_best: bool = True
+    feasibility_learning: FeasibilityLearningSettings | None = None
 
     def __post_init__(self):
         if self.patience is not None and self.patience < 1:
@@ -178,6 +181,11 @@ class TrainingSettings:
             or self.gradient_clip <= 0
         ):
             raise ValueError("Invalid training loss weight")
+        if isinstance(self.feasibility_learning, dict):
+            object.__setattr__(self, "feasibility_learning",
+                               FeasibilityLearningSettings(**self.feasibility_learning))
+        if self.feasibility_learning is not None and self.feasibility_learning.warmup_steps >= self.node_steps:
+            raise ValueError("Feasibility warm-up must leave at least one node-training step")
 
 
 @dataclass(frozen=True)
@@ -217,6 +225,7 @@ class EncodedBatch:
     goal: torch.Tensor | None = None
     reverse_target: torch.Tensor | None = None
     target_groups: torch.Tensor | None = None
+    raw_condition: torch.Tensor | None = None  # preserve count coordinates exactly
 
     @property
     def mask(self):
@@ -457,13 +466,19 @@ class NodeField:
         feasibility_examples: Iterable | None = None,
         verbose: int = 0,
     ) -> list[dict]:
-        """Learn by imitation from observed examples and optionally fit feasibility."""
+        """Learn by imitation, optionally interleaving actual feasibility experiments."""
         if self.settings.training.patience is not None and validation_batches is None:
             raise ValueError("Early stopping requires separate validation_batches")
         if feasibility_examples is not None:
             self.fit_feasibility(feasibility_examples, verbose=verbose)
         elif getattr(self.settings.generation, "use_feasibility", False):
             raise ValueError("Enabled feasibility requires raw training feasibility_examples")
+        feasibility_learning = getattr(self.settings.training, "feasibility_learning", None)
+        if feasibility_learning is not None:
+            if validation_batches is None:
+                raise ValueError("Feasibility learning requires independent validation_batches")
+            if not callable(getattr(self.ensure_feasibility(verbose=verbose), "node_violations", None)):
+                raise ValueError("Feasibility learning requires an estimator with node_violations")
         flags = [p.requires_grad for p in self.head.parameters()]
         try:
             return self._fit_batches(batches, validation_batches=validation_batches, verbose=verbose)
@@ -502,6 +517,7 @@ class NodeField:
     def _fit_batches(self, batches, *, validation_batches=None, verbose=0):
         from tqdm.auto import tqdm
         settings = self.settings.training
+        feasibility_config = getattr(settings, "feasibility_learning", None)
         torch.manual_seed(settings.seed)
         history = []
         for stage, model, steps in (
@@ -520,7 +536,12 @@ class NodeField:
             optimizer = torch.optim.AdamW(model.parameters(), lr=settings.learning_rate)
             stream = iter(batches())
             stopped = False
-            with tqdm(range(steps), desc=f"Train {stage}", unit="step", disable=not verbose) as progress:
+            with ExitStack() as resources, tqdm(range(steps), desc=f"Train {stage}", unit="step", disable=not verbose) as progress:
+                learner = None
+                if stage == "node" and feasibility_config is not None:
+                    from nodefield.training.feasibility_learning import InterleavedFeasibilityLearner
+                    learner = resources.enter_context(InterleavedFeasibilityLearner(
+                        self, feasibility_config, validation_batches))
                 for step in progress:
                     try:
                         batch = next(stream)
@@ -530,23 +551,55 @@ class NodeField:
                             batch = next(stream)
                         except StopIteration as exc:
                             raise ValueError("Training batch factory is empty") from exc
+                    refresh = {}
+                    if learner is not None and learner.due(step):
+                        if verbose:
+                            progress.set_description("Measure / learn feasibility")
+                        refresh = learner.refresh(batch, verbose=verbose)
+                        if verbose:
+                            progress.set_description(f"Train {stage} + feasibility")
+                        if step == feasibility_config.warmup_steps and stopper is not None:
+                            stopper.stale_checks = 0
                     optimizer.zero_grad(set_to_none=True)
-                    total = self._stage_loss(stage, batch)
+                    if learner is not None and learner.ready:
+                        output = joint_training_loss(
+                            self.backbone, self.head, batch, settings=settings,
+                            context=self.context, head_transform=self.head_transform)
+                        risk = learner.penalty(output.nodes, output.mask)
+                        total = output.total + feasibility_config.weight * risk
+                    else:
+                        total = self._stage_loss(stage, batch)
                     total.backward()
                     torch.nn.utils.clip_grad_norm_(model.parameters(), settings.gradient_clip)
                     optimizer.step()
                     row = {"stage": stage, "step": step + 1, "loss": float(total.detach().cpu())}
+                    if learner is not None:
+                        row.update(refresh, feasibility_active=learner.ready,
+                                   feasibility_penalty=float(risk.detach().cpu()) if learner.ready else 0.,
+                                   imitation_loss=float(output.total.detach().cpu()) if learner.ready else row["loss"])
                     history.append(row)
                     check = stopper is not None and (
                         (step + 1) % settings.validation_interval == 0 or step + 1 == steps
                     )
                     if check:
                         val = self._validation_loss(stage, validation_batches)
+                        if learner is not None:
+                            row["validation_imitation_loss"] = val
+                            row.update(learner.validate())
+                            # Compare checkpoints with actual decoded graphs, not the evolving surrogate.
+                            val += feasibility_config.weight * (
+                                row["validation_feasibility_penalty"] + row["validation_condition_penalty"])
                         stopped = stopper.observe(model, val, step + 1) and step + 1 < steps
+                        if learner is not None and step + 1 <= feasibility_config.warmup_steps:
+                            stopped = False
                         row.update(validation_loss=val, best_validation_loss=stopper.best_loss,
                                    best_step=stopper.best_step, stale_checks=stopper.stale_checks)
                     if verbose and (check or verbose > 1 or step % max(1, steps // 100) == 0 or step + 1 == steps):
                         status = {"loss": f"{row['loss']:.5f}"}
+                        if learner is not None:
+                            status["risk"] = f"{row['feasibility_penalty']:.4f}"
+                            if check:
+                                status["feasible"] = f"{row['validation_feasible']}/{row['validation_requests']}"
                         if stopper is not None and stopper.best_step is not None:
                             status.update(best_val=f"{stopper.best_loss:.5f}", wait=stopper.stale_checks)
                             if check:

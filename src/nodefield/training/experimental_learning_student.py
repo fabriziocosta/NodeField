@@ -80,6 +80,7 @@ def encode_teacher_batch(model, records: Sequence[ExperimentalExample], *, initi
         tensor(slot_labels(counts, size), torch.long),
         goal=None if plan.additive_goal is None else tensor(plan.additive_goal, torch.float32),
         reverse_target=None if target is None else tensor(target, torch.float32),
+        raw_condition=tensor(q, torch.float32),
     )
 
 
@@ -90,7 +91,7 @@ def _batch_to(batch, device, indices=None):
         if indices is not None:
             value = value.index_select(0, torch.as_tensor(indices, device=value.device))
         return value.to(device)
-    result = EncodedBatch(**{f.name: take(getattr(batch, f.name)) for f in fields(EncodedBatch)})
+    result = EncodedBatch(**{f.name: take(getattr(batch, f.name, None)) for f in fields(EncodedBatch)})
     if indices is not None:
         # A small sampled batch does not need padding up to the largest
         # graph of the entire teacher cache.
