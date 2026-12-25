@@ -3,7 +3,7 @@
 These are the actual aggregate metrics for each independent data/training seed,
 not generated samples, trained checkpoints, or manually transcribed example
 outputs. See [the report](../CONDITIONAL_MIXTURE_PROPOSALS_EXPERIMENT.md) and
-[the executable notebook](../../../../notebooks/experiments/artificial/03_conditional_mixture_proposals.ipynb)
+[the executable notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/03_conditional_mixture_proposals.ipynb)
 for definitions and commands.
 
 - `fixed_size.csv`: original two training sizes, five paired seeds, 10 methods.

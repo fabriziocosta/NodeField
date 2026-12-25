@@ -1,5 +1,9 @@
 # End-to-end gradient through autoregressive proposals
 
+> **Historical experiment.** The sequential graph-generation implementation
+> has been retired. Training commands below refer to the [archived source revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c);
+> the linked notebook reads the preserved measurement records.
+
 [Notebook 11](../../../../notebooks/11_end_to_end_proposal.ipynb) investigates
 whether an autoregressive initializer improves after the shared node, graph
 and context losses are allowed to train it. The previous
@@ -97,7 +101,7 @@ python -m nodefield.experiments.shared.end_to_end_proposal \
 Repeat for the molecular directory and report. After the main run has
 written its training report, repeat with `--balance-context` for the
 supplementary arm. Notebook 11 defaults to reading saved measured outputs;
-set `REBUILD = True` to reproduce the local experiment.
+use the archived revision to reproduce training.
 
 ## Gradient verification
 

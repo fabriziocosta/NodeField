@@ -1,5 +1,9 @@
 # Full component ablation
 
+> **Historical experiment.** The sequential graph-generation implementation
+> has been retired. Training commands below refer to the [archived source revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c);
+> the linked notebook reads the preserved measurement records.
+
 [Notebook 10](../../../../notebooks/10_component_ablation.ipynb) evaluates the
 joint field and constrained graph decoder with three independently toggled
 extensions. The encoder, inventory estimator, graph head, decoder and
@@ -90,7 +94,7 @@ For the independent-sampling companion, repeat the relevant command with
 If a fully trained study is interrupted during evaluation,
 `--resume-evaluation` uses the recorded settings and saved models to finish
 only the missing evaluations. Notebook 10 defaults to reading the executed
-reports; set `REBUILD = True` to reproduce the experiment locally.
+reports; use the archived revision to reproduce training.
 
 ## Molecular results
 

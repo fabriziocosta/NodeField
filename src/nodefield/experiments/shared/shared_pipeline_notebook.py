@@ -5,7 +5,7 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import networkx as nx
 from rdkit.Chem import Draw
-from nodefield.domains.molecular.adapter import ELEMENTS, molecule
+from nodefield.domains.molecular.adapter import molecule_from_graph
 import numpy as np
 
 
@@ -21,7 +21,7 @@ def render_examples(result):
         colors = [int(g.nodes[i]["label"]) for i in g]
         nx.draw_networkx(
             g,
-            pos=nx.spring_layout(g, seed=914),
+            pos=nx.kamada_kawai_layout(g),
             ax=ax,
             node_color=colors,
             cmap="tab10",
@@ -44,10 +44,9 @@ def render_examples(result):
         if c is None:
             continue
         g = c.graph
-        atoms = np.array([ELEMENTS.index(g.nodes[i]["label"]) for i in range(len(g))])
-        a = np.zeros((len(g), len(g)), dtype=int)
-        for i, j, d in g.edges(data=True):
-            a[i, j] = a[j, i] = {"single": 1, "double": 2, "triple": 3}[d["label"]]
-        molecules.append(molecule(atoms, a))
+        mol = molecule_from_graph(g)
+        if mol is None:
+            continue
+        molecules.append(mol)
         legends.append(f"{len(g)} atoms, {g.number_of_edges()} bonds")
     return Draw.MolsToGridImage(molecules, molsPerRow=4, subImgSize=(240, 200), legends=legends)

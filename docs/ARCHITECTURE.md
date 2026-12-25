@@ -56,20 +56,17 @@ second is additive and matches the projected conditioning vector exactly.
 The raw graph descriptor is unchanged, and fitted checkpoints keep their
 original encoders.
 
-## Optional sequential initialization
+## Why a joint field
 
-A pretrained orderless autoregressive mixture can initialize a joint
-residual field. It is not required by the default joint-set architecture.
-The optional differentiable training mode retains hard component draws in
-the forward pass, uses a straight-through categorical gradient and
-reparameterized Gaussian samples, and passes the sampled prefix into each
-subsequent decision without detaching it. Node, typed graph-head and
-reverse-context losses can then update the proposer and the collective field
-together. The fitted graph head and context model are differentiable
-with respect to inputs but frozen during field training. The actual graph
-decoder and exact evaluation remain discrete. Inference returns to ordinary
-hard sampling. See the [paired study](experiments/shared/end_to_end_proposal/README.md)
-for gradient diagnostics and measured graph-quality evidence.
+Graphs are intrinsically unordered. A joint conditional set model allows
+all candidate nodes to interact, and permutation-invariant matching
+avoids the need to select an arbitrary serialization. The sequential
+initialization and end-to-end gradient experiments did not establish a
+quality advantage over the simpler joint field. They are retired, with
+measurements preserved in [the component ablation](experiments/shared/component_ablation/README.md)
+and [the gradient-flow study](experiments/shared/end_to_end_proposal/README.md).
+A future sequential-domain generator would exploit an actual ordering,
+rather than imposing one on graphs.
 
 ## Structural expertise as a representation prior
 
@@ -151,20 +148,11 @@ from `src/nodefield/`. Encoders are in `representation/`, fit and batching in `t
 
 Install the artifact-era public dependency revisions in
 `requirements/research.txt`. The artifact-free smoke and CI verify generation
-in both domains. A real-checkpoint regression against `f05538b` confirmed
-bitwise-identical embeddings, edge probabilities and typed adjacencies on
-eight artificial and eight molecular requests.
-
-```bash
-python -m nodefield.experiments.shared.refactor_replay --baseline f05538b --count 8
-```
-
-This optional regression uses local saved models; see its
-[verification manifest](experiments/shared/shared_pipeline_refactor/manifest.json).
-The original stationary model remains available to support established
-experiments; the autonomous campaign and recurrent-energy branch are retired.
-Their source and reports remain in the pre-retirement
-[Git revision](https://github.com/fabriziocosta/NodeField/tree/ca8f246).
+in both domains. The current fitted joint-field checkpoints remain readable, including the
+Boolean molecular feasibility estimator formerly owned by the retired demo
+module. The historical checkpoint adapters and sequential or stationary
+model loaders have been removed. See
+[the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c) for experiments relying on them.
 
 See the [API](API.md) and [experiments](experiments/README.md).
 

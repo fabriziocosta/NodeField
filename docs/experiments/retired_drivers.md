@@ -1,80 +1,37 @@
-# Retired one-off experiment commands
+# Retired generation code
 
-The following historical command-line studies and notebook builders have been removed from the active package. Their complete code is preserved at Git revision `7103f5c`. Their reports and saved measurements are unchanged. To reproduce those original commands, use an isolated worktree of that revision. Current experiments use the shared runner.
+The maintained graph-generation pipeline is the joint conditional node field,
+typed decoder, modular feedback, optional reflection and oracle optimization.
+Sequential initialization, stationary score fields, alternative historical
+generators, their decoder wrappers and old training drivers are no longer
+installed runtime options.
 
-- `nodefield.experiments.artificial.archive_artificial_wide`
-- `nodefield.experiments.artificial.artificial_joint_onpolicy_critic`
-- `nodefield.experiments.artificial.benchmark_cached_local_node_encoding`
-- `nodefield.experiments.artificial.benchmark_linear_node_condition`
-- `nodefield.experiments.artificial.benchmark_reverse_search_cache`
-- `nodefield.experiments.artificial.build_artificial_factorial_data`
-- `nodefield.experiments.artificial.build_artificial_multiscale_data`
-- `nodefield.experiments.artificial.collect_artificial_reverse_report`
-- `nodefield.experiments.artificial.distill_artificial_reverse_search`
-- `nodefield.experiments.artificial.evaluate_artificial_graph_denoiser`
-- `nodefield.experiments.artificial.evaluate_artificial_reverse_condition`
-- `nodefield.experiments.artificial.evaluate_distillation_teacher`
-- `nodefield.experiments.artificial.evaluate_distilled_portfolio`
-- `nodefield.experiments.artificial.evaluate_reverse_classdev_selection`
-- `nodefield.experiments.artificial.postselect_artificial_joint_reconstruction`
-- `nodefield.experiments.artificial.refine_selected_reverse_graphs`
-- `nodefield.experiments.artificial.replay_artificial_grammar_repair`
-- `nodefield.experiments.artificial.run_artificial_graph_hyperparameter_optimization`
-- `nodefield.experiments.artificial.select_reverse_candidates`
-- `nodefield.experiments.artificial.summarize_artificial_joint_reconstruction`
-- `nodefield.experiments.artificial.summarize_artificial_reverse_mapping`
-- `nodefield.experiments.artificial.train_artificial_joint_decoder`
-- `nodefield.experiments.artificial.train_artificial_learned_inventory`
-- `nodefield.experiments.artificial.train_node_condition_auxiliary`
-- `nodefield.experiments.artificial.train_node_set_condition`
-- `nodefield.experiments.molecular.benchmark_molecular_adaptive_decoder`
-- `nodefield.experiments.molecular.benchmark_molecular_budget_scaling`
-- `nodefield.experiments.molecular.benchmark_molecular_condition_feedback`
-- `nodefield.experiments.molecular.benchmark_molecular_constructive`
-- `nodefield.experiments.molecular.benchmark_molecular_decoder_scaling`
-- `nodefield.experiments.molecular.benchmark_molecular_feasibility_scaling`
-- `nodefield.experiments.molecular.benchmark_molecular_feature_scaling`
-- `nodefield.experiments.molecular.benchmark_molecular_incremental_scaling`
-- `nodefield.experiments.molecular.benchmark_molecular_large_decoder`
-- `nodefield.experiments.molecular.benchmark_molecular_learned_projection`
-- `nodefield.experiments.molecular.benchmark_molecular_packed_training`
-- `nodefield.experiments.molecular.benchmark_molecular_pair_batch_scaling`
-- `nodefield.experiments.molecular.benchmark_molecular_pair_screening`
-- `nodefield.experiments.molecular.benchmark_molecular_training_scaling`
-- `nodefield.experiments.molecular.evaluate_molecular_condition_critic`
-- `nodefield.experiments.molecular.evaluate_molecular_pair_screening`
-- `nodefield.experiments.molecular.evaluate_molecular_reverse_feedback`
-- `nodefield.experiments.molecular.experiment_molecular_decoder_aware_reverse`
-- `nodefield.experiments.molecular.extend_molecular_cohort`
-- `nodefield.experiments.molecular.molecular_arc_analysis`
-- `nodefield.experiments.molecular.molecular_arc_continuation`
-- `nodefield.experiments.molecular.molecular_cycle_repair_analysis`
-- `nodefield.experiments.molecular.molecular_field_energy_diagnostic`
-- `nodefield.experiments.molecular.molecular_joint_set_feedback`
-- `nodefield.experiments.molecular.molecular_morgan_critic`
-- `nodefield.experiments.molecular.molecular_neural_arc`
-- `nodefield.experiments.molecular.molecular_node_set_diagnostics`
-- `nodefield.experiments.molecular.molecular_onpolicy_critic`
-- `nodefield.experiments.molecular.molecular_packed_cohort`
-- `nodefield.experiments.molecular.molecular_raw_allocation_diagnostics`
-- `nodefield.experiments.molecular.molecular_raw_root_training_data`
-- `nodefield.experiments.molecular.molecular_reconstruction_energy`
-- `nodefield.experiments.molecular.molecular_root_bank_diagnostics`
-- `nodefield.experiments.molecular.molecular_size_confirmation`
-- `nodefield.experiments.molecular.prepare_molecular_fresh_challenge`
-- `nodefield.experiments.molecular.replay_molecular_field_feedback`
-- `nodefield.experiments.molecular.replay_molecular_joint_decoder`
-- `nodefield.experiments.molecular.replay_molecular_oracle_nodes`
-- `nodefield.experiments.molecular.replay_molecular_saved_packets`
-- `nodefield.experiments.molecular.run_molecular_proposal_capacity`
-- `nodefield.experiments.molecular.summarize_molecular_decoder_scaling`
-- `nodefield.experiments.molecular.summarize_molecular_reverse_condition`
-- `nodefield.experiments.molecular.train_molecular_joint_set_codebook`
-- `nodefield.experiments.molecular.train_molecular_joint_set_decoder`
-- `nodefield.experiments.molecular.train_molecular_joint_set_feedback`
-- `nodefield.experiments.molecular.train_molecular_sampled_realization`
-- `nodefield.experiments.molecular.train_molecular_size_decoder`
-- `nodefield.experiments.molecular.validate_molecular_condition_feedback`
-- `nodefield.experiments.molecular.validate_molecular_pair_screening`
-- `nodefield.experiments.molecular.validate_molecular_size_generation`
-- `nodefield.experiments.shared.benchmark_sparse_rewire_scaling`
+The last revision containing the full sequential and stationary experiments
+is [`f1fb5d6`](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c). Check out that tag-equivalent commit in a separate
+worktree to reproduce the old experimental notebooks and load their
+trusted checkpoints. Do not install the old source over the current
+environment. For the previously retired recurrent-energy and autonomous
+campaign experiments, see [revision ca8f246](https://github.com/fabriziocosta/NodeField/tree/ca8f246).
+
+The archived measurements are retained in this documentation, including
+[Notebook 10](../../notebooks/10_component_ablation.ipynb) and
+[Notebook 11](../../notebooks/11_end_to_end_proposal.ipynb), which display
+the recorded results without importing or training the retired models.
+Current joint-field models continue to load; old model files are preserved
+locally, but retired generator checkpoints require their archived code.
+
+## Verification of the simplified pipeline
+
+The retained joint-field implementation was tested through the existing
+public `fit`/generating workflows and the re-executed shared-pipeline
+notebook. On the Mac, a before/after comparison using the original
+fitted current checkpoints, the same conditions and seed returned
+identical node embeddings, edge probabilities and actual decoded graphs
+for two artificial and eight molecular requests. The Boolean molecular
+feasibility decisions and per-graph violation counts were also identical
+on eight real reference molecules and eight generated candidates.
+
+The molecular feasibility wrapper now lives in its domain package. A
+narrow class relocation during trusted checkpoint loading preserves the
+current fitted Boolean estimators without importing the retired demo
+runtime. No saved model files or user's latest-run pointers were rewritten.

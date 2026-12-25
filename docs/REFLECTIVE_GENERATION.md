@@ -1,5 +1,11 @@
 # NodeField: generation, reflection and learning from correction
 
+> **Current architecture.** The graph generator is the joint node field;
+> the sequential and stationary-score alternatives described in the history
+> below are retired. Their experimental results remain available at
+> [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c).
+> The optional reflective learning loop still applies to the joint field.
+
 **Research white paper · 25 December 2026**
 
 ## Abstract

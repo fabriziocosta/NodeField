@@ -31,7 +31,6 @@ dependencies = [
   "scikit-learn",
   "networkx",
   "pulp<4",
-  "dill",
   "pyyaml",
   "tqdm"
 ]
@@ -39,7 +38,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "jupyterlab", "notebook", "ruff"]
 training = [
-  "pytorch-lightning",
   "matplotlib"
 ]
 notebooks = [
@@ -59,7 +57,6 @@ chem = [
   "abstractgraph-graphicalizer>=0.1.0; python_version >= '3.13'"
 ]
 full = [
-  "pytorch-lightning",
   "matplotlib",
   "requests",
   "toolz",

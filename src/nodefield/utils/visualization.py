@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import math
-import os
 
 import matplotlib.pyplot as plt
 import networkx as nx
@@ -225,52 +223,8 @@ def plot_networkx_graphs(
     plt.show()
 
 
-@contextlib.contextmanager
-def _temporary_decoder_n_jobs(graph_generator, decoder_n_jobs):
-    decoder = getattr(graph_generator, "graph_decoder", None)
-    if decoder is None or decoder_n_jobs is None:
-        yield
-        return
-    original_n_jobs = getattr(decoder, "n_jobs", 1)
-    if int(decoder_n_jobs) < 0:
-        cpu_count = os.cpu_count() or 1
-        resolved_n_jobs = max(1, cpu_count + 1 + int(decoder_n_jobs))
-    else:
-        resolved_n_jobs = max(1, int(decoder_n_jobs))
-    decoder.n_jobs = resolved_n_jobs
-    try:
-        yield
-    finally:
-        decoder.n_jobs = original_n_jobs
 
 
-def show_samples(n_samples, graphs, targets, graph_generator, mode=None, decoder_n_jobs=-1):
-    display_mode = mode or infer_display_mode(graphs)
-
-    def _show_group(title, seed_graphs):
-        print(f"{title} Graphs:")
-        plot_networkx_graphs(seed_graphs[:n_samples], n_cols=n_samples, mode=display_mode)
-        with _temporary_decoder_n_jobs(graph_generator, decoder_n_jobs):
-            unfiltered_graphs = graph_generator.sample_conditioned_on_random(
-                seed_graphs,
-                n_samples,
-                apply_feasibility_filtering=False,
-            )
-        print(f"Sampled {title} Graphs Without Feasibility Filtering ({len(unfiltered_graphs)}/{n_samples}):")
-        plot_networkx_graphs(unfiltered_graphs, n_cols=max(1, len(unfiltered_graphs)), mode=display_mode)
-        with _temporary_decoder_n_jobs(graph_generator, decoder_n_jobs):
-            filtered_graphs = graph_generator.sample_conditioned_on_random(
-                seed_graphs,
-                n_samples,
-                apply_feasibility_filtering=True,
-            )
-        print(f"Sampled {title} Graphs With Feasibility Filtering ({len(filtered_graphs)}/{n_samples}):")
-        plot_networkx_graphs(filtered_graphs, n_cols=max(1, len(filtered_graphs)), mode=display_mode)
-
-    neg_graphs = [graph for graph, target in zip(graphs, targets) if target == 0]
-    pos_graphs = [graph for graph, target in zip(graphs, targets) if target != 0]
-    _show_group("Positive", pos_graphs)
-    _show_group("Negative", neg_graphs)
 
 
 def graph_label_histogram(graph, label_classes):
@@ -285,38 +239,6 @@ def graph_label_histogram(graph, label_classes):
     return hist
 
 
-def summarize_label_histogram_alignment(graph_generator, graphs, n_compare=16):
-    node_field_generator = graph_generator.conditional_node_generator_model
-    label_classes = [int(label) if isinstance(label, np.integer) else label for label in node_field_generator.node_label_classes_]
-    input_graphs = graphs[:n_compare]
-    graph_conditioning = graph_generator.graph_encode(input_graphs)
-    conditioning_histograms = np.vstack([graph_label_histogram(graph, label_classes) for graph in input_graphs])
-    if getattr(graph_generator, "feasibility_estimator", None) is not None:
-        decoded_slots = graph_generator._decode_with_feasibility_slots(graph_conditioning)
-        matched_pairs = [
-            (conditioning_hist, graph)
-            for conditioning_hist, graph in zip(conditioning_histograms, decoded_slots)
-            if graph is not None
-        ]
-        if not matched_pairs:
-            raise RuntimeError("No feasible generated graphs were available for histogram comparison.")
-        conditioning_histograms = np.vstack([conditioning_hist for conditioning_hist, _ in matched_pairs])
-        generated_graphs = [graph for _, graph in matched_pairs]
-    else:
-        generated_graphs = graph_generator.decode(graph_conditioning)
-    generated_histograms = np.vstack([graph_label_histogram(graph, label_classes) for graph in generated_graphs])
-    histogram_diff = generated_histograms - conditioning_histograms
-    abs_diff = np.abs(histogram_diff)
-    summary = {
-        "label_classes": label_classes,
-        "mean_conditioning": conditioning_histograms.mean(axis=0),
-        "mean_generated": generated_histograms.mean(axis=0),
-        "mean_diff": histogram_diff.mean(axis=0),
-        "mean_abs_diff": abs_diff.mean(axis=0),
-        "average_l1_error": abs_diff.sum(axis=1).mean(),
-    }
-    summary["mistake_order"] = np.argsort(-summary["mean_abs_diff"])
-    return summary
 
 
 def plot_label_histogram_alignment(summary):
@@ -349,10 +271,6 @@ def plot_label_histogram_alignment(summary):
     plt.show()
 
 
-def run_label_histogram_analysis(graph_generator, graphs, n_compare=5):
-    summary = summarize_label_histogram_alignment(graph_generator, graphs, n_compare=n_compare)
-    plot_label_histogram_alignment(summary)
-    return summary
 
 
 def _normalized_counter(values):
@@ -387,61 +305,6 @@ def _compare_distribution(real_dist, generated_dist, metric_name):
     return comparison.sort_index(key=lambda idx: idx.map(str)), tv_distance
 
 
-def compare_real_vs_generated(graph_generator, reference_graphs, apply_feasibility_filtering=True):
-    reference_graphs = list(reference_graphs)
-    reference_conditioning = graph_generator.graph_encode(reference_graphs)
-    decoded_slots = graph_generator._decode_with_feasibility_slots(
-        reference_conditioning,
-        apply_feasibility_filtering=apply_feasibility_filtering,
-    )
-    paired_graphs = [
-        (real_graph, generated_graph)
-        for real_graph, generated_graph in zip(reference_graphs, decoded_slots)
-        if generated_graph is not None
-    ]
-    if not paired_graphs:
-        raise RuntimeError("No feasible generated graphs were returned for the comparison set.")
-    real_eval_graphs = [real_graph for real_graph, _ in paired_graphs]
-    generated_eval_graphs = [generated_graph for _, generated_graph in paired_graphs]
-    print(f"Compared {len(generated_eval_graphs)}/{len(reference_graphs)} feasible generated graphs.")
-    real_stats = _collect_graph_statistics(real_eval_graphs)
-    generated_stats = _collect_graph_statistics(generated_eval_graphs)
-    comparison_tables = {}
-    summary_rows = []
-    metrics = [
-        ("node_count", "Node count"),
-        ("edge_count", "Edge count"),
-        ("atom_label", "Atom label"),
-        ("bond_label", "Bond label"),
-    ]
-    for metric_name, title in metrics:
-        comparison, tv_distance = _compare_distribution(real_stats[metric_name], generated_stats[metric_name], title)
-        comparison_tables[metric_name] = comparison
-        summary_rows.append({"metric": title, "tv_distance": tv_distance})
-    distribution_summary = pd.DataFrame(summary_rows).sort_values("tv_distance")
-    display(distribution_summary)
-    for metric_name, title in metrics:
-        print(title)
-        display(comparison_tables[metric_name])
-    fig, axes = plt.subplots(2, 2, figsize=(14, 10))
-    for ax, (metric_name, title) in zip(axes.flatten(), metrics):
-        table = comparison_tables[metric_name]
-        x = np.arange(len(table))
-        width = 0.38
-        ax.bar(x - width / 2, table["real"], width, label="real")
-        ax.bar(x + width / 2, table["generated"], width, label="generated")
-        ax.set_title(title)
-        ax.set_xticks(x)
-        ax.set_xticklabels([str(idx) for idx in table.index], rotation=45, ha="right")
-        ax.legend()
-    plt.tight_layout()
-    plt.show()
-    return {
-        "summary": distribution_summary,
-        "comparison_tables": comparison_tables,
-        "real_graphs": real_eval_graphs,
-        "generated_graphs": generated_eval_graphs,
-    }
 
 
 def _median_iqr(values):

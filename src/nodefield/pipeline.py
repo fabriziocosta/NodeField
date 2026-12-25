@@ -391,11 +391,11 @@ class NodeField:
         if not isinstance(model, cls):
             # Existing trusted research archives stored the NodeField alongside
             # its fitted domain in the old experiment container.
-            legacy = getattr(model, "field", None)
-            if not isinstance(legacy, cls):
+            field = getattr(model, "field", None)
+            if not isinstance(field, cls):
                 raise TypeError("Archive does not contain a NodeField model")
-            legacy.domain_adapter = model.domain
-            model = legacy
+            field.domain_adapter = model.domain
+            model = field
         # The manifest provides the original training split for older models
         # that predate saved feasibility estimators.
         model._loaded_run = path.parent.resolve() if metadata is not None else None

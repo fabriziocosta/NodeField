@@ -5,7 +5,6 @@ from nodefield.generation.joint_set import ConditionalJointSet
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 from nodefield.generation.joint_generation import predict_joint_packets
 from nodefield.context.node_set_condition import NodeSetConditionEstimator
-from nodefield.context.node_set_support import NodeSetSupportEstimator
 
 def test_learned_inventory_discovers_arbitrary_category_groups():
     rng=np.random.default_rng(9);qs=[];labs=[];masks=[]
@@ -33,30 +32,6 @@ def test_generic_packet_predictor_works_with_arbitrary_q_and_no_inventory():
     assert packets[1]['prob'].shape==(6,6,3)
     np.testing.assert_array_equal(packets[1]['counts'],[6,0])
 
-def test_support_invariant_and_differentiable():
-    torch.manual_seed(8)
-    reverse=NodeSetConditionEstimator(8,5,width=16,layers=1,heads=2)
-    s=NodeSetSupportEstimator(reverse,width=16).eval()
-    x=torch.randn(2,7,8,requires_grad=True);mask=torch.tensor([[True]*5+[False]*2,[True]*7]);q=torch.randn(2,5)
-    a=s.nonnegative_error(x,mask,q);a.sum().backward()
-    assert torch.isfinite(x.grad).all() and x.grad[mask].abs().sum()>0
-    assert x.grad[~mask].abs().sum()==0
-    perm=torch.tensor([5,3,1,6,2,0,4])
-    torch.testing.assert_close(a,s.nonnegative_error(x[:,perm],mask[:,perm],q),atol=1e-6,rtol=1e-6)
-
-
-def test_conditional_node_flow_equivariance_and_padding():
-    from nodefield.generation.node_set_flow import ConditionalNodeSetFlow
-    torch.manual_seed(3)
-    flow=ConditionalNodeSetFlow(6,3,width=16,layers=1,heads=2,dropout=0).eval()
-    template=torch.randn(2,5,6);q=torch.randn(2,3)
-    mask=torch.tensor([[True,True,True,False,False],[True]*5])
-    noise=torch.randn_like(template)
-    y=flow.sample(template,q,mask,steps=3,noise=noise)
-    perm=torch.tensor([4,1,3,0,2])
-    yp=flow.sample(template[:,perm],q,mask[:,perm],steps=3,noise=noise[:,perm])
-    torch.testing.assert_close(y[:,perm],yp,atol=2e-6,rtol=2e-6)
-    assert torch.all(y[~mask]==0)
 
 def test_cached_deepsets_matches_full_model():
     from nodefield.context.deepsets_cache import CachedDeepSetsInference

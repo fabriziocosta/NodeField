@@ -12,4 +12,4 @@ Maintained NodeField comparison on the fixed learning-curve targets.
 | 4,000 | residual_projected_0_exact_rank | Root residual + sqrt counts | 32/32 | 0.835 | 0.561 | 100.0% | 0.00 | 0.62 | 3.03 |
 | 4,000 | residual_projected_0_exact_rank | Uniform root objective | 32/32 | 0.839 | 0.557 | 100.0% | 0.00 | 0.62 | 1.91 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

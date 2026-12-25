@@ -1,8 +1,8 @@
 # Re-encoding attributed molecular graphs
 
-[Run the visual notebook](../../../notebooks/experiments/molecular/08_molecular_reencoding.ipynb) ·
-[Experiment script](../../../src/nodefield/experiments/molecular/run_molecular_reencoding.py) ·
-[Plots and summaries](../../../src/nodefield/experiments/molecular/plot_molecular_reencoding.py)
+[Run the visual notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/08_molecular_reencoding.ipynb) ·
+[Experiment script](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/src/nodefield/experiments/molecular/run_molecular_reencoding.py) ·
+[Plots and summaries](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/src/nodefield/experiments/molecular/plot_molecular_reencoding.py)
 
 ## What is being tested
 

@@ -1,8 +1,8 @@
 # Graph-space re-encoding: synthetic families, steering and scaling
 
-**Companion notebook:** [05_reencoding_graphs.ipynb](../../../notebooks/experiments/shared/05_reencoding_graphs.ipynb)
+**Companion notebook:** [05_reencoding_graphs.ipynb](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/shared/05_reencoding_graphs.ipynb)
 **Reconstruction API:** [GRAPH_REENCODING.md](GRAPH_REENCODING.md)
-**Code:** [benchmark](../../../src/nodefield/experiments/shared/reencoding_graph_experiment.py) and [visualization helpers](../../../src/nodefield/experiments/shared/reencoding_graph_plots.py)
+**Code:** [benchmark](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/src/nodefield/experiments/shared/reencoding_graph_experiment.py) and [visualization helpers](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/src/nodefield/experiments/shared/reencoding_graph_plots.py)
 **Measurements:** [experiments/reencoding_graphs](reencoding_graphs)
 
 ## Executive result

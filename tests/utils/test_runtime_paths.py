@@ -4,11 +4,9 @@ from pathlib import Path
 from nodefield.utils.runtime_paths import (
     make_timestamped_run_dir,
     resolve_artifact_root,
-    resolve_checkpoint_root,
     resolve_data_root,
     resolve_pubchem_data_root,
     resolve_repo_root,
-    resolve_saved_generator_dir,
     resolve_zinc_data_root,
 )
 
@@ -22,8 +20,6 @@ def test_runtime_paths_resolve_repo_and_artifact_roots_from_nested_start():
     assert repo_root == Path(__file__).resolve().parents[2]
     assert artifact_root == repo_root / ".artifacts"
     assert resolve_data_root(repo_root=repo_root) == repo_root / ".artifacts" / "datasets"
-    assert resolve_checkpoint_root(repo_root=repo_root) == artifact_root / "checkpoints" / "node_field"
-    assert resolve_saved_generator_dir(repo_root=repo_root) == artifact_root / "saved_generators"
 
 
 def test_runtime_paths_resolve_dataset_roots_with_explicit_overrides(tmp_path):

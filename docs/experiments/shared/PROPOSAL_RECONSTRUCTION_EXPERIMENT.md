@@ -109,7 +109,7 @@ Mean re-embedding RMSE is measured in the same fitted scaled coordinates.
 A high family support alone is insufficient: mapping all samples to just
 one target family can score well on support and poorly on distribution.
 
-The notebook [runs these experiments or loads recorded results](../../../notebooks/experiments/artificial/04_proposal_reconstruction.ipynb).
+The notebook [runs these experiments or loads recorded results](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/04_proposal_reconstruction.ipynb).
 All per-seed rows and configuration metadata are in
 [experiments/proposal_reconstruction](proposal_reconstruction).
 The benchmark is a small controlled demonstration, not an evaluation of

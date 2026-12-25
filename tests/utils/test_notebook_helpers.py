@@ -9,27 +9,21 @@ from nodefield.utils.notebooks import configure_notebook
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks"
-SCRIPT_ROOT = PROJECT_ROOT / "src" / "nodefield" / "experiments" / "molecular"
 MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "artificial/01_train.ipynb",
     NOTEBOOK_ROOT / "artificial/04_reconstruct.ipynb",
     NOTEBOOK_ROOT / "artificial/03_evaluate_conditioning.ipynb",
     NOTEBOOK_ROOT / "molecular/04_generate.ipynb",
-    NOTEBOOK_ROOT / "experiments/molecular/11_target_similarity.ipynb",
     NOTEBOOK_ROOT / "molecular/02_train_zinc.ipynb",
     NOTEBOOK_ROOT / "molecular/03_train_zinc_streaming.ipynb",
-    NOTEBOOK_ROOT / "experiments/molecular/10_guidance_cycles.ipynb",
     NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
     NOTEBOOK_ROOT / "molecular/06_needle_in_haystack.ipynb",
-    NOTEBOOK_ROOT / "experiments/molecular/22_tune_zinc.ipynb",
-    NOTEBOOK_ROOT / "experiments/molecular/09_zinc_generation.ipynb",
     NOTEBOOK_ROOT / "artificial/02_generate.ipynb",
-    NOTEBOOK_ROOT / "experiments/shared/01_node_order_equivariance.ipynb",
     NOTEBOOK_ROOT / "molecular/01_prepare_zinc.ipynb",
 ]
 
 
-@pytest.mark.parametrize("folder", ["", "artificial", "molecular", "experiments/shared", "experiments/molecular"])
+@pytest.mark.parametrize("folder", ["", "artificial", "molecular"])
 def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folder):
     monkeypatch.chdir(NOTEBOOK_ROOT / folder)
 
@@ -38,8 +32,7 @@ def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folde
     assert context["REPO_ROOT"] == PROJECT_ROOT
     assert context["ARTIFACT_ROOT"] == PROJECT_ROOT / ".artifacts"
     assert context["DATA_ROOT"] == PROJECT_ROOT / ".artifacts" / "datasets"
-    assert context["CHECKPOINT_ROOT"] == PROJECT_ROOT / ".artifacts" / "checkpoints" / "node_field"
-    assert context["SAVED_GENERATOR_ROOT"] == PROJECT_ROOT / ".artifacts" / "saved_generators"
+    assert context["RUN_ROOT"] == PROJECT_ROOT / ".artifacts" / "runs"
 
 
 def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_probes():
@@ -58,19 +51,13 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
         assert "from nodefield.utils.notebooks import configure_notebook" in source
 
 
-def test_molecule_script_uses_same_config_and_helper_as_notebook():
-    notebook = json.loads((NOTEBOOK_ROOT / "experiments/molecular/22_tune_zinc.ipynb").read_text())
-    notebook_source = "\n".join(
-        "".join(cell.get("source", []))
-        for cell in notebook["cells"]
-        if cell.get("cell_type") == "code"
-    )
-    script_source = (SCRIPT_ROOT / "run_molecule_hyperparameter_optimization.py").read_text()
-
-    assert "zinc_molecule_hyperparameter_optimization.yaml" in notebook_source
-    assert "zinc_molecule_hyperparameter_optimization.yaml" in script_source
-    assert "run_zinc_hyperparameter_optimization" in notebook_source
-    assert "run_zinc_hyperparameter_optimization" in script_source
+def test_retired_generator_notebooks_are_absent():
+    assert not (NOTEBOOK_ROOT / "experiments").exists()
+    for name in ("10_component_ablation.ipynb", "11_end_to_end_proposal.ipynb"):
+        notebook = json.loads((NOTEBOOK_ROOT / name).read_text())
+        source = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"]=="code")
+        assert "load_report" in source
+        assert "subprocess.run" not in source
 
 
 def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
@@ -113,22 +100,6 @@ def test_notebook_filenames_follow_reading_order():
             continue
         start=0 if folder == NOTEBOOK_ROOT else 1
         assert [p.name[:3] for p in paths] == [f"{i:02d}_" for i in range(start,start+len(paths))]
-
-
-def test_shared_molecule_summary_handles_empty_and_labeled_graphs(capsys):
-    import networkx as nx
-    from nodefield.experiments.molecular.inspection import label_counter, summarize_graphs
-
-    graph = nx.Graph()
-    graph.add_node(0, label="C")
-    graph.add_node(1, label="O")
-    graph.add_edge(0, 1, label="single")
-    assert label_counter([graph]) == {"C": 1, "O": 1}
-    assert label_counter([graph], "edge") == {"single": 1}
-    summarize_graphs([graph], targets=[1], prefix="example")
-    assert "2/2/2" in capsys.readouterr().out
-    summarize_graphs([], prefix="empty")
-    assert "empty: 0 graphs" in capsys.readouterr().out
 
 
 def test_primary_molecular_training_keeps_validation_and_best_restoration():

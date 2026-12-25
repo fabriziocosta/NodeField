@@ -1,6 +1,6 @@
 # Conditional mixture proposals: experimental results (23 December 2026)
 
-[Notebook](../../../notebooks/experiments/artificial/03_conditional_mixture_proposals.ipynb) ·
+[Notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/03_conditional_mixture_proposals.ipynb) ·
 [Architecture and API](CONDITIONAL_MIXTURE_PROPOSALS.md) ·
 [Raw per-seed tables](conditional_mixture_proposals)
 

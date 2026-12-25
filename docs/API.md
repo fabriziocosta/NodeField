@@ -48,34 +48,6 @@ estimators. Supply batches in the fitted coordinates on the chosen device.
 A learned molecular inventory may supply atom and bond counts from q;
 it must not read a reference molecule at generation time.
 
-## Optional end-to-end autoregressive initialization
-
-A `MixtureInitializedField` is a joint field that first samples a node
-set using a fitted `ConditionalMixtureProposal`, then jointly corrects it.
-For an already fitted hybrid checkpoint, enable differentiable sequential
-sampling and train the field and mixture together using the ordinary
-node, graph-head and reverse-context losses:
-
-```python
-from nodefield import NodeField, MixtureInitializedField
-
-model = NodeField.load(hybrid_checkpoint, device=device)
-assert isinstance(model.backbone, MixtureInitializedField)
-model.backbone.configure_proposal_training(trainable=True, temperature=0.8)
-history = model.fit(batches, validation_batches=validation_batches, verbose=1)
-```
-
-A hard Gumbel-max component choice in the forward pass uses a
-straight-through softmax derivative, and Gaussian draws are reparameterized.
-The sampled prefix remains differentiable. The typed graph head and reverse
-reader remain fixed during node fitting; the discrete decoder is outside
-the differentiable loop. The optional hybrid retains normal hard sampling
-at inference. `trainable=False, temperature=None` restores the original
-frozen sampler. The ordinary joint field is still the default. See
-[Notebook 11](../notebooks/11_end_to_end_proposal.ipynb) for the controlled
-end-to-end study (including separate learning rates and an experimental
-AR-only context-gradient balancing control).
-
 ## Learn from verified reflection
 
 After fitting, optionally spend extra offline compute to teach the joint
@@ -437,12 +409,11 @@ engine; chemistry supplies valence constraints and RDKit validity.
 
 ## Further workflows
 
-The optional stationary score-field implementation supports older experiments
-with `ConditionalNodeFieldGenerator` and `ConditionalNodeFieldGraphGenerator`.
-Use the joint-set `NodeField` API for new work. The independent re-encoding
-search is available as `GraphReencoder`; use it on an explicit graph and
-objective. See the [experiment reports](experiments/README.md) for historical
-comparison protocols rather than adding modes to the maintained API.
+The maintained public generation API is `NodeField` with a joint
+conditional set model. The independent re-encoding search is available as
+`GraphReencoder`; use it on an explicit graph and objective. Sequential and
+stationary-score graph-generation experiments are archived, not alternate
+runtime options. See [experiment reports](experiments/README.md).
 
 Keep notebooks as clients of the installable package. Reusable Python code
 belongs in `src/`; notebooks should contain settings, calls, plots and

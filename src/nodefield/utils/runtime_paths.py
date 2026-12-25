@@ -62,32 +62,6 @@ def resolve_data_root(repo_root: str | Path | None = None) -> Path:
     return resolve_repo_root(repo_root) / ".artifacts" / "datasets"
 
 
-def resolve_checkpoint_root(
-    checkpoint_root: str | Path | None = None,
-    *,
-    repo_root: str | Path | None = None,
-) -> Path:
-    if checkpoint_root is not None:
-        root = Path(checkpoint_root).expanduser().resolve()
-    else:
-        root = resolve_artifact_root(repo_root=repo_root) / "checkpoints" / "node_field"
-    root.mkdir(parents=True, exist_ok=True)
-    return root
-
-
-def resolve_saved_generator_dir(
-    model_dir: str | Path | None = None,
-    *,
-    repo_root: str | Path | None = None,
-) -> Path:
-    if model_dir is not None:
-        root = Path(model_dir).expanduser().resolve()
-    else:
-        root = resolve_artifact_root(repo_root=repo_root) / "saved_generators"
-    root.mkdir(parents=True, exist_ok=True)
-    return root
-
-
 def resolve_pubchem_data_root(
     pubchem_dir: str | Path | None = None,
     *,

@@ -18,4 +18,4 @@ Fresh scaffold-heldout challenge with targets not used in the original learning 
 | 16,000 | reward_realized | Node + raw NSPPK + feasibility | 95/96 | 0.862 | 0.486 | 99.0% | 99.0% | 99.0% | 0.21 | 3.18 |
 | 16,000 | reward_realized | Initial | 95/96 | 0.839 | 0.555 | 99.0% | 99.0% | 99.0% | 0.21 | 14.87 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

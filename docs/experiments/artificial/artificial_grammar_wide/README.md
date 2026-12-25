@@ -56,7 +56,7 @@ Pearson/Spearman correlation and MAE apply only where the component is structura
 | whole | Component scaffold | num_rays | 63/128 (49%) | 0.291 | 0.320 | 1.444 | 14.8% |
 | whole | Component scaffold | ray_length | 63/128 (49%) | 0.093 | 0.212 | 1.051 | 9.4% |
 
-The [executed notebook section 12](../../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) contains the plots and actual held-out graph renders.
+The [executed notebook section 12](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) contains the plots and actual held-out graph renders.
 The PNG is generated locally; compressed numerical tables and raw graph archives are committed.
 
 - [Parameter summary including held-out splits](parameter_summary.csv.gz)

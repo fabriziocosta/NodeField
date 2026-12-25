@@ -12,8 +12,7 @@ except ModuleNotFoundError:  # pragma: no cover - depends on optional chemistry 
     _chem_download_zinc_dataset = None
 
 from nodefield.utils.runtime_paths import (
-    resolve_repo_root, resolve_artifact_root, resolve_checkpoint_root,
-    resolve_data_root, resolve_saved_generator_dir,
+    resolve_repo_root, resolve_artifact_root, resolve_data_root,
 )
 
 
@@ -51,9 +50,6 @@ def select_device(device: str = "auto") -> str:
 
 def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True) -> dict[str, Path]:
     """Resolve local paths, silence noisy warnings, and optionally expose NSPPK."""
-    warnings.filterwarnings("ignore", message=".*PossibleUserWarning.*")
-    warnings.filterwarnings("ignore", message=".*does not have many workers.*")
-    warnings.filterwarnings("ignore", message=".*to enable TensorBoard support.*")
     warnings.filterwarnings(
         "ignore",
         message=r"`isinstance\(treespec, LeafSpec\)` is deprecated.*",
@@ -81,8 +77,7 @@ def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True)
         "REPO_ROOT": repo_root,
         "ARTIFACT_ROOT": artifact_root,
         "DATA_ROOT": resolve_data_root(repo_root=repo_root),
-        "CHECKPOINT_ROOT": resolve_checkpoint_root(repo_root=repo_root),
-        "SAVED_GENERATOR_ROOT": resolve_saved_generator_dir(repo_root=repo_root),
+        "RUN_ROOT": artifact_root / "runs",
     }
     return context
 

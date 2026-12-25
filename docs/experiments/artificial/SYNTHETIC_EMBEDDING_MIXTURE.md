@@ -1,6 +1,6 @@
 # Graph-free directional embedding experiment (23 December 2026)
 
-[Reproduce with the notebook](../../../notebooks/experiments/artificial/01_synthetic_embedding_mixture.ipynb).
+[Reproduce with the notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/01_synthetic_embedding_mixture.ipynb).
 
 ## Question and protocol
 

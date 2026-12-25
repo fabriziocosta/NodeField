@@ -33,4 +33,4 @@ Maintained NodeField comparison on the fixed learning-curve targets.
 | 4,000 | NodeField score sampler | Node + raw NSPPK + feasibility | 31/48 | 0.540 | 0.783 | 64.6% | 0.62 | 4.45 | 9.74 |
 | 4,000 | NodeField score sampler | Initial | 31/48 | 0.531 | 0.830 | 64.6% | 0.62 | 4.45 | 11.13 |
 
-[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](../../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).
+[Summary](summary.csv.gz) · [Independent validation](validation.json) · [Measured inventory errors](inventory_metrics.csv.gz) · [Notebook 12](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb).

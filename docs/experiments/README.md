@@ -37,19 +37,16 @@ and metrics; do not compare incompatible protocols as matched experiments.
 
 The [molecular notebooks](../../notebooks/molecular/) contain data preparation, shared joint-set training (in-memory/streaming),
 generation and evaluation workflows. [Notebook 06](../../notebooks/molecular/06_needle_in_haystack.ipynb) tests oracle-guided synthesis against deliberately hidden nearest neighbors. [Notebook 07](../../notebooks/molecular/07_pca_cma_needle_search.ipynb) tests PCA-constrained CMA-ES and matched search controls. [Notebook 08](../../notebooks/molecular/08_needle_search_pareto.ipynb) studies the query/time/accuracy Pareto frontier with persistent variable graph edits. The [artificial notebooks](../../notebooks/artificial/)
-cover their equivalents. Earlier experimental notebooks are grouped under
-[notebooks/experiments](../../notebooks/experiments/).
+cover their equivalents. Earlier generator notebooks are in
+[Git history](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments).
 
 Local data and trained weights stay outside version control in `.artifacts/`.
-The recurrent-energy and autonomous campaign systems are retired; their earlier
-source and reports remain in Git history.
+The sequential, stationary-score, recurrent-energy and autonomous campaign
+generators have been retired. Their source, tests and original notebooks
+remain at [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c). The numbered ablation notebooks
+10 and 11 remain as executed measurement viewers, not training entry points
+for retired models. Historical reports below may contain commands and
+interface names that were valid at their original revision.
 
 For new development: [architecture](../ARCHITECTURE.md) and [API](../API.md).
-
-The previous stationary-score-field training notebooks remain reproducible at
-Git revision `7103f5c`. Current workflows use the joint-set API; historical
-experimental implementation is retained until its archived trained-model
-replay dependencies have been migrated.
-
-See [retired command-line experiments](retired_drivers.md) for the historical
-source snapshot and the list of removed standalone study drivers.
+See [retired experiments](retired_drivers.md) for archival/reproduction guidance.

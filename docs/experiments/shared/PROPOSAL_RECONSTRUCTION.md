@@ -144,4 +144,4 @@ field and mixture. A head fitted on other scaler coordinates is rejected.
 The signature is a numerical compatibility check, not a semantic fingerprint.
 
 See [the experiment](PROPOSAL_RECONSTRUCTION_EXPERIMENT.md) and
-[notebook](../../../notebooks/experiments/artificial/04_proposal_reconstruction.ipynb).
+[notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/04_proposal_reconstruction.ipynb).

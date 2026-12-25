@@ -105,44 +105,46 @@ We should therefore retain uncertainty and diversity rather than treating
 all nonidentical reconstructions as failures. The appropriate fidelity
 criterion depends on what q was intended to specify.
 
-## 3. Autoregression: the construction of provisional parts
+## 3. The symmetry of the object determines how we construct it
 
-A natural way to begin construction is to generate one element at a time.
-Each new element is conditioned both on q and on the elements already
-introduced. Unlike independent sampling, this permits a growing
-configuration to influence what is proposed next.
+An appropriate generative mechanism should respect the structure of its
+output space. When the object is a sequence, each position has meaning
+relative to its predecessors and successors. An autoregressive factorization
+can exploit that ordering. When the object is a graph, vertex numbering is
+an arbitrary convention: permuting the vertices and their incident edges
+does not change the object.
 
-In a sequential realization with n parts, the distribution can be factored as
+It is possible to model a set or graph by sampling elements sequentially.
+However, the learner must then either discover a useful serialization or
+deal with an arbitrary partial configuration at every step. Sequential
+causality makes early decisions depend on incomplete information; repeated
+proposal steps also cost computation. Even an exchangeable autoregressive
+probability model must learn how to construct a coherent set through these
+partial configurations. That is a valid mathematical approach, but it is
+not necessarily the most useful inductive bias.
 
-```text
-p(z1, ..., zn | q, n) = product_i p(zi | q, n, z1, ..., z(i-1))
-```
+In our experiments the separately trained autoregressive mixture did not
+beat the ordinary joint field. Allowing the graph, node and reverse-context
+losses to flow through differentiable sequential sampling verified that
+the gradient can teach both components, but still did not establish a
+held-out improvement over joint generation. These experiments are
+preserved in [Notebook 10](../notebooks/10_component_ablation.ipynb) and
+[Notebook 11](../notebooks/11_end_to_end_proposal.ipynb).
 
-This is a useful factorization of a joint distribution, but the act of
-introducing the parts sequentially should not make them irrevocable.
-A part that seemed appropriate when it was selected may cease to be
-appropriate when the rest of the construction emerges.
+The current architecture therefore generates graph node sets jointly.
+The graph generator does not contain an autoregressive phase or a
+serialization mechanism. A set of candidate representations is learned
+from the global intention, with interactions among all candidates and a
+permutation-invariant matching objective. This is both a cleaner inductive
+bias and a simpler computational pipeline.
 
-In graphs there is a further complication: the parts have no intrinsic
-linear ordering. The chosen order is a computational device, not a property
-of the object being constructed. One ordering can make some dependencies
-easy and others difficult. Early decisions can influence all subsequent
-decisions without receiving any reciprocal influence during ordinary
-left-to-right generation.
-
-The conceptual role of autoregression in NodeField is thus to propose a
-plausible provisional configuration. An autoregressive Transformer can
-supply this configuration, followed by a collective correction stage.
-This is one possible realization of the architecture, rather than a
-mandatory component of every NodeField model.
-
-In fact, the maintained implementation currently learns a conditional
-joint set directly with a Transformer, combining proposal and collective
-organization into one mechanism. Earlier sequential experiments motivated
-the separation of the two roles. A separate, jointly trained autoregressive
-proposer is now available experimentally through differentiable sequential
-sampling ([Notebook 11](../notebooks/11_end_to_end_proposal.ipynb)), but it
-is not a stage executed by the current default.
+The more general philosophy is that the generative mechanism should be
+chosen according to the symmetry of the object. For an intrinsically
+ordered domain, an autoregressive generator may be an alternative to
+the joint field, rather than an extra mandatory stage. The shared
+principles of conditioning, interpretation, feedback and learning from
+verified correction could remain. That sequential-domain extension is
+left to future investigation; it is not part of the graph implementation.
 
 ## 4. The node field: context within the emerging whole
 
@@ -183,10 +185,10 @@ ring. These are not properties of individual nodes in isolation.
 
 The word *field* describes this computational role. It does not imply that
 the implementation integrates a physical energy, reaches a unique
-equilibrium, or is necessarily recurrent. A parallel set generator, a
-recurrent residual field, and a jointly organized autoregressive proposal
-are different implementations of the same principle. Their value must be
-determined by reconstruction quality, diversity and computational cost.
+equilibrium, or is necessarily recurrent. A parallel set generator and a recurrent collective field are possible
+realizations of this principle. Their value must be determined by realized
+quality, diversity and computation; the maintained implementation is the
+parallel joint set Transformer.
 
 ## 5. Domain expertise: choosing the language of parts
 
@@ -445,11 +447,10 @@ learned graph head. The context reconstruction module generalizes exact
 additive projection through learned linear and nonlinear variants;
 the domain supplies node features, feasibility and any available exact
 measurement. Optional verified reflection adjusts the existing joint
-proposer. An experimental separate sequential Transformer plus field can
-now be trained end-to-end through surrogate sampling gradients, so that
-node, graph and learned context losses reach both modules. Distilling
-verified discrete corrections into the sequential model is still a
-separate outer-loop research direction, not an established default.
+proposer. There is no separate sequential generator in the maintained
+graph pipeline. The historical end-to-end experiment did not establish a
+benefit over joint generation, and the sequential components have been
+retired. Reflective learning remains a separate, optional research loop.
 
 A separate outer *search* loop can optimize an external oracle over
 generated objects: explore conditioning vectors, realize candidates,
@@ -538,11 +539,11 @@ reverse-map accuracy on clean, generated and perturbed examples, not only
 on the training distribution. Test structural and label fidelity separately.
 
 **What does collective organization contribute?**
-Compare autoregressive-only, joint-only, and autoregressive-initialized
-joint refinement under matched sample budgets and compute. Measure the
-initial proposal, realized graph, improvement from feedback, and
-sensitivity to node ordering. A useful hybrid should reduce the cost of
-achieving the same realized fidelity, or improve fidelity at equal cost.
+Compare joint attention, independent node predictions and different
+collective refinement budgets under matched data and compute. Measure the
+initial proposal, actual graph, improvement from feedback and invariance to
+node relabeling. Sequential generation for intrinsically ordered objects
+is a distinct future study, not an additional graph-generation stage.
 
 **When can feedback be trusted?**
 Compare exact, learned and combined observers under matched graph

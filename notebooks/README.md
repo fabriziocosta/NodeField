@@ -12,12 +12,11 @@ Read in order, using the py312 kernel:
 8. [07 – Reflective learning](07_reflective_learning.ipynb): learn from verified generated-graph corrections and compare to the original generator.
 9. [08 – AbstractGraph structural priors](08_abstract_structure_conditioning.ipynb): specified node transformers, learned opaque conditioning, and matched representation comparison.
 10. [09 – Prioritize the node representation](09_abstractgraph_priority.ipynb): full-size artificial and matched molecular comparisons.
-11. [10 – Full component ablation](10_component_ablation.ipynb): factorial autoregressive, feedback and self-distillation comparison.
-12. [11 – End-to-end proposal learning](11_end_to_end_proposal.ipynb): differentiable sampling, measured gradients and matched field/mixture continuation.
+11. [10 – Full component ablation](10_component_ablation.ipynb): historical factorial results (read-only).
+12. [11 – End-to-end proposal learning](11_end_to_end_proposal.ipynb): historical end-to-end results (read-only).
 
 [Molecular workflows](molecular/) and [artificial workflows](artificial/) contain
-dataset preparation, training, sampling and evaluation notebooks. The earlier
-investigations are grouped under [experiments](experiments/).
+dataset preparation, training, sampling and evaluation notebooks. Earlier generator notebooks are available at [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments).
 
 All implementation is installed from `src/nodefield/`. Local datasets, weights
 and outputs live under `.artifacts/`. See [experiment reports](../docs/experiments/README.md).

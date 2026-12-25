@@ -59,4 +59,4 @@ The repository ignores PNG and plain CSV artifacts. Compressed tables and raw me
 python -m nodefield.experiments.artificial.artificial_parameter_control
 ```
 
-The [experiment notebook](../../../../notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) section 11 includes the plots and tables.
+The [experiment notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/artificial/07_artificial_grammar_generation.ipynb) section 11 includes the plots and tables.

@@ -1,4 +1,4 @@
-"""Runtime helpers for verbose logging and trainer execution."""
+"""Runtime helpers for logging and bounded execution."""
 
 import logging
 import multiprocessing as mp
@@ -6,7 +6,6 @@ import os
 import signal
 import sys
 import time
-import warnings
 import pickle
 import queue
 from functools import wraps
@@ -72,47 +71,6 @@ def timeit(func):
         return result
 
     return wrapper
-
-
-def run_trainer_fit(
-    trainer, model, train_loader, val_loader, context: str, ckpt_path: str | None = None
-) -> None:
-    """Run Lightning training while surfacing notebook-hostile SystemExit failures."""
-    try:
-        with warnings.catch_warnings():
-            warnings.filterwarnings(
-                "ignore",
-                message=r"The '.*_dataloader' does not have many workers which may be a bottleneck\..*",
-            )
-            warnings.filterwarnings(
-                "ignore",
-                message=r"Starting from v1\.9\.0, `tensorboardX` has been removed as a dependency.*",
-            )
-            warnings.filterwarnings(
-                "ignore",
-                message=r"`isinstance\(treespec, LeafSpec\)` is deprecated.*",
-                category=Warning,
-            )
-            trainer.fit(
-                model,
-                train_dataloaders=train_loader,
-                val_dataloaders=val_loader,
-                ckpt_path=ckpt_path,
-            )
-    except KeyboardInterrupt:
-        raise
-    except SystemExit as exc:
-        interrupt = exc.__context__ if isinstance(exc.__context__, KeyboardInterrupt) else None
-        if interrupt is not None:
-            raise interrupt
-        code = exc.code if exc.code is not None else "None"
-        argv_preview = " ".join(sys.argv[:5])
-        raise RuntimeError(
-            f"{context} aborted with SystemExit({code}). "
-            "This usually means some code inside the training stack called "
-            "CLI-style argument parsing or sys.exit(). "
-            f"Current sys.argv starts with: {argv_preview!r}"
-        ) from exc
 
 
 def run_with_fork_timeout(worker, *args, timeout_seconds: float | None = None):

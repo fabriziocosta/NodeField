@@ -71,5 +71,8 @@ ruff check --select F821 src
 The same tests run on GitHub Actions. Local datasets and trained weights are kept
 in `.artifacts/`; measured tables and reports live under `docs/experiments/`.
 
-Historical snapshots of the retired autonomous campaign and recurrent-energy
-model remain in Git history. Neither is a runtime option.
+NodeField uses a joint set field because graphs have no intrinsic node order.
+The sequential and stationary-score graph generators, recurrent-energy model
+and autonomous campaign are retired. Their source and experimental notebooks
+remain at [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c). Generation of intrinsically
+ordered sequences is a future, separate research question.

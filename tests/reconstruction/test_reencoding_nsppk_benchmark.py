@@ -2,50 +2,6 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from nodefield.experiments.shared.reencoding_nsppk_experiment import (
-    condition_batch,
-    graph_atlas,
-    graph_id_function,
-    split_catalogue,
-    triangles,
-)
-
-
-def test_atlas_identity_split_and_conditioning_requests():
-    pool = graph_atlas()
-    assert len(pool) == 339
-    train, held = split_catalogue(pool, 31)
-    assert not set(train) & set(held)
-    assert set(train) | set(held) == set(pool)
-    assert (train, held) == split_catalogue(pool, 31)
-    strata = lambda ids: {(pool[k].number_of_edges(), triangles(pool[k])) for k in ids}
-    assert strata(train) == strata(held) == strata(pool)
-    cond = condition_batch([9] * 5, range(5))
-    assert cond.graph_embeddings.shape == (5, 1)
-    assert cond.node_counts.tolist() == [7] * 5
-    assert cond.edge_counts.tolist() == [9] * 5
-    assert cond.graph_embeddings[:, 0].tolist() == list(range(5))
-
-
-def test_atlas_lookup_exact_despite_vertex_relabeling():
-    pool = graph_atlas()
-    identify = graph_id_function(pool)
-    rng = np.random.default_rng(4)
-    for key in rng.choice(list(pool), 24, replace=False):
-        p = rng.permutation(7)
-        g = nx.relabel_nodes(pool[key], dict(enumerate(p)), copy=True)
-        assert identify(g) == key
-
-
-def test_actual_nsppk_cache_small_replay():
-    pytest.importorskip("nsppk")
-    from nodefield.experiments.shared.reencoding_cache_experiment import benchmark
-    rows = benchmark(seed=31, n=7, n_shapes=3, repetitions=3, timing_repeats=1)
-    repeated, unique = rows
-    assert repeated["requested"] == 9 and repeated["encoded"] == 3
-    assert unique["requested"] == unique["encoded"] == 9
-    assert max(r["max_absolute_difference"] for r in rows) <= 1e-10
-
 
 def test_bounded_stress_beyond_legacy_limit():
     from nodefield.experiments.shared.reencoding_large_stress import stress

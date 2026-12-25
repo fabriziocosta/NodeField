@@ -2,8 +2,8 @@
 
 Read the executed notebooks in this order:
 
-1. [12 — Molecular NSPPK conditioning](../../../notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb): real ZINC learning curve, scaffold-disjoint baselines, inventory estimation, population/edge-count bias, and initial root-sum generation.
-2. [13 — Molecular additive conditioning](../../../notebooks/experiments/molecular/13_molecular_additive_conditioning.ipynb): controlled algorithmic improvements, actual generated molecules, joint refinement and typed reconstruction, and fresh-scaffold confirmation.
+1. [12 — Molecular NSPPK conditioning](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/12_molecular_nsppk_conditioning.ipynb): real ZINC learning curve, scaffold-disjoint baselines, inventory estimation, population/edge-count bias, and initial root-sum generation.
+2. [13 — Molecular additive conditioning](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/13_molecular_additive_conditioning.ipynb): controlled algorithmic improvements, actual generated molecules, joint refinement and typed reconstruction, and fresh-scaffold confirmation.
 3. [14 — Molecular NSPPK arc interpolation](../../../notebooks/04_molecular_interpolation.ipynb): reconstruction error along the magnitude-aware spherical interpolation path and linear control, continuity and actual molecular renderings.
 
 ## Conditioning and invariants

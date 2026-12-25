@@ -302,9 +302,9 @@ small-graph tests.
 
 ## Experiments
 
-- Graph families: [report](REENCODING_GRAPH_EXPERIMENT.md) · [notebook](../../../notebooks/experiments/shared/05_reencoding_graphs.ipynb)
-- Real molecules: [report](../molecular/MOLECULAR_REENCODING.md) · [notebook](../../../notebooks/experiments/molecular/08_molecular_reencoding.ipynb)
-- Actual NSPPK/Graph Atlas and encoder cache: [report](NSPPK_REENCODING_EXPERIMENT.md) · [notebook](../../../notebooks/experiments/shared/06_reencoding_nsppk.ipynb)
+- Graph families: [report](REENCODING_GRAPH_EXPERIMENT.md) · [notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/shared/05_reencoding_graphs.ipynb)
+- Real molecules: [report](../molecular/MOLECULAR_REENCODING.md) · [notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/molecular/08_molecular_reencoding.ipynb)
+- Actual NSPPK/Graph Atlas and encoder cache: [report](NSPPK_REENCODING_EXPERIMENT.md) · [notebook](https://github.com/fabriziocosta/NodeField/blob/f1fb5d6a32019cea9908078308c0c64e0637275c/notebooks/experiments/shared/06_reencoding_nsppk.ipynb)
 
 The default generator path is not silently changed: call the refinement explicitly after proposal decoding. Each separates actual generation from reconstruction of known held-out
 embeddings. Re-encoding can improve fidelity and conditional compliance,
