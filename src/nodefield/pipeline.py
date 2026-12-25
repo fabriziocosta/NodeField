@@ -321,23 +321,40 @@ class NodeField:
         self.head_transform = head_transform
         self.domain_adapter = domain_adapter
 
+    def to(self, device):
+        """Move the neural generator, graph head and context to an inference device."""
+        target = torch.device(device)
+        self.backbone.to(target)
+        self.head.to(target)
+        if self.context is not None:
+            self.context.to(target)
+        if isinstance(self.head_transform, torch.nn.Module):
+            self.head_transform.to(target)
+        self.device = target
+        return self
+
     def save(self, path):
-        """Save this complete fitted model, including its domain adapter."""
+        """Save the complete fitted model on CPU for accelerator-independent loading."""
         import cloudpickle
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         pending = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        original_device = self.device
         try:
+            if original_device.type != "cpu":
+                self.to("cpu")
             with pending.open("wb") as stream:
                 cloudpickle.dump(self, stream)
             pending.replace(path)
         finally:
             pending.unlink(missing_ok=True)
+            if original_device.type != "cpu":
+                self.to(original_device)
         return path
 
     @classmethod
-    def load(cls, path):
-        """Load a trusted model file or run directory and check its manifest."""
+    def load(cls, path, *, device=None):
+        """Load a trusted model, verify its manifest, and optionally move its neural modules."""
         from nodefield.utils.artifact_io import load_trusted_artifact
         path = Path(path)
         if path.is_dir():
@@ -364,7 +381,7 @@ class NodeField:
         # that predate saved feasibility estimators.
         model._loaded_run = path.parent.resolve() if metadata is not None else None
         model._loaded_provenance = metadata.get("dataset") if metadata is not None else None
-        return model
+        return model if device is None else model.to(device)
 
     @property
     def feasibility_estimator(self):

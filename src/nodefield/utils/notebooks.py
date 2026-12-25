@@ -27,6 +27,28 @@ def import_nsppk():
     return nsppk.NSPPK,nsppk.NodeNSPPK
 
 
+def select_device(device: str = "auto") -> str:
+    """Select CUDA or Apple Metal when available, otherwise CPU.
+
+    An explicit device is respected; unavailable accelerators raise rather
+    than silently changing the requested execution mode.
+    """
+    import torch
+
+    if device == "auto":
+        if torch.cuda.is_available():
+            return "cuda"
+        if torch.backends.mps.is_available():
+            return "mps"
+        return "cpu"
+    selected = torch.device(device)
+    if selected.type == "mps" and not torch.backends.mps.is_available():
+        raise ValueError("Apple Metal (MPS) is not available")
+    if selected.type == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA is not available")
+    return str(selected)
+
+
 def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True) -> dict[str, Path]:
     """Resolve local paths, silence noisy warnings, and optionally expose NSPPK."""
     warnings.filterwarnings("ignore", message=".*PossibleUserWarning.*")
@@ -52,6 +74,7 @@ def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True)
 
         print(f"PyTorch version: {torch.__version__}")
         print(f"CUDA available: {torch.cuda.is_available()}")
+        print(f"Metal (MPS) available: {torch.backends.mps.is_available()}")
 
     artifact_root = resolve_artifact_root(repo_root=repo_root)
     context: dict[str, Path] = {
@@ -88,6 +111,7 @@ def download_zinc_dataset(dataset_dir: str | Path, filename: str | None = None) 
 
 __all__ = [
     "configure_notebook",
+    "select_device",
     "download_zinc_dataset",
     "find_repo_root",
     "import_nsppk",

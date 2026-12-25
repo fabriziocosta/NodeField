@@ -395,3 +395,58 @@ def test_balanced_artificial_evaluation(split, count):
         assert len(set(counts.values())) == 1
     with pytest.raises(ValueError, match="evaluation_target"):
         artificial_corpus(evaluation_target=10, validation_per_class=1)
+
+
+def test_nodefield_device_transfer_and_portable_checkpoint(tmp_path):
+    import torch
+    from nodefield import NodeField
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.experiments.runner import prepare_experiment
+
+    pytest.importorskip("nsppk")
+    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
+    cfg = config("device", "linear")
+    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
+    model.fit(batches)
+    device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    assert model.to(device) is model
+    assert model.device.type == device
+    path = model.save(tmp_path / "model.pkl")
+    assert model.device.type == device
+    assert next(model.backbone.parameters()).device.type == device
+    saved = NodeField.load(path)
+    assert saved.device.type == "cpu"
+    assert next(saved.backbone.parameters()).device.type == "cpu"
+    assert all(v.device.type == "cpu" for v in saved.context.buffers())
+    loaded = NodeField.load(path, device=device)
+    assert next(loaded.head.parameters()).device.type == device
+    assert all(v.device.type == device for v in loaded.context.buffers())
+    for name, value in loaded.backbone.state_dict().items():
+        torch.testing.assert_close(value.cpu(), saved.backbone.state_dict()[name])
+
+
+def test_mps_stochastic_generation_preserves_dropout_on_frozen_model():
+    import torch
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.experiments.runner import prepare_experiment
+
+    if not torch.backends.mps.is_available():
+        pytest.skip("Requires Apple Metal")
+    pytest.importorskip("nsppk")
+    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
+    # Sum is unnecessary for the artificial example; the fitted linear map
+    # also exercises device transfer and learned context correction.
+    cfg = config("mps-draw", "linear")
+    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
+    model.fit(batches)
+    model.to("mps")
+    model.backbone.requires_grad_(False)
+    for parameter in model.backbone.parameters():
+        parameter.grad = None
+    q = model.domain_adapter.conditions(list(corpus.heldout())[:1])
+    first, = model.propose(q, seed=101)
+    repeat, = model.propose(q, seed=101)
+    other, = model.propose(q, seed=102)
+    np.testing.assert_allclose(first.nodes, repeat.nodes)
+    assert not np.allclose(first.nodes, other.nodes)
+    assert all(p.grad is None for p in model.backbone.parameters())

@@ -168,3 +168,21 @@ def test_molecular_notebooks_enable_optional_boolean_feasibility():
             assert "DEDUPLICATE = True" in source
             assert "deduplicate=DEDUPLICATE" in source
             assert "model.domain_adapter.ensure_feasibility" not in source
+
+
+def test_select_device_prefers_available_accelerator(monkeypatch):
+    import torch
+    from nodefield.utils.notebooks import select_device
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
+    assert select_device() == "cpu"
+    assert select_device("cpu") == "cpu"
+    with pytest.raises(ValueError, match="Metal"):
+        select_device("mps")
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: True)
+    assert select_device() == "mps"
+    assert select_device("mps") == "mps"
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert select_device() == "cuda"
+    assert select_device("cpu") == "cpu"
