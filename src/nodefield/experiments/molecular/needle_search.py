@@ -178,15 +178,33 @@ def cosine_centroid_weights(points: Sequence[ScoredMolecule]) -> np.ndarray:
     return weights / weights.sum() if np.any(weights) else np.full(len(points),1/len(points))
 
 
+def cosine_centroid_proxy(points: Sequence[ScoredMolecule], weights=None) -> float:
+    """Exact cosine distance of the *unrounded* descriptor mean from scalar scores.
+
+    No oracle call on an unrealizable descriptor is made. For oracle cosine
+    distances d_i, <x_i,t/||t||> = ||x_i||(1-d_i). Dot products are linear.
+    Count rounding and subsequent graph synthesis can change this distance.
+    """
+    x=np.stack([p.descriptor for p in points]).astype(np.float64)
+    w=np.ones(len(points))/len(points) if weights is None else np.asarray(weights,dtype=float)
+    w=w/w.sum()
+    mean=w@x
+    dot=float(w @ (np.linalg.norm(x,axis=1)*np.array([1-p.distance for p in points])))
+    return float(np.clip(1-dot/np.linalg.norm(mean),0.,2.))
+
+
 class _SeededDeduplicator:
     """Adapt NodeField's request-local deduplication for a global scored archive."""
 
     def __init__(self, factory, prior):
         self.index = factory()
-        self.prior = tuple(p.graph for p in prior)
+        self.index.fit([p.graph for p in prior])
+        self.prior_index = self.index.index.copy()
 
     def fit(self, graphs):
-        self.index.fit([*self.prior, *graphs])
+        # Only hash the newly accepted graphs of this request again.
+        self.index.fit(graphs)
+        self.index.index.update(self.prior_index)
         return self
 
     def filter(self, graphs):
@@ -205,6 +223,8 @@ class SearchRound:
     oracle_calls: int
     seconds: float
     sampling: dict
+    centroid_proxy_distance: float | None = None
+    mean_realization_distance: float | None = None
 
 
 @dataclass(frozen=True)
@@ -226,15 +246,17 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
     (including previous rounds) and average them for the next round. Fixed
     search repeatedly samples the original centroid with matching round caps.
     Cosine-weighted search uses the same elites but optimizes their mixture
-    using already observed oracle scores. Best-anchor search resumes from
-    only the best observed molecule after the first round.
+    using already observed oracle scores; cosine-archive uses all observed
+    molecules rather than only the elite. Best-anchor search resumes from
+    only the best observed molecule after the first round. Anchor-mix stays
+    mostly at that observed descriptor while mixing in 25% of the elite mean.
     All begin from exactly the same visible neighbors, with the same seed
     schedule and proposal ceilings. No target/removed molecules or benchmark
     score enter this function; no training or oracle-gradient access occurs.
     """
-    if strategy not in ("adaptive", "fixed", "cosine_weighted", "best_anchor"):
-        raise ValueError("Choose adaptive, fixed, cosine_weighted or best_anchor")
-    if strategy == "cosine_weighted" and settings.distance != "cosine":
+    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix"):
+        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor or anchor_mix")
+    if strategy in ("cosine_weighted", "cosine_archive") and settings.distance != "cosine":
         raise ValueError("Cosine weighting requires the cosine-distance oracle")
     initial = tuple(sorted(available, key=lambda p:p.distance))
     if len(initial) != settings.k-settings.m:
@@ -249,8 +271,17 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
     from tqdm.auto import tqdm
     for round_index in tqdm(range(1,settings.rounds+1), desc=f"{strategy} search",
                             unit="round", disable=not verbose):
-        weights = cosine_centroid_weights(parents) if strategy == "cosine_weighted" and round_index>1 else None
+        weights = None
+        if round_index > 1:
+            if strategy in ("cosine_weighted", "cosine_archive"):
+                weights = cosine_centroid_weights(parents)
+            elif strategy == "anchor_mix":
+                # Stay close to an actually observed molecule, while keeping
+                # a small convex step toward the other promising candidates.
+                weights = np.full(len(parents), .25/len(parents))
+                weights[0] += .75
         q = mean_condition(parents, weights)
+        proxy = cosine_centroid_proxy(parents, weights) if settings.distance == "cosine" else None
         start = time.perf_counter()
         deduper = _SeededDeduplicator(model.domain_adapter.make_deduplicator, archive)
         result = model.generate_samples(q, n_samples=settings.samples,
@@ -260,9 +291,11 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
             verbose=0)
         graphs = [c.graph for c in result.candidates]
         new = []
+        realization = None
         if graphs:
             descriptors = model.domain_adapter.descriptor(graphs)
             distances = np.asarray(oracle(descriptors))
+            realization = float(DescriptorOracle(q, settings.distance)(descriptors).mean())
             if distances.shape != (len(graphs),) or not np.isfinite(distances).all():
                 raise ValueError("Oracle must return one finite scalar per graph")
             new = [ScoredMolecule(canonical_molecular_identity(g), d.copy(), float(score), g,
@@ -280,9 +313,11 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         total_calls += len(new)
         history.append(SearchRound(round_index, q, tuple(p.smiles for p in parents),
                        tuple(new), archive[0], best_generated, total_attempts, total_calls,
-                       time.perf_counter()-start, result.statistics))
+                       time.perf_counter()-start, result.statistics,
+                       proxy, realization))
         if strategy != "fixed":
-            keep = 1 if strategy == "best_anchor" else settings.elite_size
+            keep = (1 if strategy == "best_anchor" else len(archive)
+                    if strategy == "cosine_archive" else settings.elite_size)
             parents = tuple(archive[:keep])
     return SearchResult(strategy,initial,tuple(history))
 
@@ -317,6 +352,8 @@ def round_table(result: SearchResult):
         best_distance=r.best.distance,
         best_generated=r.best_generated.distance if r.best_generated is not None else np.nan,
         centroid_nodes=int(r.condition[0]), centroid_edges=int(r.condition[1]/2),
+        centroid_proxy=r.centroid_proxy_distance,
+        mean_realization_distance=r.mean_realization_distance,
         seconds=r.seconds) for r in result.rounds])
 
 
@@ -336,6 +373,21 @@ def plot_search(problem, results):
         ax.grid(alpha=.2)
     axes[0].legend()
     return fig
+
+
+def _figure_image(fig):
+    """Explicit PNG display also works when notebooks execute headlessly."""
+    from io import BytesIO
+    from IPython.display import Image
+    import matplotlib.pyplot as plt
+    buffer=BytesIO()
+    fig.savefig(buffer,format="png",dpi=130,bbox_inches="tight")
+    plt.close(fig)
+    return Image(data=buffer.getvalue())
+
+
+def show_search_plot(problem, results):
+    return _figure_image(plot_search(problem, results))
 
 
 def show_search_molecules(problem, results):

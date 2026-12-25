@@ -129,3 +129,14 @@ def test_matched_oracle_budget_uses_only_prefix_of_scored_graphs():
     table=matched_oracle_budget_table([(problem,(make("a",[far,close]),make("b",[close])))])
     assert table.oracle_budget.tolist()==[1,1]
     assert table.beats_removed.tolist()==[False,True]
+
+
+def test_cosine_proxy_matches_actual_unrounded_centroid_distance():
+    from nodefield.experiments.molecular.needle_search import cosine_centroid_proxy
+    target=np.array([1.,2.,3.])
+    x=np.array([[1.,1.,4.],[2.,1.,1.],[1.,3.,2.]])
+    oracle=DescriptorOracle(target)
+    points=[ScoredMolecule(str(i),row,float(d),None) for i,(row,d) in enumerate(zip(x,oracle(x)))]
+    for w in (None,np.array([.2,.3,.5])):
+        expected=oracle(np.average(x,axis=0,weights=w))[0]
+        assert cosine_centroid_proxy(points,w)==pytest.approx(expected,abs=1e-12)
