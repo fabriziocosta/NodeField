@@ -119,3 +119,13 @@ def test_model_settings_enable_domain_screening_and_can_be_overridden():
     assert calls == ["new"]
     assert off.statistics["rejected_infeasible"] == 0
     assert off.statistics["rejected_duplicates"] == 0
+
+
+def test_proposal_draw_override_can_avoid_surplus_ranking():
+    field,observed=toy_field(draws=4)
+    result=field.generate_samples([1.,2.],n_samples=3,max_attempts=10,proposal_draws=1)
+    assert len(result.candidates)==3
+    assert result.attempts==len(observed)==4
+    assert field.settings.generation.draws==4
+    with pytest.raises(ValueError,match="proposal_draws"):
+        field.generate_samples([1.,2.],n_samples=3,proposal_draws=0)

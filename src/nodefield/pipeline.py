@@ -664,9 +664,12 @@ class NodeField:
 
     def generate_samples(self, condition, *, n_samples, max_attempts=None,
                          candidate_filter=None, deduplicator=None, use_feasibility=None,
-                         deduplicate=None, seed=None, batch_size=64, verbose=0) -> SampleResult:
+                         deduplicate=None, seed=None, batch_size=64, proposal_draws=None, verbose=0) -> SampleResult:
         """Generate accepted samples for one condition, with a strict proposal cap.
 
+        proposal_draws optionally overrides the oversampling multiplier per
+        missing accepted sample; one avoids ranking surplus draws before an
+        external oracle can score the returned graphs.
         Every valid decoded graph is tested by the optional Boolean filter.
         If supplied, a request-local graph deduplicator rejects repeated final
         graphs within and across batches. Preserve feasible unique samples until
@@ -685,6 +688,9 @@ class NodeField:
         if q.ndim != 2 or len(q) != 1:
             raise ValueError("generate_samples requires exactly one condition vector")
         settings = self.settings.generation
+        draws = settings.draws if proposal_draws is None else proposal_draws
+        if not isinstance(draws, (int, np.integer)) or draws < 1:
+            raise ValueError("proposal_draws must be a positive integer")
         if settings.refine_rounds and (self.refiner is None or self.scorer is None):
             raise ValueError("Refinement requires a refiner and scorer")
         candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility, verbose=verbose)
@@ -696,7 +702,7 @@ class NodeField:
         with tqdm(total=max_attempts, desc='Generate samples', unit='proposal', disable=not verbose) as progress:
             while len(result) < n_samples and attempts < max_attempts:
                 missing = n_samples - len(result)
-                count = min(batch_size, max_attempts-attempts, missing*settings.draws)
+                count = min(batch_size, max_attempts-attempts, missing*draws)
                 pool = []
                 for proposal in self.propose(np.repeat(q, count, axis=0), seed=seed+attempts):
                     candidate = self._validate_candidate(self.decoder(proposal), proposal)

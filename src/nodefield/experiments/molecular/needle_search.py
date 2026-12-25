@@ -29,6 +29,7 @@ class SearchSettings:
     seed: int = 914
     batch_size: int = 64
     refinement_evals: int = 0
+    proposal_draws: int | None = None
     refinement_strict: bool = False
 
     def __post_init__(self):
@@ -37,6 +38,8 @@ class SearchSettings:
         if min(self.samples, self.rounds, self.elite_size,
                self.attempts_per_sample, self.batch_size) < 1:
             raise ValueError("Search budgets and elite size must be positive")
+        if self.proposal_draws is not None and self.proposal_draws<1:
+            raise ValueError("Proposal draws must be positive")
         if self.refinement_evals < 0:
             raise ValueError("Refinement budget must be nonnegative")
         if self.elite_size > self.k - self.m:
@@ -363,12 +366,14 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
     Restart-mix alternates that exploitation with the initial full centroid.
     Hybrid spends half the later oracle budget on generic typed-edge edits of
     elite graphs, and half on the generator. Local-only is a mutation baseline
-    with no neural generation. All begin from exactly the same visible neighbors, with the same seed
+    with no neural generation. Hybrid-stall generates the initial mean, then
+    exploits local moves until a round makes no progress, restarting broad
+    neural sampling only on stagnation. All begin from exactly the same visible neighbors, with the same seed
     schedule and proposal ceilings. No target/removed molecules or benchmark
     score enter this function; no training or oracle-gradient access occurs.
     """
-    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix", "hybrid", "local_only"):
-        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix, restart_mix, hybrid or local_only")
+    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix", "hybrid", "hybrid_stall", "local_only"):
+        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix, restart_mix, hybrid, hybrid_stall or local_only")
     if strategy in ("cosine_weighted", "cosine_archive") and settings.distance != "cosine":
         raise ValueError("Cosine weighting requires the cosine-distance oracle")
     initial = tuple(sorted(available, key=lambda p:p.distance))
@@ -398,6 +403,17 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         start = time.perf_counter()
         local_count = (settings.samples if strategy == "local_only" else
                        settings.samples//2 if strategy == "hybrid" and round_index>1 else 0)
+        if strategy == "hybrid_stall" and round_index>1:
+            # Start by exploiting the best actual observed graphs. A local
+            # round without improvement triggers a broad neural restart.
+            previous=history[-1]
+            earlier_best=history[-2].best.distance if len(history)>1 else initial[0].distance
+            stalled=previous.sampling.get("local_proposals",0)>0 and previous.best.distance>=earlier_best-1e-9
+            local_count=0 if stalled else settings.samples
+            if stalled:
+                parents=initial
+                q=mean_condition(parents)
+                proxy=cosine_centroid_proxy(parents) if settings.distance=="cosine" else None
         neural_count = settings.samples-local_count
         round_seed=(settings.seed+round_index*104729)%(2**31-1)
         graphs=[]
@@ -408,7 +424,7 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
             result = model.generate_samples(q, n_samples=neural_count,
                 max_attempts=neural_count*settings.attempts_per_sample,
                 batch_size=settings.batch_size, use_feasibility=settings.use_feasibility,
-                deduplicator=deduper, seed=round_seed, verbose=0)
+                proposal_draws=settings.proposal_draws, deduplicator=deduper, seed=round_seed, verbose=0)
             candidates, refinement_evaluations, refinement_changed = _refine_samples(
                 model,q,result.candidates,archive,settings)
             graphs=[c.graph for c in candidates]
