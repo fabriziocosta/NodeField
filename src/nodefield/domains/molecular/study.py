@@ -117,6 +117,7 @@ class MolecularStudy:
     def __init__(self, *, workers=1, hybrid_feedback=False, root_only=False,
                  local_from_root=True, root_graph_weight=1., root_projection_steps=0):
         self.workers = workers
+        self.feasibility_estimator = None
         self.hybrid_feedback = hybrid_feedback
         self.root_only = root_only
         self.local_from_root = local_from_root
@@ -157,6 +158,20 @@ class MolecularStudy:
         self.decoder = MolecularDecoder(bond_inventory=self.bond_inventory)
         self.raw.cache.clear()
         return self
+
+    def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
+        """Fit the optional exact Boolean support filter on training graphs."""
+        from .feasibility import fit_molecular_feasibility
+        self.feasibility_estimator = fit_molecular_feasibility(
+            examples, workers=self.workers, batch_size=batch_size, verbose=verbose)
+        return self.feasibility_estimator
+
+    def ensure_feasibility(self, run, provenance, *, workers=None, verbose=0):
+        """Load the saved filter or fit it on the original training split."""
+        from .feasibility import load_or_fit_feasibility
+        return load_or_fit_feasibility(self, run, provenance,
+                                       workers=self.workers if workers is None else workers,
+                                       verbose=verbose)
 
     def descriptor(self, graphs):
         return fast_graph_transform(list(graphs), self.raw.graph_kernel).toarray().astype(np.float32)

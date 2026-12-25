@@ -1,0 +1,66 @@
+from types import SimpleNamespace
+import networkx as nx
+import numpy as np
+import pytest
+
+from nodefield.pipeline import NodeField, GraphCandidate, GenerationSettings, PipelineSettings
+
+
+def toy_field(draws=2):
+    field = NodeField.__new__(NodeField)
+    field.settings = PipelineSettings(generation=GenerationSettings(draws=draws))
+    field.refiner = None
+    field.scorer = lambda q, candidates: np.array([c.graph.graph["id"] for c in candidates])
+    observed = []
+    def propose(q, *, seed):
+        proposals = []
+        for _ in q:
+            i = len(observed)
+            observed.append(i)
+            proposals.append(SimpleNamespace(node_count=2, edge_count=1, id=i))
+        return proposals
+    def decode(proposal):
+        graph = nx.path_graph(2)
+        graph.graph["id"] = proposal.id
+        return None if proposal.id % 5 == 0 else GraphCandidate(graph, proposal)
+    field.propose, field.decoder = propose, decode
+    return field, observed
+
+
+def test_bounded_sampling_retries_rejections_and_keeps_feasible_only():
+    field, observed = toy_field()
+    accept = lambda graphs: np.array([g.graph["id"] % 2 == 0 for g in graphs], dtype=bool)
+    result = field.generate_samples([1., 2.], n_samples=3, max_attempts=9,
+                                    candidate_filter=accept, batch_size=3)
+    assert [c.graph.graph["id"] for c in result.candidates] == [2, 4, 6]
+    assert result.statistics["returned"] == 3
+    assert result.attempts == len(observed) <= 9
+    assert result.statistics["rejected_invalid"] == 2
+    assert result.statistics["rejected_infeasible"] > 0
+    assert not result.statistics["exhausted"]
+
+
+def test_bounded_sampling_hard_cap_even_if_all_rejected():
+    field, observed = toy_field()
+    result = field.generate_samples([1., 2.], n_samples=4, max_attempts=5,
+                                    candidate_filter=lambda gs: np.zeros(len(gs), bool))
+    assert len(observed) == result.attempts == 5
+    assert result.candidates == []
+    assert result.statistics["exhausted"]
+    assert result.statistics["acceptance_rate"] == 0
+
+
+def test_generate_filter_applies_before_ranking_and_requires_boolean():
+    field, _ = toy_field(draws=4)
+    result = field.generate([[1., 2.]], seed=9,
+                            candidate_filter=lambda gs: np.array([g.graph["id"]==3 for g in gs]))
+    assert result[0].graph.graph["id"] == 3
+    with pytest.raises(ValueError, match="Boolean"):
+        field.generate_samples([1.,2.], n_samples=1, candidate_filter=lambda gs: np.ones(len(gs)))
+
+
+def test_disabled_filter_keeps_decoded_candidates():
+    field, _ = toy_field()
+    result = field.generate_samples([1.,2.], n_samples=3, max_attempts=10)
+    assert len(result.candidates)==3
+    assert result.statistics["rejected_infeasible"] == 0

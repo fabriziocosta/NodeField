@@ -82,6 +82,32 @@ class GraphCandidate:
     diagnostics: dict = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class SampleResult:
+    """Bounded sampling outcome. Attempts count individual decoded proposals."""
+
+    candidates: list[GraphCandidate]
+    requested: int
+    max_attempts: int
+    attempts: int
+    decoded: int
+    feasible: int
+
+    @property
+    def statistics(self):
+        return dict(requested=self.requested, returned=len(self.candidates),
+                    max_attempts=self.max_attempts, attempts=self.attempts,
+                    decoded=self.decoded, feasible=self.feasible,
+                    rejected_invalid=self.attempts-self.decoded,
+                    rejected_infeasible=self.decoded-self.feasible,
+                    acceptance_rate=self.feasible/self.attempts if self.attempts else 0.,
+                    exhausted=len(self.candidates)<self.requested)
+
+
+class CandidateFilter(Protocol):
+    def __call__(self, graphs: Sequence[nx.Graph]) -> np.ndarray: ...
+
+
 class RequestPlanner(Protocol):
     def __call__(self, conditions: np.ndarray) -> RequestPlan: ...
 
@@ -489,7 +515,33 @@ class NodeField:
             raise ValueError("Scorer must return one finite discrepancy per candidate")
         return scores
 
-    def generate(self, conditions, *, seed=None) -> list[GraphCandidate | None]:
+    @staticmethod
+    def _accepted(candidates, candidate_filter):
+        if candidate_filter is None:
+            return np.ones(len(candidates), dtype=bool)
+        if not candidates:
+            return np.zeros(0, dtype=bool)
+        accepted = np.asarray(candidate_filter([candidate.graph for candidate in candidates]))
+        if accepted.shape != (len(candidates),) or accepted.dtype != np.bool_:
+            raise ValueError("Candidate filter must return one Boolean per graph")
+        return accepted
+
+    def _refine_candidate(self, condition, best, candidate_filter=None, *, score=None):
+        if not self.settings.generation.refine_rounds:
+            return best
+        if score is None:
+            score = self._score(condition, [best])[0]
+        for _ in range(self.settings.generation.refine_rounds):
+            proposed = self._validate_candidate(self.refiner(condition, best), best.proposal)
+            if proposed is None or not self._accepted([proposed], candidate_filter)[0]:
+                break
+            value = self._score(condition, [proposed])[0]
+            if value >= score:
+                break
+            best, score = proposed, value
+        return best
+
+    def generate(self, conditions, *, seed=None, candidate_filter=None) -> list[GraphCandidate | None]:
         """Decode, select and refine exactly one candidate per request."""
         q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
         settings = self.settings.generation
@@ -510,6 +562,10 @@ class NodeField:
                 candidate = self._validate_candidate(self.decoder(proposal), proposal)
                 if candidate is not None:
                     candidates[i].append(candidate)
+        if candidate_filter is not None:
+            flat = [candidate for pool in candidates for candidate in pool]
+            accepted = iter(self._accepted(flat, candidate_filter))
+            candidates = [[candidate for candidate in pool if next(accepted)] for pool in candidates]
         output = []
         for condition, pool in zip(q, candidates):
             if not pool:
@@ -517,15 +573,53 @@ class NodeField:
                 continue
             scores = self._score(condition, pool)
             i = int(np.argmin(scores))
-            best = pool[i]
-            score = scores[i]
-            for _ in range(settings.refine_rounds):
-                proposed = self._validate_candidate(self.refiner(condition, best), best.proposal)
-                if proposed is None:
-                    break
-                value = self._score(condition, [proposed])[0]
-                if value >= score:
-                    break
-                best, score = proposed, value
-            output.append(best)
+            output.append(self._refine_candidate(condition, pool[i], candidate_filter, score=scores[i]))
         return output
+
+    def generate_samples(self, condition, *, n_samples, max_attempts=None,
+                         candidate_filter=None, seed=None, batch_size=64, verbose=0) -> SampleResult:
+        """Generate accepted samples for one condition, with a strict proposal cap.
+
+        Every valid decoded graph is tested by the optional Boolean filter.
+        Preserve all feasible samples until the requested count is reached;
+        when the final batch contains surplus, keep those scoring best against
+        the condition. No threshold relaxation or infeasible fallback.
+        """
+        if not isinstance(n_samples, (int, np.integer)) or n_samples < 1:
+            raise ValueError("n_samples must be a positive integer")
+        if max_attempts is None:
+            max_attempts = 10 * n_samples
+        if (not isinstance(max_attempts, (int, np.integer)) or max_attempts < 1
+                or not isinstance(batch_size, (int, np.integer)) or batch_size < 1):
+            raise ValueError("max_attempts and batch_size must be positive integers")
+        q = np.atleast_2d(np.asarray(condition, dtype=np.float32))
+        if q.ndim != 2 or len(q) != 1:
+            raise ValueError("generate_samples requires exactly one condition vector")
+        settings = self.settings.generation
+        if settings.refine_rounds and (self.refiner is None or self.scorer is None):
+            raise ValueError("Refinement requires a refiner and scorer")
+        seed = settings.seed if seed is None else int(seed)
+        result = []
+        attempts = decoded = feasible = 0
+        from tqdm.auto import tqdm
+        with tqdm(total=max_attempts, desc='Generate samples', unit='proposal', disable=not verbose) as progress:
+            while len(result) < n_samples and attempts < max_attempts:
+                missing = n_samples - len(result)
+                count = min(batch_size, max_attempts-attempts, missing*settings.draws)
+                pool = []
+                for proposal in self.propose(np.repeat(q, count, axis=0), seed=seed+attempts):
+                    candidate = self._validate_candidate(self.decoder(proposal), proposal)
+                    if candidate is not None:
+                        pool.append(candidate)
+                attempts += count
+                decoded += len(pool)
+                accepted = [c for c, keep in zip(pool, self._accepted(pool, candidate_filter)) if keep]
+                feasible += len(accepted)
+                if len(accepted) > missing:
+                    order = np.argsort(self._score(q[0], accepted), kind="stable")[:missing]
+                    accepted = [accepted[i] for i in order]
+                result.extend(self._refine_candidate(q[0], c, candidate_filter) for c in accepted)
+                progress.update(count)
+                if verbose:
+                    progress.set_postfix(accepted=f'{len(result)}/{n_samples}', feasible=feasible)
+        return SampleResult(result, int(n_samples), int(max_attempts), attempts, decoded, feasible)

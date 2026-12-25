@@ -183,3 +183,31 @@ With `patience=None` the run uses its full step budget; best restoration still
 works if a validation factory is supplied. In molecular experiments, a fixed
 fraction of non-test scaffold groups is reserved for validation. The original
 test assignment is unchanged.
+
+### Optional Boolean molecular feasibility
+
+Fit the five-level structural support estimator using only the original
+training corpus, then save the fitted NodeField as usual:
+
+```python
+study.fit_feasibility(corpus.train(), verbose=1)
+model.save(run / "model.pkl")
+result = model.generate_samples(
+    condition, n_samples=12, max_attempts=120,
+    candidate_filter=study.feasibility_estimator.predict,
+    seed=42, verbose=1,
+)
+print(result.statistics)
+```
+
+The feasibility predicate returns one Boolean per decoded graph. There is
+no probability threshold and no negative training corpus. Rejection sampling
+counts every individual proposal, stops at the requested count or strict
+budget, and never returns a rejected graph. Surplus feasible proposals in
+the final batch are ranked by the existing conditioning scorer. The returned
+statistics distinguish decoder failures from feasibility rejections.
+
+Notebooks 02 and 04 select this option by default; turn
+`USE_FEASIBILITY=False` to disable it. For older saved models, notebook 04
+fits and caches a filter using only the original training split, leaving the
+model archive and checksum untouched.

@@ -892,6 +892,35 @@ def sample_hyperparameter_configuration(
     return sampled
 
 
+def build_molecular_feasibility_estimator(
+    *, unlabeled_radius=2, valence_radius=1, unlabeled_nbits=19,
+    valence_nbits=19, cycle_nbits=19, parallel=True, backend="loky", n_jobs=None,
+):
+    """Build the existing five-level Boolean molecular structural filter."""
+    if not _has_demo_feasibility_support():
+        return None
+
+    def estimator(operator, nbits):
+        return FeasibilityEstimatorFeatureCannotExist(
+            decomposition_function=operator, nbits=nbits,
+            parallel=parallel, backend=backend, n_jobs=n_jobs,
+        )
+
+    return FeasibilityEstimator(
+        [
+            estimator(neighborhood(radius=valence_radius), valence_nbits),
+            estimator(_build_demo_operator(cycle), cycle_nbits),
+            estimator(compose(connected_component(), unlabel(), merge(use_edges=True),
+                              filter_by_edge_label(must_have_one_of=['aromatic']), edge()), cycle_nbits),
+            estimator(compose(neighborhood(radius=unlabeled_radius), unlabel()), unlabeled_nbits),
+            estimator(compose(combination(number_of_elements=(2,3), distance=0), cycle(), unlabel()),
+                      cycle_nbits),
+        ],
+        estimator_names=["valence", "cycle", "aromatic", "structure", "cycle_composition"],
+        parallel=parallel,
+    )
+
+
 def build_graph_generator(
     verbose=2,
     nbits=None,
@@ -1032,84 +1061,17 @@ def build_graph_generator(
         use_edges_as_features=graph_vectorizer_use_edges_as_features,
     )
 
-    feasibility_estimator = None
-    if _has_demo_feasibility_support():
-        feasibility_size = WithinRangeFeasibilityEstimatorFromNumericalFunction(
-            numerical_function=lambda graph: len(graph),
-            quantile=feasibility_size_quantile,
-        )
-        feasibility_unlabeled_structure = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=compose(neighborhood(radius=feasibility_unlabeled_radius), unlabel()),
-            nbits=feasibility_unlabeled_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_edge = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=_build_demo_operator(edge),
-            nbits=feasibility_valence_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_path = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=_build_demo_operator(path, number_of_edges=2),
-            nbits=feasibility_valence_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_valence = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=neighborhood(radius=feasibility_valence_radius),
-            nbits=feasibility_valence_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_cycle = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=_build_demo_operator(cycle),
-            nbits=feasibility_cycle_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_cycle_composition = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=compose(combination(number_of_elements=(2,3), distance=0), cycle(), unlabel()),
-            nbits=feasibility_cycle_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_aromatic = FeasibilityEstimatorFeatureCannotExist(
-            decomposition_function=compose(connected_component(), unlabel(), merge(use_edges=True), filter_by_edge_label(must_have_one_of=['aromatic']), edge()),
-            nbits=feasibility_cycle_nbits,
-            parallel=feasibility_parallel,
-            backend=feasibility_backend,
-            n_jobs=feasibility_n_jobs,
-        )
-        feasibility_estimator = FeasibilityEstimator(
-            [
-                # feasibility_size,
-                #feasibility_edge,
-                #feasibility_path,
-                feasibility_valence,
-                feasibility_cycle,
-                feasibility_aromatic,
-                feasibility_unlabeled_structure,
-                feasibility_cycle_composition,
-            ],
-            estimator_names=[
-                #"edge",
-                #"path",
-                "valence",
-                "cycle",
-                "aromatic",
-                "structure",
-                "cycle_composition"
-            ],
-        )
-        feasibility_estimator = ensure_demo_feasibility_estimator(feasibility_estimator)
-    else:
+    feasibility_estimator = build_molecular_feasibility_estimator(
+        unlabeled_radius=feasibility_unlabeled_radius,
+        valence_radius=feasibility_valence_radius,
+        unlabeled_nbits=feasibility_unlabeled_nbits,
+        valence_nbits=feasibility_valence_nbits,
+        cycle_nbits=feasibility_cycle_nbits,
+        parallel=feasibility_parallel,
+        backend=feasibility_backend,
+        n_jobs=feasibility_n_jobs,
+    )
+    if feasibility_estimator is None:
         if feasibility_oracle_candidates_per_attempt or use_feasibility_filtering:
             warnings.warn(
                 "Optional dependencies 'abstractgraph' and 'abstractgraph_ml' are not installed; "

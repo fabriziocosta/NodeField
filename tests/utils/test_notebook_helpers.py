@@ -147,3 +147,18 @@ def test_primary_molecular_training_keeps_validation_and_best_restoration():
     assert any("validation_batches" in keys(call) for call in names("fit"))
     assert names("prepare_validation_batches")
     assert len(names("save")) == 1
+
+
+def test_molecular_notebooks_enable_optional_boolean_feasibility():
+    for name in ("02_train_zinc.ipynb", "04_generate.ipynb"):
+        path = NOTEBOOK_ROOT/"molecular"/name
+        notebook = json.loads(path.read_text())
+        source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
+        assert "USE_FEASIBILITY = True" in source
+        if name.startswith("02"):
+            assert "study.fit_feasibility(corpus.train()" in source
+            assert "model.save(" in source
+        else:
+            assert "model.generate_samples(" in source
+            assert "max_attempts=MAX_ATTEMPTS" in source
+            assert "candidate_filter=feasibility.predict" in source
