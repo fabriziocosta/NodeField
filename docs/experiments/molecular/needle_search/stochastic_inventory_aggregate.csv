@@ -1,0 +1,3 @@
+strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
+adaptive,12,3,10,3,0,0,1.077856169029253,66.91666666666667,726.0,0,0.8755681818181819,1.5833333333333333,3,63.416666666666664
+stochastic_inventory,12,2,11,0,0,0,1.0746681447352535,74.58333333333333,731.3333333333334,0,0.9304853070185467,35.666666666666664,2,63.416666666666664

@@ -1,0 +1,5 @@
+strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
+adaptive,10,4,10,2,0,0,1.033767793137708,87.6,636.0,1,0.8880434782608695,1.5,3,71.6
+fixed,10,4,10,2,0,0,1.0165028297123881,74.2,717.6,0,0.8,1.0,4,71.6
+local_only,10,5,10,5,0,0,1.0002565964504988,95.7,419.3,0,0.0,3.0,4,71.6
+hybrid_stall,10,5,10,3,0,0,1.0051484553695078,88.7,470.5,0,0.6516504126031508,1.6,5,71.6

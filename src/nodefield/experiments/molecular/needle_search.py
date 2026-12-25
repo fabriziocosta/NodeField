@@ -701,7 +701,8 @@ def panel_summary(table):
     )
     if "target_inventory_found" in frame:
         summary=summary.join(queries.agg(target_inventory_found=("target_inventory_found","sum"),
-                                        mean_new_inventory_fraction=("new_inventory_fraction","mean")))
+                                        mean_new_inventory_fraction=("new_inventory_fraction","mean"),
+                                        mean_distinct_inventories=("distinct_generated_inventories","mean")))
     return summary
 
 
