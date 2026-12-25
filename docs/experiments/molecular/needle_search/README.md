@@ -15,6 +15,8 @@ Strategies:
 - **Anchor mix:** 75% best actual descriptor plus 25% elite mean.
 - **Restart mix:** alternate anchor-mix exploitation and the original broad centroid.
 - **Hybrid:** use the first centroid, then split each round equally between neural generation and generic typed-edge edits around the closest three observed graphs.
+- **Hybrid-stall:** start with neural generation and restart from the original mean only when an oracle-guided local edit round stalls.
+- **Local-first:** same restart rule but first explore actual local graph edits; test on an additional disjoint panel.
 - **Local only:** no neural generation; walk the same generic typed-edge edits from the closest observed graphs. This is a critical control for the value of the generative model. Both use the same caps on actual oracle queries and on attempted graph proposals.
 
 For cosine distance, if the unit hidden target is t and unit observed descriptor rows are U, the oracle gives s = U t = 1 − distance. A nonnegative projection onto the span of observed rows is found by minimizing aᵀ(U Uᵀ)a − 2sᵀa over nonnegative a. Convert a to convex raw-descriptor weights using row norms. This uses only observed rows and scalar scores; it does not access t. The continuous projection is not necessarily realizable by a molecule.
@@ -34,3 +36,20 @@ The 5 exploratory targets are not a reliable estimate of generalization. For the
 The continuous arithmetic centroid already beats the nearest removed real molecule on 93 of all 100 possible needles in the original test pool. This establishes the geometric potential but **does not count as molecular recovery**: arbitrary averages of raw NSPPK descriptors may not correspond to valid molecules. The inverse model must realize a discrete graph and may lose that advantage. Rounding only the node and edge count coordinates leaves the same 93/100 arithmetic successes. In the expanded 1,000-molecule pool, among 100 predetermined random targets the arithmetic centroid beats the closest removed on 77/100 and the oracle-weighted centroid on 82/100 (also unchanged after count rounding). The measured CSVs include both rounded and unrounded distances.
 
 Optional centroid refinement applies the existing generic re-encoding graph search to the visible descriptor, minimizing its cosine or relative L2 discrepancy while preserving node inventory, edge count, connectivity and chemistry. With learned feasibility enabled, revised final graphs are accepted only if the Boolean estimator also accepts them; a stricter per-edit mode is available. It never uses the hidden target in its local objective. Refinement evaluations are explicitly separate from the oracle budget.
+
+## Confirmed initial comparisons
+
+For the original-pool confirmation panel (30 targets), the rounded arithmetic centroid itself beats the removed benchmark on 29/30. Realized molecules are much harder. Counts below use every preselected target and the eight-round cap.
+
+| Strategy | Strict wins | Later than round 1 | Matched oracle calls: wins |
+|---|---:|---:|---:|
+| Adaptive elite average | 9/30 | 5 | 9/30 |
+| Fixed mean | 14/30 | 10 | 12/30 |
+| Cosine-weighted elite | 9/30 | 5 | 9/30 |
+| Best anchor | 7/30 | 3 | 7/30 |
+| Local only | 17/30 | 16 | 12/30 |
+| Hybrid-stall | 17/30 | 13 | 12/30 |
+
+Matched oracle budget truncates the candidate sequence to the minimum actual number scored by all six arms on that target (mean 60.87). Local-only and hybrid-stall each uniquely win four trials the other loses, with 13 shared wins. Neither is better than the other overall. No exact recoveries occurred. None of the 30 visible seed populations contains the target's exact atom and edge inventory, so invariant-inventory local edits cannot exactly recover the target by construction; nevertheless they can get closer in descriptor space.
+
+The larger original-proposal benchmark with 1,000 eligible held-out molecules is harder: adaptive wins 5/12, fixed 4/12, archive-weighted 4/12, best anchor 4/12. At matched oracle calls (mean 56), each wins 4/12. Additional local and hybrid controls are evaluated separately.

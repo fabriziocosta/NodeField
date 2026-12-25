@@ -153,3 +153,29 @@ def test_local_neighbors_respect_unique_proposal_budget_and_chemistry():
     identities={canonical_molecular_identity(g) for g in out}
     assert len(identities)==len(out) and p.smiles not in identities
     assert all(len(g)==len(p.graph) and g.number_of_edges()==p.graph.number_of_edges() for g in out)
+
+
+def test_local_first_restarts_neural_sampling_after_stagnation(monkeypatch):
+    from nodefield.experiments.molecular import needle_search as search
+    cases,graphs,domain=fixture()
+    cfg=settings(rounds=2,attempts_per_sample=1)
+    problem=prepare_needle(domain,cases[:6],cfg,target_index=0)
+    local_calls=[]
+    def empty_local(parents,occupied,*,n_samples,max_attempts,seed,feasibility):
+        local_calls.append((n_samples,max_attempts))
+        return [],max_attempts
+    monkeypatch.setattr(search,"sample_local_neighbors",empty_local)
+    class FakeModel:
+        domain_adapter=domain
+        def __init__(self):self.calls=0
+        def generate_samples(self,q,*,deduplicator,n_samples,max_attempts,**kwargs):
+            self.calls+=1
+            assert canonical_molecular_identity(graphs[6]) not in {p.smiles for p in problem.available}
+            return SampleResult([SimpleNamespace(graph=graphs[6])],n_samples,max_attempts,1,1,1)
+    model=FakeModel()
+    result=search_needle(model,problem.available,problem.oracle,cfg,strategy="local_first",verbose=0)
+    assert local_calls==[(1,1)]
+    assert model.calls==1
+    assert result.rounds[0].sampling["local_proposals"]==1
+    assert result.rounds[1].sampling["neural_proposals"]==1
+    assert result.rounds[-1].proposals==2 and result.rounds[-1].oracle_calls==1

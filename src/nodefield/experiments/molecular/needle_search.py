@@ -368,12 +368,13 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
     elite graphs, and half on the generator. Local-only is a mutation baseline
     with no neural generation. Hybrid-stall generates the initial mean, then
     exploits local moves until a round makes no progress, restarting broad
-    neural sampling only on stagnation. All begin from exactly the same visible neighbors, with the same seed
+    neural sampling only on stagnation. Local-first uses that same restart
+    policy but starts with an actual local edit round. All begin from exactly the same visible neighbors, with the same seed
     schedule and proposal ceilings. No target/removed molecules or benchmark
     score enter this function; no training or oracle-gradient access occurs.
     """
-    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix", "hybrid", "hybrid_stall", "local_only"):
-        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix, restart_mix, hybrid, hybrid_stall or local_only")
+    if strategy not in ("adaptive", "fixed", "cosine_weighted", "cosine_archive", "best_anchor", "anchor_mix", "restart_mix", "hybrid", "hybrid_stall", "local_first", "local_only"):
+        raise ValueError("Choose adaptive, fixed, cosine_weighted, cosine_archive, best_anchor, anchor_mix, restart_mix, hybrid, hybrid_stall, local_first or local_only")
     if strategy in ("cosine_weighted", "cosine_archive") and settings.distance != "cosine":
         raise ValueError("Cosine weighting requires the cosine-distance oracle")
     initial = tuple(sorted(available, key=lambda p:p.distance))
@@ -401,9 +402,9 @@ def search_needle(model, available, oracle: Callable, settings: SearchSettings, 
         q = mean_condition(parents, weights)
         proxy = cosine_centroid_proxy(parents, weights) if settings.distance == "cosine" else None
         start = time.perf_counter()
-        local_count = (settings.samples if strategy == "local_only" else
+        local_count = (settings.samples if strategy in ("local_only","local_first") else
                        settings.samples//2 if strategy == "hybrid" and round_index>1 else 0)
-        if strategy == "hybrid_stall" and round_index>1:
+        if strategy in ("hybrid_stall","local_first") and round_index>1:
             # Start by exploiting the best actual observed graphs. A local
             # round without improvement triggers a broad neural restart.
             previous=history[-1]
@@ -691,7 +692,7 @@ def show_panel(table):
     """Render strict success frequencies and per-needle distance ratios."""
     import matplotlib.pyplot as plt
     summary=panel_summary(table)
-    fig,ax=plt.subplots(1,2,figsize=(11,4.6),layout="constrained")
+    fig,ax=plt.subplots(1,2,figsize=(13,5),layout="constrained")
     labels=list(summary.index)
     x=np.arange(len(labels))
     wins=summary.strict_wins/summary.needles
@@ -710,7 +711,7 @@ def show_panel(table):
     ax[1].set(xticks=x,xticklabels=labels,ylabel="Best synthesized / nearest removed distance")
     ax[1].legend()
     for a in ax:
-        a.tick_params(axis="x",labelrotation=20)
+        a.tick_params(axis="x",labelrotation=35,labelsize=9)
         a.grid(axis="y",alpha=.15)
     return _figure_image(fig)
 
