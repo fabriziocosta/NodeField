@@ -1,5 +1,7 @@
 # Architecture
 
+For the conceptual motivation behind the design, see [From Intention to Structure](PHILOSOPHY.md).
+
 NodeField generates a graph G conditioned on a vector q. The condition and the
 node representation can be different feature spaces. In particular, the
 conditioning vector may be an NSPPK descriptor, a few structural parameters,

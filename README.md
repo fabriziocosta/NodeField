@@ -43,6 +43,7 @@ best_graph = result.best_graph
 
 ## Documentation
 
+- [Philosophy: From Intention to Structure](docs/PHILOSOPHY.md): the conceptual principles of conditional construction, collective organization, structural expertise, feedback and learning.
 - [Architecture](docs/ARCHITECTURE.md): the shared algorithm, modular stages and feedback.
 - [API](docs/API.md): settings, training, generation, and oracle optimization.
 - [Reflective generation](docs/REFLECTIVE_GENERATION.md): architecture evolution, reciprocal context feedback, and learning from verified corrections.
