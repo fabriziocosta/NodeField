@@ -182,8 +182,11 @@ class _ObserverCorrection:
         self.model,self.observer,self.q=model,observer,q
         self.settings=model.context.settings
         self.scale=model.context.scale
+        self.project=observer.project_for(q) if hasattr(observer,"project_for") else None
     def predict(self,x,mask,target_dim=None):
         a,d,e=head_probabilities(self.model,x,mask,self.q)
+        if self.project is not None:
+            a,d,e=self.project(a,d,e,mask)
         return self.observer(x,mask,a,d,e)
 
 

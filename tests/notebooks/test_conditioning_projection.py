@@ -60,3 +60,30 @@ def test_differentiable_typed_head_matches_inference():
     torch.testing.assert_close(a,a0);torch.testing.assert_close(d,d0)
     torch.testing.assert_close(e,e0[...,1:])
     assert torch.autograd.grad(e.sum(), x)[0].abs().sum()>0
+
+
+def test_inventory_projection_balances_expected_counts_and_gradients():
+    from nodefield_notebooks.inventory_context_study import inventory_projection
+    torch.manual_seed(93)
+    mask=torch.tensor([[True]*5,[True]*3+[False]*2])
+    node=torch.randn(2,5,3,requires_grad=True).softmax(-1)
+    v=torch.randn(2,5,5,3,requires_grad=True)
+    p=((v+v.transpose(1,2))/2).softmax(-1)[...,1:]
+    edge_count=torch.tensor([5.,2.])
+    node_count=torch.tensor([[2.,2.,1.],[0.,2.,1.]])
+    edge_types=torch.tensor([[3.,2.],[2.,0.]])
+    a,d,e=inventory_projection(node,torch.zeros(2,5),p,mask,edge_count,node_count,
+                               edge_types,iterations=60)
+    torch.testing.assert_close(a.sum(1),node_count,atol=2e-4,rtol=2e-4)
+    torch.testing.assert_close(e.sum((1,2))/2,edge_types,atol=2e-4,rtol=2e-4)
+    torch.testing.assert_close(d.sum(1),2*edge_count,atol=2e-4,rtol=2e-4)
+    torch.testing.assert_close(e,e.transpose(1,2))
+    assert torch.equal(e[:,torch.arange(5),torch.arange(5)],torch.zeros(2,5,2))
+    grad=torch.autograd.grad(e.square().sum()+a.square().sum(),(v,node))
+    assert all(torch.isfinite(g).all() and g.abs().sum()>0 for g in grad)
+    perm=torch.tensor([2,0,4,1,3])
+    ap,dp,ep=inventory_projection(node[:,perm],torch.zeros(2,5),p[:,perm][:,:,perm],
+                                  mask[:,perm],edge_count,node_count,edge_types,iterations=60)
+    torch.testing.assert_close(ap,a[:,perm])
+    torch.testing.assert_close(dp,d[:,perm])
+    torch.testing.assert_close(ep,e[:,perm][:,:,perm])
