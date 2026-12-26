@@ -29,6 +29,7 @@ class AnchorVariant:
     temperature: float | None = None
     pair_distance_weight: float = 0.
     projection: str = "joint"
+    pair_enabled: bool = True
     type_weight: float | None = None
 
 
@@ -45,6 +46,8 @@ ARTIFICIAL = (
 
 def configure_anchors(adapter, variant, *, domain):
     """Decorate existing node features without changing the feasibility policy."""
+    if not variant.pair_enabled:
+        return adapter
     original = adapter.node_transformer
     wrapper = DistancePairNodeTransformer(original, max_distance=variant.max_distance,
         pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
@@ -63,7 +66,8 @@ def configure_anchors(adapter, variant, *, domain):
 
 
 def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mps",
-                 train_limit=None, test_offset=None, test_limit=None, long_budget=None):
+                 train_limit=None, test_offset=None, test_limit=None, long_budget=None,
+                 validation_limit=None):
     """Use the previous reference splits and schedules as exact comparison controls."""
     run=Path(run)
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
@@ -78,7 +82,8 @@ def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mp
     long_budget=disjoint if long_budget is None else long_budget
     steps=dict(head_steps=800,node_steps=1600,flow_steps=1200,adapt_steps=600) if long_budget else {}
     train=saved_split(manifest,split="train",limit=train_limit)
-    val=saved_split(manifest,split="validation",limit=64 if disjoint else 32)
+    validation_limit=(64 if disjoint else 32) if validation_limit is None else validation_limit
+    val=saved_split(manifest,split="validation",limit=validation_limit)
     test=heldout_references(manifest,limit=test_offset+test_limit,seed=291)[test_offset:]
     base=NodeField.load(run,device="cpu")
     (output/"protocol.json").write_text(json.dumps(dict(
