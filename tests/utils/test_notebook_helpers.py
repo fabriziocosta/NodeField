@@ -16,9 +16,10 @@ MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "04_generate_artificial.ipynb",
     NOTEBOOK_ROOT / "05_needle_in_haystack.ipynb",
 ]
+EXPERIMENT_NOTEBOOKS = [NOTEBOOK_ROOT / "experiments" / "01_error_sources.ipynb"]
 
 
-@pytest.mark.parametrize("folder", ["", "src", "src/nodefield_notebooks"])
+@pytest.mark.parametrize("folder", ["", "src", "src/nodefield_notebooks", "experiments"])
 def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folder):
     monkeypatch.chdir(NOTEBOOK_ROOT / folder)
 
@@ -47,7 +48,7 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
 
 
 def test_retired_generator_notebooks_are_absent():
-    assert not (NOTEBOOK_ROOT / "experiments").exists()
+    assert sorted((NOTEBOOK_ROOT / "experiments").rglob("*.ipynb")) == EXPERIMENT_NOTEBOOKS
     assert not (NOTEBOOK_ROOT / "archive").exists()
 
 
@@ -67,7 +68,7 @@ def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
 
 def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
     import nbformat
-    for path in MAINTAINED_NOTEBOOKS:
+    for path in MAINTAINED_NOTEBOOKS + EXPERIMENT_NOTEBOOKS:
         notebook = json.loads(path.read_text())
         nbformat.validate(nbformat.read(path, as_version=4))
         for index, cell in enumerate(notebook["cells"]):
@@ -87,8 +88,8 @@ def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
 def test_notebook_filenames_follow_reading_order():
     active = sorted(p for p in NOTEBOOK_ROOT.rglob("*.ipynb")
                     if "archive" not in p.relative_to(NOTEBOOK_ROOT).parts)
-    assert active == MAINTAINED_NOTEBOOKS
-    assert [p.name[:3] for p in active] == [f"{i:02d}_" for i in range(1, 6)]
+    assert active == MAINTAINED_NOTEBOOKS + EXPERIMENT_NOTEBOOKS
+    assert [p.name[:3] for p in MAINTAINED_NOTEBOOKS] == [f"{i:02d}_" for i in range(1, 6)]
     assert not (NOTEBOOK_ROOT / "archive").exists()
 
 
