@@ -81,6 +81,40 @@ def distance_pair_features(graph, *, max_distance=6, nbits=8,
                       shape=(len(nodes), max_distance * width)).tocsr()
 
 
+def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8):
+    """Aggregate remote abstract-fragment counts in disjoint distance shells.
+
+    For each unordered pair at distance d, each endpoint receives the other's
+    base feature row in shell d. Unlike hashing the entire endpoint signature,
+    this retains partial matches of shared abstract fragments. Re-hash base
+    feature columns into a bounded shell width; no graph IDs or labels enter
+    beyond the supplied base transformer.
+    """
+    base=csr_matrix(base_rows).tocoo()
+    nodes=list(graph);n=len(nodes)
+    if base.shape[0]!=n or max_distance<1 or not 1<=nbits<=20:
+        raise ValueError("Invalid base-row shape or shell configuration")
+    if graph.is_directed() or graph.is_multigraph():
+        raise ValueError("Distance shells require an undirected simple graph")
+    width=1<<nbits
+    # The base feature columns are already stable structural hash IDs.
+    # Folding them bounds each shell while preserving its separate distance.
+    folded=coo_matrix((base.data,(base.row,base.col%width)),shape=(n,width)).tocsr()
+    indices={u:i for i,u in enumerate(nodes)}
+    rr=[[] for _ in range(max_distance)]
+    cc=[[] for _ in range(max_distance)]
+    for i,u in enumerate(nodes):
+        for v,d in nx.single_source_shortest_path_length(graph,u,cutoff=max_distance).items():
+            j=indices[v]
+            if j<=i:continue
+            rr[d-1].extend((i,j));cc[d-1].extend((j,i))
+    shells=[]
+    for rows,cols in zip(rr,cc):
+        adjacency=coo_matrix((np.ones(len(rows),dtype=np.float32),(rows,cols)),shape=(n,n)).tocsr()
+        shells.append(adjacency@folded)
+    return hstack(shells,format="csr")
+
+
 class DistancePairNodeTransformer:
     """Append distance-aware pair interpretations to a supplied node transformer.
 
@@ -95,7 +129,7 @@ class DistancePairNodeTransformer:
             raise ValueError("pair_weight must be finite and positive")
         if max_distance < 1 or not 1 <= pair_nbits <= 20:
             raise ValueError("Invalid distance or hash width")
-        if endpoint_context not in ("label","degree","neighborhood"):
+        if endpoint_context not in ("label","degree","neighborhood","fragments"):
             raise ValueError("Unknown endpoint context")
         self.node_transformer = node_transformer
         self.max_distance = max_distance
@@ -112,7 +146,12 @@ class DistancePairNodeTransformer:
         hook = getattr(self.node_transformer, "preparation_progress", None)
         return hook(verbose) if callable(hook) else nullcontext()
 
-    def pair_rows(self, graph):
+    def pair_rows(self, graph, base_rows=None):
+        if self.endpoint_context=="fragments":
+            if base_rows is None:
+                base_rows=self.node_transformer.transform([graph])[0]
+            return distance_fragment_shells(graph,base_rows,max_distance=self.max_distance,
+                                            nbits=self.pair_nbits)
         return distance_pair_features(graph, max_distance=self.max_distance,
                                       nbits=self.pair_nbits,
                                       endpoint_context=self.endpoint_context,
@@ -127,6 +166,6 @@ class DistancePairNodeTransformer:
         for graph, rows in zip(graphs, base):
             if rows.shape[0] != len(graph):
                 raise ValueError("Base transformer must return one row per node")
-            pairs = self.pair_rows(graph)
+            pairs = self.pair_rows(graph,rows)
             result.append(hstack((csr_matrix(rows), self.pair_weight * pairs), format="csr"))
         return result

@@ -307,6 +307,35 @@ context reconstruction. The same transformer computes the condition on
 generated graphs for direct independent feedback. Counts are learned unless
 the caller supplies an explicit valid count callback.
 
+## Add distance-indexed node anchors
+
+```python
+from nodefield import DistancePairNodeTransformer, BlockTruncatedSVD
+from functools import partial
+
+anchored_transformer = DistancePairNodeTransformer(
+    transformer, max_distance=6, pair_nbits=8,
+    endpoint_context="neighborhood", use_labels=True,
+)
+# Supply anchored_transformer as GraphAdapter(node_transformer=...).
+# Use endpoint_context="label", "degree", "neighborhood" or "fragments".
+# For an unlabeled structural prior use use_labels=False and an unlabeled
+# base transformer. The fragments mode inherits the base feature semantics.
+
+# Optional, reserve equal SVD budgets for base and pair blocks:
+# projection_factory=partial(BlockTruncatedSVD, block_sizes=(base_width, 6*256))
+
+# Optional, supervise pairwise geodesic distances during training:
+# ExperimentConfig(..., pair_distance_weight=.7, max_pair_distance=6)
+# After fitting such a head, model.head.set_distance_fusion(.25) can blend
+# distance-one and direct edge probabilities; zero retains ordinary behavior.
+```
+
+All pair features are computed from real graphs for training or from a
+candidate when re-embedding it, not from the hidden reference during
+generation. A shared `NodeSumCondition(anchored_transformer)` can also use the
+augmented raw node rows as the conditioning representation.
+
 ## Select a conditional node-field generator
 
 `ExperimentConfig(field_model="regression")` selects the existing direct

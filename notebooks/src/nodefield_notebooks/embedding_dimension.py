@@ -31,6 +31,26 @@ def _energy(svd, rows):
     return numerator / max(denominator, 1e-12)
 
 
+def _pair_projection_metrics(projection, rows, transformer):
+    from nodefield import DistancePairNodeTransformer
+    if not isinstance(transformer,DistancePairNodeTransformer):
+        return {}
+    pair_width=transformer.max_distance*(1<<transformer.pair_nbits)
+    split=rows.shape[1]-pair_width
+    components=projection.components_
+    embedded=projection.transform(rows)
+    result={}
+    for name,lo,hi in (("base",0,split),("pairs",split,rows.shape[1])):
+        actual=rows[:,lo:hi].tocoo()
+        reconstruction=embedded@components[:,lo:hi]
+        raw_energy=float(actual.multiply(actual).sum())
+        error=raw_energy+float(np.square(reconstruction).sum(dtype=np.float64))
+        error-=2*float(np.sum(actual.data*reconstruction[actual.row,actual.col],dtype=np.float64))
+        result[f"{name}_energy_retained"]=1-error/max(raw_energy,1e-12)
+    result["pair_basis_share"]=float(np.square(components[:,split:]).sum()/len(components))
+    return result
+
+
 def representation_metrics(adapter, examples):
     graphs = adapter.graphs(examples)
     if hasattr(adapter.kernel,"root_svd"):
@@ -40,10 +60,12 @@ def representation_metrics(adapter, examples):
         return dict(node_energy=_energy(adapter.kernel.local_svd, nodes),
                     graph_energy=_energy(adapter.kernel.root_svd, sums),
                     node_explained_variance=float(adapter.kernel.local_svd.explained_variance_ratio_.sum()),
-                    graph_explained_variance=float(adapter.kernel.root_svd.explained_variance_ratio_.sum()))
+                    graph_explained_variance=float(adapter.kernel.root_svd.explained_variance_ratio_.sum()),
+                    **_pair_projection_metrics(adapter.kernel.local_svd,nodes,adapter.kernel.local_kernel))
     nodes = vstack([csr_matrix(r) for r in adapter.kernel.transform(graphs)])
     return dict(node_energy=_energy(adapter.svd, nodes),
-                node_explained_variance=float(adapter.svd.explained_variance_ratio_.sum()))
+                node_explained_variance=float(adapter.svd.explained_variance_ratio_.sum()),
+                **_pair_projection_metrics(adapter.svd,nodes,adapter.kernel))
 
 
 def true_embedding_rows(model, references, *, seed):
@@ -70,7 +92,8 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             node_steps=1000, flow_steps=800, adapt_steps=400,
             representation_mode="source", context_mode=None, adapter_configurator=None,
             temperature=None, graph_weight=None, node_scaling=None,
-            feasibility_learning=None, fit_support=False):
+            feasibility_learning=None, fit_support=False, pair_distance_weight=0.,
+            max_pair_distance=6, type_weight=None):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -126,12 +149,14 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
         node_steps=node_steps, seed=seed, patience=None, restore_best=False,
         validation_interval=200, feasibility_learning=feasibility_learning,
         graph_weight=base.settings.training.graph_weight if graph_weight is None else graph_weight,
+        type_weight=base.settings.training.type_weight if type_weight is None else type_weight,
         reverse_weight=.005 if context_mode!="sum" else 0.)
     config = ExperimentConfig(
         "embedding-dimension", capacity=source["capacity"], embedding_dim=dimension,
         width=source["width"], layers=source["layers"], heads=source.get("heads",4),
         batch_size=batch_size, representation_examples=min(2048,len(train)),
         reverse_steps=source["reverse_steps"], context_mode=context_mode,
+        pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
         seed=seed, device=device, cache_encoded=True, training=settings,
         generation=replace(base.settings.generation,use_feasibility=False,latent_noise=0.))
     corpus = Corpus(lambda:iter(train), lambda:iter(test), provenance, lambda:iter(validation))
@@ -169,7 +194,8 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     timings = dict(dimension=dimension, node_dim=adapter.node_dim,
                    node_representation=adapter.node_representation, context_mode=context_mode,
                    node_scaling=adapter.node_scaling, temperature=temp,
-                   graph_weight=settings.graph_weight,
+                   graph_weight=settings.graph_weight,type_weight=settings.type_weight,
+                   pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
                    condition_dim=adapter.condition_dim, train_count=len(train),
                    validation_count=len(validation), test_count=len(test),
                    prepare_seconds=prepare_s, anchor_seconds=anchor_s,

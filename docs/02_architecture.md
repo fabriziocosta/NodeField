@@ -148,6 +148,28 @@ The conditioning provider can instead be arbitrary and unknown to NodeField;
 a learned linear or nonlinear readout handles that general case. Explicit
 exact-size callbacks are optional, not assumed for arbitrary node sums.
 
+### Long-range node-pair anchors
+
+`DistancePairNodeTransformer` decorates any node transformer with participation
+counts of endpoint pairs at shortest-path distances 1 through a configurable
+cutoff. Each unordered pair contributes to both endpoints. Distance has an
+explicit feature block: the induced subgraph of two nonadjacent vertices
+would otherwise hash identically at distances two and six. Endpoints may
+encode labels, degree, a labeled/unlabeled neighborhood signature, or a
+sum of remote abstract-fragment participation in each distance shell. The
+features are permutation-equivariant and remain compatible with the additive
+`NodeSumCondition`. A `BlockTruncatedSVD` projection can reserve part of the
+latent budget for the pair block instead of fitting a joint projection.
+
+A separate optional **distance auxiliary objective** teaches the existing
+typed head to predict capped shortest-path classes of every active unordered
+node pair, from the same pairwise head activations. It supplies a global
+topological training signal in addition to the ordinary edge/label/degree
+losses; the field receives this loss through its frozen head during training.
+At inference it is disabled by default. An optional probability fusion
+combines edge-existence logits with the distance-one logits without modifying
+the generic MILP decoder.
+
 ### Structural expertise as a representation prior
 
 A domain expert can instead supply an `AbstractGraphNodeTransformer` or use an

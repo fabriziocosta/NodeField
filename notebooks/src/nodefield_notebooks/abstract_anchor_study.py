@@ -27,6 +27,9 @@ class AnchorVariant:
     node_scaling: str | None = None
     graph_weight: float | None = None
     temperature: float | None = None
+    pair_distance_weight: float = 0.
+    projection: str = "joint"
+    type_weight: float | None = None
 
 
 MOLECULAR = (
@@ -47,6 +50,13 @@ def configure_anchors(adapter, variant, *, domain):
         pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
         use_labels=domain=="molecular", pair_weight=variant.pair_weight)
     adapter.node_transformer = wrapper
+    if variant.projection=="block":
+        from functools import partial
+        from nodefield import BlockTruncatedSVD
+        adapter.projection_factory=partial(BlockTruncatedSVD,
+            block_sizes=(1<<original.nbits,variant.max_distance*(1<<variant.pair_nbits)))
+    elif variant.projection!="joint":
+        raise ValueError("Unknown projection policy")
     if variant.condition_sum:
         adapter.condition_provider = NodeSumCondition(wrapper)
     return adapter
@@ -91,6 +101,7 @@ def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mp
                 device=device,workers=workers,representation_mode=mode,context_mode=context,
                 adapter_configurator=lambda a:configure_anchors(a,v,domain=domain),
                 temperature=v.temperature,graph_weight=v.graph_weight,node_scaling=v.node_scaling,
+                pair_distance_weight=v.pair_distance_weight,type_weight=v.type_weight,
                 **steps)
         if device=="mps":torch.mps.empty_cache()
 

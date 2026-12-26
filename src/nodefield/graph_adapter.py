@@ -127,7 +127,7 @@ class GraphAdapter:
                  inventory_fit_limit=None, inventory_alpha=1e-5, inventory_degree=2,
                  feasibility_decompositions=(), feasibility_unlabeled=False,
                  feasibility_cache_unlabeled=False, workers=1,
-                 evaluator=None, condition_repair=None):
+                 evaluator=None, condition_repair=None, projection_factory=None):
         if node_representation not in ("nsppk", "abstract"):
             raise ValueError("Choose node_representation='nsppk' or 'abstract'")
         if node_representation == "abstract" and node_transformer is None:
@@ -156,6 +156,7 @@ class GraphAdapter:
         self.feasibility_unlabeled, self.feasibility_cache_unlabeled = feasibility_unlabeled, feasibility_cache_unlabeled
         self.workers, self.evaluator = workers, evaluator
         self.condition_repair = condition_repair
+        self.projection_factory = projection_factory
         self.feasibility_estimator = None
         self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels)
 
@@ -198,6 +199,10 @@ class GraphAdapter:
         if self.context_mode == "sum" and (not compatible_sum or self.node_scaling != "standard"):
             raise ValueError("Exact sum requires compatible additive node features and standard scaling")
         dim = config.embedding_dim
+        projection_factory=getattr(self,"projection_factory",None) or TruncatedSVD
+        def fit_projection(matrix):
+            return projection_factory(n_components=min(dim,matrix.shape[0],matrix.shape[1]),
+                                      random_state=config.seed).fit(matrix)
         if self.node_representation == "nsppk":
             root = StructuralRootKernel()
             # Raw features are identical for both projections. Fit one on nodes,
@@ -226,15 +231,22 @@ class GraphAdapter:
                 idx = np.linspace(0, len(graphs)-1, min(32, len(graphs)), dtype=int)
                 if not np.allclose(totals[idx].toarray(), self._condition_rows([graphs[i] for i in idx])):
                     raise ValueError("The node-root sum does not reproduce the supplied conditioning")
-            local = TruncatedSVD(n_components=min(dim, stack.shape[0], stack.shape[1]), random_state=config.seed).fit(stack)
-            graph = TruncatedSVD(n_components=min(dim, totals.shape[0], totals.shape[1]), random_state=config.seed).fit(totals)
+            local = fit_projection(stack)
+            graph = fit_projection(totals)
+            if self.context_mode == "sum" and getattr(self,"projection_factory",None) is not None:
+                # Custom projections in an exact-sum model must themselves
+                # be additive, not merely reconstruct the raw features.
+                for i in idx[:8]:
+                    if not np.allclose(graph.transform(rows[i]).sum(axis=0),
+                                       graph.transform(totals[i])[0],atol=2e-4,rtol=2e-4):
+                        raise ValueError("Exact sum requires an additive linear projection")
             self.kernel = CombinedRootNodeKernel(root, root, local, graph)
             self.svd = None
             projected = [self.kernel.project(a, a).toarray() for a in rows]
             self.local_dim = projected[0].shape[1] - graph.components_.shape[0]
         else:
             self.kernel = root
-            self.svd = TruncatedSVD(n_components=min(dim, stack.shape[0], stack.shape[1]), random_state=config.seed).fit(stack)
+            self.svd = fit_projection(stack)
             projected = [self.svd.transform(r) for r in rows]
             self.local_dim = projected[0].shape[1]
         self.node_dim = projected[0].shape[1]

@@ -43,6 +43,8 @@ class ExperimentConfig:
     batch_size: int = 64
     representation_examples: int = 2048
     reverse_steps: int = 400
+    pair_distance_weight: float = 0.
+    max_pair_distance: int = 6
     context_mode: str = "nonlinear"
     field_model: str = "regression"
     flow_steps: int = 6
@@ -73,6 +75,9 @@ class ExperimentConfig:
             raise ValueError("flow_velocity_loss must be normalized or raw")
         if self.context_mode not in ("sum","linear","nonlinear"):
             raise ValueError("Choose sum, linear, or nonlinear context reconstruction")
+        if (not np.isfinite(self.pair_distance_weight) or self.pair_distance_weight<0
+                or not isinstance(self.max_pair_distance,int) or self.max_pair_distance<1):
+            raise ValueError("Invalid auxiliary pair distance objective")
 
 
 @dataclass(frozen=True)
@@ -244,7 +249,8 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,**field_args)
     head=TypedGraphHead(domain.node_dim,domain.condition_dim,hidden_dim=config.width,
         layers=max(1,config.layers-1),heads=config.heads,n_labels=domain.n_labels,
-        n_edge_types=domain.n_edge_types,max_degree=min(config.capacity-1,12))
+        n_edge_types=domain.n_edge_types,max_degree=min(config.capacity-1,12),
+        pair_distance_weight=config.pair_distance_weight,max_pair_distance=config.max_pair_distance)
     scorer=domain.scorer(context)
     field=NodeField(backbone,head,planner=domain.plan,decoder=domain.decoder,
         settings=PipelineSettings(training=config.training,generation=config.generation),

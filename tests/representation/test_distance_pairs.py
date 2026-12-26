@@ -47,3 +47,17 @@ def test_augmented_transformer_preserves_raw_counts_and_additive_condition():
     np.testing.assert_array_equal(raw[:,:64].toarray(),base.transform([g])[0].toarray())
     np.testing.assert_array_equal(provider.transform([g]),np.asarray(raw.sum(axis=0)))
     np.testing.assert_array_equal(provider.transform([g])[0,:2],[6,12])
+
+
+def test_fragment_shells_collect_remote_features_without_root_order():
+    from scipy.sparse import csr_matrix
+    from nodefield import distance_fragment_shells
+    g=nx.path_graph(4)
+    features=csr_matrix(np.eye(4,dtype=np.float32))
+    r=distance_fragment_shells(g,features,max_distance=3,nbits=2).toarray()
+    np.testing.assert_array_equal(r[0].reshape(3,4),np.eye(4)[1:])
+    np.testing.assert_array_equal(r[1].reshape(3,4),
+                                  [np.eye(4)[0]+np.eye(4)[2],np.eye(4)[3],np.zeros(4)])
+    p=[3,0,1,2]
+    h=nx.Graph();h.add_nodes_from(p);h.add_edges_from(g.edges())
+    np.testing.assert_array_equal(distance_fragment_shells(h,features[p],max_distance=3,nbits=2).toarray(),r[p])
