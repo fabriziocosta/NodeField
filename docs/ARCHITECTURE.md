@@ -38,8 +38,9 @@ condition vector. Domain evaluators and renderers are external callbacks.
 
 Historical `MolecularStudy` and `ArtificialStudy` live in `compat/` solely for
 loading trusted fitted checkpoints and reproducing earlier comparisons. The
-active domain study modules contain corpus preparation, not a second
-generation implementation.
+older analytic planner, chemical decoder, and domain-specific search spaces
+are also isolated there. Active domain modules provide data and reporting,
+not a second generation implementation.
 
 ## Shared pipeline
 

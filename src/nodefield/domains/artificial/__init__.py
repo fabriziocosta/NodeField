@@ -54,5 +54,11 @@ __all__ = [
     "random_tree_graph",
 ]
 
-from .adapter import ArtificialRequestPlanner, GenericTypedDecoder
-__all__ += ["ArtificialRequestPlanner", "GenericTypedDecoder"]
+def __getattr__(name):
+    if name == "ArtificialRequestPlanner":
+        from nodefield.compat.artificial_planner import ArtificialRequestPlanner
+        return ArtificialRequestPlanner
+    if name == "GenericTypedDecoder":
+        from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+        return GenericTypedDecoder
+    raise AttributeError(name)

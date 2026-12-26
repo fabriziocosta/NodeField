@@ -43,7 +43,7 @@ class MolecularStudy:
         return make_generic_molecular_decoder()
 
     def optimization_space(self, model, seeds, settings):
-        from nodefield.domains.molecular.optimization import MolecularOptimizationSpace
+        from nodefield.compat.molecular_optimization import MolecularOptimizationSpace
         return MolecularOptimizationSpace(model, seeds, settings)
 
     @contextmanager
@@ -186,7 +186,7 @@ class MolecularStudy:
 
     def encode_generated(self, graphs, conditions):
         """Re-embed actual molecules for learning under their original request."""
-        from nodefield.domains.molecular.mutation import graph_arrays
+        from nodefield.compat.molecular_mutation import graph_arrays
         if len(graphs) != len(conditions):
             raise ValueError("Generated graphs and conditioning rows must align")
         embeddings = self.embeddings(graphs)

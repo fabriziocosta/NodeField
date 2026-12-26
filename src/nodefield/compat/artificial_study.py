@@ -8,7 +8,8 @@ from nsppk import NodeNSPPK
 from nodefield.context.condition_feedback import ConditionFeedback
 from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
 from nodefield.study.runner import EncodedGraph
-from nodefield.domains.artificial.adapter import ArtificialRequestPlanner, GenericTypedDecoder
+from nodefield.compat.artificial_planner import ArtificialRequestPlanner
+from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
 from nodefield.domains.artificial.grammar import ArtificialGrammar, ArtificialCondition
 
 
@@ -46,7 +47,7 @@ class ArtificialStudy:
             raise ValueError("Cannot enforce an unfitted edge label inventory")
 
     def optimization_space(self, model, seeds, settings):
-        from nodefield.domains.artificial.optimization import ArtificialOptimizationSpace
+        from nodefield.compat.artificial_optimization import ArtificialOptimizationSpace
         return ArtificialOptimizationSpace(model, seeds, settings)
 
     def fit(self, examples, config):

@@ -530,7 +530,8 @@ the training split. If the estimator was fit on q/N, use
 Both domains now use the unrestricted `GenericTypedDecoder`. The molecular
 adapter supplies label vocabularies, not a chemical valence constraint or
 validity predicate in the solver. Existing saved models retain their archived
-decoder until explicitly switched with `model.use_generic_decoder()`; the
+decoder until explicitly switched with `model.use_generic_decoder()`. The
+legacy chemistry-specific implementation is confined to `compat/`; the
 molecular generation notebook switches automatically. Learned structural
 support alone guides repair and gates acceptance. RDKit validity is measured
 after generation, so a learned false positive is visible rather than excluded.

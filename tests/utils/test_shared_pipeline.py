@@ -50,3 +50,23 @@ def test_experimental_result_cache_relocation():
         assert load_trusted_artifact(io.BytesIO(payload)) is new
     cached = ExperimentalLearningResult((), (), ())
     assert load_trusted_artifact(io.BytesIO(pickle.dumps(cached))) == cached
+
+
+def test_trusted_legacy_domain_decoder_and_planner_relocations():
+    from nodefield.compat.molecular_decoder import MolecularDecoder
+    from nodefield.compat.artificial_planner import ArtificialRequestPlanner
+    from nodefield.compat.molecular_study import MolecularStudy
+    from nodefield.compat.artificial_study import ArtificialStudy
+    from nodefield.study.graph_study import GraphStudy
+    from nodefield.settings import PipelineSettings
+
+    for module, name, implementation in (
+        ("nodefield.domains.molecular.adapter", "MolecularDecoder", MolecularDecoder),
+        ("nodefield.domains.artificial.adapter", "ArtificialRequestPlanner", ArtificialRequestPlanner),
+        ("nodefield.domains.molecular.study", "MolecularStudy", MolecularStudy),
+        ("nodefield.domains.artificial.study", "ArtificialStudy", ArtificialStudy),
+        ("nodefield.experiments.graph_study", "GraphStudy", GraphStudy),
+        ("nodefield.pipeline", "PipelineSettings", PipelineSettings),
+    ):
+        payload = f"c{module}\n{name}\n.".encode()
+        assert load_trusted_artifact(io.BytesIO(payload)) is implementation
