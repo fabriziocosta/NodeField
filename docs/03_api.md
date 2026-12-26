@@ -279,6 +279,34 @@ is `NodeField`. See the [module-by-module architecture](02_architecture.md).
 The notebook-only rendering and benchmark helpers live in `notebooks/src/`,
 not the installed package.
 
+## Use node sums as conditioning vectors
+
+When the numeric condition is itself the sum of a raw node transformer's
+features, the exact sum mode is now available without NSPPK. Share one
+transformer object between the condition provider and the node representation:
+
+```python
+from abstractgraph.operators import add, neighborhood, cycle
+from nodefield import GraphAdapter, NodeSumCondition
+from nodefield.representation.abstract_structure_nodes import labeled_abstract_node_transformer
+
+transformer = labeled_abstract_node_transformer(
+    decomposition_function=add(neighborhood(radius=1), cycle(), dedup=False))
+adapter = GraphAdapter(
+    condition_provider=NodeSumCondition(transformer),
+    node_labels=("C", "O"), edge_labels=("single", "double"),
+    node_representation="abstract", node_transformer=transformer,
+    node_scaling="standard", feedback="direct",
+)
+# Prepare the experiment using ExperimentConfig(..., context_mode="sum").
+```
+
+The raw summed vector is the requested condition. One SVD projection is fitted
+on node rows and one on graph sums; the latter is shared with the exact
+context reconstruction. The same transformer computes the condition on
+generated graphs for direct independent feedback. Counts are learned unless
+the caller supplies an explicit valid count callback.
+
 ## Select a conditional node-field generator
 
 `ExperimentConfig(field_model="regression")` selects the existing direct

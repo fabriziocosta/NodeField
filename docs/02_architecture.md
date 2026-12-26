@@ -133,6 +133,21 @@ graph condition must be centered by the number of nodes times the fitted
 node mean before dividing by the fitted scale. This maintains the identity
 even when graph size changes. The raw conditioning descriptor is unchanged.
 
+### Generic additive node conditions
+
+The NSPPK sum is not a requirement of the architecture. If the requested
+condition is the sum of an arbitrary node transformer's raw vectors, use
+`NodeSumCondition(transformer)` with that same transformer as the node
+representation and `context_mode="sum"`. Two fitted SVD projections (one on
+node rows, one on graph sums) preserve an exact additive block in the same way
+as NSPPK. Feature standardization is accounted for using the node count.
+The adapter verifies the raw sum identity before fitting and can compute
+the condition and node projections from the same raw feature extraction pass.
+
+The conditioning provider can instead be arbitrary and unknown to NodeField;
+a learned linear or nonlinear readout handles that general case. Explicit
+exact-size callbacks are optional, not assumed for arbitrary node sums.
+
 ### Structural expertise as a representation prior
 
 A domain expert can instead supply an `AbstractGraphNodeTransformer` or use an

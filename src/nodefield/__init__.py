@@ -3,7 +3,7 @@ from importlib import import_module
 
 _EXPORT_GROUPS = {'context.context_reconstruction': ('ContextReconstruction', 'ContextReconstructionSettings'),
  'reconstruction.typed_reconstruction': ('GenericTypedDecoder',),
- 'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition'),
+ 'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition', 'NodeSumCondition'),
  'representation.graph_support': ('FeasibilityDecomposition',),
  'generation.joint_set': ('ConditionalJointSet',),
  'generation.conditional_flow': ('ConditionalFlowSet',),

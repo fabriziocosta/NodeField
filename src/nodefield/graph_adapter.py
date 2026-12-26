@@ -57,6 +57,28 @@ class NSPPKCondition:
         return fast_graph_transform(list(graphs), self.kernel).toarray().astype(np.float32)
 
 
+class NodeSumCondition:
+    """Observed conditioning obtained by summing an arbitrary node transformer.
+
+    Share the transformer with GraphAdapter(node_representation="abstract")
+    to preserve the same raw features on both sides of exact-sum feedback.
+    """
+    observed = True
+    additive_nsppk = False
+    additive_nodes = True
+
+    def __init__(self, node_transformer):
+        self.node_transformer = node_transformer
+
+    def fit(self, graphs):
+        self.node_transformer.fit(graphs)
+        return self
+
+    def transform(self, graphs):
+        return vstack([csr_matrix(r.sum(axis=0)) for r in
+                       self.node_transformer.transform(list(graphs))]).toarray().astype(np.float32)
+
+
 class GraphRequestPlanner:
     """One learned planner, with optional externally supplied exact counts and sum map."""
 
@@ -168,9 +190,13 @@ class GraphAdapter:
         graphs = self.graphs(examples)
         self.condition_provider.fit(graphs)
         self.context_mode = config.context_mode
-        if self.context_mode == "sum" and (self.node_representation != "nsppk"
-                or not self.condition_provider.additive_nsppk or self.node_scaling != "standard"):
-            raise ValueError("Exact sum requires compatible rooted NSPPK conditions and standard scaling")
+        shared_sum = (self.node_representation == "abstract"
+                      and getattr(self.condition_provider, "additive_nodes", False)
+                      and self.condition_provider.node_transformer is self.node_transformer)
+        compatible_sum = ((self.node_representation == "nsppk"
+                           and getattr(self.condition_provider, "additive_nsppk", False)) or shared_sum)
+        if self.context_mode == "sum" and (not compatible_sum or self.node_scaling != "standard"):
+            raise ValueError("Exact sum requires compatible additive node features and standard scaling")
         dim = config.embedding_dim
         if self.node_representation == "nsppk":
             root = StructuralRootKernel()
@@ -186,12 +212,20 @@ class GraphAdapter:
                         delayed(root.transform)(batch) for batch in chunks):
                     rows.extend(chunk)
                     progress.update(len(chunk))
+        else:
+            root = self.node_transformer if shared_sum else self.node_transformer.fit(graphs)
+            rows = [csr_matrix(r) for r in root.transform(graphs)]
+            if len(rows) != len(graphs) or any(r.shape[0] != len(g) for r, g in zip(rows, graphs)):
+                raise ValueError("Node transformer must retain one row per base node")
+        stack = vstack(rows)
+        if self.node_representation == "nsppk" or (shared_sum and self.context_mode == "sum"):
+            # Fit one projection on node rows and another on graph sums from
+            # the identical raw feature space. The linear sum identity holds.
             totals = vstack([csr_matrix(r.sum(0)) for r in rows])
             if self.context_mode == "sum":
                 idx = np.linspace(0, len(graphs)-1, min(32, len(graphs)), dtype=int)
                 if not np.allclose(totals[idx].toarray(), self._condition_rows([graphs[i] for i in idx])):
                     raise ValueError("The node-root sum does not reproduce the supplied conditioning")
-            stack = vstack(rows)
             local = TruncatedSVD(n_components=min(dim, stack.shape[0], stack.shape[1]), random_state=config.seed).fit(stack)
             graph = TruncatedSVD(n_components=min(dim, totals.shape[0], totals.shape[1]), random_state=config.seed).fit(totals)
             self.kernel = CombinedRootNodeKernel(root, root, local, graph)
@@ -199,11 +233,7 @@ class GraphAdapter:
             projected = [self.kernel.project(a, a).toarray() for a in rows]
             self.local_dim = projected[0].shape[1] - graph.components_.shape[0]
         else:
-            self.kernel = self.node_transformer.fit(graphs)
-            rows = [csr_matrix(r) for r in self.kernel.transform(graphs)]
-            if len(rows) != len(graphs) or any(r.shape[0] != len(g) for r, g in zip(rows, graphs)):
-                raise ValueError("Node transformer must retain one row per base node")
-            stack = vstack(rows)
+            self.kernel = root
             self.svd = TruncatedSVD(n_components=min(dim, stack.shape[0], stack.shape[1]), random_state=config.seed).fit(stack)
             projected = [self.svd.transform(r) for r in rows]
             self.local_dim = projected[0].shape[1]
@@ -217,7 +247,8 @@ class GraphAdapter:
                        else MinMaxScaler().fit(np.vstack([stack, np.zeros((1, self.node_dim))])))
         self._warm_embeddings = [self.scaler.transform(x).astype(np.float32) for x in projected]
         self._warm_examples = tuple(id(x) for x in examples)
-        self._warm_conditions = self._condition_rows(graphs)
+        self._warm_conditions = (totals.toarray().astype(np.float32)
+                                 if shared_sum and self.context_mode=="sum" else self._condition_rows(graphs))
         return self
 
     def _sum_goal(self, q, n):
@@ -281,6 +312,11 @@ class GraphAdapter:
         if getattr(self, "_warm_examples", None) == tuple(id(x) for x in examples):
             q, rows = self._warm_conditions, self._warm_embeddings
             self._warm_examples = self._warm_conditions = self._warm_embeddings = None
+        elif (self.context_mode=="sum" and getattr(self.condition_provider,"additive_nodes",False)
+              and self.condition_provider.node_transformer is self.node_transformer):
+            projected, raw = self.kernel.transform_with_graph(graphs)
+            q = raw.toarray().astype(np.float32)
+            rows = [self.scaler.transform(r.toarray()).astype(np.float32) for r in projected]
         else:
             q, rows = self._condition_rows(graphs), self.embeddings(graphs)
         return [self._record(g,q,x) for g,q,x in zip(graphs,q,rows)]

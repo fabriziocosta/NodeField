@@ -106,6 +106,43 @@ def fragment_diagnostic(output, *, seed=303, draws=3, device="cpu"):
     return frame
 
 
+def temperature_sweep(output, *, variants=("abstract_feasibility","nsppk_learned"),
+                      temperatures=(.25,.5,1.), device="cpu"):
+    """Select a sampler temperature on validation support; compare new raw test draws."""
+    from .flow_study import evaluate_draws
+    path=Path(output)
+    meta=json.loads((path/"protocol.json").read_text())
+    manifest=read_manifest(meta["source"])
+    val=saved_split(manifest,split="validation",limit=meta["validation_count"])
+    test=heldout_references(manifest,limit=meta["test_count"],seed=meta["seed"])
+    out=path/"temperature"
+    out.mkdir(exist_ok=True)
+    for variant in variants:
+        arm=path/variant
+        if not (arm/"metrics.json").exists():continue
+        directory=out/variant;directory.mkdir(exist_ok=True)
+        if (directory/"selected_test.csv").exists():continue
+        model=NodeField.load(arm/"model.pkl",device=device)
+        records=[]
+        for temp in temperatures:
+            model.backbone.set_integration(temperature=temp)
+            rows,div,timing=evaluate_draws(model,val,draws=2,seed=meta["seed"]+20)
+            rows["temperature"]=temp
+            rows.to_csv(directory/f"validation_{temp}.csv",index=False)
+            means=rows.groupby("query")
+            records.append(dict(temperature=temp,feasible=means.feasible.mean().mean(),
+                violations=means.violations.mean().mean(),valid=means.valid.mean().mean(),
+                relative_l2=means.relative_l2.mean().mean(),**timing))
+        table=pd.DataFrame(records).sort_values(["feasible","violations","relative_l2"],ascending=[False,True,True])
+        table.to_csv(directory/"validation.csv",index=False)
+        best=float(table.iloc[0].temperature)
+        model.backbone.set_integration(temperature=best)
+        rows,_,_=evaluate_draws(model,test,draws=3,seed=meta["seed"]+20)
+        rows["temperature"]=best
+        rows.to_csv(directory/"selected_test.csv",index=False)
+        print(variant, table.to_string(index=False), flush=True)
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("run",type=Path);p.add_argument("output",type=Path)

@@ -33,7 +33,7 @@ def _energy(svd, rows):
 
 def representation_metrics(adapter, examples):
     graphs = adapter.graphs(examples)
-    if adapter.node_representation == "nsppk":
+    if hasattr(adapter.kernel,"root_svd"):
         _, roots = adapter.kernel.raw_local_and_root_rows(graphs)
         nodes = vstack(roots)
         sums = vstack([csr_matrix(r.sum(axis=0)) for r in roots])
@@ -85,13 +85,29 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     # representation, scaler, planner, context, head and field within each arm.
     adapter = deepcopy(base.domain_adapter)
     adapter.workers = workers
-    if representation_mode=="feasibility_abstract":
+    if representation_mode in ("feasibility_abstract","feasibility_abstract_sum"):
         from abstractgraph.operators import add
         from nodefield.representation.abstract_structure_nodes import labeled_abstract_node_transformer
         decomposition=add(*(spec.operator for spec in adapter.feasibility_decompositions),dedup=False)
         adapter.node_representation="abstract"
-        adapter.node_transformer=labeled_abstract_node_transformer(nbits=12,workers=workers,
-                                                                   decomposition_function=decomposition)
+        adapter.node_transformer=labeled_abstract_node_transformer(
+            nbits=11 if representation_mode=="feasibility_abstract_sum" else 12,
+            workers=workers,decomposition_function=decomposition)
+        if representation_mode=="feasibility_abstract_sum":
+            from nodefield import NodeSumCondition
+            adapter.condition_provider=NodeSumCondition(adapter.node_transformer)
+            adapter.condition_repair=None
+            # AbstractGraph node vectors have bias 1 and degree in columns
+            # 0 and 1 respectively; verify the schema before reusing this
+            # explicitly supplied count callback.
+            from nodefield.domains.molecular.representation import exact_graph_counts
+            check=adapter.graphs(train[:8])
+            adapter.condition_provider.fit(check)
+            q=adapter.condition_provider.transform(check)
+            n,e,_=exact_graph_counts(q)
+            if not np.array_equal(n,[len(g) for g in check]) or not np.array_equal(e,[g.number_of_edges() for g in check]):
+                raise ValueError("AbstractGraph sum count coordinates are not compatible")
+            adapter.supplied_counts=exact_graph_counts
     elif representation_mode!="source":
         raise ValueError("Unknown representation comparison mode")
     if hasattr(adapter.node_transformer, "workers"):
