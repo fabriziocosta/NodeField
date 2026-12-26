@@ -20,7 +20,7 @@ from .abstract_anchor_refinement import _study_data
 from .error_sources import graph_row, match_nodes
 
 
-def bounded_context_projection(context, x, mask, target, *, radius, steps=24, metric="relative"):
+def bounded_context_projection(context, x, mask, target, *, radius, steps=24, metric="relative", objective=None):
     """Projected, monotone, per-request gradient steps inside an RMS trust region.
 
     The loss is either the ordinary standardized context objective or relative
@@ -34,6 +34,8 @@ def bounded_context_projection(context, x, mask, target, *, radius, steps=24, me
     denom = target.square().sum(1).clamp_min(1e-8)
 
     def errors(z):
+        if objective is not None:
+            return objective(z, mask)
         pred = context.predict(z, mask, target.shape[-1])
         if metric == "relative":
             return (pred - target).square().sum(1) / denom

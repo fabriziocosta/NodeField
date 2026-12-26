@@ -70,7 +70,7 @@ class ProposalContextObserver(nn.Module):
         self.q_scale.copy_((y-self.q_mean).square().mean().sqrt().clamp_min(.01))
         return self
 
-    def forward(self, x, mask, a, degree, edge):
+    def pooled_features(self, x, mask, a, degree, edge):
         mask3 = mask[..., None]
         n = mask3.sum(1).clamp_min(1)
         features = (x-self.x_mean)/self.x_std
@@ -92,7 +92,10 @@ class ProposalContextObserver(nn.Module):
         avg = h.sum(1)/n
         var = ((h-avg[:, None]).square()*mask3).sum(1)/n
         mx = h.masked_fill(~mask3, -torch.inf).amax(1)
-        pooled = torch.cat((avg, (var+1e-6).sqrt(), mx, n.float().log1p()), -1)
+        return torch.cat((avg, (var+1e-6).sqrt(), mx, n.float().log1p()), -1)
+
+    def forward(self, x, mask, a, degree, edge):
+        pooled=self.pooled_features(x,mask,a,degree,edge)
         return self.readout(pooled)*self.q_scale+self.q_mean
 
 
@@ -209,8 +212,12 @@ def _correction_panel(model, observers, refs, *, seed, draws, options, output, s
         elif name=="default":
             z=model.context.correct(x,m,target)
         else:
-            ctx=model.context if observer=="original" else _ObserverCorrection(model,observers[observer],query)
-            z=bounded_context_projection(ctx,x,m,target,radius=radius,steps=18)
+            if observer!="original" and hasattr(observers[observer],"error_for"):
+                z=bounded_context_projection(model.context,x,m,target,radius=radius,steps=18,
+                    objective=observers[observer].error_for(model,query))
+            else:
+                ctx=model.context if observer=="original" else _ObserverCorrection(model,observers[observer],query)
+                z=bounded_context_projection(ctx,x,m,target,radius=radius,steps=18)
         with torch.no_grad():
             shift=((z-x).square().sum((1,2))/(m.sum(1)*x.shape[-1])).sqrt().cpu().numpy()
             proposals=redraw_head(model,base,z,m,query)

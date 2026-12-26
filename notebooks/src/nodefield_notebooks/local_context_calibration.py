@@ -174,3 +174,44 @@ def local_calibration_study(arm,observed_cache,output,*,examples=512,steps=800,w
     (output/"selected.json").write_text(json.dumps(dict(selected=best,baseline="default",support_margin=.025),indent=2))
     chosen=[v for v in options if v[0] in ("default","uncorrected",best)]
     return validation,_correction_panel(model,observers,test,seed=seed+1,draws=3,options=chosen,output=output,split="test")
+
+
+def perturbation_audit(arm, observed_cache, counterfactual_cache, output, *, device="cpu", workers=2):
+    """Measure actual versus predicted displacement and control repeated decoding."""
+    output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    model=NodeField.load(Path(arm)/"model.pkl",device=device)
+    model.domain_adapter.workers=workers
+    raw=torch.load(observed_cache,map_location="cpu",weights_only=True)
+    pairs=torch.load(counterfactual_cache,map_location="cpu",weights_only=False)
+    results=[]
+    with torch.no_grad():
+        for split,base,(ix,perturbed) in zip(("training","validation","test"),raw,pairs):
+            b=[v[ix] for v in base]
+            delta=((b[0]-perturbed[0]).square().sum((1,2))/(b[1].sum(1)*b[0].shape[-1])).sqrt()
+            graph_delta=(b[5]-perturbed[5]).norm(dim=1)/b[5].norm(dim=1).clamp_min(1e-8)
+            original=model.context.predict(b[0].to(device),b[1].to(device),b[5].shape[-1]).cpu()
+            shifted=model.context.predict(perturbed[0].to(device),perturbed[1].to(device),b[5].shape[-1]).cpu()
+            predicted_delta=(shifted-original).norm(dim=1)/b[5].norm(dim=1).clamp_min(1e-8)
+            table=pd.DataFrame(dict(radius=np.round(delta.numpy(),3),actual_shift=graph_delta.numpy(),
+                    predicted_shift=predicted_delta.numpy(),changed=graph_delta.numpy()>1e-6))
+            table.to_csv(output/f"{split}_pairs.csv",index=False)
+            agg=table.groupby("radius").agg(count=("changed","size"),
+                actual_shift=("actual_shift","mean"),predicted_shift=("predicted_shift","mean"),
+                changed=("changed","mean")).reset_index()
+            results.append(agg.assign(split=split))
+    table=pd.concat(results,ignore_index=True)
+    table.to_csv(output/"perturbation_audit.csv",index=False)
+    # Determinism check: re-decode exactly the same 96 recorded states.
+    base=raw[1]
+    x,m,a,d,e,y,q=(v[:96].to(device) for v in base)
+    with torch.no_grad():a2,d2,e2=head_probabilities(model,x,m,q)
+    for name,inputs in (("cached_soft",(a,d,e)),("recompute_soft",(a2,d2,e2))):
+        proposals=_base_proposals(model,x,m,q,*inputs)
+        with FeasibilityRepair.resolve(model,0,None,3971,workers=workers) as decoder:
+            cs=decoder.decode_many(proposals)
+        ix=[i for i,c in enumerate(cs) if c is not None]
+        actual=torch.as_tensor(model.domain_adapter.descriptor([cs[i].graph for i in ix]))
+        target=y[ix].cpu()
+        delta=(actual-target).norm(dim=1)/target.norm(dim=1).clamp_min(1e-8)
+        pd.DataFrame(dict(query=ix,actual_shift=delta.numpy())).to_csv(output/f"{name}.csv",index=False)
+    return table

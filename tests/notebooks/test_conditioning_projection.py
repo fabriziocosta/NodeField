@@ -87,3 +87,21 @@ def test_inventory_projection_balances_expected_counts_and_gradients():
     torch.testing.assert_close(ap,a[:,perm])
     torch.testing.assert_close(dp,d[:,perm])
     torch.testing.assert_close(ep,e[:,perm][:,:,perm])
+
+
+def test_scalar_critic_objective_accepts_differentiable_decoder():
+    from types import SimpleNamespace
+    from nodefield_notebooks.fidelity_critic_study import FidelityCritic
+    torch.manual_seed(193)
+    head=TypedGraphHead(4,3,hidden_dim=8,heads=2,layers=1,n_labels=2,n_edge_types=2).eval()
+    model=SimpleNamespace(head=head,head_transform=None,condition_scale=None)
+    observer=ProposalContextObserver(4,3,2,2,width=16,layers=1,graph_aware=True)
+    net=FidelityCritic(observer,width=16).eval()
+    q=torch.randn(2,3)
+    mask=torch.ones(2,5,dtype=torch.bool)
+    x=torch.randn(2,5,4)
+    objective=net.error_for(model,q)
+    # The objective is scalar but remains a function of the node set.
+    z=bounded_context_projection(SumObserver(),x,mask,q,radius=.05,steps=8,objective=objective)
+    assert (objective(z,mask)<=objective(x,mask)+1e-6).all()
+    assert (((z-x).square().mean((1,2))).sqrt()<=.050001).all()
