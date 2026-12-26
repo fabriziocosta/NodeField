@@ -61,36 +61,38 @@ def sampled_head_batches(model,batches,*,seed=914,verbose=0):
     return result
 
 
-def mixed_head_batches(real,sampled,fraction):
+def mixed_head_batches(real,sampled,fraction,*,offset=0):
     """Balanced real/sample mixture with original per-update population."""
     for i,(a,b) in enumerate(zip(real,sampled,strict=True)):
         # Deterministic interleaving; half uses the same treatment as the
         # measured study, general fractions distribute sampled rows evenly.
         positions=torch.arange(len(a.q))
         if fraction==.5:
-            select=(positions+i)%2==1
+            select=(positions+i+offset)%2==1
         else:
             select=(torch.floor((positions+1)*fraction)>torch.floor(positions*fraction))
-            if i%2:select=select.flip(0)
+            if (i+offset)%2:select=select.flip(0)
         yield replace(a,nodes=torch.where(select[:,None,None],b.nodes,a.nodes),
                        labels=torch.where(select[:,None],b.labels,a.labels),
                        adjacency=torch.where(select[:,None,None],b.adjacency,a.adjacency))
 
 
 def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examples=4096,
-                        learning_rate=2e-4,seed=None,validation_batches=None,verbose=0):
+                        learning_rate=2e-4,seed=None,validation_batches=None,verbose=0,sample_draws=1):
     """Make a fitted graph head robust to the node field's actual predictions.
 
     Train only the typed graph head on a mixture of original encoded graphs
     and inference-style sampled node sets, with independently aligned true
     graph targets. All other fitted components remain unchanged. A bounded
     snapshot of training batches avoids re-sampling the field every epoch.
+    Multiple independent draws per request enlarge the synthetic snapshot
+    without changing the fraction or population of each optimizer batch.
     If a validation factory is supplied, calibrate a separate frozen mixture
     for validation; never fit the representation or generator on it.
     """
     if not callable(batches) or (validation_batches is not None and not callable(validation_batches)):
         raise ValueError("Provide repeatable encoded batch factories")
-    for name,value in (("steps",steps),("max_examples",max_examples)):
+    for name,value in (("steps",steps),("max_examples",max_examples),("sample_draws",sample_draws)):
         if isinstance(value,bool) or not isinstance(value,Integral) or value<1:
             raise ValueError(f"{name} must be a positive integer")
     if not 0<=generated_fraction<=1:
@@ -100,7 +102,17 @@ def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examp
     prior_settings=self.settings
     seed=prior_settings.training.seed if seed is None else int(seed)
     real=_bounded_batches(batches,max_examples)
-    synthetic=sampled_head_batches(self,real,seed=seed,verbose=verbose) if generated_fraction else real
+    if generated_fraction:
+        # Preserve the historical first draw and use independent stable seeds
+        # for additional draws. Each one is aligned to its real target.
+        synthetic=[b for i in range(sample_draws) for b in sampled_head_batches(
+            self,real,seed=seed+i*7919,verbose=verbose)]
+    else:
+        synthetic=real
+    def mixture():
+        for i in range(sample_draws if generated_fraction else 1):
+            part=synthetic[i*len(real):(i+1)*len(real)]
+            yield from mixed_head_batches(real,part,generated_fraction,offset=i)
     validation=None
     if validation_batches is not None:
         valreal=_bounded_batches(validation_batches,max_examples)
@@ -113,7 +125,7 @@ def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examp
     snapshot={k:v.detach().to("cpu").clone() for k,v in self.head.state_dict().items()}
     self.settings=replace(prior_settings,training=settings)
     try:
-        return self.fit(lambda:(b.to(self.device) for b in mixed_head_batches(real,synthetic,generated_fraction)),
+        return self.fit(lambda:(b.to(self.device) for b in mixture()),
                         validation_batches=validation,verbose=verbose)
     except BaseException:
         self.head.load_state_dict(snapshot)

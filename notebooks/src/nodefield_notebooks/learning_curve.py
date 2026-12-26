@@ -72,7 +72,7 @@ def learning_history(arms, filename, *, stage='node'):
 def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
                               rollout_weight=0., seed=2741, device='mps',
                               fidelity_margin=.025, validation_draws=3, workers=3,
-                              learning_rate=None,graph_weight=None,cosine_decay=False):
+                              learning_rate=None,graph_weight=None,cosine_decay=False,teacher_real_steps=0):
     """Select training duration on actual held-out *validation* graphs.
 
     The decoder head is frozen, so this isolates the node field. Every
@@ -99,6 +99,33 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
     model=NodeField.load(arm/'model.pkl',device=device)
     model.domain_adapter.workers=workers
     batches=replay_batches(model,manifest,train,batch_size=128)
+    decoder_head=model.head
+    teacher_seconds=0.
+    if teacher_real_steps:
+        # A clean learned structural observer is fitted on real node
+        # embeddings only. The adapted inference head remains unchanged
+        # and is used for every generation validation/test measurement.
+        from nodefield.reconstruction.typed_graph_head import TypedGraphHead
+        torch.manual_seed(seed-7)
+        teacher=TypedGraphHead(model.domain_adapter.node_dim,model.domain_adapter.condition_dim,
+            hidden_dim=decoder_head.node.out_features,layers=len(decoder_head.transformer.layers),
+            heads=decoder_head.transformer.layers[0].self_attn.num_heads,max_degree=decoder_head.max_degree,
+            n_labels=decoder_head.n_labels,n_edge_types=decoder_head.n_edge_types,
+            pair_distance_weight=getattr(decoder_head,"pair_distance_weight",0.),
+            max_pair_distance=getattr(decoder_head,"max_pair_distance",6)).to(device)
+        model.head=teacher
+        original_settings=model.settings
+        model.settings=replace(original_settings,training=replace(original_settings.training,
+            head_steps=teacher_real_steps,node_steps=0,seed=seed-7,patience=None,
+            restore_best=True,validation_interval=200,feasibility_learning=None))
+        vb=replay_batches(model,manifest,val,batch_size=128)
+        started=perf_counter()
+        history=model.fit(lambda:(b.to(device) for b in batches),
+                          validation_batches=lambda:(b.to(device) for b in vb),verbose=1)
+        teacher_seconds=perf_counter()-started
+        pd.DataFrame(history).to_csv(output/'teacher_training.csv',index=False)
+        model.settings=original_settings
+    learner_head=model.head
     settings=replace(model.settings.training,head_steps=0,node_steps=max(checkpoints),
         seed=seed,patience=None,restore_best=False,feasibility_learning=None,
         rollout_weight=rollout_weight,rollout_steps=2,
@@ -129,8 +156,10 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
         accelerator_rng=torch.mps.get_rng_state() if model.device.type=='mps' else None
         start=perf_counter()
         try:
+            model.head=decoder_head
             table,div,timing=evaluate_draws(model,val,draws=validation_draws,seed=seed+20)
         finally:
+            model.head=learner_head
             torch.set_rng_state(cpu_rng)
             if accelerator_rng is not None:torch.mps.set_rng_state(accelerator_rng)
         group=table.groupby('query')
@@ -169,6 +198,7 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
             if step%50==0:bar.set_postfix(loss=f'{float(result.total.detach()):.4f}')
             if step in checkpoints:inspect(step)
     final=copy_weights()
+    model.head=decoder_head
     test_rows=[]
     for name,weights,step in (('initial',initial,0),('selected',best,best_step),('final',final,max(checkpoints))):
         model.backbone.load_state_dict(weights)
@@ -183,6 +213,7 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
     (output/'selected.json').write_text(json.dumps(dict(initial=str(arm.resolve()),selected_step=best_step,
         validation_fidelity_margin=fidelity_margin,rollout_weight=rollout_weight,seed=seed,
         learning_rate=settings.learning_rate,graph_weight=settings.graph_weight,cosine_decay=cosine_decay,
+        teacher_real_steps=teacher_real_steps,teacher_seconds=teacher_seconds,
         train_count=len(train),validation_count=len(val),test_count=len(test)),indent=2))
     pd.DataFrame(test_rows).to_csv(output/'test.csv',index=False)
     return pd.DataFrame(rows),pd.DataFrame(test_rows)
@@ -238,3 +269,44 @@ def sampling_geometry_sweep(arm,output,*,settings=((4,"euler",1.),(4,"euler",.25
     (output/'selected.json').write_text(json.dumps(dict(arm=str(arm.resolve()),baseline=baseline.label,
         support_first=support.label,fidelity_first=fidelity.label,seed=seed,margin=fidelity_margin),indent=2))
     return validation,pd.DataFrame(tests)
+
+
+def sampled_head_draw_curve(arm,output,*,draw_counts=(1,4),steps=400,seed=6389,device='mps'):
+    """Same frozen field and decoder starting point; vary unique sampled nodes."""
+    from dataclasses import replace
+    from time import perf_counter
+    import torch
+    from nodefield import NodeField
+    from .abstract_anchor_refinement import _study_data
+    from .reconstruction_supervision import replay_batches
+    from .flow_study import evaluate_draws
+    arm=Path(arm);output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    protocol,manifest,train,val,test=_study_data(arm)
+    initial=NodeField.load(arm/'model.pkl',device='cpu')
+    real=replay_batches(initial,manifest,train,batch_size=128)
+    validation=replay_batches(initial,manifest,val,batch_size=128)
+    results=[]
+    for draws in draw_counts:
+        path=output/f'draws_{draws}';path.mkdir(exist_ok=True)
+        model=NodeField.load(arm/'model.pkl',device=device)
+        model.settings=replace(model.settings,training=replace(model.settings.training,
+            restore_best=True,patience=None,validation_interval=100))
+        start=perf_counter()
+        history=model.fit_head_on_samples(lambda:(b.to(device) for b in real),
+             steps=steps,generated_fraction=.5,max_examples=2048,seed=seed,
+             validation_batches=lambda:(b.to(device) for b in validation),sample_draws=draws,verbose=1)
+        elapsed=perf_counter()-start
+        pd.DataFrame(history).to_csv(path/'head_training.csv',index=False)
+        row=dict(sample_draws=draws,steps=steps,seconds=elapsed)
+        for split,refs,n in (('validation',val,2),('test',test,3)):
+            t,d,_=evaluate_draws(model,refs,draws=n,seed=protocol['seed']+10)
+            t.to_csv(path/f'{split}_draws.csv',index=False)
+            means=t.groupby('query')
+            row.update({f'{split}_{k}':float(means[k].mean().mean()) for k in ('valid','feasible','relative_l2','violations')})
+        model.save(path/'model.pkl')
+        (path/'metrics.json').write_text(json.dumps(row,indent=2))
+        results.append(row)
+        pd.DataFrame(results).to_csv(output/'summary.csv',index=False)
+        print(row,flush=True)
+        if device=='mps':torch.mps.empty_cache()
+    return pd.DataFrame(results)

@@ -459,3 +459,8 @@ these stages. Both generation notebooks select the most recent saved
 matching field by default, without silently accepting a regression checkpoint.
 See [the flow study](experiments/conditional_flow.md) for measured outcomes
 and limitations.
+
+For experimental head-only adaptation, `model.fit_head_on_samples(..., sample_draws=4)`
+can use several independent node-set draws from each training request, with
+the same real/generated mixture per optimizer update. The default remains
+one draw; the field is frozen and validation uses a separate single draw.

@@ -389,3 +389,16 @@ def test_endpoint_rematching_does_not_change_flow_matching_velocity_target():
     assert torch.isfinite(b.total)
     b.total.backward()
     assert any(p.grad is not None and p.grad.abs().sum()>0 for p in model.parameters())
+
+
+def test_multiple_head_draw_snapshots_alternate_real_sample_membership():
+    from dataclasses import replace
+    from nodefield.training.head_adaptation import mixed_head_batches
+    q,goal,n,e,counts,slots=inputs(False)
+    x=torch.zeros(2,5,4)
+    a=torch.zeros(2,5,5,dtype=torch.long)
+    real=EncodedBatch(q,x,slots,a,n,e,counts,slots)
+    synthetic=replace(real,nodes=torch.ones_like(x))
+    first=next(mixed_head_batches([real],[synthetic],.5,offset=0))
+    second=next(mixed_head_batches([real],[synthetic],.5,offset=1))
+    torch.testing.assert_close(first.nodes+second.nodes,torch.ones_like(x))
