@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections import OrderedDict
 from contextlib import contextmanager
 import networkx as nx
+import numpy as np
+from scipy.sparse import coo_matrix
 from nodefield.utils.graph_hashing import topology_hash
 from abstractgraph.operators import add, neighborhood, cycle, union_of_shortest_paths, degree
 from abstractgraph.vectorize import AbstractGraphNodeTransformer
@@ -29,9 +31,66 @@ def labeled_abstract_node_transformer(*, nbits=10, workers=1, decomposition_func
     )
 
 
+def _fast_node_rows(transformer, graph):
+    """Exact sparse node features, assembled once as COO instead of row updates.
+
+    Only the ecosystem's concrete transformer has this known contract. An
+    externally supplied subclass or different transformer retains its own
+    implementation; no assumptions are made about custom feature semantics.
+    """
+    if type(transformer) is not AbstractGraphNodeTransformer:
+        return transformer.transform([graph])[0]
+    from abstractgraph.graphs import AbstractGraph, get_mapped_subgraph
+    from abstractgraph.vectorize import graph_hash_label_function_factory
+
+    abstract = AbstractGraph(graph=graph)
+    abstract.create_default_interpretation_node()
+    abstract = transformer.decomposition_function(abstract)
+    label = graph_hash_label_function_factory(nbits=transformer.nbits)
+    abstract.label_function = label
+    abstract.apply_label_function()
+    abstract.apply_attribute_function()
+    base = abstract.base_graph
+    index = {u: i for i, u in enumerate(base)}
+    rows, columns, values = [], [], []
+    width = None
+    for _, attrs in abstract.interpretation_graph.nodes(data=True):
+        value = np.asarray(1.0 if attrs.get("attribute") is None else attrs["attribute"], dtype=float)
+        if value.ndim == 0:
+            value = value.reshape(1)
+        if value.ndim != 1:
+            raise TypeError("Interpretation attributes must be scalar or one-dimensional")
+        if width is None:
+            width = len(value)
+        elif len(value) != width:
+            raise ValueError("Inconsistent interpretation attribute width")
+        mapped = get_mapped_subgraph(attrs)
+        if mapped is None:
+            continue
+        members = [index[u] for u in mapped if u in index]
+        start = int(attrs["label"]) * width
+        for offset, weight in enumerate(value):
+            col = start + offset
+            # vectorize overwrites these hash buckets with bias and degree.
+            if col < 2 or weight == 0:
+                continue
+            rows.extend(members)
+            columns.extend([col] * len(members))
+            values.extend([weight] * len(members))
+    n = len(base)
+    for u, i in index.items():
+        rows.extend((i, i))
+        columns.extend((0, 1))
+        values.extend((1., float(base.degree(u))))
+    result = coo_matrix((values, (rows, columns)),
+                        shape=(n, (1 << transformer.nbits) * (width if width is not None else 1))).tocsr()
+    result.eliminate_zeros()
+    return result.toarray() if transformer.return_dense else result
+
+
 def _compute_structure(index, transformer, graph):
     """Independent exact transform; retain original row and graph order."""
-    return index, transformer.transform([graph])[0]
+    return index, _fast_node_rows(transformer, graph)
 
 
 class AbstractStructureNodeEncoder:
@@ -85,7 +144,7 @@ class AbstractStructureNodeEncoder:
                     indices=[order[matcher.mapping[u]] for u in h]
                     self.cache.move_to_end(key)
                     return rows[indices]
-        rows=self.transformer.transform([h])[0]
+        rows=_fast_node_rows(self.transformer,h)
         if cacheable:
             self._counter+=1
             self.cache[self._counter]=(signature,h,rows)

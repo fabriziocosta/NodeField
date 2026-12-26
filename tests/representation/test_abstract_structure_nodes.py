@@ -118,3 +118,21 @@ def test_parallel_multicycle_features_preserve_original_coordinates():
     for x, y, g in zip(a, b, graphs):
         assert x.shape == y.shape == (len(g), 256)
         np.testing.assert_array_equal(x.toarray(), y.toarray())
+
+
+def test_fast_sparse_rows_match_ecosystem_transformer():
+    import networkx as nx
+    import numpy as np
+    from abstractgraph.operators import add, cycle, neighborhood, union_of_shortest_paths
+    from abstractgraph.vectorize import AbstractGraphNodeTransformer
+    from nodefield.representation.abstract_structure_nodes import _fast_node_rows
+    transform = AbstractGraphNodeTransformer(nbits=6,
+        decomposition_function=add(neighborhood(radius=1), cycle(),
+            union_of_shortest_paths(length=(1,4)), dedup=False),
+        return_dense=False,n_jobs=1)
+    for graph in (nx.path_graph(9), nx.cycle_graph(8), nx.complete_graph(5), nx.barbell_graph(4,2)):
+        nx.set_node_attributes(graph, {u:str(u%3) for u in graph}, "label")
+        nx.set_edge_attributes(graph, "e", "label")
+        expected = transform.transform([graph])[0]
+        actual = _fast_node_rows(transform,graph)
+        np.testing.assert_array_equal(actual.toarray(),expected.toarray())
