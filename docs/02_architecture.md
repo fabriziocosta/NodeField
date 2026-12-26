@@ -16,7 +16,7 @@ and the [API reference](03_api.md).
 - [Node features](#node-representation) and [inventory](#request-planner-and-inventory)
 - [Joint field](#joint-node-field) and [context reconstruction](#context-reconstruction-and-latent-feedback)
 - [Graph head](#typed-graph-head) and [MILP decoder](#connected-discrete-decoder-milp)
-- [Feasibility and repair](#feasibility-aware-decoding), [graph feedback](#actual-graph-feedback-and-refinement), and [sampling](#sampling-selection-and-deduplication)
+- [Feasibility and repair](#feasibility-aware-decoding), [graph feedback](#actual-graph-feedback), and [sampling](#sampling-selection-and-deduplication)
 - [Imitation](#training-objective) and [experimental learning](#learning-from-imitation-and-experimentation)
 - [Oracle optimization](#oracle-driven-optimization) and [public interface](#public-façade-contracts-and-persistence)
 
