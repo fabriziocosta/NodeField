@@ -45,8 +45,7 @@ flowchart TD
     P -->|Pass| C
     P -->|Fail or budget exhausted| X[Reject / resample]
     Q --> C
-    C --> E[Optional graph refinement]
-    E --> G[Rank, deduplicate, return graphs]
+    C --> G[Rank, deduplicate, return graphs]
 ```
 
 The rest of this document describes each module in the order of the data flow,
@@ -91,9 +90,9 @@ choices and in the training budget:
 | Feasibility | Labeled neighborhoods, rings and paths | Unlabeled structural fragments |
 | Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
 
-**Implementation:** [graph study](../src/nodefield/study/graph_study.py),
-[preparation](../src/nodefield/study/runner.py), and
-[domain callbacks](../src/nodefield/study/notebook_domains.py).
+**Implementation:** [graph study](../src/nodefield/graph_study.py),
+[preparation](../src/nodefield/training/prepare.py), and
+[domain callbacks](../src/nodefield/domains/molecular/study.py).
 
 ## Node representation
 
@@ -144,7 +143,7 @@ analytically counting components in each generated graph.
 
 **Implementation:** [rooted NSPPK](../src/nodefield/representation/rooted_nsppk.py),
 [AbstractGraph node encoder](../src/nodefield/representation/abstract_structure_nodes.py),
-and [graph study](../src/nodefield/study/graph_study.py).
+and [graph study](../src/nodefield/graph_study.py).
 
 ## Request planner and inventory
 
@@ -177,7 +176,7 @@ motif placement or chemical rules.
 
 **Implementation:** [learned request planner](../src/nodefield/generation/learned_request.py),
 [integer category allocation](../src/nodefield/generation/learned_inventory.py),
-and `GraphRequestPlanner` in the [graph study](../src/nodefield/study/graph_study.py).
+and `GraphRequestPlanner` in the [graph study](../src/nodefield/graph_study.py).
 
 ## Joint node field
 
@@ -209,8 +208,8 @@ depend on an arbitrary serialization.
 
 The earlier sequential proposal and end-to-end autoregressive experiments
 did not establish an advantage over direct joint generation. They have been
-retired, with results preserved in the [component ablation](experiments/shared/component_ablation/README.md)
-and [gradient-flow study](experiments/shared/end_to_end_proposal/README.md).
+retired, with results preserved in the [component ablation](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/component_ablation/README.md)
+and [gradient-flow study](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/end_to_end_proposal/README.md).
 An autoregressive model remains a future possibility for an intrinsically
 ordered domain, rather than a requirement for graphs.
 
@@ -324,7 +323,7 @@ respects those learned probabilities and the requested inventory.
 This module knows no molecular valence rules, artificial graph grammar or
 reference graph. The historical chemistry-specific MILP jointly chose bond
 types and imposed valence constraints, with optional bond and neighbor
-inventory penalties. It is retained only for trusted checkpoint compatibility.
+inventory penalties. It is preserved only in the historical research tag, not in the current package.
 Both active domains use `GenericTypedDecoder`.
 
 **Implementation:** [generic typed reconstruction](../src/nodefield/reconstruction/typed_reconstruction.py),
@@ -410,7 +409,7 @@ quality or efficiency advantage.
 and [guided graph search](../src/nodefield/training/feasibility_exploration.py).
 See [API and accounting](03_api.md#optional-node-local-feasibility-repair-at-generation-time).
 
-## Actual-graph feedback and refinement
+## Actual-graph feedback
 
 **Concept.** After construction, inspect the graph itself rather than trusting
 the node proposal. Re-embedding a real graph closes the feedback loop between
@@ -419,8 +418,7 @@ the original intention and the structure that actually emerged.
 **Details.**
 
 - **Inputs:** the requested condition and one or more actual decoded graphs.
-- **Outputs:** a discrepancy for each graph, used for ranking, optional
-  refinement and the fidelity term of feasibility repair.
+- **Outputs:** a discrepancy for each graph, used for ranking, the fidelity term of feasibility repair.
 - **Direct feedback** recomputes an observable graph condition (such as
   NSPPK) and compares it with the request.
 - **Learned feedback** embeds the actual graph's nodes, applies the fitted
@@ -431,14 +429,8 @@ the original intention and the structure that actually emerged.
   error may be low on a graph that does not actually satisfy an opaque
   conditioning request. Independent evaluation, such as an artificial
   grammar error, remains necessary to measure genuine quality.
-- An optional trained graph denoiser can propose revised probabilities for
-  the actual graph. The shared decoder realizes a new candidate and the
-  scorer accepts an improvement. This is distinct from learned feasibility
-  repair and is not a mandatory component.
-
-**Implementation:** [feedback terms](../src/nodefield/context/condition_feedback.py),
-[re-embedding scorer and denoising refiner](../src/nodefield/reconstruction/pipeline_feedback.py),
-and [graph denoiser](../src/nodefield/reconstruction/graph_denoiser.py).
+**Implementation:** [feedback terms](../src/nodefield/context/condition_feedback.py)
+and [re-embedding scorer](../src/nodefield/reconstruction/pipeline_feedback.py).
 
 ## Sampling, selection and deduplication
 
@@ -449,7 +441,7 @@ number of distinct graphs that match the request as closely as possible.
 **Details.**
 
 - **Inputs:** one or more requested conditions, sample and proposal budgets,
-  optional filters, scorer and repair/refinement settings.
+  optional filters, scorer and repair settings.
 - **Outputs:** realized candidates, also reporting considered proposals,
   rejected or repaired candidates and duplicate counts.
 - Candidate proposals may be decoded in batches. Their support decisions
@@ -609,9 +601,8 @@ to the responsible modules.
 - Checkpoints persist the fitted representation, planner, neural components,
   context estimator and optional support estimator together. Training and
   inference can run on different supported devices.
-- Historical fitted adapters and solver policies live in `compat/`;
-  narrowly scoped aliases preserve trusted older checkpoint loading.
-  New models do not instantiate those adapters.
+- Version 5 checkpoints use a distinct format marker. Older saved models
+  are rejected and must be retrained. Historical code is not installed.
 
 **Implementation:** [public façade](../src/nodefield/pipeline.py),
 [contracts](../src/nodefield/contracts.py), [settings](../src/nodefield/settings.py)
@@ -621,21 +612,21 @@ and [model persistence](../src/nodefield/model_io.py).
 
 | Package | Responsibility |
 |---|---|
-| `study/` | Domain-neutral preparation, configuration and notebook reporting |
+| `graph_study.py`, `training/prepare.py` | Domain-neutral representation and batch preparation |
 | `domains/` | Data, graph conversion, decomposition and independent evaluation |
 | `representation/` | Fitted node features and structural support |
 | `generation/` | Request planning, joint field, sampling and inference repair |
 | `context/` | Context reconstruction, projection and feedback terms |
-| `reconstruction/` | Typed graph head, connected solver and optional graph editing |
+| `reconstruction/` | Typed graph head and connected solver |
 | `training/` | Matching, objectives, optimization of neural weights, experimental learning |
 | `optimization/` | Oracle-guided graph search with fixed model weights |
 | `pipeline.py`, `contracts.py`, `settings.py`, `model_io.py` | Public façade, interfaces, configuration and model persistence |
-| `compat/`, `experiments/` | Trusted historical checkpoint compatibility only |
+| `notebooks/src/` | Notebook-only rendering, reporting and benchmark setup |
 
 This division keeps the domain's structural knowledge out of the generic
 construction algorithm. Historical experiment implementations and their tests
 are preserved in [the archived Git revision](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829);
-measured records remain in [experiments](experiments/README.md).
+measured records are archived in [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 
 ## Reproducibility
 

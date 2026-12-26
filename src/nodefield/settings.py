@@ -46,7 +46,6 @@ class TrainingSettings:
 class GenerationSettings:
     draws: int = 1
     seed: int = 914
-    refine_rounds: int = 0
     latent_noise: float = 0.0
     draw_dropout: bool = True
     use_feasibility: bool = False
@@ -54,7 +53,7 @@ class GenerationSettings:
     feasibility_repair_budget: int = 0
 
     def __post_init__(self):
-        if self.draws < 1 or self.refine_rounds < 0 or self.latent_noise < 0:
+        if self.draws < 1 or self.latent_noise < 0:
             raise ValueError("Invalid generation budget")
         if (isinstance(self.feasibility_repair_budget, bool) or
                 not isinstance(self.feasibility_repair_budget, (int, np.integer)) or self.feasibility_repair_budget < 0):

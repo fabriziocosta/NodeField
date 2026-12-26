@@ -1,5 +1,0 @@
-strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
-adaptive,12,5,9,1,0,0,1.0884816194814233,68.41666666666667,684.0,1,0.75,1.5,4,56.0
-fixed,12,4,7,0,0,0,1.0947014089799243,61.25,772.0,1,0.75,1.0,4,56.0
-cosine_archive,12,4,9,0,0,0,1.0334228982563411,64.33333333333333,755.3333333333334,1,0.5932971014492754,1.4166666666666667,4,56.0
-best_anchor,12,4,8,0,0,0,1.125529470112535,68.91666666666667,748.0,1,0.428774108209592,1.6666666666666667,4,56.0

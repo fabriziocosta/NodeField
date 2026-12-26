@@ -95,18 +95,6 @@ def _finish_teacher(model, candidate_filter, verifier, settings, round_no, query
         # every ordinary draw was rejected by the learned filter.
         teacher, teacher_score = initial, initial_score
         teacher_feasible = False
-    # Existing graph-refinement policy is part of the teacher.
-    # Count explicit graph scores, separate from hidden work an
-    # externally supplied refiner may do.
-    for _ in range(model.settings.generation.refine_rounds):
-        refined = model._validate_candidate(model.refiner(q, teacher), teacher.proposal)
-        if refined is None or not model._accepted([refined], candidate_filter)[0]:
-            break
-        value = float(objective([refined])[0])
-        evaluations += 1
-        if value >= teacher_score:
-            break
-        teacher, teacher_score, teacher_feasible = refined, value, True
     attempts = settings.teacher_draws
     if settings.search_budget:
         # Use the generic optimizer, but disable all count-changing

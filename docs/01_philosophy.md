@@ -131,8 +131,8 @@ beat the ordinary joint field. Allowing the graph, node and reverse-context
 losses to flow through differentiable sequential sampling verified that
 the gradient can teach both components, but still did not establish a
 held-out improvement over joint generation. These experiments are
-preserved in [Notebook 10](../notebooks/archive/10_component_ablation.ipynb) and
-[Notebook 11](../notebooks/archive/11_end_to_end_proposal.ipynb).
+preserved in [Notebook 10](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/10_component_ablation.ipynb) and
+[Notebook 11](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/11_end_to_end_proposal.ipynb).
 
 The current architecture therefore generates graph node sets jointly.
 The graph generator does not contain an autoregressive phase or a
@@ -563,9 +563,9 @@ necessary. Nor do they justify comparative claims about training speed when
 hardware or early-stopping behavior differed. They provide concrete reasons
 for the present research priorities. The detailed protocols, paired
 uncertainty estimates and reproducible per-request results are available in
-the [structural representation comparison](experiments/shared/abstractgraph_priority/README.md),
-[observer diagnostics](experiments/shared/reflective_observer_diagnostics/README.md)
-and [reflective-learning evaluation](experiments/shared/reflective_learning/README.md).
+the [structural representation comparison](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/abstractgraph_priority/README.md),
+[observer diagnostics](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/reflective_observer_diagnostics/README.md)
+and [reflective-learning evaluation](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/reflective_learning/README.md).
 
 ## 11. A research program guided by the philosophy
 
@@ -647,8 +647,8 @@ realize a specified intention.
 - [Architecture](02_architecture.md) — the maintained modules and interfaces.
 - [Learning from experimentation](04_experimental_learning.md) — architectural history,
   feedback pathways, optional outer learning and controlled experiments.
-- [Notebook 08](../notebooks/archive/08_abstract_structure_conditioning.ipynb) — domain
+- [Notebook 08](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/08_abstract_structure_conditioning.ipynb) — domain
   decomposition, interchangeable node transformers and opaque conditioning.
-- [Notebook 09](../notebooks/archive/09_abstractgraph_priority.ipynb) — the executed
+- [Notebook 09](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/09_abstractgraph_priority.ipynb) — the executed
   artificial and molecular representation comparison.
 - [API](03_api.md) — imitation, generation, experimental learning and oracle optimization.

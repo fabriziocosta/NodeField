@@ -1,4 +1,0 @@
-strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
-cma_pca16_s0.25_draw1,5,5,5,2,0,0,0.8760759250577104,83.8,345.6,0,0.8916081560283688,22.4,5,77.4
-cma_pca16_s0.25_draw2,5,4,5,1,0,0,0.897539645780114,83.2,420.0,0,0.9398052035881934,23.0,4,77.4
-cma_pca16_s0.25,5,4,5,1,0,0,0.9060743375922359,80.2,804.4,0,0.8991437729922767,20.4,4,77.4

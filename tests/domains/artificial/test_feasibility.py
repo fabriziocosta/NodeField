@@ -11,13 +11,13 @@ def labeled(g):
 
 def test_structural_support_is_label_and_permutation_invariant():
     pytest.importorskip("abstractgraph_ml.feasibility")
-    from nodefield.domains.artificial.feasibility import fit_artificial_feasibility
+    from tests._study_fixtures import fit_artificial_support
     a = labeled(nx.cycle_graph(5))
     b = labeled(nx.path_graph(6))
     reordered = nx.Graph()
     reordered.add_nodes_from((100-u, {"label": 99}) for u in reversed(list(a)))
     reordered.add_edges_from((100-u, 100-v, {"label": 17}) for u, v in a.edges)
-    estimate = fit_artificial_feasibility([a, b, reordered], batch_size=1)
+    estimate = fit_artificial_support([a, b, reordered], batch_size=1)
     assert estimate.training_count == 3
     assert estimate.fitted_structure_count == 2
     novel = labeled(nx.star_graph(5))
@@ -33,10 +33,11 @@ def test_artificial_support_fit_save_reload_and_training(tmp_path):
     pytest.importorskip("abstractgraph_ml.feasibility")
     pytest.importorskip("nsppk")
     from nodefield import NodeField, FeasibilityLearningSettings, TrainingSettings
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import ExperimentConfig, prepare_experiment, prepare_validation_batches
+    from nodefield.domains.artificial.study import artificial_corpus
+    from tests._study_fixtures import artificial_study
+    from nodefield.training.prepare import ExperimentConfig, prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
-    study = ArtificialStudy()
+    study = artificial_study()
     config = ExperimentConfig("artificial-support", capacity=24, embedding_dim=4, width=16,
         layers=1, heads=2, batch_size=4, representation_examples=8, reverse_steps=2,
         training=TrainingSettings(head_steps=1, node_steps=3, validation_interval=1,
@@ -62,7 +63,8 @@ def test_artificial_support_fit_save_reload_and_training(tmp_path):
 @pytest.mark.parametrize("cap,expected", [(None, 6), (4, 4)])
 def test_fit_feasibility_shows_exact_corpus_limit(cap, expected, capsys):
     from operator import length_hint
-    from nodefield.domains.artificial.study import artificial_corpus, ArtificialStudy
+    from nodefield.domains.artificial.study import artificial_corpus
+    from tests._study_fixtures import artificial_study
 
     corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=[3, 4],
         path_lengths=1, branching_factors=2, branch_lengths=1,
@@ -72,7 +74,7 @@ def test_fit_feasibility_shows_exact_corpus_limit(cap, expected, capsys):
     next(stream)
     assert length_hint(stream) == expected - 1
     assert len(list(stream)) == expected - 1
-    study = ArtificialStudy()
+    study = artificial_study()
     estimator = study.fit_feasibility(corpus.train(), batch_size=2, verbose=1)
     assert estimator.training_count == expected
     captured = capsys.readouterr()

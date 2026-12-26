@@ -109,7 +109,7 @@ hidden node given a randomly revealed subset of the other nodes. At generation
 time it repeatedly sampled a node, added it to the available context and
 sampled again. This was an autoregressive procedure over an unordered object,
 not a claim that a graph is intrinsically a sequence. See
-[Conditional mixture proposals](experiments/artificial/CONDITIONAL_MIXTURE_PROPOSALS.md).
+[Conditional mixture proposals](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/artificial/CONDITIONAL_MIXTURE_PROPOSALS.md).
 
 The optional stationary score field then revised the proposed configuration
 jointly. The later parallel set model removed the imposed generation
@@ -126,7 +126,7 @@ the previous sequential mixture. All 64 graphs were valid and training-novel
 in both arms. These comparisons change training size as well as architecture;
 the matched 16k comparisons separately support joint set prediction. The
 empirical root dictionary remained stronger overall. See
-[Learning coherent molecular node sets](experiments/molecular/JOINT_SET_REALIZABILITY.md).
+[Learning coherent molecular node sets](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/molecular/JOINT_SET_REALIZABILITY.md).
 
 ### 2.2 From an additive law to learned interpretation
 
@@ -149,7 +149,7 @@ reverse model correctly reconstructed all four rounded parameters for
 192/192 graphs. Yet correctness on *real* node sets does not imply
 correctness on generated or off-manifold node sets. The actual graph must
 still be realized and tested. See
-[General reverse conditioning](experiments/shared/condition_reverse_mapping/README.md).
+[General reverse conditioning](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/condition_reverse_mapping/README.md).
 
 ### 2.3 Reflection goes beyond latent consistency
 
@@ -170,7 +170,7 @@ teacher achieved 6.25. This evidence concerns the editor, not the initial
 generator. It supports amortizing some correction, but the accepted repair
 must still be checked.
 
-The modular [condition-feedback experiments](experiments/shared/modular_condition_feedback/README.md)
+The modular [condition-feedback experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/modular_condition_feedback/README.md)
 also suggest a boundary: approximate learned feedback can add information
 but can worsen fidelity to an exact supplied descriptor. Optimization of
 a learned observer is not a substitute for an exact measurement when the
@@ -201,8 +201,8 @@ control:
 
 All four arms gave 95/96 valid novel molecules. These are historical results,
 not measurements of the new implementation. See
-[Actual reconstruction reward distillation](experiments/molecular/JOINT_SET_REALIZABILITY.md#actual-reconstruction-reward-distillation)
-and the [underlying comparison](experiments/molecular/molecular_joint_set_reward_blind_16k/README.md).
+[Actual reconstruction reward distillation](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/molecular/JOINT_SET_REALIZABILITY.md#actual-reconstruction-reward-distillation)
+and the [underlying comparison](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/molecular/molecular_joint_set_reward_blind_16k/README.md).
 
 This negative precedent is central to the new design. Choosing the best
 samples and imitating them is not necessarily enough: random self-generated
@@ -608,7 +608,7 @@ these tests, not a decreasing training loss, are the central criterion.
 
 ### 7.1 A warning from optimizing learned interpretation
 
-In the new [matched teacher-only sweep](experiments/shared/reflective_teacher_sweep/README.md),
+In the new [matched teacher-only sweep](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/reflective_teacher_sweep/README.md),
 48 distinct artificial training classes received the same initial draws.
 With a 96-evaluation budget and generic same-size relabeling, optimizing the
 learned reverse readout reduced its own discrepancy from 1.420 to 0.244
@@ -628,7 +628,7 @@ can exploit errors of an approximate interpretation.
 
 ### 7.2 Measured student outcomes and the representation intervention
 
-The [matched reflective-learning experiments](experiments/shared/reflective_learning/README.md)
+The [matched reflective-learning experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/reflective_learning/README.md)
 do not establish an outer-loop generative improvement. On 51 unseen
 artificial classes with two matched random seeds and eight draws per
 request, the validation-selected reflective model attained mean grammar
@@ -642,7 +642,7 @@ similar. A fresh second round restored the previous best weights, reproducing
 the same test outcomes. The larger 44,653-molecule checkpoint and fractional
 condition tests likewise do not justify making reflection the default.
 
-The follow-up [structural representation diagnostics](experiments/shared/reflective_observer_diagnostics/README.md)
+The follow-up [structural representation diagnostics](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/reflective_observer_diagnostics/README.md)
 clarify why measuring and representing the intended structure matter:
 
 - Increasing clean reverse-observer samples from 2,048 to 30,720
@@ -678,8 +678,8 @@ supervision. The architecture supports reflection, but it should not
 automatically modify a fitted generator just because its internal
 proxy has improved.
 
-See executed [Notebook 07](../notebooks/archive/07_experimental_learning.ipynb)
-and [Notebook 08](../notebooks/archive/08_abstract_structure_conditioning.ipynb).
+See executed [Notebook 07](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/07_experimental_learning.ipynb)
+and [Notebook 08](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/08_abstract_structure_conditioning.ipynb).
 
 ## 8. Where this may lead
 
@@ -726,7 +726,7 @@ reported separately.
   *Advances in Neural Information Processing Systems*, 30.
 
 Repository evidence and reproducibility are maintained separately in
-[experiments](experiments/README.md). This white paper describes the architecture, historical evidence, optional learning mechanism, and the measured limitations and successes of the new experiments.
+[experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md). This white paper describes the architecture, historical evidence, optional learning mechanism, and the measured limitations and successes of the new experiments.
 
 ## 9. Learning from feasibility-guided experiments
 
@@ -868,8 +868,8 @@ in hashed feature space is not necessarily a transferable structural edit.
 An externally observed achieved context is an alternative precise label
 for an experimentally discovered graph.
 
-The full [feasibility experimentation report](experiments/molecular/feasibility_experimentation/README.md)
-and [Notebook 12](../notebooks/archive/12_feasibility_experimentation.ipynb)
+The full [feasibility experimentation report](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/molecular/feasibility_experimentation/README.md)
+and [Notebook 12](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/12_feasibility_experimentation.ipynb)
 separate repair improvement, novel discovery, student-only transfer,
 and a differentiable support readout learned from actual localized
 violations. Keep successful graph search distinct from an established

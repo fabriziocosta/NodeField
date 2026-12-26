@@ -4,7 +4,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment
+from nodefield.training.prepare import Corpus, ExperimentConfig, prepare_experiment
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 
@@ -19,9 +19,10 @@ def config(mode):
 
 def test_artificial_generated_encoding_uses_actual_graph_without_training_metadata():
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.domains.artificial.study import artificial_corpus
+    from tests._study_fixtures import artificial_study
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
-    model, batches = prepare_experiment(ArtificialStudy(), corpus, config("nonlinear"))
+    model, batches = prepare_experiment(artificial_study(), corpus, config("nonlinear"))
     domain = model.domain_adapter
     model.fit(batches)
     original = next(corpus.train())
@@ -42,12 +43,12 @@ def test_molecular_generated_encoding_preserves_actual_labels_and_original_q():
     pytest.importorskip("rdkit")
     from rdkit import Chem
     from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.domains.molecular.study import MolecularStudy
+    from tests._study_fixtures import molecular_study
     from nodefield.domains.molecular.features import typed_graph
     train = [case_from_mol(Chem.MolFromSmiles(s)) for s in
              ("CCCCCC", "CCCCCO", "CCCCCN", "CCCCCCl", "CCOCNC", "CCCOCC", "CCCC(=O)O", "CCNCCC")]
     corpus = Corpus(lambda: iter(train), lambda: iter(()), {"domain": "molecular"})
-    model, _ = prepare_experiment(MolecularStudy(), corpus, config("sum"))
+    model, _ = prepare_experiment(molecular_study(), corpus, config("sum"))
     domain = model.domain_adapter
     example = train[4]
     record, = domain.encode([example])

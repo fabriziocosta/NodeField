@@ -99,8 +99,6 @@ def learn_from_experiments(
             raise ValueError("Experimental learning requires a fitted actual-graph condition scorer")
         if not callable(getattr(model.domain_adapter, "encode_generated", None)):
             raise ValueError("Experimental learning requires a fitted generated-graph encoder")
-        if model.settings.generation.refine_rounds and model.refiner is None:
-            raise ValueError("Configured graph refinement requires a refiner")
         guidance = settings.feasibility_guidance
         if guidance is not None:
             estimator = model.ensure_feasibility(verbose=verbose)

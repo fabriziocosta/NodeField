@@ -62,13 +62,6 @@ def valid_molecular_graph(graph):
     return molecule_from_graph(graph) is not None
 
 
-def make_generic_molecular_decoder():
-    """Shared unrestricted graph decoder; labels are the only domain input."""
-    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
-    return GenericTypedDecoder(
-        enforce_node_inventory=True, enforce_edge_inventory=False,
-        node_labels=tuple(ELEMENTS), edge_labels=tuple(BONDS.values()),
-    )
 
 
 def canonical_molecular_identity(graph):
@@ -114,11 +107,3 @@ def case_from_mol(mol, min_size=6, max_size=20, *, allow_aromatic=True):
     if rebuilt is None or Chem.MolToSmiles(rebuilt, isomericSmiles=False) != canonical:
         return None
     return MoleculeCase(canonical, atoms, a)
-
-
-def __getattr__(name):
-    if name in ("MolecularRequestPlanner", "MolecularDecoder", "solve_typed_graph",
-                "_incident_pair_indices", "_screen_typed_pairs"):
-        from nodefield.compat import molecular_decoder
-        return getattr(molecular_decoder, name)
-    raise AttributeError(name)

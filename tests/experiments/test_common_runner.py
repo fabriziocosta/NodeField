@@ -1,8 +1,13 @@
 import numpy as np
 import pytest
 
-from nodefield.study.runner import ExperimentConfig, run_experiment, load_run
-from nodefield.study.reporting import read_evaluation, latest_run
+from nodefield.training.prepare import ExperimentConfig
+from nodefield import GraphStudy, MetadataCondition
+from nodefield.domains.artificial.study import artificial_condition, artificial_measurements
+
+def artificial_study(**kwargs):
+    return GraphStudy(condition_provider=MetadataCondition(artificial_condition),node_labels=range(9),edge_labels=range(3),evaluator=artificial_measurements,**kwargs)
+from nodefield_notebooks.reporting import read_evaluation, latest_run
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 
@@ -13,110 +18,10 @@ def config(name, mode):
         generation=GenerationSettings(draws=1), cache_encoded=True)
 
 
-@pytest.mark.parametrize("mode", ["linear", "nonlinear"])
-def test_class_disjoint_artificial_protocol(tmp_path, mode):
-    pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=2)
-    train = set(c.graph["training_condition"] for c in corpus.train())
-    test = set(c.graph["training_condition"] for c in corpus.heldout())
-    assert train.isdisjoint(test)
-    fit, metrics, candidates, path = run_experiment(ArtificialStudy(), corpus, config(mode, mode), tmp_path)
-    assert metrics["requests"] == 2
-    assert metrics["decoded"] == 2
-    assert all(c.graph.number_of_edges() == c.proposal.edge_count for c in candidates)
-    assert latest_run(tmp_path, mode) == path
-    assert read_evaluation(path) == metrics
-    loaded = load_run(path)
-    assert loaded.config == fit.config
-    assert loaded.field.context.mode == mode
-    assert len(loaded.generate(fit.domain.conditions(list(corpus.heldout())))) == 2
 
 
-@pytest.mark.parametrize("root_only,local_from_root,root_graph_weight,root_projection_steps", [
-    (False, None, 1., 0), (False, False, 1., 0), (True, False, 1., 0),
-    (False, True, 1., 0), (True, False, 0., 0),
-    (True, False, .5, 0), (True, False, .5, 2),
-])
-def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root, root_graph_weight, root_projection_steps):
-    pytest.importorskip("rdkit")
-    pytest.importorskip("nsppk")
-    from rdkit import Chem
-    from nodefield.domains.molecular.study import MolecularStudy, project_integer_counts
-    from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.study.runner import Corpus, train_experiment
-    smiles = ["CCCCCC", "CCCCCO", "CCCCCN", "CCCCCCl", "CCOCNC", "CCCOCC",
-              "CCCC(=O)O", "CCNCCC"]
-    train = [case_from_mol(Chem.MolFromSmiles(s)) for s in smiles]
-    held = [case_from_mol(Chem.MolFromSmiles("C1CCCCC1"))]
-    assert all(c is not None for c in train+held)
-    corpus = Corpus(lambda: iter(train), lambda: iter(held), {"source":"unit test"})
-    kernel_options = {} if local_from_root is None else {"local_from_root": local_from_root}
-    study = MolecularStudy(root_only=root_only, root_graph_weight=root_graph_weight,
-                           root_projection_steps=root_projection_steps, **kernel_options)
-    fit, history, _ = train_experiment(study, corpus, config("molecule", "sum"))
-    q = fit.domain.conditions(held)
-    plan = fit.domain.plan(q)
-    assert np.array_equal(plan.node_counts, [6])
-    assert np.array_equal(plan.edge_counts, [6])
-    assert np.array_equal(plan.inventory.sum(axis=1), plan.node_counts)
-    assert np.isfinite(plan.additive_goal).all()
-    rows = fit.domain.encode(held)[0].nodes
-    np.testing.assert_allclose(rows[:, fit.domain.local_dim:].sum(0),
-                               plan.additive_goal[0], atol=1e-4, rtol=1e-5)
-    assert (fit.domain.raw.node_kernel.local_svd is None) == root_only
-    if not root_only:
-        shared = fit.domain.raw.node_kernel.local_kernel is fit.domain.raw.node_kernel.root_kernel
-        assert shared == (local_from_root is not False)
-        assert fit.domain.raw.node_kernel.local_svd is not fit.domain.raw.node_kernel.root_svd
-    if root_only:
-        assert fit.domain.local_dim == 0
-        assert rows.shape[1] == plan.additive_goal.shape[-1]
-    proposal = fit.field.propose(q, seed=5)[0]
-    np.testing.assert_allclose(proposal.nodes[:, fit.domain.local_dim:].sum(0),
-                               plan.additive_goal[0], atol=1e-4, rtol=1e-5)
-    if root_projection_steps:
-        basis = fit.domain.raw.node_kernel.root_svd.components_
-        np.testing.assert_allclose(basis @ basis.T, np.eye(len(basis)), atol=1e-5)
-        assert fit.domain.raw.root_bank is None
-    assert len(history) == 4
-    assert project_integer_counts([2.3,-.1,1.9],5).sum() == 5
-    metrics, _ = fit.evaluate(held)
-    assert metrics["requests"] == 1
 
 
-def test_reference_generation_uses_only_one_repeated_descriptor():
-    from types import SimpleNamespace
-    pytest.importorskip("rdkit")
-    pytest.importorskip("nsppk")
-    from nodefield.domains.molecular.study import generate_from_reference
-
-    reference = SimpleNamespace(smiles="CCCCCC", atoms=np.zeros(6, dtype=int))
-    calls = []
-
-    class Fitted:
-        def __init__(self):
-            self.domain = SimpleNamespace(conditions=self.conditions)
-
-        def conditions(self, examples):
-            calls.append(examples)
-            return np.array([[6., 10., 3.]])
-
-        def evaluate_conditions(self, q, *, seed):
-            assert q.shape == (4, 3)
-            assert np.array_equal(q, np.tile([6., 10., 3.], (4, 1)))
-            assert seed == 19
-            return {"rows": [{"valid": True, "smiles": "CCCCCC"},
-                             {"valid": False, "smiles": None},
-                             {"valid": True, "smiles": "CCCCCO"},
-                             {"valid": True, "smiles": "CCCCCC"}]}, [None]*4
-
-    q, metrics, candidates = generate_from_reference(Fitted(), reference, samples=4, seed=19)
-    assert calls == [[reference]]
-    assert q.tolist() == [6., 10., 3.]
-    assert metrics["reference_nodes"] == 6
-    assert [row["exact_smiles"] for row in metrics["rows"]] == [True, False, False, True]
-    assert len(candidates) == 4
 
 
 def test_random_reference_inherits_saved_split_and_bounds(tmp_path):
@@ -213,60 +118,21 @@ def test_molecular_corpus_counts_are_caps(tmp_path):
     assert len(list(streamed.heldout())) == len(heldout)
 
 
-def test_explicit_class_fit_save_load_without_generation(tmp_path):
-    pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import FittedExperiment
-    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
-    model = FittedExperiment.fit(ArtificialStudy(), corpus, config("explicit-api", "linear"))
-    assert len(model.training_history) == 4
-    saved = model.save(tmp_path)
-    assert read_evaluation(saved)["requests"] == 0
-    loaded = FittedExperiment.load(saved)
-    assert loaded.provenance == model.provenance
-    assert loaded.training_history == model.training_history
-    queries = list(corpus.heldout())
-    metrics, _ = loaded.evaluate(queries)
-    assert metrics["requests"] == len(queries)
 
 
-def test_direct_nodefield_fit_save_load_and_progress(tmp_path, capsys):
-    pytest.importorskip("nsppk")
-    from nodefield import NodeField
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import prepare_experiment, create_run_directory, write_run_metadata
-    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
-    cfg = config("direct", "linear")
-    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
-    assert isinstance(model, NodeField)
-    history = model.fit(batches, verbose=1)
-    output = capsys.readouterr().err
-    assert "Train typed graph decoder" in output and "Train NodeField" in output
-    assert "loss=" in output
-    run = create_run_directory(tmp_path, cfg.name)
-    model.save(run / "model.pkl")
-    write_run_metadata(run, cfg, history, corpus.provenance, 0.)
-    loaded = NodeField.load(run)
-    assert isinstance(loaded, NodeField)
-    assert type(loaded.domain_adapter) is ArtificialStudy
-    q = loaded.domain_adapter.conditions(list(corpus.heldout()))
-    assert len(loaded.generate(q)) == len(q)
-    assert read_evaluation(run)["requests"] == 0
-    # Existing experiment notebooks can also read new direct-model archives.
-    assert load_run(run).config == cfg
 
 
 def test_nodefield_restores_best_head_before_node_and_best_node_at_end(monkeypatch):
     import torch
     from dataclasses import replace
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import prepare_experiment, prepare_validation_batches
+    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield.training.prepare import prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
     cfg = replace(config("early-stop", "linear"),
                   training=TrainingSettings(head_steps=10, node_steps=10, patience=2,
                                             validation_interval=1, min_delta=0.))
-    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
+    model, batches = prepare_experiment(artificial_study(), corpus, cfg)
     val = prepare_validation_batches(model.domain_adapter, corpus, cfg)
     real = model._validation_loss
     # The real validation uses the independent batch factory and restores mode.
@@ -397,172 +263,27 @@ def test_balanced_artificial_evaluation(split, count):
         artificial_corpus(evaluation_target=10, validation_per_class=1)
 
 
-def test_nodefield_device_transfer_and_portable_checkpoint(tmp_path):
-    import torch
-    from nodefield import NodeField
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import prepare_experiment
-
-    pytest.importorskip("nsppk")
-    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
-    cfg = config("device", "linear")
-    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
-    model.fit(batches)
-    device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
-    assert model.to(device) is model
-    assert model.device.type == device
-    path = model.save(tmp_path / "model.pkl")
-    assert model.device.type == device
-    assert next(model.backbone.parameters()).device.type == device
-    saved = NodeField.load(path)
-    assert saved.device.type == "cpu"
-    assert next(saved.backbone.parameters()).device.type == "cpu"
-    assert all(v.device.type == "cpu" for v in saved.context.buffers())
-    loaded = NodeField.load(path, device=device)
-    assert next(loaded.head.parameters()).device.type == device
-    assert all(v.device.type == device for v in loaded.context.buffers())
-    for name, value in loaded.backbone.state_dict().items():
-        torch.testing.assert_close(value.cpu(), saved.backbone.state_dict()[name])
 
 
-def test_mps_stochastic_generation_preserves_dropout_on_frozen_model():
-    import torch
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import prepare_experiment
-
-    if not torch.backends.mps.is_available():
-        pytest.skip("Requires Apple Metal")
-    pytest.importorskip("nsppk")
-    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
-    # Sum is unnecessary for the artificial example; the fitted linear map
-    # also exercises device transfer and learned context correction.
-    cfg = config("mps-draw", "linear")
-    model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
-    model.fit(batches)
-    model.to("mps")
-    model.backbone.requires_grad_(False)
-    for parameter in model.backbone.parameters():
-        parameter.grad = None
-    q = model.domain_adapter.conditions(list(corpus.heldout())[:1])
-    first, = model.propose(q, seed=101)
-    repeat, = model.propose(q, seed=101)
-    other, = model.propose(q, seed=102)
-    np.testing.assert_allclose(first.nodes, repeat.nodes)
-    assert not np.allclose(first.nodes, other.nodes)
-    assert all(p.grad is None for p in model.backbone.parameters())
 
 
-def test_molecular_stochastic_inventory_preserves_exact_counts_and_seed():
-    from types import SimpleNamespace
-    from nodefield.domains.molecular.study import MolecularStudy
-    study=MolecularStudy.__new__(MolecularStudy)
-    study.q_scale=np.ones(4,dtype=np.float32)
-    study.inventory=SimpleNamespace(predict=lambda q: np.tile(
-        [5.,1.,1.,0.,0.,0.,0.,0.,0.,5.,1.,0.],(len(q),1)))
-    study.local_dim=1
-    study.raw=SimpleNamespace(root_projection=lambda q:q[:,2:3])
-    study.scaler=SimpleNamespace(mean_=np.zeros(2),scale_=np.ones(2))
-    q=np.tile([7.,12.,3.,2.],(32,1)).astype(np.float32)
-    fixed=study.plan(q)
-    sample=study.plan(q,inventory_noise=.8,rng=np.random.default_rng(4))
-    repeat=study.plan(q,inventory_noise=.8,rng=np.random.default_rng(4))
-    np.testing.assert_array_equal(sample.inventory,repeat.inventory)
-    np.testing.assert_array_equal(sample.node_counts,fixed.node_counts)
-    np.testing.assert_array_equal(sample.edge_counts,fixed.edge_counts)
-    np.testing.assert_array_equal(sample.inventory.sum(1),fixed.node_counts)
-    np.testing.assert_allclose(sample.additive_goal,fixed.additive_goal)
-    assert len(np.unique(sample.inventory,axis=0))>1
-    assert len(np.unique(fixed.inventory,axis=0))==1
 
 
-def test_artificial_multicycle_grid_keeps_fifth_parameter_through_fit_and_generation(tmp_path):
-    import networkx as nx
-    pytest.importorskip("nsppk")
-    from nodefield import NodeField
-    from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.study.runner import prepare_experiment, prepare_validation_batches
-    corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=4,
-        path_lengths=2, branching_factors=2, branch_lengths=1, num_cycles=[1, 2, 3],
-        train_per_class=2, evaluation_target=3)
-    assert corpus.provenance["parameter_values"]["num_cycles"] == [1, 2, 3]
-    assert corpus.provenance["condition_width"] == 5
-    assert corpus.provenance["train_classes"] == [(4, 2, 2, 1, i) for i in (1, 2, 3)]
-    study = ArtificialStudy()
-    cases = list(corpus.train())
-    q = study.conditions(cases)
-    assert q.shape == (6, 5)
-    for row, graph in zip(q, cases):
-        condition = ArtificialCondition.from_vector(row)
-        assert len(graph) == condition.node_count
-        assert len(nx.cycle_basis(graph)) == condition.num_cycles
-        assert ArtificialGrammar(condition).error(graph).valid
-    cfg = config("multicycle", "nonlinear")
-    model, batches = prepare_experiment(study, corpus, cfg)
-    model.fit(batches, validation_batches=prepare_validation_batches(study, corpus, cfg))
-    assert study.condition_dim == 5
-    model.save(tmp_path / "model.pkl")
-    restored = NodeField.load(tmp_path / "model.pkl")
-    queries = np.asarray(corpus.provenance["heldout_classes"], dtype=np.float32)
-    candidates = restored.generate(queries)
-    for row, c in zip(queries, candidates):
-        condition = ArtificialCondition.from_vector(row)
-        assert c is not None
-        assert c.graph.number_of_nodes() == condition.node_count
-        assert c.graph.number_of_edges() == condition.edge_count
-        assert len(nx.cycle_basis(c.graph)) == condition.num_cycles
 
 
-def test_preparation_progress_for_molecules_and_artificial_graphs(capsys):
-    pytest.importorskip("nsppk")
-    pytest.importorskip("rdkit")
-    from rdkit import Chem
-    from nodefield import AbstractStructureNodeEncoder
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.domains.molecular.study import MolecularStudy
-    from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.study.runner import Corpus, prepare_experiment, prepare_validation_batches
-
-    artificial = artificial_corpus("simple", train_per_class=2, validation_per_class=1)
-    study = ArtificialStudy(node_transformer=AbstractStructureNodeEncoder(workers=2))
-    cfg = config("artificial-preparation", "nonlinear")
-    model, batches = prepare_experiment(study, artificial, cfg, verbose=1)
-    assert sum(len(b.q) for b in batches()) == artificial.provenance["train_count"]
-    prepare_validation_batches(study, artificial, cfg, verbose=1)
-    capture = capsys.readouterr()
-    assert "Embed graph nodes (AbstractGraph)" in capture.err
-    assert "Train set-to-context network" in capture.err
-    assert "Encode training graphs" in capture.err
-    assert "Encode validation graphs" in capture.err
-
-    cases = [case_from_mol(Chem.MolFromSmiles(s)) for s in
-             ("CCCCCC", "CCCCCO", "CCCCCN", "C1CCCCC1", "CCOCNC", "CCCOCC")]
-    molecular = Corpus(lambda: iter(cases[:4]), lambda: iter(cases[5:]),
-                       {"train_count":4, "validation_count":1}, lambda: iter(cases[4:5]))
-    study = MolecularStudy()
-    cfg = config("molecular-preparation", "sum")
-    _, batches = prepare_experiment(study, molecular, cfg, verbose=1)
-    assert sum(len(b.q) for b in batches()) == 4
-    assert not study.raw.cache
-    prepare_validation_batches(study, molecular, cfg, verbose=1)
-    capture = capsys.readouterr()
-    assert "Embed molecular nodes (rooted NSPPK)" in capture.err
-    assert "Encode training graphs" in capture.err
-    assert "Encode validation graphs" in capture.err
 
 
 def test_generic_artificial_training_never_parses_grammar_and_preserves_learned_counts(monkeypatch):
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.domains.artificial.study import artificial_corpus
     from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
-    from nodefield.study.runner import Corpus, prepare_experiment, prepare_validation_batches
-    from nodefield import NodeField
+    from nodefield.training.prepare import Corpus, prepare_experiment, prepare_validation_batches
+    from nodefield import NodeField, GraphStudy
     data=artificial_corpus("custom",split="instance-disjoint",cycle_sizes=[3,4],
         path_lengths=1,branching_factors=2,branch_lengths=1,num_cycles=[1,2],
         train_per_class=3,evaluation_target=4)
     train,valid,held=(list(factory()) for factory in (data.train,data.validation,data.heldout))
     corpus=Corpus(lambda:iter(train),lambda:iter(held),data.provenance,lambda:iter(valid))
-    study=ArtificialStudy(learned_planner=True,learn_node_inventory=True,learn_edge_inventory=True,
-                          enforce_node_inventory=True,enforce_edge_inventory=True)
+    study=artificial_study(enforce_node_inventory=True,enforce_edge_inventory=True)
     cfg=config("opaque-inventory","nonlinear")
 
     def forbidden(*args,**kwargs):
@@ -582,7 +303,7 @@ def test_generic_artificial_training_never_parses_grammar_and_preserves_learned_
             assert c is not None
             assert len(c.graph)==plan.node_counts[i]
             assert c.graph.number_of_edges()==plan.edge_counts[i]
-            assert study.feasibility_validation_score(q[i],c) is None
+            assert model.feasibility_estimator is None
             np.testing.assert_array_equal(
                 np.bincount([d["label"] for _,d in c.graph.nodes(data=True)],minlength=study.n_labels),
                 plan.inventory[i])

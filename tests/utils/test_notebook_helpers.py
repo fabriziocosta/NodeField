@@ -18,7 +18,7 @@ MAINTAINED_NOTEBOOKS = [
 ]
 
 
-@pytest.mark.parametrize("folder", ["", "archive", "archive/artificial", "archive/molecular"])
+@pytest.mark.parametrize("folder", ["", "src", "src/nodefield_notebooks"])
 def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folder):
     monkeypatch.chdir(NOTEBOOK_ROOT / folder)
 
@@ -48,11 +48,7 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
 
 def test_retired_generator_notebooks_are_absent():
     assert not (NOTEBOOK_ROOT / "experiments").exists()
-    for name in ("10_component_ablation.ipynb", "11_end_to_end_proposal.ipynb"):
-        notebook = json.loads((NOTEBOOK_ROOT / "archive" / name).read_text())
-        source = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"]=="code")
-        assert "load_report" in source
-        assert "subprocess.run" not in source
+    assert not (NOTEBOOK_ROOT / "archive").exists()
 
 
 def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
@@ -93,7 +89,7 @@ def test_notebook_filenames_follow_reading_order():
                     if "archive" not in p.relative_to(NOTEBOOK_ROOT).parts)
     assert active == MAINTAINED_NOTEBOOKS
     assert [p.name[:3] for p in active] == [f"{i:02d}_" for i in range(1, 6)]
-    assert len(list((NOTEBOOK_ROOT / "archive").rglob("*.ipynb"))) == 22
+    assert not (NOTEBOOK_ROOT / "archive").exists()
 
 
 def test_primary_molecular_training_keeps_validation_and_best_restoration():
@@ -209,7 +205,7 @@ def test_molecular_preview_draws_two_rows_without_materializing_corpus():
     from PIL import Image
     from rdkit import Chem
     from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.study.reporting import show_molecular_training
+    from nodefield_notebooks.reporting import show_molecular_training
 
     case = case_from_mol(Chem.MolFromSmiles("CCCCCO"))
     seen = []
@@ -232,7 +228,7 @@ def test_conditioned_molecule_grid_columns(n_cols, size):
     pytest.importorskip("rdkit")
     from io import BytesIO
     from PIL import Image
-    from nodefield.study.reporting import show_conditioned_molecules
+    from nodefield_notebooks.reporting import show_conditioned_molecules
 
     metrics = {"reference_smiles": "CCO", "reference_nodes": 3, "rows": [
         {"smiles": "CCC", "query": 0, "relative_l2": 0.25, "valid": True},
@@ -260,14 +256,14 @@ def test_generation_notebooks_enable_optional_local_repair():
                    and isinstance(node.value, ast.Constant) and node.value.value > 0
                    for node in ast.walk(tree))
         if name == "02_generate_mol.ipynb":
-            assert "model.use_generic_decoder()" in source
+            assert "model.use_generic_decoder()" not in source
         assert "feasibility_repair_budget=FEASIBILITY_REPAIR_BUDGET" in source
         assert "model.generate_samples(" in source
 
 
 def test_report_draws_invalid_graph_with_independent_feasibility_status():
     pytest.importorskip("rdkit")
-    from nodefield.study.reporting import _molecule_for_report, show_conditioned_molecules
+    from nodefield_notebooks.reporting import _molecule_for_report, show_conditioned_molecules
     row = {"query": 0, "valid": False, "smiles": None, "relative_l2": .3,
            "violations": 0, "nodes": [[0, {"label": "O"}],
            *[[i, {"label": "C"}] for i in range(1, 4)]],

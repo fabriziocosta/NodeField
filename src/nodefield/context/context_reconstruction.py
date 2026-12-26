@@ -7,13 +7,12 @@ graph re-embedding feedback. No graph-family or kernel assumption is made.
 """
 from __future__ import annotations
 from dataclasses import dataclass
-from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
 from nodefield.context.condition_projection import project_set_condition
 from nodefield.context.condition_feedback import PredictedConditionFeedback
-from nodefield.context.node_set_condition import NodeSetConditionEstimator, PooledReverseEstimator
+from nodefield.context.node_set_condition import NodeSetConditionEstimator
 
 CONTEXT_RECONSTRUCTION_MODES=('sum','linear','nonlinear')
 # "none" is an explicit unconstrained ablation, not a reconstruction model.
@@ -27,7 +26,6 @@ def context_mode(mode,additive_dim=0):
 @dataclass(frozen=True)
 class ContextReconstructionSettings:
     context_reconstruction:str
-    estimator_path:str|None=None
     target_per_node:bool=False
     steps:int=6
     max_rmse:float|None=.025
@@ -74,19 +72,9 @@ class LinearContextEstimator(nn.Module):
         self.output.bias.copy_(mean.to(self.output.bias))
         return self.eval()
 
-def load_context_estimator(path,device='cpu'):
-    ck=torch.load(Path(path),map_location='cpu',weights_only=True)
-    cfg=dict(ck['config']);kind=cfg.pop('kind',None)
-    if kind=='linear_sum':model=LinearContextEstimator(**cfg)
-    elif kind=='pooled_ridge':model=PooledReverseEstimator(**cfg)
-    elif kind is None:model=NodeSetConditionEstimator(**cfg)
-    else:raise ValueError(f'Unknown context estimator kind: {kind}')
-    model.load_state_dict(ck['state'],strict=True)
-    return model.to(device).eval().requires_grad_(False)
 
 def estimator_mode(estimator):
     if isinstance(estimator,LinearContextEstimator):return 'linear'
-    if isinstance(estimator,PooledReverseEstimator) and not estimator.moments and not estimator.random_features:return 'linear'
     return 'nonlinear'
 
 class ContextReconstruction(nn.Module):
@@ -107,10 +95,6 @@ class ContextReconstruction(nn.Module):
         self.estimators=nn.ModuleList(estimators)
         if scale is None and estimators:scale=estimators[0].q_std.detach().clone()
         self.register_buffer('scale',torch.as_tensor(scale,dtype=torch.float32) if scale is not None else torch.empty(0))
-    @classmethod
-    def from_settings(cls,settings,*,local_dim=None,device='cpu'):
-        model=None if settings.estimator_path is None else load_context_estimator(settings.estimator_path,device)
-        return cls(settings,model,local_dim=local_dim).to(device)
     def _predict(self,x,mask,target_dim=None):
         if self.mode=='sum':
             local=self.local_dim if self.local_dim is not None else x.shape[-1]-target_dim
@@ -181,14 +165,3 @@ class ContextReconstruction(nn.Module):
             if node_count is None or node_count<=0:raise ValueError("Per-node reverse estimator needs a supplied node count for raw feedback")
             scale=scale*node_count
         return PredictedConditionFeedback(q,predict,scale,weight=weight,name='context_reconstruction')
-
-def checkpoint_context_mode(checkpoint,additive_dim=0):
-    """Read archived checkpoints. New writers only store the named mode."""
-    if 'context_reconstruction' in checkpoint:return context_mode(checkpoint['context_reconstruction'],additive_dim)
-    # One read-time metadata migration, no legacy runtime option.
-    if 'project_additive' in checkpoint:
-        if checkpoint['project_additive']:return 'sum'
-        if checkpoint.get('projected_reverse_weight',0):return 'linear'
-        if checkpoint.get('reverse_weight',0):return 'nonlinear'
-        return 'none'
-    return context_mode(checkpoint.get('config',{}).get('context_reconstruction'),additive_dim)

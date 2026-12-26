@@ -155,8 +155,6 @@ class CandidateScorer(Protocol):
 
 
 
-class GraphRefiner(Protocol):
-    def __call__(self, condition: np.ndarray, candidate: GraphCandidate) -> GraphCandidate: ...
 
 
 
@@ -183,4 +181,3 @@ class EncodedBatch:
             torch.arange(self.nodes.shape[1], device=self.nodes.device)[None]
             < self.node_counts[:, None]
         )
-

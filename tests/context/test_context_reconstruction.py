@@ -4,13 +4,12 @@ import pytest
 from nodefield import (
     ContextReconstruction,
     ContextReconstructionSettings,
-    LinearContextEstimator,
-    NodeSetConditionEstimator,
     ConditionalJointSet,
-    predict_joint_packets,
     TypedGraphHead,
 )
-from nodefield.context.context_reconstruction import checkpoint_context_mode, load_context_estimator
+from nodefield.context.context_reconstruction import LinearContextEstimator
+from nodefield.context.node_set_condition import NodeSetConditionEstimator
+from nodefield.generation.joint_generation import predict_joint_packets
 
 def test_linear_learns_general_sum_and_size():
     torch.manual_seed(2);x=torch.randn(100,7,5);n=torch.arange(100)%6+1;mask=torch.arange(7)[None]<n[:,None];w=torch.randn(5,3)
@@ -32,7 +31,6 @@ def test_exact_sum_and_named_backbone_selection():
     z,mask=net(raw,q,n,e,n[:,None].float(),torch.zeros(3,5,dtype=torch.long));torch.testing.assert_close(z[...,4:].sum(1),q,atol=2e-6,rtol=2e-6)
     z,_=net(raw,q,n,e,n[:,None].float(),torch.zeros(3,5,dtype=torch.long),context_reconstruction='linear')
     assert not torch.allclose(z[...,4:].sum(1),q)
-    assert checkpoint_context_mode({'project_additive':False,'projected_reverse_weight':5})=='linear'
     assert net.config['context_reconstruction']=='sum'
 
 def test_mode_validation_and_inference_entry_point(tmp_path):
@@ -40,9 +38,8 @@ def test_mode_validation_and_inference_entry_point(tmp_path):
     net=ConditionalJointSet(3,5,capacity=5,width=16,layers=1,heads=2)
     x=torch.randn(30,5,5);mask=torch.ones(30,5,dtype=torch.bool);q=x.sum(1)[:,:3]
     fit=LinearContextEstimator(5,3).fit(x,mask,q)
-    p=tmp_path/'linear.pt';torch.save(dict(config=fit.config,state=fit.state_dict()),p)
-    setting=ContextReconstructionSettings('linear',str(p),steps=1,max_rmse=None,damping=0)
-    ctx=ContextReconstruction.from_settings(setting)
+    setting=ContextReconstructionSettings('linear',steps=1,max_rmse=None,damping=0)
+    ctx=ContextReconstruction(setting,fit)
     desired=np.array([[.5,.2,-.1],[1.,-1.,.3]],np.float32)
     packets=predict_joint_packets(net,head,desired,[4,5],[3,4],context_reconstruction=ctx)
     for packet,target in zip(packets,desired):

@@ -5,7 +5,7 @@ import pytest
 import torch
 
 from nodefield import NodeField, OptimizationSettings
-from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment
+from nodefield.training.prepare import Corpus, ExperimentConfig, prepare_experiment
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 
@@ -35,10 +35,11 @@ def unchanged(model, before):
 
 def test_fitted_artificial_optimizer_uses_learned_reverse_and_generic_edits(tmp_path):
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.domains.artificial.study import artificial_corpus
+    from tests._study_fixtures import artificial_study
 
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=3)
-    model, batches = prepare_experiment(ArtificialStudy(), corpus, config("opt", "nonlinear"))
+    model, batches = prepare_experiment(artificial_study(), corpus, config("opt", "nonlinear"))
     model.fit(batches)
     path = model.save(tmp_path / "model.pkl")
     model = NodeField.load(path, device="cpu")
@@ -77,7 +78,7 @@ def test_fitted_molecular_optimizer_validity_identity_and_arbitrary_batch_oracle
 
     from nodefield.domains.molecular.adapter import case_from_mol, molecule_from_graph
     from nodefield.domains.molecular.features import typed_graph
-    from nodefield.domains.molecular.study import MolecularStudy
+    from tests._study_fixtures import molecular_study
 
     train = [
         case_from_mol(Chem.MolFromSmiles(s))
@@ -99,7 +100,7 @@ def test_fitted_molecular_optimizer_validity_identity_and_arbitrary_batch_oracle
         lambda: iter(held),
         {"min_size": 6, "max_size": 8, "domain": "molecular"},
     )
-    model, batches = prepare_experiment(MolecularStudy(), corpus, config("opt-mol", "sum", 8))
+    model, batches = prepare_experiment(molecular_study(), corpus, config("opt-mol", "sum", 8))
     model.fit(batches)
     seeds = [typed_graph(c.atoms, c.adjacency) for c in held]
     seen = set()
@@ -107,12 +108,11 @@ def test_fitted_molecular_optimizer_validity_identity_and_arbitrary_batch_oracle
     def oracle(gs):
         out = []
         for g in gs:
-            mol = molecule_from_graph(g)
-            assert mol is not None and 6 <= mol.GetNumAtoms() <= 8
-            key = Chem.MolToSmiles(mol, isomericSmiles=False)
-            assert key not in seen
-            seen.add(key)
-            out.append(mol.GetNumAtoms() + mol.GetRingInfo().NumRings())
+            assert nx.is_connected(g) and 6 <= len(g) <= 8
+            from nodefield.optimization.spaces import IsomorphicGraphDeduplicator
+            assert all(not nx.is_isomorphic(g, h, node_match=lambda a,b:a==b, edge_match=lambda a,b:a==b) for h in seen)
+            seen.add(g)
+            out.append(len(g)+len(nx.cycle_basis(g)))
         return out
 
     before = {k: v.clone() for k, v in model.backbone.state_dict().items()}

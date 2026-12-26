@@ -7,20 +7,11 @@ import numpy as np
 from nodefield.utils.graph_hashing import topology_hash
 from rdkit import Chem, rdBase
 from rdkit.Chem.Scaffolds import MurckoScaffold
-from nodefield.study.runner import Corpus
-from .adapter import case_from_mol
+from nodefield.training.prepare import Corpus
+from .adapter import case_from_mol, molecule_from_graph
 from .features import typed_graph
 
 
-def project_integer_counts(values, total):
-    """Nearest nonnegative integer count vector with a prescribed sum."""
-    v = np.asarray(values, dtype=float)
-    if total < 0 or not len(v) or not np.isfinite(v).all():
-        raise ValueError("Invalid count projection")
-    counts = np.zeros(len(v), dtype=int)
-    for _ in range(int(total)):
-        counts[np.argmax(v - counts)] += 1
-    return counts
 
 
 def _cases(path, count, heldout, seed, min_size, max_size, *, validation=False, validation_fraction=0.):
@@ -153,15 +144,6 @@ def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=
     return pool[int(rng.integers(len(pool)))]
 
 
-def generate_from_reference(fit, reference, *, samples=4, seed=None):
-    """Embed the reference once; every generated graph sees exactly that vector."""
-    if samples < 1:
-        raise ValueError("Request at least one generated molecule")
-    q = fit.domain.conditions([reference])
-    if seed is None:
-        seed = int(np.random.default_rng().integers(0, 2**31 - 1))
-    metrics, candidates = fit.evaluate_conditions(np.repeat(q, samples, axis=0), seed=seed)
-    return q[0], reference_metrics(reference, metrics, seed), candidates
 
 
 def reference_metrics(reference, metrics, seed):
@@ -173,8 +155,31 @@ def reference_metrics(reference, metrics, seed):
     return metrics
 
 
-def __getattr__(name):
-    if name == "MolecularStudy":
-        from nodefield.compat.molecular_study import MolecularStudy
-        return MolecularStudy
-    raise AttributeError(name)
+def molecular_graph(case):
+    return typed_graph(case.atoms, case.adjacency)
+
+
+def molecular_measurements(study, q, candidate):
+    """Chemical identity is evaluated only after generation."""
+    from rdkit import Chem
+    if candidate is None:
+        return dict(valid=False, relative_l2=None, cosine=None, smiles=None)
+    graph = candidate.graph
+    actual = study.descriptor([graph])[0]
+    mol = molecule_from_graph(graph)
+    scale = max(np.linalg.norm(q), 1e-12)
+    return dict(valid=mol is not None,
+                relative_l2=float(np.linalg.norm(actual-q)/scale),
+                cosine=float(actual@q/max(scale*np.linalg.norm(actual), 1e-12)),
+                smiles=None if mol is None else Chem.MolToSmiles(mol,isomericSmiles=False))
+
+
+def repair_nsppk_condition(q, min_nodes, max_nodes):
+    """Optional domain-supplied repair for the count coordinates of NSPPK."""
+    q = np.maximum(np.asarray(q, dtype=np.float32), 0.)
+    if len(q) < 2 or not np.isfinite(q).all():
+        return None
+    n = int(np.clip(np.rint(q[0]), min_nodes, max_nodes))
+    e = int(np.clip(np.rint(q[1]/2), n-1, n*(n-1)//2))
+    q[0], q[1] = n, 2*e
+    return q

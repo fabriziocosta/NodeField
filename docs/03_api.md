@@ -13,7 +13,7 @@ and feasibility decomposition:
 
 ```python
 from nodefield import NodeField, GraphStudy, NSPPKCondition, FeasibilityDecomposition
-from nodefield.study.runner import (
+from nodefield.training.prepare import (
     ExperimentConfig, prepare_experiment, prepare_validation_batches,
 )
 from abstractgraph.operators import neighborhood, cycle
@@ -185,7 +185,7 @@ improvement does not prove a meaningful improvement of the student. Always
 evaluate independent held-out actual graphs against the same inference
 budget, including a real-only continuation control. See the
 [experimental learning white paper](04_experimental_learning.md) and
-[Notebook 07](../notebooks/archive/07_experimental_learning.ipynb).
+[Notebook 07](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/07_experimental_learning.ipynb).
 
 ### Feasibility-guided hypothesis exploration
 
@@ -439,7 +439,7 @@ requires such a map. All the core search mechanics and accounting are shared.
 
 See [Oracle-driven graph optimization](05_optimization.md) for the algorithm
 and budget allocation, and [needle-in-the-haystack notebook](../notebooks/05_needle_in_haystack.ipynb)
-for the executable held-out molecular example. The other oracle examples and policy comparisons are in the [archive](../notebooks/archive/06_oracle_optimization.ipynb).
+for the executable held-out molecular example. The other oracle examples and policy comparisons are in the [archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/06_oracle_optimization.ipynb).
 
 ## Configuration
 
@@ -483,7 +483,7 @@ set to the opaque or independently computed condition. The same
 `LearnedRequestPlanner` learns size and inventory from paired observations;
 an exact count callback is optional.
 
-See [representation experiments](experiments/shared/reflective_observer_diagnostics/README.md)
+See [representation experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/shared/reflective_observer_diagnostics/README.md)
 for measured comparisons.
 
 ## Context reconstruction
@@ -542,7 +542,7 @@ The maintained public generation API is `NodeField` with a joint
 conditional set model. The independent re-encoding search is available as
 `GraphReencoder`; use it on an explicit graph and objective. Sequential and
 stationary-score graph-generation experiments are archived, not alternate
-runtime options. See [experiment reports](experiments/README.md).
+runtime options. See [experiment reports](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 
 Keep notebooks as clients of the installable package. Reusable Python code
 belongs in `src/`; notebooks should contain settings, calls, plots and
@@ -563,7 +563,7 @@ The older `MolecularStudy` and `ArtificialStudy` adapters remain for loading
 historical archives and reproducing original measured experiments; they are
 not the recommended construction API. The two-projection rooted NSPPK design
 is now implemented in the shared study. Earlier projection alternatives and
-their measurements are preserved in the [experiment reports](experiments/README.md).
+their measurements are preserved in the [experiment reports](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 
 ### Validation and early stopping
 

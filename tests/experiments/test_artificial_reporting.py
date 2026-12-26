@@ -2,7 +2,7 @@
 import networkx as nx
 from matplotlib import pyplot as plt
 from nodefield.domains.artificial.datasets import artificial_node_label_colors
-from nodefield.study.reporting import show_artificial
+from nodefield_notebooks.reporting import show_artificial
 
 
 def test_show_artificial_uses_component_palette_and_kamada_kawai(monkeypatch):

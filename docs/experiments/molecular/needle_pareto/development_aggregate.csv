@@ -1,9 +1,0 @@
-strategy,needles,strict_wins,beat_available,wins_after_round1,exact_recovery,no_generated,median_distance_ratio,mean_oracle_calls,mean_proposals,target_inventory_found,mean_new_inventory_fraction,mean_distinct_inventories,matched_wins,common_calls
-persistent_greedy,5,5,5,4,0,0,0.7788263474180738,1471.8,8202.0,0,0.0,2.8,5,1471.2
-persistent_explore,5,5,5,4,0,0,0.6803497375733897,1535.4,6123.6,0,0.0,3.0,5,1471.2
-variable_greedy,5,5,5,4,1,0,0.5544459472802685,1536.0,5650.0,4,0.9733072916666666,310.0,5,1471.2
-variable_explore,5,5,5,4,1,0,0.2727903292050329,1536.0,5136.0,4,0.9733072916666666,306.8,5,1471.2
-variable_surrogate,5,5,5,2,0,0,0.32012749373350935,1536.0,5334.6,5,0.9618489583333334,295.6,5,1471.2
-fixed_surrogate,5,5,5,4,0,0,0.6692427348575228,1536.0,7478.0,0,0.0,2.8,5,1471.2
-hybrid_persistent,5,5,5,2,1,0,0.3654194858384955,1533.8,5372.6,4,0.9696332660197264,313.2,5,1471.2
-hybrid_surrogate,5,5,5,2,0,0,0.6602969392746504,1533.8,5011.4,4,0.9782369529776005,291.4,5,1471.2

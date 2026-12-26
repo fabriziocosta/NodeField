@@ -1,9 +1,0 @@
-{
-  "outputs": 512,
-  "valid": 504,
-  "paired": true,
-  "chemistry_rechecked": true,
-  "exact_similarity_rechecked": true,
-  "fixed_edge_count_preserved": true,
-  "objective_nonincreasing": true
-}

@@ -2,7 +2,8 @@
 from functools import partial
 from itertools import islice
 import numpy as np
-from nodefield.study.runner import Corpus
+from nodefield.training.prepare import Corpus
+from .grammar import ArtificialCondition, ArtificialGrammar
 from .corpus import conditions, training_graph, parameter_grid, split_parameter_grid
 
 
@@ -138,8 +139,13 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
                   partial(_examples, validation, validation_per_class, seed+3, condition_width) if validation else None)
 
 
-def __getattr__(name):
-    if name == "ArtificialStudy":
-        from nodefield.compat.artificial_study import ArtificialStudy
-        return ArtificialStudy
-    raise AttributeError(name)
+def artificial_condition(graph):
+    q = graph.graph["training_condition"]
+    return np.asarray(q[:graph.graph.get("condition_width", len(q))], dtype=np.float32)
+
+
+def artificial_measurements(study, q, candidate):
+    """Independent grammar evaluation, never a repair or training objective."""
+    error = ArtificialGrammar(ArtificialCondition.from_vector(q)).error(
+        None if candidate is None else candidate.graph)
+    return dict(exact=error.valid, structural_error=error.total, error_vector=list(error.vector))

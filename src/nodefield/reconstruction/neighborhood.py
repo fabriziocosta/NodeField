@@ -5,7 +5,38 @@ from __future__ import annotations
 from itertools import combinations
 from math import gcd
 import numpy as np
-from .reencoding import EdgeMove
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class EdgeMove:
+    """Remove undirected edges then insert (u,v,label) edges, in one atomic edit."""
+
+    remove: tuple[tuple[int, int], ...] = ()
+    insert: tuple[tuple[int, int, int], ...] = ()
+
+    def apply(self, adjacency):
+        a = np.array(adjacency, copy=True)
+        for u, v in self.remove:
+            if not (0 <= u < len(a) and 0 <= v < len(a) and u != v and a[u, v]):
+                raise ValueError("Move removes a missing or invalid edge.")
+            a[u, v] = a[v, u] = 0
+        for u, v, label in self.insert:
+            if not (
+                0 <= u < len(a) and 0 <= v < len(a) and u != v
+                and a[u, v] == 0
+                and isinstance(label, (int, np.integer)) and 0 < label < np.iinfo(np.int64).max
+            ):
+                raise ValueError("Move inserts an existing or invalid edge.")
+            a[u, v] = a[v, u] = label
+        return a
+
+    def _apply_known(self, adjacency):
+        a = adjacency.copy()
+        for u, v in self.remove:
+            a[u, v] = a[v, u] = 0
+        for u, v, label in self.insert:
+            a[u, v] = a[v, u] = label
+        return a
 
 
 _DENSE_PERMUTATION_LIMIT = 100_000

@@ -7,7 +7,7 @@ import networkx as nx
 from nodefield.context.context_reconstruction import ContextReconstruction, ContextReconstructionSettings
 from nodefield.contracts import (
     RequestPlan, NodeProposal, GraphCandidate, SampleResult, PopulationSampleResult,
-    CandidateFilter, RequestPlanner, GraphDecoder, CandidateScorer, GraphRefiner, EncodedBatch,
+    CandidateFilter, RequestPlanner, GraphDecoder, CandidateScorer, EncodedBatch,
 )
 from nodefield.settings import TrainingSettings, GenerationSettings, PipelineSettings
 from nodefield.training.loss import TrainingLoss, joint_training_loss
@@ -39,7 +39,6 @@ class NodeField:
         settings: PipelineSettings | None = None,
         context: ContextReconstruction | None = None,
         scorer: CandidateScorer | None = None,
-        refiner: GraphRefiner | None = None,
         condition_scale=None,
         head_transform: Callable | None = None,
         device: str = "cpu",
@@ -50,9 +49,7 @@ class NodeField:
         self.backbone = backbone.to(self.device)
         self.head = head.to(self.device)
         if context is None and self.settings.context is not None:
-            context = ContextReconstruction.from_settings(
-                self.settings.context, local_dim=backbone.local_dim, device=self.device
-            )
+            raise ValueError("Supply the fitted context estimator with context settings")
         if (
             context is not None
             and self.settings.context is not None
@@ -63,7 +60,6 @@ class NodeField:
         self.planner = planner
         self.decoder = decoder
         self.scorer = scorer
-        self.refiner = refiner
         self.condition_scale = condition_scale
         self.head_transform = head_transform
         self.domain_adapter = domain_adapter
@@ -84,24 +80,6 @@ class NodeField:
 
     load = classmethod(_model_io.load)
 
-    def use_generic_decoder(self):
-        """Switch a fitted archive to the domain's shared unrestricted decoder."""
-        factory = getattr(getattr(self, "domain_adapter", None), "make_generic_decoder", None)
-        if factory is None:
-            from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
-            if not isinstance(self.decoder, GenericTypedDecoder):
-                raise ValueError("This domain does not expose a generic decoder")
-            return self
-        old_decoder = self.decoder
-        self.decoder = factory()
-        self.domain_adapter.decoder = self.decoder
-        # If a saved denoiser directly references the original decoder, it
-        # must use the same construction policy as the main generation stage.
-        if getattr(self.refiner, "decoder", None) is old_decoder:
-            from dataclasses import is_dataclass, replace
-            if is_dataclass(self.refiner):
-                self.refiner = replace(self.refiner, decoder=self.decoder)
-        return self
 
     @property
     def feasibility_estimator(self):
@@ -117,19 +95,11 @@ class NodeField:
         return fitter(examples, batch_size=batch_size, verbose=verbose)
 
     def ensure_feasibility(self, *, verbose=0):
-        """Return the fitted estimator, or recover it from a loaded run."""
+        """Return the fitted structural support estimator."""
         estimator = self.feasibility_estimator
-        adapter = getattr(self, "domain_adapter", None)
-        ensure = getattr(adapter, "ensure_feasibility", None)
-        run = getattr(self, "_loaded_run", None)
-        dataset = getattr(self, "_loaded_provenance", None)
-        current = getattr(adapter, "feasibility_is_current", None)
-        if estimator is not None and (not callable(current) or current(estimator)
-                                      or run is None or dataset is None):
-            return estimator
-        if ensure is None or run is None or dataset is None:
-            raise ValueError("No fitted feasibility estimator; fit it on training examples first")
-        return ensure(run, dataset, verbose=verbose)
+        if estimator is None:
+            raise ValueError("Fit feasibility on training examples first")
+        return estimator
 
     def _resolve_candidate_filter(self, candidate_filter, use_feasibility, *, verbose=0):
         if candidate_filter is not None:
@@ -224,20 +194,6 @@ class NodeField:
             raise ValueError("Candidate filter must return one Boolean per graph")
         return accepted
 
-    def _refine_candidate(self, condition, best, candidate_filter=None, *, score=None):
-        if not self.settings.generation.refine_rounds:
-            return best
-        if score is None:
-            score = self._score(condition, [best])[0]
-        for _ in range(self.settings.generation.refine_rounds):
-            proposed = self._validate_candidate(self.refiner(condition, best), best.proposal)
-            if proposed is None or not self._accepted([proposed], candidate_filter)[0]:
-                break
-            value = self._score(condition, [proposed])[0]
-            if value >= score:
-                break
-            best, score = proposed, value
-        return best
 
     def learn_from_experiments(
         self, conditions, replay_batches, *, settings=None, validation_batches=None,

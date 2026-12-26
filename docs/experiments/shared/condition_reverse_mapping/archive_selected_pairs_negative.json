@@ -1,9 +1,0 @@
-{
-  "requests": 48,
-  "initial_exact": 21,
-  "final_exact": 10,
-  "initial_error": 1.1458333333333333,
-  "final_error": 2.8333333333333335,
-  "median_refine_seconds": 1.1555211457889527,
-  "valid": 48
-}

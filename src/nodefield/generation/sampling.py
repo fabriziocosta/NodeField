@@ -11,8 +11,6 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
     settings = self.settings.generation
     if settings.draws > 1 and self.scorer is None:
         raise ValueError("Multiple draws require an explicit candidate scorer")
-    if settings.refine_rounds and (self.refiner is None or self.scorer is None):
-        raise ValueError("Refinement requires a refiner and scorer")
     from nodefield.generation.feasibility_repair import FeasibilityRepair
     repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter,
                                        settings.seed if seed is None else seed)
@@ -41,7 +39,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
             continue
         scores = self._score(condition, pool)
         i = int(np.argmin(scores))
-        output.append(self._refine_candidate(condition, pool[i], candidate_filter, score=scores[i]))
+        output.append(pool[i])
     return output
 
 
@@ -79,8 +77,6 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
     draws = settings.draws if proposal_draws is None else proposal_draws
     if not isinstance(draws, (int, np.integer)) or draws < 1:
         raise ValueError("proposal_draws must be a positive integer")
-    if settings.refine_rounds and (self.refiner is None or self.scorer is None):
-        raise ValueError("Refinement requires a refiner and scorer")
     candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility, verbose=verbose)
     deduplicator = self._resolve_deduplicator(deduplicator, deduplicate)
     seed = settings.seed if seed is None else int(seed)
@@ -104,7 +100,6 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
             feasible += len(accepted)
             if deduplicator is not None:
                 # Deduplicate the final refined graph, not its initial proposal.
-                accepted = [self._refine_candidate(q[0], c, candidate_filter) for c in accepted]
                 if accepted:
                     deduplicator.fit([c.graph for c in result])
                     kept = deduplicator.filter([c.graph for c in accepted])
@@ -114,8 +109,6 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
             if len(accepted) > missing:
                 order = np.argsort(self._score(q[0], accepted), kind="stable")[:missing]
                 accepted = [accepted[i] for i in order]
-            if deduplicator is None:
-                accepted = [self._refine_candidate(q[0], c, candidate_filter) for c in accepted]
             result.extend(accepted)
             progress.update(count)
             if verbose:
@@ -146,8 +139,6 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
             raise ValueError(f"{name} must be a positive integer")
     if q.ndim != 2 or not len(q) or not np.isfinite(q).all():
         raise ValueError("Expected nonempty finite condition rows")
-    if settings.refine_rounds and (self.refiner is None or self.scorer is None):
-        raise ValueError("Refinement requires a refiner and scorer")
     candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility)
     deduper = self._resolve_deduplicator(deduplicator, deduplicate)
     seed = settings.seed if seed is None else int(seed)
@@ -176,14 +167,14 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
             for (i, c), accepted in zip(pairs, keep):
                 if accepted:
                     feasible += 1
-                    pools[i].append(self._refine_candidate(q[i], c, candidate_filter))
+                    pools[i].append(c)
                 elif repair.budget:
                     rejected[i].append(c)
             for i, pool in rejected.items():
                 if pool and not pools[i]:
                     repaired = repair.select(q[i], pool, [False]*len(pool), limit=1)
                     feasible += len(repaired)
-                    pools[i].extend(self._refine_candidate(q[i], c, candidate_filter) for c in repaired)
+                    pools[i].extend(repaired)
         for i in pending:
             pool = pools[i]
             if not pool:

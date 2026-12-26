@@ -1,6 +1,6 @@
 # Notebooks
 
-Use the `py312` kernel. There are five maintained notebooks:
+Use Python 3.12 (the `py312` kernel on the research Mac). The five current notebooks are:
 
 1. [Train molecular graphs (ZINC)](01_train_mol.ipynb)
 2. [Generate molecular graphs](02_generate_mol.ipynb)
@@ -8,15 +8,13 @@ Use the `py312` kernel. There are five maintained notebooks:
 4. [Generate artificial graphs](04_generate_artificial.ipynb)
 5. [Optimize: needle in the haystack](05_needle_in_haystack.ipynb)
 
-Both train notebooks share the same `GraphStudy`, with independent data,
-domain choices, training settings, fit and save cells. Both generation
-notebooks load a saved model and render independently evaluated graphs.
-The optimization notebook uses `NodeField.optimize()` with a scalar oracle.
+Train a fresh v5 model before generating. Models and manifests are saved in
+`.artifacts/runs/`; ZINC uses `.artifacts/datasets/zinc/zinc.csv`.
+The training notebooks expose the same configuration and fitting cells;
+only data, representation and domain settings differ.
 
-Install dependencies using the [main README](../README.md). For ZINC,
-use `.artifacts/datasets/zinc/zinc.csv`; the [archived preparation notebook](archive/molecular/01_prepare_zinc.ipynb)
-can download or filter the dataset.
+The earlier research notebooks and scientific results are at the
+[pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).
+They are not installed runtime dependencies.
 
-Past experiments and redundant workflows, including their saved outputs,
-are in [archive](archive/README.md); detailed [experiment reports](../docs/experiments/README.md)
-record measurements and protocols.
+See [installation and overview](../README.md) and the [documentation index](../docs/README.md).

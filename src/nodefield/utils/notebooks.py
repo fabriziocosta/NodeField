@@ -58,6 +58,9 @@ def configure_notebook(*, require_nsppk: bool = False, print_torch: bool = True)
     )
 
     repo_root = find_repo_root()
+    notebook_src = repo_root / "notebooks" / "src"
+    if str(notebook_src) not in sys.path:
+        sys.path.insert(0, str(notebook_src))
     if require_nsppk:
         try:
             import_nsppk()

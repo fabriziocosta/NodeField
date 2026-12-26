@@ -5,13 +5,12 @@ import pytest
 import torch
 
 from nodefield import GraphStudy, NSPPKCondition, MetadataCondition, NodeField, FeasibilityDecomposition
-from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches, write_run_metadata
+from nodefield.training.prepare import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches, write_run_metadata
 from nodefield.pipeline import TrainingSettings, GenerationSettings
 from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
 from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder, labeled_abstract_node_transformer
-from nodefield.study.notebook_domains import (
-    molecular_graph, molecular_measurements, artificial_condition, artificial_measurements,
-)
+from nodefield.domains.molecular.study import molecular_graph, molecular_measurements
+from nodefield.domains.artificial.study import artificial_condition, artificial_measurements
 
 
 @pytest.mark.parametrize("domain,representation,context_mode", [
@@ -69,7 +68,7 @@ def test_shared_study_cross_domain_and_representation(tmp_path, domain, represen
                                    batch.goal,atol=1e-4)
     model.save(tmp_path/"model.pkl")
     write_run_metadata(tmp_path,config,history,corpus.provenance,0.)
-    loaded=NodeField.load(tmp_path).use_generic_decoder()
+    loaded=NodeField.load(tmp_path)
     q=loaded.domain_adapter.conditions(list(corpus.heldout()))
     candidates=loaded.generate(q,seed=1,use_feasibility=False)
     assert len(candidates)==len(q)

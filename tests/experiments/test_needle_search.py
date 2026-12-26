@@ -4,8 +4,8 @@ from types import SimpleNamespace
 from rdkit import Chem
 from nodefield.domains.molecular.adapter import case_from_mol, canonical_molecular_identity
 from nodefield.domains.molecular.features import typed_graph
-from nodefield.domains.molecular.feasibility import make_molecular_deduplicator
-from nodefield.study.needle import NeedleSettings, DescriptorOracle, prepare_needle
+from nodefield.optimization.spaces import IsomorphicGraphDeduplicator
+from nodefield_notebooks.needle import NeedleSettings, DescriptorOracle, prepare_needle
 
 
 def settings(**kwargs):
@@ -24,7 +24,7 @@ def fixture():
     domain = SimpleNamespace(
         conditions=lambda pool: np.stack([by_id[c.smiles] for c in pool]),
         descriptor=lambda gs: np.stack([by_id[canonical_molecular_identity(g)] for g in gs]),
-        make_deduplicator=make_molecular_deduplicator)
+        make_deduplicator=IsomorphicGraphDeduplicator)
     return cases,graphs,domain
 
 

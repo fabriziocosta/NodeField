@@ -101,13 +101,13 @@ def test_repair_preserves_hard_edge_inventory():
 
 def test_unrestricted_molecular_decoder_repairs_without_consulting_rdkit(monkeypatch):
     pytest.importorskip("rdkit")
-    from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, valid_molecular_graph
-    from nodefield.domains.molecular.features import ELEMENTS
+    from nodefield.domains.molecular.adapter import valid_molecular_graph
+    from nodefield.domains.molecular.features import ELEMENTS, BONDS
     from nodefield.pipeline import NodeProposal
     from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
 
     model = model_with_star()
-    model.decoder = make_generic_molecular_decoder()
+    model.decoder = GenericTypedDecoder(enforce_node_inventory=True, enforce_edge_inventory=False, node_labels=tuple(ELEMENTS),edge_labels=tuple(BONDS.values()))
     assert isinstance(model.decoder, GenericTypedDecoder)
     n = 4
     labels = np.zeros((n, len(ELEMENTS)))
@@ -135,8 +135,8 @@ def test_unrestricted_molecular_decoder_repairs_without_consulting_rdkit(monkeyp
     from nodefield.domains.molecular import adapter
     def forbidden(*args, **kwargs):
         raise AssertionError("RDKit chemistry must not be consulted during decode, repair or dedup")
-    from nodefield.domains.molecular.feasibility import make_molecular_deduplicator
-    model.domain_adapter.make_deduplicator = make_molecular_deduplicator
+    from nodefield.optimization.spaces import IsomorphicGraphDeduplicator
+    model.domain_adapter.make_deduplicator = IsomorphicGraphDeduplicator
     with monkeypatch.context() as m:
         m.setattr(adapter, "molecule", forbidden)
         # With learned feasibility disabled, an invalid graph must be returned.
