@@ -24,6 +24,7 @@ class TrainingSettings:
     rollout_weight: float = 0.0
     rollout_steps: int = 2
     rollout_context_weight: float = 0.0
+    endpoint_rematch: bool = False
 
     def __post_init__(self):
         if self.patience is not None and self.patience < 1:
@@ -42,6 +43,8 @@ class TrainingSettings:
                 or isinstance(self.rollout_steps, bool) or not isinstance(self.rollout_steps, int)
                 or self.rollout_steps < 1):
             raise ValueError("Invalid differentiable rollout supervision settings")
+        if not isinstance(self.endpoint_rematch,bool):
+            raise ValueError("endpoint_rematch must be boolean")
         if isinstance(self.feasibility_learning, dict):
             object.__setattr__(self, "feasibility_learning",
                                FeasibilityLearningSettings(**self.feasibility_learning))

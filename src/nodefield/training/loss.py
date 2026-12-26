@@ -43,6 +43,15 @@ def joint_training_loss(
         # transport path. Use its terminal estimate for shared supervision.
         matched = flow_match(batch, type_weight=settings.type_weight, context_reconstruction=mode)
         z, mask, l, a, node = matched.endpoint, matched.mask, matched.labels, matched.adjacency, matched.loss
+        if settings.graph_weight and getattr(settings,"endpoint_rematch",False):
+            # The transport assignment belongs to the source/target path.
+            # Graph supervision is allowed its own permutation-invariant
+            # endpoint assignment when the predicted endpoint differs from
+            # that original path. The velocity target is never changed.
+            _, l, a = align_node_sets(
+                z,batch.nodes,batch.labels,batch.adjacency,batch.slots,
+                batch.node_counts,settings.type_weight,target_groups=batch.target_groups)
+
     else:
         z, mask = backbone(
             batch.q, batch.goal, batch.node_counts, batch.edge_counts,

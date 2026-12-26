@@ -100,7 +100,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             representation_mode="source", context_mode=None, adapter_configurator=None,
             temperature=None, graph_weight=None, node_scaling=None,
             feasibility_learning=None, fit_support=False, pair_distance_weight=0.,
-            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False, model_field_width=None, model_field_layers=None, field_condition_dim=None):
+            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False, model_field_width=None, model_field_layers=None, field_condition_dim=None, endpoint_rematch=False):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -154,7 +154,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     context_mode=source["context_mode"] if context_mode is None else context_mode
     settings = replace(base.settings.training, head_steps=head_steps,
         node_steps=node_steps, seed=seed, patience=None, restore_best=restore_best,
-        validation_interval=200, feasibility_learning=feasibility_learning,
+        validation_interval=200, feasibility_learning=feasibility_learning,endpoint_rematch=endpoint_rematch,
         graph_weight=base.settings.training.graph_weight if graph_weight is None else graph_weight,
         type_weight=base.settings.training.type_weight if type_weight is None else type_weight,
         reverse_weight=(.005 if context_mode!="sum" else 0.) if reverse_weight is None else reverse_weight)

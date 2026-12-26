@@ -368,3 +368,24 @@ def test_optional_condition_projection_preserves_public_raw_context_and_equivari
     ix=p[...,None].expand(-1,-1,flow.noise_dim)
     yp,_=flow.sample(q,goal,n,e,counts,slots.gather(1,p),noise=noise.gather(1,ix),steps=2)
     torch.testing.assert_close(yp,y.gather(1,p[...,None].expand(-1,-1,4)),atol=1e-6,rtol=1e-5)
+
+
+def test_endpoint_rematching_does_not_change_flow_matching_velocity_target():
+    q,goal,n,e,counts,slots=inputs(True)
+    model=ConditionalFlowSet(2,4,local_dim=2,capacity=5,width=16,layers=1,heads=4,
+                             n_types=2,context_reconstruction="sum").eval()
+    x,mask=model.prior(q,goal,n,slots)
+    adjacency=torch.zeros(2,5,5,dtype=torch.long)
+    for i,k in enumerate(n.tolist()):
+        for j in range(k-1):
+            adjacency[i,j,j+1]=adjacency[i,j+1,j]=1
+    batch=EncodedBatch(q,x,slots,adjacency,n,e,counts,slots,goal=goal,reverse_target=goal)
+    model.fit_prior(x,mask)
+    head=TypedGraphHead(4,2,hidden_dim=16,layers=1,heads=4,n_labels=2,n_edge_types=1).eval()
+    a=joint_training_loss(model,head,batch,settings=TrainingSettings(graph_weight=.14))
+    b=joint_training_loss(model,head,batch,settings=TrainingSettings(graph_weight=.14,endpoint_rematch=True))
+    torch.testing.assert_close(a.node,b.node)
+    torch.testing.assert_close(a.nodes,b.nodes)
+    assert torch.isfinite(b.total)
+    b.total.backward()
+    assert any(p.grad is not None and p.grad.abs().sum()>0 for p in model.parameters())

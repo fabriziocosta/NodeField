@@ -40,6 +40,7 @@ class AnchorVariant:
     model_field_width: int | None = None
     model_field_layers: int | None = None
     field_condition_dim: int | None = None
+    endpoint_rematch: bool = False
     longer_training: bool = False
     restore_best: bool = False
     stage_steps: tuple[int,int,int,int] | None = None
@@ -135,7 +136,7 @@ def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mp
                 temperature=v.temperature,graph_weight=v.graph_weight,node_scaling=v.node_scaling,
                 pair_distance_weight=v.pair_distance_weight,type_weight=v.type_weight,
                 model_width=v.model_width,model_layers=v.model_layers,reverse_weight=v.reverse_weight,restore_best=v.restore_best,
-                model_field_width=v.model_field_width,model_field_layers=v.model_field_layers,field_condition_dim=v.field_condition_dim,
+                model_field_width=v.model_field_width,model_field_layers=v.model_field_layers,field_condition_dim=v.field_condition_dim,endpoint_rematch=v.endpoint_rematch,
                 **schedule)
         if device=="mps":torch.mps.empty_cache()
 
