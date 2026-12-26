@@ -9,9 +9,13 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+DEFAULT_PAIR_DISTANCE_WEIGHT = .7
+DEFAULT_MAX_PAIR_DISTANCE = 6
+
+
 class TypedGraphHead(nn.Module):
     def __init__(self,node_dim,condition_dim,hidden_dim=96,layers=3,heads=4,max_degree=6,n_labels=1,n_edge_types=3,
-                 pair_distance_weight=0.,max_pair_distance=6):
+                 pair_distance_weight=DEFAULT_PAIR_DISTANCE_WEIGHT,max_pair_distance=DEFAULT_MAX_PAIR_DISTANCE):
         super().__init__()
         import math
         if not math.isfinite(pair_distance_weight) or pair_distance_weight < 0:
@@ -136,7 +140,9 @@ class TypedGraphHead(nn.Module):
 
 def typed_loss_dense(model,x,q,mask,atoms,adj,*,consistency_weight=.2):
     """Original loss, retained as a reference for equivalence and scaling tests."""
-    atom,degree,e,types=model(x,q,mask)
+    h=model.node_context(x,q,mask)
+    pair_features=model.pair_context(h[:,:,None,:],h[:,None,:,:])
+    atom,degree,e,types=model.atom(h),model.degree(h),model.edge_exist(pair_features).squeeze(-1),model.edge_type(pair_features)
     pair=mask[:,:,None]&mask[:,None,:]&torch.triu(torch.ones_like(adj,dtype=torch.bool),1)
     bonded=pair&(adj>0)
     deg=(adj>0).sum(-1).clamp(max=model.max_degree)
@@ -149,7 +155,15 @@ def typed_loss_dense(model,x,q,mask,atoms,adj,*,consistency_weight=.2):
     expected_degree=(degree.softmax(-1)*torch.arange(degree.shape[-1],device=x.device)).sum(-1)
     degree_agreement=F.smooth_l1_loss(p.sum(-1)[mask],expected_degree[mask])
     count_agreement=F.smooth_l1_loss(p.sum((1,2))/2/mask.sum(1),(adj>0).sum((1,2))/2/mask.sum(1))
-    return a+d+existence+bond+consistency_weight*(degree_agreement+count_agreement)
+    total=a+d+existence+bond+consistency_weight*(degree_agreement+count_agreement)
+    distance_weight=getattr(model,"pair_distance_weight",0.)
+    if distance_weight:
+        # The dense reference evaluates the same active unordered pairs.
+        distance_logits=model.distance_classifier(pair_features)
+        target=capped_shortest_path_classes(adj,mask,model.max_pair_distance)
+        if pair.any():
+            total=total+distance_weight*F.cross_entropy(distance_logits[pair],target[pair])
+    return total
 
 @torch.no_grad()
 def capped_shortest_path_classes(adj,mask,max_distance):

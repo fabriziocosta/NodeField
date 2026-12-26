@@ -331,8 +331,9 @@ anchored_transformer = DistancePairNodeTransformer(
 # projection_factory=partial(BlockTruncatedSVD,
 #     block_sizes=(base_width, anchored_transformer.pair_feature_width))
 
-# Optional, supervise pairwise geodesic distances during training:
+# Default: supervise pairwise shortest-path distances during training.
 # ExperimentConfig(..., pair_distance_weight=.7, max_pair_distance=6)
+# Set pair_distance_weight=0 to disable the auxiliary training objective.
 # After fitting such a head, model.head.set_distance_fusion(.25) can blend
 # distance-one and direct edge probabilities; zero retains ordinary behavior.
 ```

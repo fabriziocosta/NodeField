@@ -167,12 +167,15 @@ features are permutation-equivariant and remain compatible with the additive
 `NodeSumCondition`. A `BlockTruncatedSVD` projection can reserve part of the
 latent budget for the pair block instead of fitting a joint projection.
 
-A separate optional **distance auxiliary objective** teaches the existing
+The default **distance auxiliary objective** teaches the existing
 typed head to predict capped shortest-path classes of every active unordered
 node pair, from the same pairwise head activations. It supplies a global
 topological training signal in addition to the ordinary edge/label/degree
 losses; the field receives this loss through its frozen head during training.
-At inference it is disabled by default. An optional probability fusion
+The default weight is 0.7, with classes 1–6 and one farther/disconnected
+class; setting the weight to zero disables this training objective.
+Distance scores are not used to rewire generated graphs. An optional,
+non-default probability fusion
 combines edge-existence logits with the distance-one logits without modifying
 the generic MILP decoder.
 

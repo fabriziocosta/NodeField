@@ -148,6 +148,7 @@ study = GraphAdapter(
 config = ExperimentConfig(
     "toy", capacity=7, embedding_dim=4, width=16, layers=1, heads=2,
     batch_size=4, representation_examples=6, context_mode="sum",
+    pair_distance_weight=.7, max_pair_distance=6,  # default structural supervision
     training=TrainingSettings(head_steps=20, node_steps=50),
     generation=GenerationSettings(use_feasibility=True, deduplicate=True),
 )

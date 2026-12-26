@@ -49,3 +49,31 @@ def test_distance_fusion_uses_distance_one_probability_without_changing_decoder_
         _,_,p=model.set_distance_fusion(1.).predict(x,q,mask)
         torch.testing.assert_close(1-p[:,u,v,0],d.softmax(-1)[...,0])
         torch.testing.assert_close(p[:,u,v],p[:,v,u])
+
+
+def test_default_distance_objective_and_explicit_opt_out():
+    from nodefield.training.prepare import ExperimentConfig
+    from nodefield.reconstruction.typed_graph_head import typed_loss_dense
+
+    config = ExperimentConfig("default")
+    assert config.pair_distance_weight == .7 and config.max_pair_distance == 6
+    model = TypedGraphHead(4, 3, hidden_dim=8, layers=1, heads=2,
+                           n_edge_types=1).eval()
+    assert model.pair_distance_weight == config.pair_distance_weight
+    assert model.distance_classifier.out_features == 7
+    assert getattr(model, "distance_fusion", 0.) == 0.
+    x, q = torch.randn(2, 5, 4), torch.randn(2, 3)
+    mask = torch.ones(2, 5, dtype=torch.bool)
+    labels = torch.zeros(2, 5, dtype=torch.long)
+    adj = torch.as_tensor(np.stack([nx.to_numpy_array(nx.path_graph(5))]*2), dtype=torch.long)
+    torch.testing.assert_close(typed_loss(model, x, q, mask, labels, adj),
+                               typed_loss_dense(model, x, q, mask, labels, adj))
+    disabled = TypedGraphHead(4, 3, hidden_dim=8, layers=1, heads=2,
+                              n_edge_types=1, pair_distance_weight=0.).eval()
+    disabled.load_state_dict({k: v for k, v in model.state_dict().items()
+                              if not k.startswith("distance_classifier.")})
+    assert ExperimentConfig("ablation", pair_distance_weight=0.).pair_distance_weight == 0.
+    assert not hasattr(disabled, "distance_classifier")
+    assert typed_loss(model, x, q, mask, labels, adj) > typed_loss(disabled, x, q, mask, labels, adj)
+    for default, without in zip(model.predict(x, q, mask), disabled.predict(x, q, mask)):
+        torch.testing.assert_close(default, without)

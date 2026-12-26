@@ -107,7 +107,9 @@ unordered pair of nodes from the same symmetric pair context used by the
 edge decoder. Classes are exact distances 1–6 and one overflow class.
 This auxiliary objective is trained on real graphs and during node-field
 training; it does not constrain the MILP to realize the predicted distances.
-It is optional, controlled by `pair_distance_weight` (zero disables it).
+The experiment explicitly varied `pair_distance_weight` (zero disables it).
+Following this study, new models default to weight 0.7 and distances 1–6;
+this is a training-only default, not distance-guided reconstruction.
 The new head uses only 903 additional parameters at the tested model width.
 
 | Molecular, fixed NSPPK condition | RDKit valid | Learned feasible | Unsupported count ↓ | Actual NSPPK L2 ↓ |

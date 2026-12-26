@@ -28,7 +28,9 @@ from nodefield.generation.conditional_flow import ConditionalFlowSet
 from nodefield.pipeline import NodeField
 from nodefield.settings import PipelineSettings, TrainingSettings, GenerationSettings
 from nodefield.contracts import EncodedBatch, GraphCandidate
-from nodefield.reconstruction.typed_graph_head import TypedGraphHead
+from nodefield.reconstruction.typed_graph_head import (
+    DEFAULT_MAX_PAIR_DISTANCE, DEFAULT_PAIR_DISTANCE_WEIGHT, TypedGraphHead,
+)
 
 
 @dataclass(frozen=True)
@@ -43,8 +45,8 @@ class ExperimentConfig:
     batch_size: int = 64
     representation_examples: int = 2048
     reverse_steps: int = 400
-    pair_distance_weight: float = 0.
-    max_pair_distance: int = 6
+    pair_distance_weight: float = DEFAULT_PAIR_DISTANCE_WEIGHT
+    max_pair_distance: int = DEFAULT_MAX_PAIR_DISTANCE
     context_mode: str = "nonlinear"
     field_model: str = "regression"
     flow_steps: int = 6
