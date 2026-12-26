@@ -347,3 +347,24 @@ def test_field_only_capacity_configuration_does_not_resize_head():
     assert model.backbone.config['width']==32 and model.backbone.config['layers']==3
     assert model.head.node.out_features==16 and len(model.head.transformer.layers)==1
     with pytest.raises(ValueError):ExperimentConfig("bad",field_width=17)
+
+
+def test_optional_condition_projection_preserves_public_raw_context_and_equivariance():
+    from nodefield.generation.condition_projection import fit_condition_projection
+    from nodefield import ConditionalJointSet
+    q,goal,n,e,counts,slots=inputs(False)
+    q=torch.cat((q,q.square(),q+1),dim=1)
+    training=torch.randn(20,6)
+    point=ConditionalJointSet(6,4,capacity=5,width=16,layers=1,heads=4,n_types=2,condition_projection_dim=3)
+    fit_condition_projection(point,training)
+    z,m=point(q,goal,n,e,counts,slots)
+    assert z.shape==(2,5,4) and point.condition[0].in_features==3+2+2
+    flow=ConditionalFlowSet(6,4,capacity=5,width=16,layers=1,heads=4,n_types=2,condition_projection_dim=3).eval()
+    flow.condition_projection.copy_(point.condition_projection)
+    flow.set_anchor(point)
+    noise=torch.randn(2,5,flow.noise_dim)
+    y,_=flow.sample(q,goal,n,e,counts,slots,noise=noise,steps=2)
+    p=torch.tensor([[2,0,1,3,4],[4,0,2,3,1]])
+    ix=p[...,None].expand(-1,-1,flow.noise_dim)
+    yp,_=flow.sample(q,goal,n,e,counts,slots.gather(1,p),noise=noise.gather(1,ix),steps=2)
+    torch.testing.assert_close(yp,y.gather(1,p[...,None].expand(-1,-1,4)),atol=1e-6,rtol=1e-5)

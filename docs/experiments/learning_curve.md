@@ -160,3 +160,29 @@ molecular generation notebook by setting `RUN_DIRECTORY` to
 (relative to the repository root, or give the absolute path). Its
 research manifest is saved alongside the model, and the production
 latest-run pointer is intentionally unchanged.
+
+## Separate experiment: unlabeled unions of shortest paths
+
+A path-distance pair feature describes the endpoints. The distinct
+geodesic-union feature describes every node participating in the union of
+all equally shortest paths joining those endpoints, including internal
+nodes. It can distinguish a branch junction that lies on many paths from
+a peripheral node with similar local properties. Even cycles are handled
+by the union rather than choosing one arbitrary shortest route.
+
+We append disjoint operator blocks obtained directly from
+`compose(union_of_shortest_paths(length=interval), unlabel())`.
+The actual upstream operator deduplicates identical mapped fragments,
+for example when two endpoint pairs of a four-cycle produce the same
+entire cycle. Node identities are preserved, and node/edge labels are
+ignored only within these blocks. The original labeled features and
+feasibility estimator are unchanged. Molecular arms compare short
+unlabeled unions, multiscale unions, and replacement of pair anchors;
+artificial arms test the extra long-range unions because the existing
+unlabeled base already contains a length 1–4 union operator.
+
+The generic implementation is `OperatorBlockNodeTransformer`. It accepts
+any callable AbstractGraph decomposition and uses a distinct feature
+namespace for each. This permits new domain priors without adding a
+special case to the field or decoder. The experiment uses a block weight
+of .5 before the same final SVD dimension.

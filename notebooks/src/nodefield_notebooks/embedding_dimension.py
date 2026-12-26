@@ -32,22 +32,29 @@ def _energy(svd, rows):
 
 
 def _pair_projection_metrics(projection, rows, transformer):
-    from nodefield import DistancePairNodeTransformer
-    if not isinstance(transformer,DistancePairNodeTransformer):
-        return {}
-    pair_width=transformer.pair_feature_width
-    split=rows.shape[1]-pair_width
+    from nodefield import DistancePairNodeTransformer,OperatorBlockNodeTransformer
+    blocks=[]
+    stop=rows.shape[1]
+    if isinstance(transformer,OperatorBlockNodeTransformer):
+        blocks.append(("operator",stop-transformer.operator_feature_width,stop))
+        stop-=transformer.operator_feature_width
+        transformer=transformer.node_transformer
+    if isinstance(transformer,DistancePairNodeTransformer):
+        blocks.append(("pairs",stop-transformer.pair_feature_width,stop))
+        stop-=transformer.pair_feature_width
+    if not blocks:return {}
+    blocks.append(("base",0,stop))
     components=projection.components_
     embedded=projection.transform(rows)
     result={}
-    for name,lo,hi in (("base",0,split),("pairs",split,rows.shape[1])):
+    for name,lo,hi in blocks:
         actual=rows[:,lo:hi].tocoo()
         reconstruction=embedded@components[:,lo:hi]
         raw_energy=float(actual.multiply(actual).sum())
         error=raw_energy+float(np.square(reconstruction).sum(dtype=np.float64))
         error-=2*float(np.sum(actual.data*reconstruction[actual.row,actual.col],dtype=np.float64))
         result[f"{name}_energy_retained"]=1-error/max(raw_energy,1e-12)
-    result["pair_basis_share"]=float(np.square(components[:,split:]).sum()/len(components))
+        result[f"{'pair' if name=='pairs' else name}_basis_share"]=float(np.square(components[:,lo:hi]).sum()/len(components))
     return result
 
 
@@ -93,7 +100,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             representation_mode="source", context_mode=None, adapter_configurator=None,
             temperature=None, graph_weight=None, node_scaling=None,
             feasibility_learning=None, fit_support=False, pair_distance_weight=0.,
-            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False, model_field_width=None, model_field_layers=None):
+            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False, model_field_width=None, model_field_layers=None, field_condition_dim=None):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -158,7 +165,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
         batch_size=batch_size, representation_examples=min(2048,len(train)),
         reverse_steps=source["reverse_steps"], context_mode=context_mode,
         pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
-        field_width=model_field_width,field_layers=model_field_layers,
+        field_width=model_field_width,field_layers=model_field_layers,field_condition_dim=field_condition_dim,
         seed=seed, device=device, cache_encoded=True, training=settings,
         generation=replace(base.settings.generation,use_feasibility=False,latent_noise=0.))
     corpus = Corpus(lambda:iter(train), lambda:iter(test), provenance, lambda:iter(validation))

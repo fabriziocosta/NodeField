@@ -342,6 +342,28 @@ candidate when re-embedding it, not from the hidden reference during
 generation. A shared `NodeSumCondition(anchored_transformer)` can also use the
 augmented raw node rows as the conditioning representation.
 
+For general extra AbstractGraph feature families, use
+`OperatorBlockNodeTransformer` around an existing transformer:
+
+```python
+from nodefield import OperatorBlockNodeTransformer, unlabeled_shortest_path_operators
+
+# Preserve the original labeled node representation; append distinct
+# unlabeled geodesic union blocks, including internal path vertices.
+node_transformer = OperatorBlockNodeTransformer(
+    anchored_transformer,
+    unlabeled_shortest_path_operators(((1, 2), (3, 4), (5, 7), (8, 12))),
+    nbits=8,
+    weights=(.5, .5, .5, .5),
+)
+```
+
+Each block uses the ecosystem's exact union-of-shortest-paths operator,
+so multiple equally short routes are represented by their union rather
+than enumerated as competing path choices. Any other supplied callable
+AbstractGraph operator can also be used. As with the base transformer,
+summing its raw rows is compatible with `NodeSumCondition`.
+
 ## Select a conditional node-field generator
 
 `ExperimentConfig(field_model="regression")` selects the existing direct
@@ -375,6 +397,10 @@ To investigate field capacity independently from the decoder and context
 readout, `ExperimentConfig(field_width=256, field_layers=6)` overrides
 only the node-field architecture. Leaving either option as `None` uses
 the corresponding shared `width` or `layers` setting.
+`field_condition_dim=128` optionally fits a fixed, train-only truncated SVD
+of the normalized conditioning vector inside the field. The public condition
+dimension, observer, planner, and typed head remain unchanged. The default
+`None` uses the original condition directly.
 
 For direct construction, import `ConditionalFlowSet` from `nodefield`.
 It accepts the same condition/node dimensions, capacity, width, layers,

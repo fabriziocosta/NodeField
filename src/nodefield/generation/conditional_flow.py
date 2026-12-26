@@ -162,7 +162,7 @@ class ConditionalFlowSet(nn.Module):
     def __init__(self, q_dim, node_dim, local_dim=None, capacity=20, width=128,
                  layers=3, heads=4, n_types=1, context_reconstruction=None,
                  flow_steps=6, flow_solver="euler", prior_mode="global", velocity_loss="normalized",
-                 flow_temperature=1.):
+                 flow_temperature=1.,condition_projection_dim=None):
         super().__init__()
         local_dim = node_dim if local_dim is None else local_dim
         if not 0 <= local_dim <= node_dim:
@@ -183,8 +183,10 @@ class ConditionalFlowSet(nn.Module):
                            width=width, layers=layers, heads=heads, n_types=n_types,
                            context_reconstruction=self.context_reconstruction,
                            flow_steps=flow_steps, flow_solver=flow_solver,prior_mode=prior_mode,velocity_loss=velocity_loss,
-                           flow_temperature=flow_temperature)
-        condition_dim = q_dim+node_dim-local_dim+n_types+2
+                           flow_temperature=flow_temperature,condition_projection_dim=condition_projection_dim)
+        from .condition_projection import initialize_condition_projection
+        projected_dim=initialize_condition_projection(self,q_dim,condition_projection_dim)
+        condition_dim = projected_dim+node_dim-local_dim+n_types+2
         self.condition = nn.Sequential(nn.Linear(condition_dim, width*2),
                                        nn.LayerNorm(width*2), nn.GELU(), nn.Linear(width*2,width))
         self.state = nn.Linear(node_dim,width)
@@ -266,7 +268,8 @@ class ConditionalFlowSet(nn.Module):
             goal=q.new_zeros((len(q),0))
         if goal.shape!=(len(q),additive_dim):
             raise ValueError("Additive goal shape does not match configured coordinates")
-        c=torch.cat((q,goal/n_float[:,None],counts/n_float[:,None],
+        from .condition_projection import project_condition
+        c=torch.cat((project_condition(self,q),goal/n_float[:,None],counts/n_float[:,None],
                      n_float[:,None]/self.capacity,e[:,None]/(2*self.capacity)),dim=-1)
         return c
 

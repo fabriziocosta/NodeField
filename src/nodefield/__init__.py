@@ -5,6 +5,7 @@ _EXPORT_GROUPS = {'context.context_reconstruction': ('ContextReconstruction', 'C
  'reconstruction.typed_reconstruction': ('GenericTypedDecoder',),
  'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition', 'NodeSumCondition'),
  'representation.distance_pairs': ('DistancePairNodeTransformer', 'distance_pair_features', 'distance_fragment_shells', 'operator_distance_pair_features', 'abstractgraph_pair_operators'),
+ 'representation.operator_blocks': ('OperatorBlockNodeTransformer', 'operator_node_features', 'unlabeled_shortest_path_operators'),
  'representation.block_projection': ('BlockTruncatedSVD',),
  'representation.graph_support': ('FeasibilityDecomposition',),
  'generation.joint_set': ('ConditionalJointSet',),

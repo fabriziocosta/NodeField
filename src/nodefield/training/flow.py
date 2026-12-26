@@ -38,6 +38,9 @@ def fit_flow(self, batches, *, node_steps=1600, flow_steps=4, flow_solver="euler
     config.pop("dropout",None)
     flow=ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=flow_solver,
                             flow_temperature=temperature,velocity_loss=velocity_loss).to(self.device)
+    projection=getattr(previous,"condition_projection",None)
+    if projection is not None:
+        flow.condition_projection.copy_(projection.to(flow.condition_projection))
     rows=[]
     seen=0
     for batch in batches():

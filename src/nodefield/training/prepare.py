@@ -60,6 +60,7 @@ class ExperimentConfig:
     generation: GenerationSettings = field(default_factory=GenerationSettings)
     field_width: int | None = None  # optional field-only capacity override
     field_layers: int | None = None
+    field_condition_dim: int | None = None
 
     def __post_init__(self):
         if min(self.capacity,self.embedding_dim,self.batch_size,self.representation_examples)<1:
@@ -71,6 +72,8 @@ class ExperimentConfig:
             raise ValueError("field_width must be positive and divisible by attention heads")
         if self.field_layers is not None and (isinstance(self.field_layers,bool) or not isinstance(self.field_layers,int) or self.field_layers<1):
             raise ValueError("field_layers must be a positive integer")
+        if self.field_condition_dim is not None and (isinstance(self.field_condition_dim,bool) or not isinstance(self.field_condition_dim,int) or self.field_condition_dim<1):
+            raise ValueError("field_condition_dim must be a positive integer")
         if self.field_model not in ("regression","flow"):
             raise ValueError("field_model must be 'regression' or 'flow'")
         ConditionalFlowSet._validate_solver(self.flow_steps,self.flow_solver)
@@ -241,19 +244,23 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         warm_batch=_batch(domain,warmup,config,raw=warm_records)
     context=_fit_context(domain,warm_batch,config,verbose=verbose)
     n_types=warm_batch.inventory.shape[-1]
+    projection_dim=None if config.field_condition_dim is None else min(config.field_condition_dim,domain.condition_dim,len(warm_batch.q))
+    from nodefield.generation.condition_projection import fit_condition_projection
     field_args = dict(local_dim=domain.local_dim,capacity=config.capacity,
         width=config.width if config.field_width is None else config.field_width,
         layers=config.layers if config.field_layers is None else config.field_layers,heads=config.heads,n_types=n_types,
-        context_reconstruction=config.context_mode)
+        context_reconstruction=config.context_mode,condition_projection_dim=projection_dim)
     if config.field_model=="flow":
         backbone=ConditionalFlowSet(domain.condition_dim,domain.node_dim,**field_args,
                                     flow_steps=config.flow_steps,flow_solver=config.flow_solver,prior_mode=config.flow_prior,
                                     velocity_loss=config.flow_velocity_loss,flow_temperature=config.flow_temperature)
+        fit_condition_projection(backbone,warm_batch.q,seed=config.seed)
         backbone.fit_prior(warm_batch.nodes,warm_batch.mask)
         if config.flow_prior!="global":
             backbone.fit_conditional_prior([warm_batch])
     else:
         backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,**field_args)
+        fit_condition_projection(backbone,warm_batch.q,seed=config.seed)
     head=TypedGraphHead(domain.node_dim,domain.condition_dim,hidden_dim=config.width,
         layers=max(1,config.layers-1),heads=config.heads,n_labels=domain.n_labels,
         n_edge_types=domain.n_edge_types,max_degree=min(config.capacity-1,12),

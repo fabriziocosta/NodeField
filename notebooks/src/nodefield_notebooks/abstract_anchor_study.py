@@ -39,9 +39,13 @@ class AnchorVariant:
     model_layers: int | None = None
     model_field_width: int | None = None
     model_field_layers: int | None = None
+    field_condition_dim: int | None = None
     longer_training: bool = False
     restore_best: bool = False
     stage_steps: tuple[int,int,int,int] | None = None
+    usp_intervals: tuple[tuple[int,int],...] | None = None
+    usp_nbits: int = 8
+    usp_weight: float = 1.
 
 
 MOLECULAR = (
@@ -57,23 +61,31 @@ ARTIFICIAL = (
 
 def configure_anchors(adapter, variant, *, domain):
     """Decorate existing node features without changing the feasibility policy."""
-    if not variant.pair_enabled:
-        return adapter
     original = adapter.node_transformer
-    wrapper = DistancePairNodeTransformer(original, max_distance=variant.max_distance,
-        intervals=variant.intervals,pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
-        use_labels=(domain=="molecular" if variant.use_labels is None else variant.use_labels),
-        use_edge_labels=variant.use_edge_labels,pair_weight=variant.pair_weight)
+    wrapper = original
+    block_sizes=[1<<original.nbits]
+    if variant.pair_enabled:
+        wrapper = DistancePairNodeTransformer(original, max_distance=variant.max_distance,
+            intervals=variant.intervals,pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
+            use_labels=(domain=="molecular" if variant.use_labels is None else variant.use_labels),
+            use_edge_labels=variant.use_edge_labels,pair_weight=variant.pair_weight)
+        block_sizes.append(wrapper.pair_feature_width)
+    if variant.usp_intervals is not None:
+        from nodefield import OperatorBlockNodeTransformer,unlabeled_shortest_path_operators
+        ops=unlabeled_shortest_path_operators(variant.usp_intervals)
+        workers=getattr(original,"workers",getattr(original,"n_jobs",1))
+        wrapper=OperatorBlockNodeTransformer(wrapper,ops,nbits=variant.usp_nbits,
+                            weights=[variant.usp_weight]*len(ops),workers=workers)
+        block_sizes.append(wrapper.operator_feature_width)
     adapter.node_transformer = wrapper
     if variant.projection=="block":
         from functools import partial
         from nodefield import BlockTruncatedSVD
-        adapter.projection_factory=partial(BlockTruncatedSVD,
-            block_sizes=(1<<original.nbits,wrapper.pair_feature_width))
+        adapter.projection_factory=partial(BlockTruncatedSVD,block_sizes=tuple(block_sizes))
     elif variant.projection!="joint":
         raise ValueError("Unknown projection policy")
     if variant.condition_sum:
-        adapter.condition_provider = NodeSumCondition(wrapper)
+        adapter.condition_provider=NodeSumCondition(wrapper)
     return adapter
 
 
@@ -123,7 +135,7 @@ def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mp
                 temperature=v.temperature,graph_weight=v.graph_weight,node_scaling=v.node_scaling,
                 pair_distance_weight=v.pair_distance_weight,type_weight=v.type_weight,
                 model_width=v.model_width,model_layers=v.model_layers,reverse_weight=v.reverse_weight,restore_best=v.restore_best,
-                model_field_width=v.model_field_width,model_field_layers=v.model_field_layers,
+                model_field_width=v.model_field_width,model_field_layers=v.model_field_layers,field_condition_dim=v.field_condition_dim,
                 **schedule)
         if device=="mps":torch.mps.empty_cache()
 

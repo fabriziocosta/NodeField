@@ -38,7 +38,7 @@ class ConditionalJointSet(nn.Module):
     The legacy state-dict name `atom` is a generic slot-type embedding.
     """
     def __init__(self,q_dim,node_dim,local_dim=None,capacity=20,width=128,
-                 layers=3,heads=4,dropout=.08,n_types=1,context_reconstruction=None):
+                 layers=3,heads=4,dropout=.08,n_types=1,context_reconstruction=None,condition_projection_dim=None):
         super().__init__()
         local_dim=node_dim if local_dim is None else local_dim
         if not 0<=local_dim<=node_dim:raise ValueError("local_dim must be within node dimensions")
@@ -46,9 +46,11 @@ class ConditionalJointSet(nn.Module):
         self.context_reconstruction=context_mode(context_reconstruction,node_dim-local_dim)
         self.node_dim=node_dim
         self.config=dict(q_dim=q_dim,node_dim=node_dim,local_dim=local_dim,capacity=capacity,width=width,
-            layers=layers,heads=heads,dropout=dropout,n_types=n_types,context_reconstruction=self.context_reconstruction)
+            layers=layers,heads=heads,dropout=dropout,n_types=n_types,context_reconstruction=self.context_reconstruction,condition_projection_dim=condition_projection_dim)
         self.local_dim=local_dim;self.capacity=capacity;self.n_types=n_types
-        self.condition=nn.Sequential(nn.Linear(q_dim+node_dim-local_dim+n_types+2,width*2),
+        from .condition_projection import initialize_condition_projection
+        projected_dim=initialize_condition_projection(self,q_dim,condition_projection_dim)
+        self.condition=nn.Sequential(nn.Linear(projected_dim+node_dim-local_dim+n_types+2,width*2),
                                      nn.LayerNorm(width*2),nn.GELU(),nn.Linear(width*2,width))
         self.slot=nn.Parameter(torch.randn(capacity,width)*.08)
         self.atom=nn.Embedding(n_types,width)
@@ -71,7 +73,8 @@ class ConditionalJointSet(nn.Module):
             if additive_dim:raise ValueError("A sum-constrained backbone requires its additive goal")
             goal=q.new_zeros((len(q),0))
         if goal.shape!=(len(q),additive_dim):raise ValueError("Additive goal shape does not match configured coordinates")
-        c=torch.cat((q,goal/n_float[:,None],counts/n_float[:,None],
+        from .condition_projection import project_condition
+        c=torch.cat((project_condition(self,q),goal/n_float[:,None],counts/n_float[:,None],
                      n_float[:,None]/self.capacity,e[:,None]/(2*self.capacity)),dim=-1)
         h=self.context_norm(self.slot[None,:active_width]+self.atom(slots)+self.condition(c)[:,None])
         h=self.self_attention(h,src_key_padding_mask=~mask)
