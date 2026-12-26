@@ -188,10 +188,11 @@ depend on an arbitrary serialization.
 **Details.**
 
 - **Inputs:** the scaled condition, total node/edge counts, optional category
-  inventory, learned slot coordinates and active-node mask.
+  inventory and active-node mask. The regression field also has learned
+  slot coordinates; the flow field starts from independent noise particles.
 - **Outputs:** an unordered matrix of proposed node embeddings, one row per
   requested node.
-- A condition MLP combines the condition with normalized inventory, size
+- In the **regression** field, a condition MLP combines the condition with normalized inventory, size
   and additive-goal information. Its output is broadcast to learned slots,
   along with optional slot-category embeddings.
 - A Transformer encoder allows the active slots to exchange information
@@ -203,6 +204,57 @@ depend on an arbitrary serialization.
 - Generation can introduce dropout or latent noise to produce different
   candidate node sets from the same requested condition. Exact-sum mode
   applies an affine projection to the additive coordinates.
+
+### Conditional flow matching: stochastic joint node generation
+
+The alternative field learns a transport from a random node set to a
+distribution of jointly coherent node sets. A condition can specify several
+valid graphs; a squared-error point predictor may average incompatible
+solutions while still satisfying their shared context. Flow matching learns
+local motion along stochastic paths rather than directly averaging complete
+target sets.
+
+- Sample a Gaussian noise set using diagonal statistics fitted only on
+  training embeddings. The initial set has the requested population and
+  optional slot categories.
+- Pair noise particles to observed nodes by optimal within-graph Hungarian
+  assignment, in scaled embedding coordinates. This defines a straight
+  interpolation between two unordered sets; it is not minibatch OT between
+  distinct graphs.
+- At a uniformly sampled time, the model predicts the constant target
+  velocity from the interpolated node states, condition, inventory and time.
+  Shared per-node projections and self-attention have **no absolute position
+  embeddings**. Permuting particles, their categories and mask permutes their
+  velocities identically.
+- Each training update evaluates the velocity network once; there is no
+  numerical ODE unrolling through training. The shared typed-graph and
+  reverse-context losses can supervise the one-step terminal estimate.
+- At generation, integrate the learned velocities jointly with configurable
+  Euler (one evaluation per step) or Heun (two). All graphs of the same active
+  size are sampled in parallel tensor batches; request and slot embeddings
+  are cached inside the integration loop.
+- For exact-sum conditioning, project the initial state onto the affine
+  constraint and every velocity onto its zero-sum tangent space. This
+  maintains the requested sum at every integration step. The learned
+  reverse readout still performs final latent correction in its configured
+  coordinates. The graph head and discrete MILP use the final node set
+  unchanged.
+
+The flow is stochastic even in evaluation mode: an independent noise draw
+rather than small dropout perturbations determines the sample. Its
+representation, inventory adapter, graph head and decoder are identical
+to the regression field. Training may still fail to learn a useful
+distribution; compare the two using matched held-out tests, not latent
+conditioning error alone.
+
+This module follows the simulation-free conditional velocity regression idea
+of [Lipman et al., Flow Matching for Generative Modeling](https://arxiv.org/abs/2210.02747)
+and the coupling perspective of [Tong et al., Improving and Generalizing
+Flow-Based Generative Models with Minibatch Optimal Transport](https://arxiv.org/abs/2302.00482).
+The within-set assignment and affine constraint are NodeField-specific design
+choices.
+
+**Implementation:** [conditional flow field](../src/nodefield/generation/conditional_flow.py).
 
 ### Why a joint field
 
@@ -471,10 +523,11 @@ observed node set and support a faithful graph reconstruction.
   checkpoint.
 - The typed head is first trained using real node embeddings and graph
   targets. It is then frozen while the joint field is trained.
-- The forward direction produces proposed nodes; Hungarian alignment matches
-  them to the true set. The joint objective combines graph-balanced node
-  MSE, weighted typed-graph realization loss and, where configured, a
-  weighted context reconstruction loss:
+- In regression mode, the forward direction produces proposed nodes and
+  Hungarian alignment matches them to the true set. In flow mode the
+  base node term is the matched velocity MSE in normalized coordinates,
+  and the head/context terms supervise its terminal estimate. Both use
+  the same graph-balanced and weighted realization objective:
 
   `loss = node_loss + graph_weight * graph_loss + reverse_weight * context_loss`
 

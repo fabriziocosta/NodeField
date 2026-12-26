@@ -11,6 +11,8 @@ Read the numbered documents in order, or jump to the one relevant to your work.
 | [05 · Optimization](05_optimization.md) | Finding better graphs under a scalar oracle and a finite evaluation budget. |
 
 For executable usage, start with the [five maintained notebooks](../notebooks/README.md).
-For current diagnostics, see [error-source experiments](experiments/error_sources.md).
+Current research: [error sources](experiments/error_sources.md),
+[reconstruction supervision](experiments/reconstruction_supervision.md), and
+[conditional flow matching](../notebooks/experiments/03_conditional_flow.ipynb).
 For historical evidence, protocols and measured results, see [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 Historical notebooks and their original outputs are in the [notebook archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/README.md).
