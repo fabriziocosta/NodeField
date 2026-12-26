@@ -38,3 +38,17 @@ def test_dimension_summary_and_paired_bootstrap(tmp_path):
     assert np.isclose(diff.difference,.1)
     assert np.isclose(diff.lower,.1)
     assert np.isclose(diff.upper,.1)
+
+
+def test_ring_oxygen_distinguishes_cyclic_and_exocyclic_oxygen():
+    import networkx as nx
+    from nodefield_notebooks.oxygen_ring_study import graph_ring_properties
+    graph=nx.cycle_graph(5)
+    graph.add_edge(0,5)
+    nx.set_node_attributes(graph,"C","label")
+    graph.nodes[5]["label"]="O"
+    assert graph_ring_properties(graph)==dict(rank=1,oxygen=1,ring_oxygen=0,size=6)
+    graph.nodes[5]["label"]="C"
+    graph.nodes[1]["label"]="O"
+    assert graph_ring_properties(graph)==dict(rank=1,oxygen=1,ring_oxygen=1,size=6)
+    assert graph_ring_properties(nx.relabel_nodes(graph,{i:i+20 for i in graph}))==graph_ring_properties(graph)

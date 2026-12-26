@@ -239,7 +239,9 @@ def sample_panel(run_dir, *, requests=3, seed=291, device="cpu"):
     """Return fixed-request, single-draw candidate graphs for visualization."""
     run_dir=Path(run_dir)
     meta=json.loads((run_dir.parent/"protocol.json").read_text())
-    manifest=read_manifest(meta["source"])
+    from .paths import resolve_repo_root
+    source=Path(meta["source"])
+    manifest=read_manifest(source if source.is_absolute() else resolve_repo_root(run_dir)/source)
     refs=heldout_references(manifest,limit=requests,seed=seed)
     model=NodeField.load(run_dir/"model.pkl",device=device)
     q=model.domain_adapter.conditions(refs)
@@ -271,7 +273,9 @@ def oxygen_ring_summary(output):
 
     directory=Path(output)/"molecular"
     protocol=json.loads((directory/"protocol.json").read_text())
-    manifest=read_manifest(protocol["source"])
+    from .paths import resolve_repo_root
+    source=Path(protocol["source"])
+    manifest=read_manifest(source if source.is_absolute() else resolve_repo_root(directory)/source)
     refs=heldout_references(manifest,limit=protocol["test_count"],seed=protocol["seed"])
     reference=pd.DataFrame([properties(r.smiles) for r in refs])
     result=[]
