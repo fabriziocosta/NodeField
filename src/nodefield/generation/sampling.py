@@ -45,7 +45,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
 def generate_samples(self, condition, *, n_samples, max_attempts=None,
                      candidate_filter=None, deduplicator=None, use_feasibility=None,
                      deduplicate=None, seed=None, batch_size=64, proposal_draws=None,
-                     feasibility_repair_budget=None, verbose=0) -> SampleResult:
+                     feasibility_repair_budget=None, repair_workers=None, verbose=0) -> SampleResult:
     """Generate accepted samples for one condition, with a strict proposal cap.
 
     proposal_draws optionally overrides the oversampling multiplier per
@@ -55,6 +55,7 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
     With feasibility_repair_budget > 0, rejected decoded graphs may be
     repaired using measured node-local violations before resampling.
     The budget caps additional scored edits per rejected proposal.
+    repair_workers controls concurrent independent repairs (1 is serial; None auto).
     If supplied, a request-local graph deduplicator rejects repeated final
     graphs within and across batches. Preserve feasible unique samples until
     the requested count is reached;
@@ -79,11 +80,12 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
     deduplicator = self._resolve_deduplicator(deduplicator, deduplicate)
     seed = settings.seed if seed is None else int(seed)
     from nodefield.generation.feasibility_repair import FeasibilityRepair
-    repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed, verbose=verbose)
+    repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed, verbose=verbose,
+                                       workers=repair_workers)
     result = []
     attempts = decoded = feasible = duplicates = 0
     from tqdm.auto import tqdm
-    with tqdm(total=max_attempts, desc='Generate samples', unit='proposal', disable=not verbose) as progress:
+    with repair, tqdm(total=max_attempts, desc='Generate samples', unit='proposal', disable=not verbose) as progress:
         while len(result) < n_samples and attempts < max_attempts:
             missing = n_samples - len(result)
             count = min(batch_size, max_attempts-attempts, missing*draws)

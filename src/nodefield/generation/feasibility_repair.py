@@ -6,18 +6,73 @@ gate or let a repair violate the decoder's hard typed inventory.
 from collections import Counter
 from dataclasses import replace
 from numbers import Integral
+from copy import copy, deepcopy
 
 import numpy as np
 
 from nodefield.training.feasibility_exploration import FeasibilityGuidance, guided_graph_search
 
 
+class _RepairModel:
+    """Process-local CPU view: exclude the neural field and graph head."""
+    def __init__(self, model):
+        self.decoder = model.decoder
+        self.domain_adapter = None
+        self.feasibility_estimator = model.ensure_feasibility()
+        context = deepcopy(model.context).to("cpu") if model.context is not None else None
+        adapter = copy(model.domain_adapter)
+        adapter.workers = 1
+        # Avoid process pools inside the process pool for known feature encoders.
+        from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
+        if type(adapter.kernel) is AbstractStructureNodeEncoder:
+            adapter.kernel = copy(adapter.kernel)
+            adapter.kernel.workers = 1
+        self.scorer = adapter.scorer(context)
+
+    def ensure_feasibility(self):
+        return self.feasibility_estimator
+
+    def _score(self, q, candidates):
+        from nodefield.pipeline import NodeField
+        return NodeField._score(self, q, candidates)
+
+    @staticmethod
+    def _validate_candidate(candidate, proposal):
+        from nodefield.pipeline import NodeField
+        return NodeField._validate_candidate(candidate, proposal)
+
+    @staticmethod
+    def _accepted(candidates, candidate_filter):
+        from nodefield.pipeline import NodeField
+        return NodeField._accepted(candidates, candidate_filter)
+
+
+_worker_repair = None
+
+
+def _initialize_repair_worker(model, budget):
+    global _worker_repair
+    import torch
+    torch.set_num_threads(1)
+    from threadpoolctl import threadpool_limits
+    threadpool_limits(1)
+    _worker_repair = FeasibilityRepair(model, budget, model.ensure_feasibility().predict, 0)
+
+
+def _recover_worker(condition, candidate, seed):
+    if _worker_repair is None:
+        raise RuntimeError("Repair worker was not initialized")
+    return _worker_repair._recover(condition, candidate, seed)
+
+
 class FeasibilityRepair:
-    def __init__(self, model, budget, candidate_filter, seed, verbose=0):
+    def __init__(self, model, budget, candidate_filter, seed, verbose=0, workers=1):
         self.model = model
         self.budget = budget
         self.filter = candidate_filter
         self.verbose = verbose
+        self.workers = workers
+        self._parallel = None
         self.rng = np.random.default_rng(seed)
         self.attempted = self.repaired = self.evaluations = self.edits = 0
         if budget:
@@ -32,12 +87,24 @@ class FeasibilityRepair:
                 raise ValueError("Feasibility repair requires a condition scorer")
 
     @classmethod
-    def resolve(cls, model, budget, candidate_filter, seed, verbose=0):
+    def resolve(cls, model, budget, candidate_filter, seed, verbose=0, workers=None):
         if budget is None:
             budget = getattr(model.settings.generation, "feasibility_repair_budget", 0)
         if isinstance(budget, bool) or not isinstance(budget, Integral) or budget < 0:
             raise ValueError("feasibility_repair_budget must be a nonnegative integer")
-        return cls(model, int(budget), candidate_filter, seed, verbose)
+        if workers is None:
+            workers = min(4, getattr(getattr(model, "domain_adapter", None), "workers", 1))
+        if isinstance(workers, bool) or not isinstance(workers, Integral) or workers < 1:
+            raise ValueError("repair_workers must be a positive integer")
+        return cls(model, int(budget), candidate_filter, seed, verbose, int(workers))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if self._parallel is not None:
+            self._parallel.shutdown(wait=True)
+            self._parallel = None
 
     def decode(self, proposal):
         """Let learned support diagnose raw structures before domain validation."""
@@ -69,9 +136,8 @@ class FeasibilityRepair:
         """Learned Boolean support is the only optional feasibility gate."""
         return self.model._accepted(candidates, self.filter)
 
-    def recover(self, condition, candidate):
-        """Return a verified repair or None; each search has a separate edit cap."""
-        self.attempted += 1
+    def _recover(self, condition, candidate, seed):
+        """One independent bounded repair; return candidate and measured work."""
         model = self.model
         # Every local move preserves node identities, node labels and edge count.
         # A generic decoder can additionally require an exact edge-type histogram.
@@ -86,38 +152,85 @@ class FeasibilityRepair:
 
         initial, final, accepted, _, scored, attempts = guided_graph_search(
             model, condition, [candidate], guidance=FeasibilityGuidance(),
-            budget=self.budget, seed=int(self.rng.integers(2**31)),
+            budget=self.budget, seed=seed,
             fidelity=lambda candidates: model._score(condition, candidates),
             candidate_filter=inventory_filter, stop_on_feasible=True,
         )
-        self.evaluations += scored
-        self.edits += attempts
         if not accepted or not self.keep([final.candidate])[0]:
-            return None
-        self.repaired += 1
+            return None, scored, attempts
         return replace(final.candidate, diagnostics={
             **final.candidate.diagnostics,
             "feasibility_repaired": True,
             "initial_violations": initial.violations,
             "repair_evaluations": scored,
             "repair_edit_attempts": attempts,
-        })
+        }), scored, attempts
+
+    def _record(self, result, *, condition=None, original=None):
+        fixed, scored, attempts = result
+        self.attempted += 1
+        self.evaluations += scored
+        self.edits += attempts
+        if fixed is None:
+            return None
+        if original is not None:
+            # CPU reverse-map evaluation can differ slightly from the accelerator.
+            # Recheck the same hard gate and fidelity ceiling in the parent.
+            scores = self.model._score(condition, [original, fixed])
+            if not self.keep([fixed])[0] or scores[1] > scores[0] + FeasibilityGuidance().max_fidelity_degradation:
+                return None
+        self.repaired += 1
+        return fixed
+
+    def recover(self, condition, candidate):
+        """Return a verified repair or None; each search has a separate edit cap."""
+        return self._record(self._recover(condition, candidate, int(self.rng.integers(2**31))))
+
+    def _parallel_supported(self):
+        from nodefield.graph_adapter import GraphAdapter
+        from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+        from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
+        scorer = self.model.scorer
+        return (self.workers > 1 and type(self.model.decoder) is GenericTypedDecoder
+                and type(self.model.domain_adapter) is GraphAdapter
+                and type(scorer) is ReembeddingScorer
+                and getattr(scorer.feedback, "__qualname__", "") == "GraphAdapter.scorer.<locals>.feedback"
+                and all(callback is None or getattr(callback, "__self__", None) is self.model.domain_adapter
+                        for callback in (scorer.descriptor, scorer.embeddings)))
+
+    def _recover_wave(self, condition, candidates):
+        """Ordered independent repairs, with no speculative excess successes."""
+        if len(candidates) < 2 or not self._parallel_supported():
+            return [self.recover(condition, c) for c in candidates]
+        from joblib.externals.loky import ProcessPoolExecutor
+        if self._parallel is None:
+            # Dedicated pool: decoder/feature joblib calls must not replace it.
+            self._parallel = ProcessPoolExecutor(max_workers=self.workers,
+                initializer=_initialize_repair_worker, initargs=(_RepairModel(self.model), self.budget))
+        seeds = [int(self.rng.integers(2**31)) for _ in candidates]
+        futures = [self._parallel.submit(_recover_worker, condition, c, seed)
+                   for c, seed in zip(candidates, seeds)]
+        return [self._record(f.result(), condition=condition, original=c)
+                for f,c in zip(futures,candidates)]
 
     def select(self, condition, pool, keep, *, limit):
         accepted = [c for c, passed in zip(pool, keep) if passed]
         if self.budget and len(accepted) < limit:
             from tqdm.auto import tqdm
             rejected = [c for c, passed in zip(pool, keep) if not passed]
-            with tqdm(rejected, desc="Repair infeasible graphs", unit="graph",
+            with tqdm(total=len(rejected), desc="Repair infeasible graphs", unit="graph",
                       position=1, leave=False, disable=not self.verbose) as progress:
-                for candidate in progress:
-                    fixed = self.recover(condition, candidate)
+                offset = 0
+                workers = self.workers if self._parallel_supported() else 1
+                while offset < len(rejected) and len(accepted) < limit:
+                    # At most the missing number of successes can be launched.
+                    width = min(workers, limit-len(accepted), len(rejected)-offset)
+                    wave = rejected[offset:offset+width]
+                    accepted.extend(c for c in self._recover_wave(condition, wave) if c is not None)
+                    offset += width
+                    progress.update(width)
                     if self.verbose:
                         progress.set_postfix(repaired=self.repaired, scored=self.evaluations)
-                    if fixed is not None:
-                        accepted.append(fixed)
-                        if len(accepted) >= limit:
-                            break
         return accepted
 
     @property
