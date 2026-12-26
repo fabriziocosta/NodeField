@@ -915,6 +915,10 @@ training = TrainingSettings(
    evolving readout is never used as the validation authority. Patience does
    not terminate the field before its feasibility warm-up completes.
 
+With verbose training, the main optimizer-step bar pauses during exploration
+and validation. A secondary bar reports completed proposal decodes, readout
+updates, imitation-validation batches and actual-graph fidelity checks.
+
 The readout is a training-time auxiliary network; the saved generator and
 exact feasibility estimator suffice for inference. Generation still uses
 the Boolean estimator and optional deduplication, with no relaxed feasibility

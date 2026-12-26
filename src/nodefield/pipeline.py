@@ -582,10 +582,22 @@ class NodeField:
                         (step + 1) % settings.validation_interval == 0 or step + 1 == steps
                     )
                     if check:
-                        val = self._validation_loss(stage, validation_batches)
+                        if verbose:
+                            from operator import length_hint
+                            progress.set_description(f"Validate {stage}")
+
+                            def visible_validation():
+                                stream = iter(validation_batches())
+                                with tqdm(stream, total=length_hint(stream) or None,
+                                          desc="Validate: imitation loss", unit="batch",
+                                          position=1, leave=False) as validation_progress:
+                                    yield from validation_progress
+                            val = self._validation_loss(stage, visible_validation)
+                        else:
+                            val = self._validation_loss(stage, validation_batches)
                         if learner is not None:
                             row["validation_imitation_loss"] = val
-                            row.update(learner.validate())
+                            row.update(learner.validate(verbose=verbose))
                             # Compare checkpoints with actual decoded graphs, not the evolving surrogate.
                             val += feasibility_config.weight * (
                                 row["validation_feasibility_penalty"] + row["validation_condition_penalty"])
@@ -594,6 +606,9 @@ class NodeField:
                             stopped = False
                         row.update(validation_loss=val, best_validation_loss=stopper.best_loss,
                                    best_step=stopper.best_step, stale_checks=stopper.stale_checks)
+                        if verbose:
+                            progress.set_description(f"Train {stage}" +
+                                (" + feasibility" if learner is not None and learner.ready else ""))
                     if verbose and (check or verbose > 1 or step % max(1, steps // 100) == 0 or step + 1 == steps):
                         status = {"loss": f"{row['loss']:.5f}"}
                         if learner is not None:

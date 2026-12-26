@@ -196,14 +196,22 @@ class InterleavedFeasibilityLearner:
             model.backbone.train(flags[0])
             model.head.train(flags[1])
         if self.executor is None:
-            results = (measure_proposal(model.decoder, self.estimator, p) for p in proposals)
+            measured = []
+            for proposal in proposals:
+                measured.append(measure_proposal(model.decoder, self.estimator, proposal))
+                if progress is not None:
+                    progress.update(1)
         else:
-            results = self.executor.map(_measure_worker, proposals)
-        measured = []
-        for result in results:
-            measured.append(result)
-            if progress is not None:
-                progress.update(1)
+            from concurrent.futures import as_completed
+            # Update as each worker finishes, not in input order. Keep the
+            # results aligned with original requests for reproducible training.
+            futures = {self.executor.submit(_measure_worker, p): i
+                       for i, p in enumerate(proposals)}
+            measured = [None] * len(proposals)
+            for future in as_completed(futures):
+                measured[futures[future]] = future.result()
+                if progress is not None:
+                    progress.update(1)
         return proposals, measured
 
     def due(self, step):
@@ -216,8 +224,8 @@ class InterleavedFeasibilityLearner:
         ids = self.rng.choice(len(q), min(len(q), cfg.conditions_per_refresh), replace=False)
         attempts = decoded = feasible = 0
         from tqdm.auto import tqdm
-        with tqdm(total=len(ids)*cfg.draws, desc="Measure feasibility", unit="graph",
-                  leave=False, disable=not verbose) as progress:
+        with tqdm(total=len(ids)*cfg.draws, desc="Explore: decode / measure", unit="graph",
+                  position=1, leave=False, disable=not verbose) as progress:
             for _ in range(cfg.draws):
                 proposals, results = self._measure(q[ids], self.rng.integers(2**31), progress)
                 attempts += len(proposals)
@@ -246,24 +254,28 @@ class InterleavedFeasibilityLearner:
         # Prioritize fresh on-policy labels while replaying older outcomes.
         n_recent = min(recent, max(size-older, round(size*cfg.recent_fraction)))
         n_older = size - n_recent
-        for _ in range(cfg.readout_steps):
-            ids = np.concatenate((
-                self.rng.choice(recent, n_recent, replace=False) + older,
-                self.rng.choice(older, n_older, replace=False)))
-            records = [replay[i] for i in ids]
-            n = max(len(x) for x, _ in records)
-            x = np.zeros((len(records), n, self.model.backbone.node_dim), np.float32)
-            mask = np.zeros((len(records), n), bool)
-            risk = np.zeros((len(records), n), np.float32)
-            for i, (nodes, target) in enumerate(records):
-                k = len(nodes)
-                x[i, :k], mask[i, :k], risk[i, :k] = nodes, True, target
-            x, mask, risk = (torch.as_tensor(v, device=self.model.device) for v in (x, mask, risk))
-            self.optimizer.zero_grad(set_to_none=True)
-            loss = self.readout.loss(x, mask, risk)
-            loss.backward()
-            self.optimizer.step()
-            losses.append(float(loss.detach().cpu()))
+        with tqdm(range(cfg.readout_steps), desc="Explore: train feasibility readout",
+                  unit="step", position=1, leave=False, disable=not verbose) as progress:
+            for step in progress:
+                ids = np.concatenate((
+                    self.rng.choice(recent, n_recent, replace=False) + older,
+                    self.rng.choice(older, n_older, replace=False)))
+                records = [replay[i] for i in ids]
+                n = max(len(x) for x, _ in records)
+                x = np.zeros((len(records), n, self.model.backbone.node_dim), np.float32)
+                mask = np.zeros((len(records), n), bool)
+                risk = np.zeros((len(records), n), np.float32)
+                for i, (nodes, target) in enumerate(records):
+                    k = len(nodes)
+                    x[i, :k], mask[i, :k], risk[i, :k] = nodes, True, target
+                x, mask, risk = (torch.as_tensor(v, device=self.model.device) for v in (x, mask, risk))
+                self.optimizer.zero_grad(set_to_none=True)
+                loss = self.readout.loss(x, mask, risk)
+                loss.backward()
+                self.optimizer.step()
+                losses.append(float(loss.detach().cpu()))
+                if verbose and (step == 0 or (step + 1) % 10 == 0 or step + 1 == cfg.readout_steps):
+                    progress.set_postfix(loss=f"{losses[-1]:.4f}")
         self.optimizer.zero_grad(set_to_none=True)
         self.readout.eval().requires_grad_(False)
         self.ready = True
@@ -275,29 +287,34 @@ class InterleavedFeasibilityLearner:
             return nodes.new_zeros(())
         return self.readout.penalty(nodes, mask)
 
-    def validate(self):
+    def validate(self, *, verbose=0):
         """Independent decoded-graph criterion; never select by a changing proxy."""
-        proposals, results = self._measure(
-            self.validation_q, self.model.settings.training.seed + 8017)
+        from tqdm.auto import tqdm
+        with tqdm(total=len(self.validation_q), desc="Validate: decode / measure", unit="graph",
+                  position=1, leave=False, disable=not verbose) as progress:
+            proposals, results = self._measure(
+                self.validation_q, self.model.settings.training.seed + 8017, progress)
         severity, discrepancies = [], []
         decoded = feasible = 0
-        for proposal, result in zip(proposals, results):
-            if result is None:
-                severity.append(1.)
-                discrepancies.append(1.)
-                continue
-            risk, candidate = result
-            decoded += 1
-            feasible += int(not risk.any())
-            # Bounded actual local risk; failed decodes incur maximal cost.
-            severity.append(float(-np.expm1(-np.log1p(risk).mean())))
-            verifier = getattr(self.model.domain_adapter, "feasibility_validation_score", None)
-            measured = verifier(proposal.condition, candidate) if callable(verifier) else None
-            score = float(self.model._score(proposal.condition, [candidate])[0] if measured is None else measured)
-            if not math.isfinite(score):
-                raise ValueError("Feasibility validation discrepancy must be finite")
-            score = max(0., score)
-            discrepancies.append(score / (1. + score))
+        with tqdm(zip(proposals, results), total=len(proposals), desc="Validate: condition fidelity",
+                  unit="graph", position=1, leave=False, disable=not verbose) as progress:
+            for proposal, result in progress:
+                if result is None:
+                    severity.append(1.)
+                    discrepancies.append(1.)
+                    continue
+                risk, candidate = result
+                decoded += 1
+                feasible += int(not risk.any())
+                # Bounded actual local risk; failed decodes incur maximal cost.
+                severity.append(float(-np.expm1(-np.log1p(risk).mean())))
+                verifier = getattr(self.model.domain_adapter, "feasibility_validation_score", None)
+                measured = verifier(proposal.condition, candidate) if callable(verifier) else None
+                score = float(self.model._score(proposal.condition, [candidate])[0] if measured is None else measured)
+                if not math.isfinite(score):
+                    raise ValueError("Feasibility validation discrepancy must be finite")
+                score = max(0., score)
+                discrepancies.append(score / (1. + score))
         return dict(validation_feasibility_penalty=float(np.mean(severity)),
                     validation_condition_penalty=float(np.mean(discrepancies)),
                     validation_decoded=decoded, validation_feasible=feasible,

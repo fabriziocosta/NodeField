@@ -91,3 +91,20 @@ def test_no_labels_for_invalid_decode(monkeypatch):
     assert model.domain_adapter.feasibility_estimator.calls == []
     with pytest.raises(ValueError, match="validation"):
         model.fit(batches)
+
+
+def test_verbose_feasibility_reports_each_nested_stage(monkeypatch, capsys):
+    model, batches, _ = fixture(monkeypatch)
+    model.domain_adapter.feasibility_estimator = MeasuredEstimator()
+    cfg = FeasibilityLearningSettings(warmup_steps=0, refresh_interval=1,
+        conditions_per_refresh=2, draws=1, readout_steps=2, width=16,
+        validation_conditions=2)
+    model.settings = replace(model.settings, training=TrainingSettings(
+        head_steps=0, node_steps=2, validation_interval=1, feasibility_learning=cfg))
+    history = model.fit(batches, validation_batches=batches, verbose=1)
+    output = capsys.readouterr().err
+    for label in ("Explore: decode / measure", "Explore: train feasibility readout",
+                  "Validate: imitation loss", "Validate: decode / measure",
+                  "Validate: condition fidelity"):
+        assert label in output
+    assert all(r["feasibility_active"] for r in history)
