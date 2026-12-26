@@ -21,3 +21,15 @@ def test_distance_guided_search_preserves_graph_inventory_and_connectivity():
     assert info['scored'] <= 50 and info['learned_improvement'] >= 0
     c, _ = refine_adjacency(a, p, np.full(n, 2), d, weight=.5, budget=50, seed=202)
     assert np.array_equal(b, c)
+
+
+def test_role_test_respects_typed_automorphisms():
+    import networkx as nx
+    from nodefield_notebooks.anchor_identifiability import _same_rooted_role
+    g=nx.path_graph(5)
+    nx.set_node_attributes(g,'C','label')
+    nx.set_edge_attributes(g,'single','label')
+    assert _same_rooted_role(g,0,4)
+    assert not _same_rooted_role(g,0,1)
+    g.nodes[1]['label']='O'
+    assert not _same_rooted_role(g,0,4)
