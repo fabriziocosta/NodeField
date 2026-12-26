@@ -215,3 +215,47 @@ def perturbation_audit(arm, observed_cache, counterfactual_cache, output, *, dev
         delta=(actual-target).norm(dim=1)/target.norm(dim=1).clamp_min(1e-8)
         pd.DataFrame(dict(query=ix,actual_shift=delta.numpy())).to_csv(output/f"{name}.csv",index=False)
     return table
+
+
+def decoder_boundary_audit(arm, observed_cache, counterfactual_cache, output):
+    """Characterize near-tied learned edge odds without running the MILP again.
+
+    Top-E unconstrained rank changes are a diagnostic, not a replacement for
+    the connected, degree-aware discrete decoder. They help explain when
+    a small latent change can move a different edge across its decision boundary.
+    """
+    output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    model=NodeField.load(Path(arm)/"model.pkl",device="cpu")
+    raw=torch.load(observed_cache,map_location="cpu",weights_only=True)
+    pairs=torch.load(counterfactual_cache,map_location="cpu",weights_only=False)
+    all_rows=[]
+    for split,base,(ix,perturbed) in zip(("training","validation","test"),raw,pairs):
+        mask=base[1][ix]
+        planned=model.planner(base[-1][ix].numpy()).edge_counts
+        rows=[]
+        for k,i in enumerate(ix):
+            n=int(mask[k].sum());ec=int(planned[k])
+            u,v=np.triu_indices(n,1)
+            if not 0<ec<len(u):continue
+            raw_p=base[4][i,u,v].numpy();new_p=perturbed[4][k,u,v].numpy()
+            def odds(p):
+                return np.log(p.max(-1).clip(1e-8))-np.log((1-p.sum(-1)).clip(1e-8))
+            a,b=odds(raw_p),odds(new_p)
+            order=np.argsort(-a,kind="stable");changed=np.argsort(-b,kind="stable")
+            margin=float(a[order[ec-1]]-a[order[ec]])
+            movement=float(np.sqrt(np.mean((b-a)**2)))
+            overlap=len(set(order[:ec])&set(changed[:ec]))/ec
+            node_argmax=float((base[2][i,:n].argmax(-1)!=perturbed[2][k,:n].argmax(-1)).float().mean())
+            dx=float((base[0][i,:n]-perturbed[0][k,:n]).square().mean().sqrt())
+            actual=float((base[5][i]-perturbed[5][k]).norm()/base[5][i].norm().clamp_min(1e-8))
+            rows.append(dict(split=split,radius=round(dx,3),boundary_margin=margin,odds_shift=movement,
+                             rank_change=1-overlap,node_label_change=node_argmax,actual_shift=actual,
+                             shift_exceeds_margin=movement>margin))
+        all_rows.extend(rows)
+    frame=pd.DataFrame(all_rows);frame.to_csv(output/"decoder_boundary_pairs.csv",index=False)
+    table=frame.groupby(["split","radius"]).agg(pairs=("rank_change","size"),
+        median_margin=("boundary_margin","median"),odds_shift=("odds_shift","mean"),
+        rank_change=("rank_change","mean"),node_label_change=("node_label_change","mean"),
+        exceeds_margin=("shift_exceeds_margin","mean"),actual_shift=("actual_shift","mean")).reset_index()
+    table.to_csv(output/"decoder_boundary_audit.csv",index=False)
+    return table
