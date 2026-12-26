@@ -36,9 +36,10 @@ support estimator accepts a list of named decomposition operators. Neither
 the learned repair nor the optimizer has to understand the semantics of the
 condition vector. Domain evaluators and renderers are external callbacks.
 
-Historical `MolecularStudy` and `ArtificialStudy` remain readable for
-existing run archives and controlled experiments; the active training
-notebooks do not instantiate them.
+Historical `MolecularStudy` and `ArtificialStudy` live in `compat/` solely for
+loading trusted fitted checkpoints and reproducing earlier comparisons. The
+active domain study modules contain corpus preparation, not a second
+generation implementation.
 
 ## Shared pipeline
 
