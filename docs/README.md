@@ -20,5 +20,6 @@ Current research: [error sources](experiments/error_sources.md),
 [feasibility-aligned node representations](experiments/feasibility_representation.md), and
 [long-range AbstractGraph anchors](experiments/abstract_graph_anchors.md).
 - [Learning curve and model capacity](experiments/learning_curve.md): data size, optimization effort, and on-policy field supervision.
+- [Unlabeled shortest-path unions](experiments/shortest_path_unions.md): additional global structural anchors.
 For historical evidence, protocols and measured results, see [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 Historical notebooks and their original outputs are in the [notebook archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/README.md).
