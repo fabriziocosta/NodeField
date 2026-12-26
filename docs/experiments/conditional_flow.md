@@ -7,6 +7,44 @@ and is selectable alongside the direct regression field in the training
 notebooks. Both use the same fitted representation, context reconstruction,
 inventory planner, typed head, and unrestricted decoder.
 
+## Practical recommendation and runnable models
+
+The efficient conditional flow is now a supported alternative, but an independent
+Gaussian source is not a reliable replacement for the fitted point field on
+these graph tasks. The strongest stochastic configuration uses a **frozen
+joint point field → equivariant anchored flow → mixed-head adaptation**, followed
+by the existing context scoring and generic discrete decoder.
+
+For molecules, this is a useful choice when sampling several diverse,
+chemically valid candidates. The direct regression with the same mixed-head
+adaptation remains a strong, simpler baseline. For artificial graphs the two
+adapted approaches are comparable on known conditions; the direct regression
+has stronger results on the small bounded-sampling panel. Neither establishes
+reliable generation on unseen parameter combinations. Keep regression as the
+default rather than automatically replacing existing models.
+
+Four loadable research checkpoints are saved on the Mac, separate from
+the existing production latest runs. In either generation notebook choose:
+
+    RUN_DIRECTORY = RUN_ROOT / RUN_NAME / "flow-anchored-20261226"
+
+or the mixed-head direct-regression comparison:
+
+    RUN_DIRECTORY = RUN_ROOT / RUN_NAME / "regression-mixed-head-20261226"
+
+Here RUN_NAME is already "molecular" in notebook 02 and "artificial" in notebook
+04. The anchored checkpoints use four Euler steps, anchor noise 0.5, temperature
+1.0 for molecules and 0.25 for artificial graphs, followed by 800 mixed-head
+updates. Existing latest pointers were not changed. Both generation notebooks
+and both anchored-training + mixed-head workflows were smoke-tested on Apple
+Metal with Python 3.12.
+
+To train from scratch, set FIELD_MODEL="anchored_flow" and
+ADAPT_HEAD_ON_SAMPLES=True in the corresponding training notebook, or use
+the direct class calls `model.fit_flow(...)` and `model.fit_head_on_samples(...)`.
+All remaining parameters, including steps, solver, temperature, and budgets,
+are explicit. The experiments below are the evidence for these decisions.
+
 ## Controlled ambiguity test
 
 The [executed flow notebook](../../notebooks/experiments/03_conditional_flow.ipynb)
@@ -207,3 +245,55 @@ returns more molecules with fewer repair evaluations but was slower in this
 particular concurrent-workload timing. Do not compare average returned-graph
 errors without also considering failures, or claim universal speed gains from
 these small panels.
+
+
+## Final follow-up checks
+
+### Narrower anchor and typed artificial source
+
+Training a new anchored field around the same regression with noise scale
+0.2 (rather than 0.5) gives molecular test L2 0.599 and embedding spread 0.530.
+On the artificial instances it achieves grammar error 10.684, best-of-four
+5.031, exact grammar 46.5%, and 61% any-feasible coverage. This is a useful
+alternative tradeoff; the temperature-selected 0.5 anchor was retained for
+the confirmed mixed-head checkpoints. A pure typed conditional flow on the
+artificial task with type matching cost 0.1 improved the initial error only
+to 46.777 (exact 0.8%), so a category-aware Gaussian prior alone is insufficient.
+
+### Selected artificial flow with its own adapted head
+
+Adapt the head at the validation-selected temperature 0.25. At two test
+seeds the matched regression mixed head obtains grammar errors 7.719 and
+7.301; the flow mixed head 7.844 and 7.625. The feasible-query coverage is
+67.2% and 65.6% versus 78.1% and 76.6%. A paired condition-cluster bootstrap
+of the mean grammar difference gives +0.225 (95% interval −1.84 to +2.56);
+the exact grammar difference is +0.98 points (−6.45 to +7.62). Thus decoder
+adaptation is valuable for **both** fields; anchored flow is not reliably
+more accurate on this split, though its useful query coverage is higher.
+
+In the four-request adapted artificial bounded-sampling panel regression
+returned 16/16 graphs (15 grammar-valid) in 15.9 seconds, with 160 scored
+repair edits. The anchored flow returned 12/16 (10 grammar-valid) in 22.1
+seconds with 416 edits. This small practical test reverses the anchor's
+earlier win over a non-adapted regression head, so there is no basis for
+making the flow the artificial default.
+
+### Independent unseen-condition diagnosis and decoder adaptation
+
+For the 64 unseen artificial parameter classes, the same fitted head and
+training-time inventory produce grammar error 6.719 from real node embeddings
+and 42.438 from generated embeddings (82.8% versus 1.6% exact grammar).
+The field remains the major bottleneck even when the held-out conditions
+are completely new. The context error is near zero for generated embeddings,
+so the learned reverse loss does not resolve the structural mismatch.
+
+After a matched additional 800 mixed-head updates on the 3,696 training
+graphs, continued regression and anchored flow achieve test grammar errors
+37.652 and 39.492, exact recovery 3.5% and 4.3%, and learned feasibility
+18.0% and 21.9%, respectively. The flow-minus-regression paired grammar
+difference is +1.84 (95% interval −1.23 to +4.92). The head intervention
+helps both, but better out-of-condition generalization of the field itself
+is still needed.
+
+All current experiments and rendered sample comparisons are saved in
+[the numbered research notebooks](../../notebooks/experiments/).
