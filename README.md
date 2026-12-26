@@ -78,34 +78,96 @@ are parameters. The molecular workflow expects the ZINC CSV at
 `.artifacts/datasets/zinc/zinc.csv` (see the [notebook guide](notebooks/README.md)).
 Fitted runs are local to `.artifacts/runs/`.
 
-## Public API
+## Public API: a self-contained example
 
-Use `GraphStudy` and the [training examples](docs/03_api.md) to prepare
-a model and its batch factories. The same model lifecycle applies to both domains:
+This miniature example constructs labeled paths and cycles, trains the same
+general pipeline used in the notebooks, and then generates and optimizes graphs.
+It needs no dataset download or saved weights.
 
 ```python
-from nodefield import NodeField
-
-# After preparing a study and batch factories:
-model.fit(train_batches, validation_batches=validation_batches,
-          feasibility_examples=training_graphs)
-model.save("model.pkl")
-
-# Generate multiple distinct supported structures from a new condition.
-model = NodeField.load("model.pkl")
-samples = model.generate_samples(
-    condition,
-    n_samples=12,
-    max_attempts=120,
-    use_feasibility=True,
-    feasibility_repair_budget=24,
-    deduplicate=True,
+import networkx as nx
+from abstractgraph.operators import neighborhood, cycle
+from nodefield import (
+    NodeField, GraphStudy, NSPPKCondition, FeasibilityDecomposition,
+    TrainingSettings, GenerationSettings,
+)
+from nodefield.training.prepare import (
+    Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches,
 )
 
-# Optimize an arbitrary scalar oracle evaluated on actual graphs.
-result = model.optimize([seed_graph], oracle, budget=384, maximize=True)
+
+def labeled(graph):
+    nx.set_node_attributes(graph, "node", "label")
+    nx.set_edge_attributes(graph, "edge", "label")
+    return graph
+
+
+# Real training examples and a separate validation partition.
+training_graphs = [
+    labeled(make_graph(n))
+    for n in (4, 5, 6)
+    for make_graph in (nx.path_graph, nx.cycle_graph)
+]
+validation_graphs = [labeled(nx.path_graph(7)), labeled(nx.cycle_graph(7))]
+corpus = Corpus(
+    train=lambda: iter(training_graphs),
+    validation=lambda: iter(validation_graphs),
+    heldout=lambda: iter(()),
+    provenance={"train_count": len(training_graphs),
+                "validation_count": len(validation_graphs)},
+)
+
+# Specify the condition and node representation independently.
+study = GraphStudy(
+    condition_provider=NSPPKCondition(),
+    node_labels=("node",),
+    edge_labels=("edge",),
+    node_representation="nsppk",
+    node_scaling="standard",
+    feedback="direct",
+    feasibility_decompositions=[
+        FeasibilityDecomposition("neighborhoods", neighborhood(radius=1)),
+        FeasibilityDecomposition("cycles", cycle()),
+    ],
+)
+
+config = ExperimentConfig(
+    "toy", capacity=7, embedding_dim=4, width=16, layers=1, heads=2,
+    batch_size=4, representation_examples=6, context_mode="sum",
+    training=TrainingSettings(head_steps=20, node_steps=50),
+    generation=GenerationSettings(use_feasibility=True, deduplicate=True),
+)
+
+# Construct and train the actual NodeField instance.
+model, train_batches = prepare_experiment(study, corpus, config)
+validation_batches = prepare_validation_batches(study, corpus, config)
+model.fit(train_batches, validation_batches=validation_batches,
+          feasibility_examples=corpus.train())
+model.save("model.pkl")
+
+# Load and generate from a reference descriptor (not a reference graph).
+model = NodeField.load("model.pkl")
+condition = model.domain_adapter.conditions([labeled(nx.cycle_graph(5))])[0]
+samples = model.generate_samples(
+    condition, n_samples=3, max_attempts=48,
+    use_feasibility=True, feasibility_repair_budget=24, deduplicate=True,
+)
+print("Returned graphs:", len(samples.candidates))
+
+# Optimize a scalar oracle evaluated on actual graphs.
+def oracle(graph):
+    return float(len(nx.cycle_basis(graph)))
+
+
+result = model.optimize(training_graphs[:2], oracle, budget=12, maximize=True)
 best_graph = result.best_graph
+print("Best cycle count:", result.best_score)
 ```
+
+The small model is an API demonstration, not a generation-quality benchmark.
+It may return fewer than the requested samples when support or uniqueness
+limits the candidate pool. See the [API guide](docs/03_api.md) for a custom
+conditioning vector and the notebooks for realistic training settings.
 
 Feasibility is learned from positive structural examples. It is not a
 hard-coded chemical validator or a graph grammar. RDKit validity and the
