@@ -156,7 +156,7 @@ def predict_joint_packets(
     head.eval()
     if draw_seed is not None:
         torch.manual_seed(draw_seed)
-        if draw_dropout:
+        if draw_dropout and not getattr(backbone, "stochastic_in_eval", False):
             backbone.train()
     scale = (
         torch.ones(q.shape[-1], device=d)

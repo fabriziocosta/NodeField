@@ -278,3 +278,19 @@ Advanced components are imported from their owning modules; the public façade
 is `NodeField`. See the [module-by-module architecture](02_architecture.md).
 The notebook-only rendering and benchmark helpers live in `notebooks/src/`,
 not the installed package.
+
+## Select a conditional node-field generator
+
+`ExperimentConfig(field_model="regression")` selects the existing direct
+node-set predictor. `field_model="flow"` selects conditional flow matching,
+with `flow_steps` (positive integer, default 6) and `flow_solver` ("euler" or
+"heun"). Both share the planner, graph head, context reconstruction, generic
+decoder, and feasibility interfaces. The flow is stochastic even with neural
+dropout disabled, so post-generation latent noise is unnecessary. Fix a
+generation seed for reproducibility.
+
+For direct construction, import `ConditionalFlowSet` from `nodefield`.
+It accepts the same condition/node dimensions, capacity, width, layers,
+attention heads and slot vocabulary as the regression field, plus the flow
+integration settings. The Gaussian prior's coordinate statistics are fitted
+on training node embeddings by the standard experiment preparation.

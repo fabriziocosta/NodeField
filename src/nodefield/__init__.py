@@ -6,6 +6,7 @@ _EXPORT_GROUPS = {'context.context_reconstruction': ('ContextReconstruction', 'C
  'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition'),
  'representation.graph_support': ('FeasibilityDecomposition',),
  'generation.joint_set': ('ConditionalJointSet',),
+ 'generation.conditional_flow': ('ConditionalFlowSet',),
  'generation.learned_request': ('LearnedRequestPlanner',),
  'representation.abstract_structure_nodes': ('AbstractStructureNodeEncoder',),
  'representation.structural_feasibility': ('StructuralFeasibilityEstimator',),

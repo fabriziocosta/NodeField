@@ -14,6 +14,7 @@ from nodefield.training.loss import TrainingLoss, joint_training_loss
 from nodefield.training.feasibility_learning import FeasibilityLearningSettings
 from nodefield.generation.joint_generation import predict_joint_packets
 from nodefield.generation.joint_set import ConditionalJointSet
+from nodefield.generation.conditional_flow import ConditionalFlowSet
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 from nodefield.optimization.types import OptimizationSettings, OptimizationResult, SearchSpace
 from nodefield.training import fit as _fit
@@ -31,7 +32,7 @@ class NodeField:
 
     def __init__(
         self,
-        backbone: ConditionalJointSet,
+        backbone: ConditionalJointSet | ConditionalFlowSet,
         head: TypedGraphHead,
         *,
         planner: RequestPlanner,

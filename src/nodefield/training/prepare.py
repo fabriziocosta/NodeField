@@ -24,6 +24,7 @@ import torch
 from nodefield.context.context_reconstruction import ContextReconstruction, ContextReconstructionSettings, LinearContextEstimator
 from nodefield.context.node_set_condition import NodeSetConditionEstimator
 from nodefield.generation.joint_set import ConditionalJointSet, slot_labels
+from nodefield.generation.conditional_flow import ConditionalFlowSet
 from nodefield.pipeline import NodeField
 from nodefield.settings import PipelineSettings, TrainingSettings, GenerationSettings
 from nodefield.contracts import EncodedBatch, GraphCandidate
@@ -43,6 +44,9 @@ class ExperimentConfig:
     representation_examples: int = 2048
     reverse_steps: int = 400
     context_mode: str = "nonlinear"
+    field_model: str = "regression"
+    flow_steps: int = 6
+    flow_solver: str = "euler"
     seed: int = 914
     device: str = "cpu"
     cache_encoded: bool = False
@@ -56,6 +60,9 @@ class ExperimentConfig:
         if (isinstance(self.bucket_window, bool) or not isinstance(self.bucket_window, int)
                 or self.bucket_window < 0 or (self.bucket_window and not self.cache_encoded)):
             raise ValueError("bucket_window requires cached training batches and a nonnegative integer")
+        if self.field_model not in ("regression","flow"):
+            raise ValueError("field_model must be 'regression' or 'flow'")
+        ConditionalFlowSet._validate_solver(self.flow_steps,self.flow_solver)
         if self.context_mode not in ("sum","linear","nonlinear"):
             raise ValueError("Choose sum, linear, or nonlinear context reconstruction")
 
@@ -215,10 +222,15 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         warm_batch=_batch(domain,warmup,config,raw=warm_records)
     context=_fit_context(domain,warm_batch,config,verbose=verbose)
     n_types=warm_batch.inventory.shape[-1]
-    backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,
-        local_dim=domain.local_dim,capacity=config.capacity,width=config.width,
+    field_args = dict(local_dim=domain.local_dim,capacity=config.capacity,width=config.width,
         layers=config.layers,heads=config.heads,n_types=n_types,
         context_reconstruction=config.context_mode)
+    if config.field_model=="flow":
+        backbone=ConditionalFlowSet(domain.condition_dim,domain.node_dim,**field_args,
+                                    flow_steps=config.flow_steps,flow_solver=config.flow_solver)
+        backbone.fit_prior(warm_batch.nodes,warm_batch.mask)
+    else:
+        backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,**field_args)
     head=TypedGraphHead(domain.node_dim,domain.condition_dim,hidden_dim=config.width,
         layers=max(1,config.layers-1),heads=config.heads,n_labels=domain.n_labels,
         n_edge_types=domain.n_edge_types,max_degree=min(config.capacity-1,12))

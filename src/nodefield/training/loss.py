@@ -35,26 +35,22 @@ def joint_training_loss(
         if context_mode_override is not None
         else (None if context is None else context.mode)
     )
-    z, mask = backbone(
-        batch.q,
-        batch.goal,
-        batch.node_counts,
-        batch.edge_counts,
-        batch.inventory,
-        batch.slots,
-        context_reconstruction=mode,
-    )
-    x, l, a = align_node_sets(
-        z,
-        batch.nodes,
-        batch.labels,
-        batch.adjacency,
-        batch.slots,
-        batch.node_counts,
-        settings.type_weight,
-        target_groups=batch.target_groups,
-    )
-    node = graph_balanced_mse(z, x, mask)
+    flow_match = getattr(backbone, "flow_match", None)
+    if callable(flow_match):
+        # Train the velocity field at a random point along a matched
+        # transport path. Use its terminal estimate for shared supervision.
+        matched = flow_match(batch, type_weight=settings.type_weight, context_reconstruction=mode)
+        z, mask, l, a, node = matched.endpoint, matched.mask, matched.labels, matched.adjacency, matched.loss
+    else:
+        z, mask = backbone(
+            batch.q, batch.goal, batch.node_counts, batch.edge_counts,
+            batch.inventory, batch.slots, context_reconstruction=mode,
+        )
+        x, l, a = align_node_sets(
+            z, batch.nodes, batch.labels, batch.adjacency, batch.slots,
+            batch.node_counts, settings.type_weight, target_groups=batch.target_groups,
+        )
+        node = graph_balanced_mse(z, x, mask)
     zero = node.new_zeros(())
     graph = (
         typed_loss(head, z if head_transform is None else head_transform(z), batch.q, mask, l, a)
