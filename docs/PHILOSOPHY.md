@@ -324,6 +324,17 @@ object. The important design property is that expensive corrections are
 accepted on the basis of improved actual outcomes, using independent
 measurements whenever possible.
 
+The realization stage can also use structural knowledge actively. Rather than
+discarding a graph because the feasibility estimator rejects it, identify the
+nodes participating in unsupported structures and preferentially explore
+local edits around them. The estimator identifies where the difficulty lies;
+the conditioning discrepancy determines whether a proposed correction still
+expresses the intention. A correction is returned only if the Boolean support
+check passes and hard domain constraints are preserved. This is optional
+inference-time repair, not learning: no model weights change. The same policy
+works with molecular or artificial structural decompositions. See
+[feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).
+
 Latent consistency, graph feasibility and realized condition fidelity are
 three separate measurements. A correction that improves one but harms
 another must not silently be counted as progress.

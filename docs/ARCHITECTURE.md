@@ -19,17 +19,23 @@ flowchart LR
   R --> H[Typed graph head]
   H --> D[Connected graph decoder]
   I --> D
-  D --> C[Actual graph feedback]
+  D --> V{Optional structural support check}
+  V -->|Accepted or disabled| C[Actual graph feedback]
+  V -->|Rejected, repair enabled| P[Node-local feasibility repair]
+  Q --> P
+  P -->|Repair passes| C
+  P -->|Budget exhausted| X[Reject and resample within cap]
+  V -->|Rejected, repair disabled| X
   Q --> C
   C --> E[Optional learned refinement]
-  E --> G[Generated graph]
+  E --> G[Final graph selection and deduplication]
 ```
 
 1. **Request planner:** obtains the node and edge counts and optional inferred
-   category inventory from q. The artificial adapter derives counts from the
-   requested parameters; the molecular adapter uses fitted inventory models. With
-   an opaque condition, a generic learned request planner predicts feasible node
-   and edge counts from the paired examples, without a formula for q.
+   category inventory from q. The standard artificial notebook uses the generic
+   learned planner for node, edge and category counts; the molecular adapter
+   uses descriptor counts and fitted inventory models. The generic planner
+   learns from paired examples without knowing how q was computed.
 2. **Joint node field:** a conditional Transformer generates the unordered
    set of node embeddings. Hungarian matching aligns the generated and true
    sets during training, without assuming a node order.
@@ -42,9 +48,53 @@ flowchart LR
    typed-edge scores subject to requested sizes and connectivity. Both domains
    use one sparse MILP solver, with additional chemical feasibility constraints
    supplied only by the molecular adapter.
-6. **Feedback and refinement:** re-embed the actual graph and score its context
+6. **Optional feasibility-aware decoding:** test the realized graph against the
+   fitted structural support estimator. If too few decoded candidates pass,
+   repair rejected candidates by bounded node-local search before resampling.
+   The raw decoder and MILP solver remain independent of this optional step.
+7. **Feedback and refinement:** re-embed the actual graph and score its context
    agreement. Select from a fixed candidate budget and optionally apply a
    distilled graph denoiser, accepting an edit only when its score improves.
+   Deduplication, where configured, operates on the final graphs.
+
+## Feasibility-aware decoding
+
+The discrete decoding stage has two distinct responsibilities: construct a graph
+that satisfies the hard reconstruction constraints, then optionally check and
+repair its learned structural support. Both artificial and molecular domains use
+the same repair policy; only the graph decomposition, condition scorer and
+domain-valid move generator differ.
+
+- The structural feasibility estimator is fitted on real training graphs and
+  kept fixed. It returns a Boolean decision and counts of unsupported structural
+  features incident to each node.
+- A rejected decoded graph is a starting point for repair. The search examines
+  edge relocations, endpoint exchanges and bond/edge-type changes, prioritizing
+  edits touching nodes with higher violation counts while retaining random
+  exploration. Hard node/edge counts, node inventory and enforced edge-type
+  inventory remain fixed. Molecular edits must also satisfy chemical validity.
+- Each candidate is assessed on the actual graph, using the same conditioning
+  discrepancy as ordinary generation plus the normalized violation count. The
+  final repair must pass the Boolean predicate and cannot increase the original
+  conditioning discrepancy by more than 0.025. The latter is a fidelity guard,
+  not a feasibility threshold. Failed repairs are discarded.
+- Each repair has a separate cap on scored edits and stops after the first
+  successful scored batch. Raw generation attempts remain bounded separately.
+
+In code this stage is orchestrated immediately after the initial decoder by
+`NodeField`, using `generation/feasibility_repair.py` and the shared
+`training/feasibility_exploration.py` search implementation. It does not modify
+the decoder weights, node field, or fitted estimator. No retraining is required.
+The standard [artificial generation](../notebooks/artificial/02_generate.ipynb)
+and [molecular generation](../notebooks/molecular/04_generate.ipynb) notebooks
+enable `FEASIBILITY_REPAIR_BUDGET = 24`. Setting it to zero gives Boolean
+rejection sampling alone. See the [API and accounting details](API.md#optional-node-local-feasibility-repair-at-generation-time).
+
+The repair stage has matched-budget evidence in molecular experiments
+(node-local guidance 243/256 feasible requests versus 231/256 global-count
+guidance and 185/256 Boolean-only repair). These figures refer to the
+dedicated search benchmark, not the new default 24-edit generation setting.
+Its benefit on artificial graphs has not yet been established.
 
 ## Molecular node representation
 
@@ -82,8 +132,9 @@ graph-construction rules.
 For custom molecular node transforms, the requested descriptor is still raw
 NSPPK unless the domain itself changes; use linear or nonlinear learned
 context reconstruction rather than assuming the exact sum of the new
-features. For artificial graphs the requested four-parameter vector is
-unchanged. Explicit topology feedback can also compare an actual graph's
+features. For artificial graphs the structural condition is external to the
+node transformer (four parameters, with optional cycle and recursion counts).
+Explicit topology feedback can also compare an actual graph's
 unlabeled decomposition with the reference or predicted target decomposition,
 separately from label fidelity. This makes the representational prior
 modular and inspectable.
@@ -124,15 +175,20 @@ step assimilates selected results. It does not itself guarantee better
 generalization: experiments on observed conditions may add weaker supervision
 than the original real graphs. New conditions with no observed target are
 the motivating research direction. The present API accepts those conditions;
-automatic hypothesis selection is not yet implemented.
+interpolation and neighbor-displacement utilities propose hypotheses, but are
+not used automatically during ordinary fit.
 
-An optional feasibility-guided policy uses the frozen estimator as a source
+A separate experimental-learning policy uses the same frozen estimator as a source
 of experimental feedback rather than just a rejection filter. It explores
 near-neighbor interpolations, scores actual graphs using global violations
 and condition discrepancy, and can prioritize edits at nodes associated
 with forbidden features. Intermediate proposals may fail learned support,
 but accepted teaching graphs must pass the Boolean gate and preserve
-conditioning fidelity. See [feasibility-guided experiments](EXPERIMENTAL_LEARNING.md#9-learning-from-feasibility-guided-experiments).
+conditioning fidelity. Ordinary fit can also interleave a differentiable
+node-local feasibility readout trained on newly decoded graphs. This is enabled
+in the main artificial and molecular training notebooks, but its benefit over
+matched continued imitation remains inconclusive. Neither form of learning is
+necessary for inference-time repair. See [feasibility-guided experiments](EXPERIMENTAL_LEARNING.md#9-learning-from-feasibility-guided-experiments).
 
 The independent oracle optimizer can search for valuable candidates without
 changing weights. It is complementary to experimental learning; graph
@@ -149,6 +205,7 @@ rationale and controlled evaluation.
 | Joint node generation and exact matching | `generation/`, `training/node_matching.py` |
 | Reverse context map and correction | `context/` |
 | Typed graph head and shared solver | `reconstruction/` |
+| Inference feasibility repair | `generation/feasibility_repair.py`, `training/feasibility_exploration.py` |
 | Feedback and denoising | `context/condition_feedback.py`, `reconstruction/pipeline_feedback.py`, `reconstruction/graph_denoiser.py` |
 | Domain input and feasibility | `domains/` |
 | Experiment entry points and reporting | `experiments/` |

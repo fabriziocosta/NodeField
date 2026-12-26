@@ -168,15 +168,42 @@ def test_artificial_training_enables_interleaved_feasibility_without_hiding_fail
     assert "LEARN_FEASIBILITY = True" in source
     assert "feasibility_learning=FeasibilityLearningSettings(" in source
     assert "feasibility_examples=corpus.train() if (USE_FEASIBILITY or LEARN_FEASIBILITY) else None" in source
-    assert "model.generate(conditions, use_feasibility=False)" in source
+    # Training and generation are separate notebooks. Preserve the unfiltered
+    # training/validation setting without requiring a demonstration generation
+    # cell (which may be removed or moved to notebook 02).
+    tree = ast.parse(source)
+    assert any(isinstance(node, ast.Assign)
+               and any(isinstance(target, ast.Name) and target.id == "USE_FEASIBILITY"
+                       for target in node.targets)
+               and isinstance(node.value, ast.Constant) and node.value.value is False
+               for node in ast.walk(tree))
+    fits = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute) and node.func.attr == "fit"
+            and isinstance(node.func.value, ast.Name) and node.func.value.id == "model"]
+    assert fits and any(kw.arg == "validation_batches" for call in fits for kw in call.keywords)
+    for call in ast.walk(tree):
+        if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "generate" and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == "model"):
+            flag = next((kw.value for kw in call.keywords if kw.arg == "use_feasibility"), None)
+            assert flag is None or (isinstance(flag, ast.Constant) and flag.value is False)
 
 
 def test_molecular_training_notebooks_preview_training_before_fit():
     for name in ("02_train_zinc.ipynb", "03_train_zinc_streaming.ipynb"):
         notebook = json.loads((NOTEBOOK_ROOT/"molecular"/name).read_text())
         sources = ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code"]
-        preview = next(i for i,s in enumerate(sources)
-                       if "show_molecular_training(corpus.train(), limit=14, n_cols=7)" in s)
+        # The display size is an editable notebook parameter, not an API invariant.
+        def previews_training(source):
+            for call in ast.walk(ast.parse(source)):
+                if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                        and call.func.id == "show_molecular_training" and call.args):
+                    if ast.unparse(call.args[0]) == "corpus.train()":
+                        return True
+            return False
+        previews = [i for i, source in enumerate(sources) if previews_training(source)]
+        assert previews, f"Missing actual training graph preview in {name}"
+        preview = previews[0]
         setup = next(i for i,s in enumerate(sources) if "corpus = molecular_corpus(" in s)
         fit = next(i for i,s in enumerate(sources) if "model.fit(" in s or "run_experiment(study" in s)
         assert setup < preview < fit

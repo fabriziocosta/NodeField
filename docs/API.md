@@ -683,7 +683,10 @@ separately as `repair_evaluations` and `repair_edit_attempts`, alongside
 `initially_feasible`, `repair_attempted` and `repaired`.
 No retraining is required. No infeasible fallback is returned.
 
-The artificial and molecular generation notebooks expose this option.
+The [artificial 02](../notebooks/artificial/02_generate.ipynb) and
+[molecular 04](../notebooks/molecular/04_generate.ipynb) generation notebooks
+enable it by default with `FEASIBILITY_REPAIR_BUDGET = 24`.
+See [feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).
 Turn off repair for matched rejection-only baselines, or disable
 feasibility entirely to study the unassisted generator.
 

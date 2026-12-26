@@ -11,6 +11,8 @@ NSPPK descriptors, or other fitted context representations.
 NodeField predicts an unordered set of node embeddings jointly, reconstructs
 the requested context from that set, decodes a connected typed graph, and can
 refine the result using feedback from its actual graph representation.
+Optional feasibility-aware decoding repairs rejected structures using local
+violation information before resampling, without retraining.
 
 ## Install
 
@@ -36,6 +38,12 @@ from nodefield import NodeField, ExperimentalLearningSettings
 # Learn from imitation.
 model.fit(train_batches)
 graphs = model.generate(conditions)
+
+# Optional: repair rejected decoded graphs using a fitted feasibility estimator.
+samples = model.generate_samples(
+    condition, n_samples=12, max_attempts=120,
+    use_feasibility=True, feasibility_repair_budget=24,
+)
 
 # Optional: learn from experiments on new conditioning hypotheses.
 # independent_error(q, candidates) scores actual graphs (smaller is better).
@@ -67,8 +75,10 @@ give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_a
 For new training, use [molecular 02/03](notebooks/molecular/) or
 [artificial 01](notebooks/artificial/01_train.ipynb). Both use the same fitted NodeField pipeline and produce a common run archive. In artificial 01, `NUM_CYCLES = range(1, 4)` varies the number of fused rings independently of their size; the requested vector is `[cycle_size, path_length, branching_factor, branch_length, num_cycles]`. Older four-coordinate checkpoints remain single-cycle models.
 The preferred artificial training notebook uses the structural AbstractGraph
-node representation (47% lower matched grammar error than NSPPK). Experimental learning
-is optional, not part of ordinary fit or generate.
+node representation (47% lower matched grammar error than NSPPK).
+Both generation notebooks enable [node-local feasibility repair](docs/ARCHITECTURE.md#feasibility-aware-decoding).
+The main training notebooks also enable optional interleaved feasibility
+learning; its improvement over matched additional imitation remains inconclusive.
 
 ## Verify
 
