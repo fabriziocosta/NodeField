@@ -63,6 +63,21 @@ def molecule_from_graph(graph):
     return molecule(atoms, adjacency)
 
 
+def valid_molecular_graph(graph):
+    """Independent chemistry check of a completed typed graph."""
+    return molecule_from_graph(graph) is not None
+
+
+def make_generic_molecular_decoder():
+    """Shared graph decoder with label vocabulary and independent validation only."""
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+    return GenericTypedDecoder(
+        enforce_node_inventory=True, enforce_edge_inventory=False,
+        node_labels=tuple(ELEMENTS), edge_labels=tuple(BONDS.values()),
+        graph_validator=valid_molecular_graph,
+    )
+
+
 def canonical_molecular_identity(graph):
     """Exact identity in this non-stereochemical molecular representation."""
     mol = molecule_from_graph(graph)

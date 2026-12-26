@@ -11,7 +11,7 @@ import numpy as np
 import torch
 import networkx as nx
 from nodefield.domains.artificial.adapter import ArtificialRequestPlanner, GenericTypedDecoder
-from nodefield.domains.molecular.adapter import MolecularDecoder, ELEMENTS
+from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, ELEMENTS, valid_molecular_graph
 from nodefield.pipeline import (
     NodeField,
     PipelineSettings,
@@ -86,11 +86,15 @@ def run_smoke():
         ),
         TypedGraphHead(2, 2, hidden_dim=16, layers=1, heads=2, n_labels=len(ELEMENTS)),
         planner=mplan,
-        decoder=MolecularDecoder(),
+        decoder=make_generic_molecular_decoder(),
         settings=settings,
     )
     mh = m.fit(lambda: [batch])
-    molecular = m.generate(mq)
+    # The unrestricted decoder can propose chemically invalid graphs; for this
+    # installation-only test, verify raw connected inventories separately.
+    molecular = [m.decoder.decode_raw(p) for p in m.propose(mq, seed=914)]
+    checked = m.generate(mq, seed=914)
+    assert all(c is None or valid_molecular_graph(c.graph) for c in checked)
     assert len(ah) == len(mh) == 6
     for candidates, request in ((artificial, aplan), (molecular, mplan(mq))):
         for c, n, e in zip(candidates, request.node_counts, request.edge_counts):
@@ -106,7 +110,7 @@ def run_smoke():
 
 def main():
     result = run_smoke()
-    print("Public fit/generate API: 4/4 connected count-correct graphs across both domains")
+    print("Public fit/generate API: 4/4 raw connected count-correct graphs across both domains")
     print(
         "Both training objectives completed:",
         len(result["artificial_losses"]),

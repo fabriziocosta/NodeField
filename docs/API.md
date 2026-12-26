@@ -519,10 +519,15 @@ the training split. If the estimator was fit on q/N, use
 - `DenoisingRefiner` proposes graph edits from a trained denoiser; the
   pipeline accepts them only when the chosen scorer improves.
 - Multiple draws require a scorer; refinement requires both a scorer and
-  a refiner. Feasibility constraints belong in the decoder.
+  a refiner. Hard graph construction constraints are distinct from learned support.
 
-The generic and molecular decoders share the same connected typed-MILP
-engine; chemistry supplies valence constraints and RDKit validity.
+Both domains now use the unrestricted `GenericTypedDecoder`. The molecular
+adapter supplies label vocabularies and an independent final RDKit validity
+predicate, not a chemical valence constraint in the solver. Existing saved
+models retain their archived decoder until explicitly switched with
+`model.use_generic_decoder()`; the molecular generation notebook switches
+automatically. The learned support estimator can guide edits on invalid
+intermediate graphs. No invalid molecule is returned.
 
 ## Further workflows
 
@@ -672,7 +677,9 @@ also available on `generate`, `generate_population_samples`, and
 When too few initial draws pass, the existing local search ranks edits
 touching high-violation nodes, retaining random exploration. It preserves
 node type inventory, node/edge counts, connectivity and hard decoder
-edge-type inventories, and validates molecular chemistry. It uses the
+edge-type inventories. In unrestricted molecular decoding, chemically invalid
+intermediate graphs are allowed so the radius-1 learned support can guide
+repair; an independent final RDKit check is mandatory. It uses the
 same actual-graph conditioning discrepancy to score edits and accepts
 only a zero-violation graph passing the original Boolean predicate, with
 at most 0.025 additional conditioning discrepancy relative to its initial
@@ -685,7 +692,10 @@ No retraining is required. No infeasible fallback is returned.
 
 The [artificial 02](../notebooks/artificial/02_generate.ipynb) and
 [molecular 04](../notebooks/molecular/04_generate.ipynb) generation notebooks
-enable it by default with `FEASIBILITY_REPAIR_BUDGET = 24`.
+enable it by default with budgets 24 and 96 respectively. The latter is
+higher because unrestricted decoding makes more rejected initial proposals.
+Statistics report `initially_domain_valid` and `raw_domain_invalid` separately
+from the learned support checks.
 See [feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).
 Turn off repair for matched rejection-only baselines, or disable
 feasibility entirely to study the unassisted generator.

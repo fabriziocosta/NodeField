@@ -28,6 +28,7 @@ _EXPORT_GROUPS = {
         "load_context_estimator",
     ),
     "context.deepsets_cache": ("CachedDeepSetsInference",),
+    "reconstruction.typed_reconstruction": ("GenericTypedDecoder",),
     "reconstruction.direct_graph_decoder": ("connected_probability_initialization",),
     "reconstruction.graph_denoiser": ("ConditionalGraphDenoiser",),
     "reconstruction.graph_reencoding": (

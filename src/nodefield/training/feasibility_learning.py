@@ -86,7 +86,8 @@ class FeasibilityReadout(nn.Module):
 def measure_proposal(decoder, estimator, proposal):
     """Measure actual node-local counts, aligned to explicit proposal slot IDs."""
     from nodefield.pipeline import NodeField
-    candidate = NodeField._validate_candidate(decoder(proposal), proposal)
+    raw = getattr(decoder, "decode_raw", decoder)
+    candidate = NodeField._validate_candidate(raw(proposal), proposal)
     if candidate is None:
         return None
     graph = candidate.graph
@@ -235,7 +236,9 @@ class InterleavedFeasibilityLearner:
                     risk, _ = result
                     self.replay.append((proposal.nodes.copy(), risk.copy()))
                     decoded += 1
-                    feasible += int(not risk.any())
+                    validator = getattr(self.model.decoder, "valid_graph", None)
+                    feasible += int(not risk.any() and
+                                    (validator is None or validator(result[1].graph)))
         self.refreshes += 1
         row = dict(feasibility_refresh=self.refreshes, feasibility_attempts=attempts,
                    feasibility_decoded=decoded, feasibility_feasible=feasible,
@@ -305,7 +308,13 @@ class InterleavedFeasibilityLearner:
                     continue
                 risk, candidate = result
                 decoded += 1
-                feasible += int(not risk.any())
+                validator = getattr(self.model.decoder, "valid_graph", None)
+                hard_valid = validator is None or validator(candidate.graph)
+                feasible += int(not risk.any() and hard_valid)
+                if not hard_valid:
+                    severity.append(1.)
+                    discrepancies.append(1.)
+                    continue
                 # Bounded actual local risk; failed decodes incur maximal cost.
                 severity.append(float(-np.expm1(-np.log1p(risk).mean())))
                 verifier = getattr(self.model.domain_adapter, "feasibility_validation_score", None)

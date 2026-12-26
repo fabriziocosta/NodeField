@@ -15,7 +15,7 @@ from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
 from nodefield.experiments.runner import Corpus, EncodedGraph
 from nodefield.pipeline import RequestPlan
 from nodefield.representation.nsppk_features import fast_graph_transform
-from .adapter import case_from_mol, molecule_from_graph, MolecularDecoder
+from .adapter import case_from_mol, molecule_from_graph, make_generic_molecular_decoder
 from .features import typed_graph, ELEMENTS
 from .representation import AdditiveRawFeatures, exact_graph_counts
 
@@ -133,6 +133,10 @@ class MolecularStudy:
         if node_transformer is not None and (root_only or root_projection_steps or root_graph_weight != 1.):
             raise ValueError("Custom node representation and root-projection options are mutually exclusive")
 
+    def make_generic_decoder(self):
+        """Supply only labels and a final validity predicate to the shared decoder."""
+        return make_generic_molecular_decoder()
+
     def optimization_space(self, model, seeds, settings):
         from .optimization import MolecularOptimizationSpace
         return MolecularOptimizationSpace(model, seeds, settings)
@@ -187,7 +191,7 @@ class MolecularStudy:
                     np.bincount(c.adjacency[np.triu_indices(len(c.atoms), 1)], minlength=4)[1:]]
                     for c in examples])
         self.inventory = Ridge(alpha=1.).fit(q/self.q_scale, inventory)
-        self.decoder = MolecularDecoder(bond_inventory=self.bond_inventory)
+        self.decoder = self.make_generic_decoder()
 
     def _fit_custom_nodes(self, examples, config):
         """Keep raw NSPPK as the request, but learn a general inverse node map."""

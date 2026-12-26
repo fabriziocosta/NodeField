@@ -301,8 +301,10 @@ may resolve the incompatibility by making a different graph.
 
 The next step is therefore to realize an actual object. In NodeField, a
 learned graph head proposes atom or node labels and pairwise edge scores;
-a constrained decoder turns those scores into a connected graph, with
-domain-specific feasibility constraints where needed. Realization is a
+a shared unrestricted typed decoder turns those scores into a connected
+graph with the requested inventory. Learned structural support and independent
+domain-validity checks act on the realized graph, not on chemical constraints
+inside the solver. Realization is a
 discrete act and may discard information from the continuous proposal.
 
 We can then re-encode the actual graph and ask a second question:

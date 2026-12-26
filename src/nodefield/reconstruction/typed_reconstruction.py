@@ -309,6 +309,14 @@ class GenericTypedDecoder:
     time_limit: float = 2.0
     enforce_node_inventory: bool = False
     enforce_edge_inventory: bool = True
+    node_labels: tuple | None = None
+    edge_labels: tuple | None = None
+    graph_validator: object = None
+
+    def valid_graph(self, graph):
+        """Independent final validation, never a construction constraint."""
+        validator = getattr(self, "graph_validator", None)
+        return validator is None or bool(validator(graph))
 
     @staticmethod
     def _assign_types(prob, counts):
@@ -323,7 +331,8 @@ class GenericTypedDecoder:
         result[i] = slots[j]
         return result
 
-    def __call__(self, proposal: NodeProposal):
+    def decode_raw(self, proposal: NodeProposal):
+        """Unrestricted connected typed construction in either domain."""
         labels = proposal.node_probabilities.argmax(-1)
         if self.enforce_node_inventory:
             labels = self._assign_types(proposal.node_probabilities, proposal.inventory)
@@ -342,10 +351,26 @@ class GenericTypedDecoder:
                          proposal.edge_probabilities[v, u, 1:])
             assigned = self._assign_types(prob, edge_inventory) + 1
             a[u, v] = a[v, u] = assigned
-        return GraphCandidate(graph_from_typed(a, labels), proposal, diag)
+        graph = graph_from_typed(a, labels)
+        node_labels = getattr(self, "node_labels", None)
+        edge_labels = getattr(self, "edge_labels", None)
+        if node_labels is not None:
+            nx.set_node_attributes(graph, {i: node_labels[int(t)] for i, t in enumerate(labels)}, "label")
+        if edge_labels is not None:
+            for _, _, data in graph.edges(data=True):
+                data["label"] = edge_labels[data["label"]]
+        return GraphCandidate(graph, proposal, diag)
+
+    def __call__(self, proposal: NodeProposal):
+        candidate = self.decode_raw(proposal)
+        return candidate if self.valid_graph(candidate.graph) else None
 
     def relabel(self, candidate: GraphCandidate, labels: np.ndarray) -> GraphCandidate:
         """Node labels do not constrain generic connectivity; reuse the solve."""
         graph = candidate.graph.copy()
-        nx.set_node_attributes(graph, {i: int(label) for i, label in enumerate(labels)}, "label")
+        vocabulary = getattr(self, "node_labels", None)
+        nx.set_node_attributes(graph, {i: int(label) if vocabulary is None else vocabulary[int(label)]
+                                       for i, label in enumerate(labels)}, "label")
+        if not self.valid_graph(graph):
+            return None
         return GraphCandidate(graph, candidate.proposal, candidate.diagnostics)

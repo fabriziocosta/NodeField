@@ -45,9 +45,11 @@ flowchart LR
 4. **Typed graph head:** predicts labels, degrees and undirected pair
    probabilities from the proposed node representations and q.
 5. **Connected decoder:** realizes a discrete graph by maximizing learned
-   typed-edge scores subject to requested sizes and connectivity. Both domains
-   use one sparse MILP solver, with additional chemical feasibility constraints
-   supplied only by the molecular adapter.
+   typed-edge scores subject to requested sizes, connectivity and configured
+   category inventories. Both domains use the same unrestricted
+   `GenericTypedDecoder` and sparse MILP solver. Atom and bond names are
+   vocabulary supplied by the molecular adapter; no chemical valence constraints
+   are imposed during construction.
 6. **Optional feasibility-aware decoding:** test the realized graph against the
    fitted structural support estimator. If too few decoded candidates pass,
    repair rejected candidates by bounded node-local search before resampling.
@@ -62,8 +64,9 @@ flowchart LR
 The discrete decoding stage has two distinct responsibilities: construct a graph
 that satisfies the hard reconstruction constraints, then optionally check and
 repair its learned structural support. Both artificial and molecular domains use
-the same repair policy; only the graph decomposition, condition scorer and
-domain-valid move generator differ.
+the same repair policy and generic typed moves. The molecular adapter supplies
+an independent final RDKit validity predicate; it does not constrain the
+construction or intermediate repair moves.
 
 - The structural feasibility estimator is fitted on real training graphs and
   kept fixed. It returns a Boolean decision and counts of unsupported structural
@@ -72,7 +75,9 @@ domain-valid move generator differ.
   edge relocations, endpoint exchanges and bond/edge-type changes, prioritizing
   edits touching nodes with higher violation counts while retaining random
   exploration. Hard node/edge counts, node inventory and enforced edge-type
-  inventory remain fixed. Molecular edits must also satisfy chemical validity.
+  inventory remain fixed. Intermediate molecular structures may be chemically
+  invalid: learned support guides their correction, and only the final molecule
+  must pass independent RDKit validation.
 - Each candidate is assessed on the actual graph, using the same conditioning
   discrepancy as ordinary generation plus the normalized violation count. The
   final repair must pass the Boolean predicate and cannot increase the original
@@ -87,14 +92,20 @@ In code this stage is orchestrated immediately after the initial decoder by
 the decoder weights, node field, or fitted estimator. No retraining is required.
 The standard [artificial generation](../notebooks/artificial/02_generate.ipynb)
 and [molecular generation](../notebooks/molecular/04_generate.ipynb) notebooks
-enable `FEASIBILITY_REPAIR_BUDGET = 24`. Setting it to zero gives Boolean
+enable bounded repair (24 and 96 scored edits per rejected graph respectively).
+Setting the budget to zero gives Boolean
 rejection sampling alone. See the [API and accounting details](API.md#optional-node-local-feasibility-repair-at-generation-time).
 
 The repair stage has matched-budget evidence in molecular experiments
 (node-local guidance 243/256 feasible requests versus 231/256 global-count
 guidance and 185/256 Boolean-only repair). These figures refer to the
-dedicated search benchmark, not the new default 24-edit generation setting.
-Its benefit on artificial graphs has not yet been established.
+dedicated search benchmark with the historical chemically constrained decoder.
+In a small matched follow-up on 24 proposals from one saved molecular model
+and one held-out condition, the unrestricted decoder returned 4 chemically valid
+raw graphs and zero passing learned support. Learned repair recovered 2/24
+at budget 24 and 11/24 at budget 96, each independently chemically valid and
+passing learned support. This demonstrates the mechanism, not a general
+quality or efficiency advantage. Its benefit on artificial graphs remains unproven.
 
 ## Molecular node representation
 

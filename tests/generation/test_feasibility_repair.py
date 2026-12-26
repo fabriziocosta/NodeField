@@ -97,3 +97,49 @@ def test_repair_preserves_hard_edge_inventory():
         use_feasibility=True, feasibility_repair_budget=16, seed=5)
     assert result.repaired == 1
     assert sorted(d["label"] for _, _, d in result.candidates[0].graph.edges(data=True)) == [1, 1, 2]
+
+
+def test_unrestricted_molecular_decoder_can_repair_chemically_invalid_start():
+    pytest.importorskip("rdkit")
+    from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, valid_molecular_graph
+    from nodefield.domains.molecular.features import ELEMENTS
+    from nodefield.pipeline import NodeProposal
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+
+    model = model_with_star()
+    model.decoder = make_generic_molecular_decoder()
+    assert isinstance(model.decoder, GenericTypedDecoder)
+    n = 4
+    labels = np.zeros((n, len(ELEMENTS)))
+    labels[0, ELEMENTS.index("O")] = 1.
+    labels[1:, ELEMENTS.index("C")] = 1.
+    probs = np.zeros((n, n, 4))
+    probs[:, :, 0] = .99
+    probs[:, :, 1] = .01
+    for i in range(1, n):
+        probs[0, i] = probs[i, 0] = [.01, .99, 0., 0.]
+    proposal = NodeProposal(np.zeros((n, 2)), labels, np.array([3., 1., 1., 1.]),
+        probs, n, 3, np.array([1.]), labels.sum(0).astype(int))
+    model.propose = lambda q, seed=None: [proposal for _ in q]
+
+    class OxygenSupport(Support):
+        def node_violations(self, graphs):
+            return [np.array([max(0, g.degree(u)-2) if g.nodes[u]["label"] == "O" else 0
+                              for u in g]) for g in graphs]
+
+    model.domain_adapter.feasibility_estimator = OxygenSupport()
+    raw = model.decoder.decode_raw(proposal)
+    assert raw.graph.degree(0) == 3
+    assert not valid_molecular_graph(raw.graph)
+    assert model.decoder(proposal) is None
+    assert model.generate([[1.]], use_feasibility=False) == [None]
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1,
+        use_feasibility=True, feasibility_repair_budget=32, seed=5)
+    assert result.repaired == 1
+    assert result.statistics["raw_domain_invalid"] == 1
+    assert result.statistics["initially_domain_valid"] == 0
+    graph = result.candidates[0].graph
+    assert valid_molecular_graph(graph)
+    assert model.feasibility_estimator.predict([graph])[0]
+    assert sorted(nx.get_node_attributes(graph, "label").values()) == ["C", "C", "C", "O"]
+    assert len(graph) == 4 and graph.number_of_edges() == 3

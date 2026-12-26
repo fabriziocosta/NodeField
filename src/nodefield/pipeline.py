@@ -110,6 +110,7 @@ class SampleResult:
     repaired: int = 0
     repair_evaluations: int = 0
     repair_edit_attempts: int = 0
+    raw_domain_invalid: int = 0
 
     @property
     def statistics(self):
@@ -117,6 +118,8 @@ class SampleResult:
                     max_attempts=self.max_attempts, attempts=self.attempts,
                     decoded=self.decoded, feasible=self.feasible,
                     initially_feasible=self.feasible-self.repaired,
+                    initially_domain_valid=self.decoded-self.raw_domain_invalid,
+                    raw_domain_invalid=self.raw_domain_invalid,
                     repair_attempted=self.repair_attempted, repaired=self.repaired,
                     repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts,
                     rejected_invalid=self.attempts-self.decoded,
@@ -142,6 +145,7 @@ class PopulationSampleResult:
     repaired: int = 0
     repair_evaluations: int = 0
     repair_edit_attempts: int = 0
+    raw_domain_invalid: int = 0
 
     @property
     def statistics(self):
@@ -150,6 +154,8 @@ class PopulationSampleResult:
                     attempts=int(self.attempts.sum()), decoded=self.decoded,
                     feasible=self.feasible, rejected_duplicates=self.duplicates,
                     initially_feasible=self.feasible-self.repaired,
+                    initially_domain_valid=self.decoded-self.raw_domain_invalid,
+                    raw_domain_invalid=self.raw_domain_invalid,
                     repair_attempted=self.repair_attempted, repaired=self.repaired,
                     repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts)
 
@@ -437,6 +443,25 @@ class NodeField:
         model._loaded_run = path.parent.resolve() if metadata is not None else None
         model._loaded_provenance = metadata.get("dataset") if metadata is not None else None
         return model if device is None else model.to(device)
+
+    def use_generic_decoder(self):
+        """Switch a fitted archive to the domain's shared unrestricted decoder."""
+        factory = getattr(getattr(self, "domain_adapter", None), "make_generic_decoder", None)
+        if factory is None:
+            from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+            if not isinstance(self.decoder, GenericTypedDecoder):
+                raise ValueError("This domain does not expose a generic decoder")
+            return self
+        old_decoder = self.decoder
+        self.decoder = factory()
+        self.domain_adapter.decoder = self.decoder
+        # If a saved denoiser directly references the original decoder, it
+        # must use the same construction policy as the main generation stage.
+        if getattr(self.refiner, "decoder", None) is old_decoder:
+            from dataclasses import is_dataclass, replace
+            if is_dataclass(self.refiner):
+                self.refiner = replace(self.refiner, decoder=self.decoder)
+        return self
 
     @property
     def feasibility_estimator(self):
@@ -733,7 +758,9 @@ class NodeField:
             score = self._score(condition, [best])[0]
         for _ in range(self.settings.generation.refine_rounds):
             proposed = self._validate_candidate(self.refiner(condition, best), best.proposal)
-            if proposed is None or not self._accepted([proposed], candidate_filter)[0]:
+            validator = getattr(self.decoder, "valid_graph", None)
+            if (proposed is None or (callable(validator) and not validator(proposed.graph))
+                    or not self._accepted([proposed], candidate_filter)[0]):
                 break
             value = self._score(condition, [proposed])[0]
             if value >= score:
@@ -830,12 +857,12 @@ class NodeField:
                     else None,
                 )
             ):
-                candidate = self._validate_candidate(self.decoder(proposal), proposal)
+                candidate = repair.decode(proposal)
                 if candidate is not None:
                     candidates[i].append(candidate)
         if candidate_filter is not None:
             flat = [candidate for pool in candidates for candidate in pool]
-            keep = iter(self._accepted(flat, candidate_filter))
+            keep = iter(repair.keep(flat))
             candidates = [repair.select(condition, pool, [next(keep) for _ in pool], limit=1)
                           for condition, pool in zip(q, candidates)]
         output = []
@@ -897,12 +924,12 @@ class NodeField:
                 count = min(batch_size, max_attempts-attempts, missing*draws)
                 pool = []
                 for proposal in self.propose(np.repeat(q, count, axis=0), seed=seed+attempts):
-                    candidate = self._validate_candidate(self.decoder(proposal), proposal)
+                    candidate = repair.decode(proposal)
                     if candidate is not None:
                         pool.append(candidate)
                 attempts += count
                 decoded += len(pool)
-                accepted = repair.select(q[0], pool, self._accepted(pool, candidate_filter), limit=missing)
+                accepted = repair.select(q[0], pool, repair.keep(pool), limit=missing)
                 feasible += len(accepted)
                 if deduplicator is not None:
                     # Deduplicate the final refined graph, not its initial proposal.
@@ -968,11 +995,11 @@ class NodeField:
                 ids = slots[start:start+batch_size]
                 proposals = self.propose(q[ids], seed=seed+int(attempts.sum()))
                 np.add.at(attempts, ids, 1)
-                pairs = [(i, self._validate_candidate(self.decoder(p), p))
+                pairs = [(i, repair.decode(p))
                          for i, p in zip(ids, proposals)]
                 pairs = [(i, c) for i, c in pairs if c is not None]
                 decoded += len(pairs)
-                keep = self._accepted([c for _, c in pairs], candidate_filter)
+                keep = repair.keep([c for _, c in pairs])
                 rejected = {i: [] for i in pending}
                 for (i, c), accepted in zip(pairs, keep):
                     if accepted:

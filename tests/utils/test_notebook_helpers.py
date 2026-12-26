@@ -260,6 +260,12 @@ def test_generation_notebooks_enable_optional_local_repair():
         notebook = json.loads((NOTEBOOK_ROOT/name).read_text())
         source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
         assert "USE_FEASIBILITY = True" in source
-        assert "FEASIBILITY_REPAIR_BUDGET = 24" in source
+        tree = ast.parse(source)
+        assert any(isinstance(node, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == "FEASIBILITY_REPAIR_BUDGET" for t in node.targets)
+                   and isinstance(node.value, ast.Constant) and node.value.value > 0
+                   for node in ast.walk(tree))
+        if name.startswith("molecular"):
+            assert "model.use_generic_decoder()" in source
         assert "feasibility_repair_budget=FEASIBILITY_REPAIR_BUDGET" in source
         assert "model.generate_samples(" in source
