@@ -286,3 +286,30 @@ The stronger abstract model produces more accepted molecules with fewer
 repair evaluations, but the existing NSPPK model better preserves the
 requested descriptor. Do not confuse this practical one-draw comparison
 with the primary three-draw raw ablation.
+
+### Reference against the current NSPPK production workflow
+
+The saved full-data NSPPK anchored-flow checkpoint, measured with the same
+36 held-out requests and three raw draws (not an equal-update architecture
+ablation), gives 42.6% RDKit validity, 15.7% learned support, 23.90 unsupported
+fragments per graph and .578 independent NSPPK L2. The stronger
+AbstractGraph model improves RDKit validity (58.3%) but does not dominate
+both learned support and independent fidelity (12.0%, .608). This
+distinction matters: better validity is not sufficient evidence that the
+abstract representation should replace NSPPK for molecular conditioning.
+The generic learned repair is practically helpful, as measured separately.
+
+Longer field-only training also failed to improve the 8,192-example
+checkpoint. The validation curve deteriorated from 50% raw valid initially
+to 15.6% after 2,400 updates; a support-first selection on a very small
+number of validation passes incorrectly selected the last checkpoint.
+On test, validity fell from 55.7% to 17.7%, support from 8.9% to 3.1% and
+violations increased from 27.39 to 51.36. Even low-learning-rate cosine
+continuation of the full-data strong model left its initial checkpoint
+best under validation selection (test validity 58.3% initially versus
+14.8% at the final 1,600-update checkpoint). The result suggests that
+repeated field optimization against a previously adapted decoder head can
+move the field away from the distribution on which that head is useful.
+This is a hypothesis, not a proved cause. Actual validation measures
+should include aggregate violations and fidelity, rather than relying
+on sparse Boolean support passes or velocity loss alone.
