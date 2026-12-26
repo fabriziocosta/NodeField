@@ -171,9 +171,15 @@ def _new_backbone(model, method, seed, *, flow_steps, solver, prior_mode="global
     torch.manual_seed(seed)
     config=dict(model.backbone.config)
     if method=="regression":
-        return ConditionalJointSet(**config)
-    config.pop("dropout",None)
-    return ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=solver,prior_mode=prior_mode,velocity_loss=velocity_loss)
+        backbone=ConditionalJointSet(**config)
+    else:
+        config.pop("dropout",None)
+        backbone=ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=solver,
+                                    prior_mode=prior_mode,velocity_loss=velocity_loss)
+    projection=getattr(model.backbone,"condition_projection",None)
+    if projection is not None:
+        backbone.condition_projection.copy_(projection.to(backbone.condition_projection))
+    return backbone
 
 
 def _record_progress(directory, **values):

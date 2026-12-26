@@ -186,3 +186,49 @@ any callable AbstractGraph decomposition and uses a distinct feature
 namespace for each. This permits new domain priors without adding a
 special case to the field or decoder. The experiment uses a block weight
 of .5 before the same final SVD dimension.
+
+### Compact opaque conditioning inside the field
+
+The external condition stays in its original coordinates. An optional
+train-only truncated SVD of normalized conditioning vectors acts **inside
+the field** (ranks 128 or 256 in the experiment), rather than replacing
+the input supplied by the caller or the measured descriptor. The point
+anchor and the conditional flow share the same frozen projection. The
+inventory estimator, typed head and reverse observer still receive the
+original condition. This separates the statistical learning problem of
+a compact field input from the ambition of matching a rich external
+descriptor. Unless validation establishes a benefit, the default remains
+the original input.
+
+### Repeated training and free-running supervision
+
+The stronger structural objective also improves chemical validity on a
+second short-data initialization: 48.4% to 66.1% raw RDKit validity at
+seed 914, with unsupported counts 28.45 to 23.91. The learned support
+rate changes from 12.5% to 10.4%. Inference temperature/solver sweeps
+did not rescue the width-256 model or consistently improve support
+after validation-only selection.
+
+A matched 800-update continuation with differentiable reference-matched
+two-step rollouts does not outperform ordinary continuation: raw validity
+60.4% for ordinary continuation versus 51.0% (weight .3) and 52.6%
+(weight .8). Independent NSPPK L2 is .613, .619 and .620 respectively.
+This is evidence against adding the extra endpoint imitation term by
+default. We retain it as an optional research control.
+
+The longer free-running checkpoint curve gives an even sharper lesson:
+after 2,400 extra updates starting from the strong 2,048-example model
+with its adapted head frozen, the independent validation-selected
+checkpoint remains the initial one, both with and without the additional
+rollout objective. Raw test validity changes from 71.4% initially to
+17.2% with ordinary continuation and 21.4% with rollout continuation;
+independent fidelity also worsens. Thus a low training loss is not enough
+to select checkpoints in this regime. We test low-learning-rate
+continuation and a larger-data checkpoint curve separately.
+
+See the observer audit in Notebook 14: calibrating the set-to-context
+network on real plus generated embeddings paired with the actual
+re-embedded graph reduces the held-out generated-state readout L2 from
+.504 to .463, but does not reliably improve the final generator with
+the current feedback rule. It is evidence of a correctable distribution
+shift in the observer, not yet a generative advantage.
