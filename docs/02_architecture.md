@@ -215,8 +215,11 @@ local motion along stochastic paths rather than directly averaging complete
 target sets.
 
 - Sample a Gaussian noise set using diagonal statistics fitted only on
-  training embeddings. The initial set has the requested population and
-  optional slot categories.
+  training embeddings. Optionally, a fitted linear request-to-mean readout
+  centers the particles around the expected graph-average embedding and
+  estimates residual scales. Both are exchangeable particle sources; neither
+  sees reference nodes during generation. The initial set has the requested
+  population and optional slot categories.
 - Pair noise particles to observed nodes by optimal within-graph Hungarian
   assignment, in scaled embedding coordinates. This defines a straight
   interpolation between two unordered sets; it is not minibatch OT between

@@ -110,3 +110,25 @@ def test_flow_fit_generate_and_checkpoint(tmp_path,device):
     model.save(path)
     loaded=NodeField.load(path,device=device)
     np.testing.assert_array_equal(loaded.propose(q,seed=2)[0].nodes,p.nodes)
+
+
+def test_conditional_prior_is_exchangeable_and_learns_request_dependent_center():
+    torch.manual_seed(11)
+    q=torch.linspace(-1,1,64)[:,None]
+    n=torch.full((64,),3,dtype=torch.long)
+    e=torch.full((64,),2.)
+    slots=torch.zeros((64,3),dtype=torch.long)
+    counts=torch.full((64,1),3.)
+    centers=torch.cat((2*q,-3*q),dim=1)
+    nodes=centers[:,None].expand(-1,3,-1)+torch.tensor([[-.3,0.],[0.,0.],[.3,0.]])
+    adj=torch.zeros((64,3,3),dtype=torch.long)
+    batch=EncodedBatch(q,nodes,slots,adj,n,e,counts,slots)
+    model=ConditionalFlowSet(1,2,capacity=3,width=16,heads=4,layers=1,prior_mode="conditional_mean")
+    model.fit_prior(nodes,batch.mask).fit_conditional_prior([batch],alpha=.01)
+    base,mask=model.prior(q,None,n,slots,e=e,counts=counts,noise=torch.zeros_like(nodes))
+    torch.testing.assert_close(base.mean(1),centers,atol=.001,rtol=.001)
+    noise=torch.randn_like(nodes)
+    x,_=model.prior(q,None,n,slots,e=e,counts=counts,noise=noise)
+    p=torch.tensor([2,0,1])
+    xp,_=model.prior(q,None,n,slots[:,p],e=e,counts=counts,noise=noise[:,p])
+    torch.testing.assert_close(xp,x[:,p])

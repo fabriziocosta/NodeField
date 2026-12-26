@@ -18,6 +18,7 @@ Current research diagnostics (separate from the five main workflow notebooks):
 - [Error-source experiment](experiments/01_error_sources.ipynb): isolate inventory, field, head/decoder, and feasibility-repair errors on frozen models.
 - [Reconstruction supervision](experiments/02_reconstruction_supervision.ipynb): compare stronger graph loss against matched additional imitation training.
 - [Conditional flow matching](experiments/03_conditional_flow.ipynb): test stochastic equivariant particle transport, diversity and integration steps.
+- [Conditional flow prior](experiments/04_conditional_flow_prior.ipynb): test a learned request-dependent Gaussian source.
 
 The earlier research notebooks and scientific results are at the
 [pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).

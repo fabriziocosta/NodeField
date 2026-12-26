@@ -283,11 +283,17 @@ not the installed package.
 
 `ExperimentConfig(field_model="regression")` selects the existing direct
 node-set predictor. `field_model="flow"` selects conditional flow matching,
-with `flow_steps` (positive integer, default 6) and `flow_solver` ("euler" or
-"heun"). Both share the planner, graph head, context reconstruction, generic
+with `flow_steps` (positive integer, default 6), `flow_solver` ("euler" or
+"heun"), and `flow_prior` ("global" or "conditional_mean"). The latter fits a
+linear map from request and inventory to the expected mean embedding, with
+exchangeable Gaussian residual particles. Both prior modes are fitted on
+training data only. Both share the planner, graph head, context reconstruction, generic
 decoder, and feasibility interfaces. The flow is stochastic even with neural
 dropout disabled, so post-generation latent noise is unnecessary. Fix a
-generation seed for reproducibility.
+generation seed for reproducibility. Change the inference budget on a fitted
+flow via `model.backbone.set_integration(steps=4, solver="euler")`; the
+training notebooks expose the field and prior settings, and the generation
+notebooks expose optional integration overrides.
 
 For direct construction, import `ConditionalFlowSet` from `nodefield`.
 It accepts the same condition/node dimensions, capacity, width, layers,

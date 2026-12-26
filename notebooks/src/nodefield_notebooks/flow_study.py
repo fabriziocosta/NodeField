@@ -166,13 +166,13 @@ def evaluate_draws(model, references, *, draws, seed):
     return pd.DataFrame(rows),pd.DataFrame(diversity),dict(proposal_seconds=proposal_seconds,decode_seconds=decode_seconds)
 
 
-def _new_backbone(model, method, seed, *, flow_steps, solver):
+def _new_backbone(model, method, seed, *, flow_steps, solver, prior_mode="global"):
     torch.manual_seed(seed)
     config=dict(model.backbone.config)
     if method=="regression":
         return ConditionalJointSet(**config)
     config.pop("dropout",None)
-    return ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=solver)
+    return ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=solver,prior_mode=prior_mode)
 
 
 def _record_progress(directory, **values):
@@ -184,7 +184,8 @@ def _record_progress(directory, **values):
 
 def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, validation_limit=64,
                               test_limit=64, steps=1600, draws=4, batch_size=128, seed=291,
-                              device="cpu", graph_weight=.035, flow_steps=6, solver="euler"):
+                              device="cpu", graph_weight=.035, flow_steps=6, solver="euler",
+                              prior_mode="global", methods=("regression","flow"), solver_sweep=True):
     """Train matched fields from scratch, keeping the pretrained head/adapter fixed.
 
     Checkpoints, actual generated-graph measures and training history remain
@@ -203,12 +204,14 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
     # in the training split and never fitted on validation/test examples.
     prior_rows=torch.cat([b.nodes[b.mask] for b in batches],dim=0)
     tables,diversities,benchmarks,histories=[],[],[],{}
-    for method in ("regression","flow"):
+    for method in methods:
         _record_progress(out,stage="train",method=method,train_count=len(train),steps=steps)
         model=NodeField.load(run,device=device)
-        model.backbone=_new_backbone(model,method,seed,flow_steps=flow_steps,solver=solver).to(device)
+        model.backbone=_new_backbone(model,method,seed,flow_steps=flow_steps,solver=solver,prior_mode=prior_mode).to(device)
         if method=="flow":
             model.backbone.fit_prior(prior_rows[None],torch.ones((1,len(prior_rows)),dtype=torch.bool))
+            if prior_mode=="conditional_mean":
+                model.backbone.fit_conditional_prior(batches)
         setting=replace(model.settings.training,head_steps=0,node_steps=steps,graph_weight=graph_weight,
                         seed=seed,patience=None,restore_best=False,feasibility_learning=None)
         generation=replace(model.settings.generation,use_feasibility=False,
@@ -223,7 +226,7 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
         _record_progress(out,stage="evaluate",method=method,train_seconds=train_seconds)
         for split,refs in (("validation",validation),("test",test)):
             rows,div,timing=evaluate_draws(model,refs,draws=draws,seed=seed)
-            label=method if method=="regression" else f"flow-{solver}-{flow_steps}"
+            label=method if method=="regression" else f"flow-{prior_mode}-{solver}-{flow_steps}"
             rows["method"],rows["split"]=label,split
             div["method"],div["split"]=label,split
             tables.append(rows)
@@ -232,15 +235,15 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
                                    parameters=sum(p.numel() for p in model.backbone.parameters()),
                                    nfe=1 if method=="regression" else flow_steps*(2 if solver=="heun" else 1),
                                    **timing))
-        if method=="flow":
+        if method=="flow" and solver_sweep:
             _record_progress(out,stage="solver_sweep",method=method)
             for selected_solver,selected_steps in (("euler",2),("euler",4),("euler",8),("euler",12),("heun",4)):
                 if (selected_solver,selected_steps)==(solver,flow_steps):
                     continue
-                model.backbone.flow_steps=selected_steps
-                model.backbone.flow_solver=selected_solver
+                _record_progress(out,stage="solver_sweep",method=method,solver=selected_solver,steps=selected_steps)
+                model.backbone.set_integration(steps=selected_steps,solver=selected_solver)
                 rows,div,timing=evaluate_draws(model,validation,draws=draws,seed=seed)
-                label=f"flow-{selected_solver}-{selected_steps}"
+                label=f"flow-{prior_mode}-{selected_solver}-{selected_steps}"
                 rows["method"],rows["split"]=label,"validation"
                 div["method"],div["split"]=label,"validation"
                 tables.append(rows)
