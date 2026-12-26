@@ -34,6 +34,9 @@ class AnchorVariant:
     use_labels: bool | None = None
     use_edge_labels: bool = True
     type_weight: float | None = None
+    model_width: int | None = None
+    model_layers: int | None = None
+    longer_training: bool = False
 
 
 MOLECULAR = (
@@ -111,7 +114,8 @@ def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mp
                 adapter_configurator=lambda a:configure_anchors(a,v,domain=domain),
                 temperature=v.temperature,graph_weight=v.graph_weight,node_scaling=v.node_scaling,
                 pair_distance_weight=v.pair_distance_weight,type_weight=v.type_weight,
-                **steps)
+                model_width=v.model_width,model_layers=v.model_layers,
+                **(dict(head_steps=800,node_steps=1600,flow_steps=1600,adapt_steps=600) if v.longer_training else steps))
         if device=="mps":torch.mps.empty_cache()
 
 

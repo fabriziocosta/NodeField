@@ -272,3 +272,34 @@ def test_node_only_sampling_matches_full_proposal():
     proposals=predict_joint_packets(model,head,q,n,e,draw_seed=8)
     for node,proposal in zip(nodes,proposals):
         np.testing.assert_array_equal(node,proposal["z"])
+
+
+def test_on_policy_rollout_supervision_is_differentiable_and_deterministic_on_validation():
+    q,goal,n,e,counts,slots=inputs(True)
+    model=ConditionalFlowSet(2,4,local_dim=2,capacity=5,width=16,layers=1,heads=4,
+                             n_types=2,context_reconstruction="sum")
+    x,mask=model.prior(q,goal,n,slots)
+    adjacency=torch.zeros(2,5,5,dtype=torch.long)
+    for i,k in enumerate(n.tolist()):
+        for j in range(k-1):
+            adjacency[i,j,j+1]=adjacency[i,j+1,j]=1
+    batch=EncodedBatch(q,x,slots,adjacency,n,e,counts,slots,goal=goal,reverse_target=goal)
+    model.fit_prior(x,mask)
+    head=TypedGraphHead(4,2,hidden_dim=16,layers=1,heads=4,n_labels=2,n_edge_types=1,
+                       pair_distance_weight=.7)
+    head.eval().requires_grad_(False)
+    settings=TrainingSettings(graph_weight=.035,rollout_weight=.3,rollout_steps=2)
+    result=joint_training_loss(model,head,batch,settings=settings)
+    assert result.rollout is not None and result.rollout.item()>0
+    result.rollout.backward()
+    assert any(p.grad is not None and p.grad.abs().sum()>0 for p in model.parameters())
+    assert all(p.grad is None for p in head.parameters())
+    model.eval()
+    with torch.no_grad():
+        a=joint_training_loss(model,head,batch,settings=settings)
+        b=joint_training_loss(model,head,batch,settings=settings)
+        torch.testing.assert_close(a.rollout,b.rollout)
+        no=joint_training_loss(model,head,batch,settings=TrainingSettings(graph_weight=.035))
+        torch.testing.assert_close(a.total-no.total,.3*a.rollout)
+    with pytest.raises(ValueError):TrainingSettings(rollout_weight=-1)
+    with pytest.raises(ValueError):TrainingSettings(rollout_steps=0)

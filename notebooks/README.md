@@ -42,6 +42,7 @@ Current research diagnostics (separate from the five main workflow notebooks):
 - [Embedding dimension](experiments/11_embedding_dimension.ipynb): matched SVD width sweep, representation/head versus field quality, and oxygen-ring diagnostic.
 - [Feasibility-aligned representation](experiments/12_feasibility_representation.ipynb): compare raw molecular support with NSPPK and AbstractGraph decompositions.
 - [Long-range AbstractGraph anchors](experiments/13_abstract_graph_anchors.ipynb): distance-indexed node features, pair-distance supervision and field refinement.
+- [Learning curve](experiments/14_learning_curve.ipynb): matched data size, model width, optimization effort and on-policy trajectory supervision.
 
 The earlier research notebooks and scientific results are at the
 [pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).

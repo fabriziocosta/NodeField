@@ -173,3 +173,57 @@ def compare_repair_budget(arms,output,*,reference_arm,queries=32,budget=24,seed=
     (output/'protocol.json').write_text(json.dumps(dict(arms={k:str(v) for k,v in arms.items()},
         reference_arm=str(reference_arm),queries=len(references),budget=budget,seed=seed,
         source=protocol['source']),indent=2))
+
+
+def continue_flow_rollout(arm,output,*,weights=(0.,.3,.8),steps=800,head_steps=200,
+                          rollout_steps=2,seed=1441,device='mps',workers=3,train_limit=None):
+    """Matched continuation comparing teacher-forced flow with its own rollout.
+
+    Start from the same trained flow and head. All arms retain ordinary flow
+    matching, use identical real training batches and optimizer updates, and
+    adapt the head with the same budget. The added differentiable trajectory
+    starts only from the inference prior; no real node state enters it.
+    Runtime is measured because on-policy training costs more per step.
+    """
+    arm=Path(arm);output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    protocol,manifest,train,val,test=_study_data(arm,train_limit=train_limit)
+    initial=NodeField.load(arm/'model.pkl',device='cpu')
+    initial.domain_adapter.workers=workers
+    batches=replay_batches(initial,manifest,train,batch_size=128)
+    validation=replay_batches(initial,manifest,val,batch_size=128)
+    meta=dict(protocol,initial=str(arm.resolve()),train_count=len(train),weights=list(weights),
+              steps=steps,head_steps=head_steps,rollout_steps=rollout_steps,continuation_seed=seed)
+    (output/'protocol.json').write_text(json.dumps(meta,indent=2))
+    for weight in weights:
+        path=output/f'weight_{weight:g}';path.mkdir(exist_ok=True)
+        if (path/'metrics.json').exists():continue
+        model=NodeField.load(arm/'model.pkl',device=device)
+        settings=replace(model.settings.training,head_steps=0,node_steps=steps,seed=seed,
+            patience=None,restore_best=False,validation_interval=200,feasibility_learning=None,
+            rollout_weight=weight,rollout_steps=rollout_steps)
+        model.settings=replace(model.settings,training=settings,
+                               generation=replace(model.settings.generation,use_feasibility=False))
+        bat=lambda:(b.to(device) for b in batches)
+        valid=lambda:(b.to(device) for b in validation)
+        print('Rollout continuation',weight,flush=True)
+        start=perf_counter()
+        history=model.fit(bat,validation_batches=valid,verbose=1)
+        field_time=perf_counter()-start
+        pd.DataFrame(history).to_csv(path/'field_training.csv',index=False)
+        start=perf_counter()
+        head=model.fit_head_on_samples(bat,steps=head_steps,generated_fraction=.5,
+            max_examples=min(len(train),2048),validation_batches=valid,verbose=1)
+        head_time=perf_counter()-start
+        pd.DataFrame(head).to_csv(path/'head_training.csv',index=False)
+        row=dict(weight=weight,rollout_steps=rollout_steps,field_seconds=field_time,head_seconds=head_time,
+                 train_count=len(train),steps=steps)
+        for split,refs,draws in (('validation',val,2),('test',test,3)):
+            records,div,timing=evaluate_draws(model,refs,draws=draws,seed=protocol['seed']+10)
+            records.to_csv(path/f'{split}_draws.csv',index=False)
+            div.to_csv(path/f'{split}_diversity.csv',index=False)
+            row.update({f'{split}_{k}':v for k,v in timing.items()})
+        model.save(path/'model.pkl')
+        (path/'config.json').write_text((arm/'config.json').read_text())
+        (path/'metrics.json').write_text(json.dumps(row,indent=2))
+        print('Completed',row,flush=True)
+        if device=='mps':torch.mps.empty_cache()

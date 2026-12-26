@@ -93,7 +93,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             representation_mode="source", context_mode=None, adapter_configurator=None,
             temperature=None, graph_weight=None, node_scaling=None,
             feasibility_learning=None, fit_support=False, pair_distance_weight=0.,
-            max_pair_distance=6, type_weight=None):
+            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -153,7 +153,8 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
         reverse_weight=.005 if context_mode!="sum" else 0.)
     config = ExperimentConfig(
         "embedding-dimension", capacity=source["capacity"], embedding_dim=dimension,
-        width=source["width"], layers=source["layers"], heads=source.get("heads",4),
+        width=source["width"] if model_width is None else model_width,
+        layers=source["layers"] if model_layers is None else model_layers, heads=source.get("heads",4),
         batch_size=batch_size, representation_examples=min(2048,len(train)),
         reverse_steps=source["reverse_steps"], context_mode=context_mode,
         pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
@@ -196,7 +197,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
                    node_scaling=adapter.node_scaling, temperature=temp,
                    graph_weight=settings.graph_weight,type_weight=settings.type_weight,
                    pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
-                   condition_dim=adapter.condition_dim, train_count=len(train),
+                   condition_dim=adapter.condition_dim, model_width=config.width, model_layers=config.layers, train_count=len(train),
                    validation_count=len(validation), test_count=len(test),
                    prepare_seconds=prepare_s, anchor_seconds=anchor_s,
                    flow_seconds=flow_s, adapt_seconds=adapt_s,

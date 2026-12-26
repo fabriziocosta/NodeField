@@ -21,6 +21,8 @@ class TrainingSettings:
     min_delta: float = 1e-4
     restore_best: bool = True
     feasibility_learning: FeasibilityLearningSettings | None = None
+    rollout_weight: float = 0.0
+    rollout_steps: int = 2
 
     def __post_init__(self):
         if self.patience is not None and self.patience < 1:
@@ -34,6 +36,10 @@ class TrainingSettings:
             or self.gradient_clip <= 0
         ):
             raise ValueError("Invalid training loss weight")
+        if (not math.isfinite(self.rollout_weight) or self.rollout_weight < 0
+                or isinstance(self.rollout_steps, bool) or not isinstance(self.rollout_steps, int)
+                or self.rollout_steps < 1):
+            raise ValueError("Invalid differentiable rollout supervision settings")
         if isinstance(self.feasibility_learning, dict):
             object.__setattr__(self, "feasibility_learning",
                                FeasibilityLearningSettings(**self.feasibility_learning))
