@@ -1,0 +1,152 @@
+"""Matched experiments with distance-indexed AbstractGraph node-pair anchors."""
+from dataclasses import dataclass, asdict
+from pathlib import Path
+import argparse
+import json
+
+import numpy as np
+import pandas as pd
+import torch
+
+from nodefield import DistancePairNodeTransformer, NodeField, NodeSumCondition
+from .embedding_dimension import run_arm
+from .error_sources import heldout_references
+from .reconstruction_supervision import saved_split
+from .reporting import read_manifest
+
+
+@dataclass(frozen=True)
+class AnchorVariant:
+    name: str
+    endpoint_context: str = "label"
+    max_distance: int = 6
+    pair_weight: float = 1.
+    pair_nbits: int = 8
+    condition_sum: bool = False
+    dimension: int | None = None
+    node_scaling: str | None = None
+    graph_weight: float | None = None
+    temperature: float | None = None
+
+
+MOLECULAR = (
+    AnchorVariant("pairs_label", "label"),
+    AnchorVariant("pairs_neighborhood", "neighborhood"),
+    AnchorVariant("sum_pairs_label", "label", condition_sum=True),
+)
+ARTIFICIAL = (
+    AnchorVariant("pairs_distance", "label"),
+    AnchorVariant("pairs_neighborhood", "neighborhood"),
+)
+
+
+def configure_anchors(adapter, variant, *, domain):
+    """Decorate existing node features without changing the feasibility policy."""
+    original = adapter.node_transformer
+    wrapper = DistancePairNodeTransformer(original, max_distance=variant.max_distance,
+        pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
+        use_labels=domain=="molecular", pair_weight=variant.pair_weight)
+    adapter.node_transformer = wrapper
+    if variant.condition_sum:
+        adapter.condition_provider = NodeSumCondition(wrapper)
+    return adapter
+
+
+def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mps",
+                 train_limit=None, test_offset=None, test_limit=None, long_budget=None):
+    """Use the previous reference splits and schedules as exact comparison controls."""
+    run=Path(run)
+    output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    manifest=read_manifest(run)
+    domain=manifest["dataset"]["domain"]
+    if variants is None:variants=MOLECULAR if domain=="molecular" else ARTIFICIAL
+    disjoint=domain=="artificial" and manifest["dataset"]["split"]=="condition-disjoint"
+    seed=(731 if disjoint else 291) if seed is None else seed
+    train_limit=(3696 if disjoint else 2048) if train_limit is None else train_limit
+    test_offset=(64 if disjoint else 0) if test_offset is None else test_offset
+    test_limit=(38 if disjoint else 64) if test_limit is None else test_limit
+    long_budget=disjoint if long_budget is None else long_budget
+    steps=dict(head_steps=800,node_steps=1600,flow_steps=1200,adapt_steps=600) if long_budget else {}
+    train=saved_split(manifest,split="train",limit=train_limit)
+    val=saved_split(manifest,split="validation",limit=64 if disjoint else 32)
+    test=heldout_references(manifest,limit=test_offset+test_limit,seed=291)[test_offset:]
+    base=NodeField.load(run,device="cpu")
+    (output/"protocol.json").write_text(json.dumps(dict(
+        source=str(run.resolve()),source_sha256=manifest.get("model_sha256"),
+        domain=domain,seed=seed,reference_seed=291,test_offset=test_offset,
+        train_count=len(train),validation_count=len(val),test_count=len(test),
+        variants=[asdict(v) for v in variants],**steps),indent=2))
+    for v in variants:
+        path=output/v.name
+        if (path/"metrics.json").exists():continue
+        if domain=="molecular":
+            mode="feasibility_abstract_sum" if v.condition_sum else "feasibility_abstract"
+            context="sum" if v.condition_sum else "nonlinear"
+            dim=v.dimension if v.dimension is not None else (32 if v.condition_sum else 64)
+        else:
+            if v.condition_sum: raise ValueError("Opaque artificial conditions are held fixed")
+            mode="source";context="nonlinear";dim=v.dimension or 32
+        print("Starting",domain,v,flush=True)
+        run_arm(base,manifest,train,val,test,dimension=dim,output=path,seed=seed,
+                device=device,workers=workers,representation_mode=mode,context_mode=context,
+                adapter_configurator=lambda a:configure_anchors(a,v,domain=domain),
+                temperature=v.temperature,graph_weight=v.graph_weight,node_scaling=v.node_scaling,
+                **steps)
+        if device=="mps":torch.mps.empty_cache()
+
+
+def summary(output, *, baselines=None):
+    """Equal-query metrics, including comparisons to prior matched completed arms."""
+    output=Path(output)
+    protocol=json.loads((output/"protocol.json").read_text())
+    domain=protocol["domain"]
+    arms={p.parent.name:p.parent for p in output.glob("*/metrics.json")}
+    arms.update({k:Path(v) for k,v in (baselines or {}).items() if (Path(v)/"metrics.json").exists()})
+    rows=[]
+    error="relative_l2" if domain=="molecular" else "structural_error"
+    valid="valid" if domain=="molecular" else "exact"
+    for variant,path in arms.items():
+        row=dict(variant=variant,**json.loads((path/"metrics.json").read_text()))
+        for stage,f in (("generated","test_draws.csv"),("true","test_true_nodes.csv"),("validation","validation_draws.csv")):
+            table=pd.read_csv(path/f)
+            means=table.groupby("query")
+            for k in (error,valid,"feasible","violations","head_edge_ap","head_label_accuracy",
+                      "exact_topology","decoded","relative_context_error","embedding_rmse"):
+                if k in table:row[f"{stage}_{k}"]=float(means[k].mean().mean())
+            row[f"{stage}_best_error"]=float(means[error].min().mean())
+            row[f"{stage}_any_valid"]=float(means[valid].max().mean())
+        diversity=pd.read_csv(path/"test_diversity.csv")
+        row["unique_typed"]=float(diversity.unique_typed.mean())
+        row["embedding_spread"]=float(diversity.embedding_spread.mean())
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def paired(output, baseline, *, metrics, variants=None, replicates=4000, seed=199):
+    """Match references, not stochastic draws, in the bootstrap."""
+    rng=np.random.default_rng(seed)
+    control=pd.read_csv(Path(baseline)/"test_draws.csv").groupby("query")[list(metrics)].mean()
+    table=[]
+    for path in sorted(Path(output).glob("*/metrics.json")):
+        label=path.parent.name
+        if variants is not None and label not in variants:continue
+        case=pd.read_csv(path.parent/"test_draws.csv").groupby("query")[list(metrics)].mean()
+        for metric in metrics:
+            delta=(case[metric]-control[metric]).dropna().to_numpy()
+            if not len(delta):continue
+            sampled=rng.choice(delta,(replicates,len(delta)),replace=True).mean(1)
+            a,b=np.quantile(sampled,[.025,.975])
+            table.append(dict(variant=label,metric=metric,queries=len(delta),
+                              difference=delta.mean(),lower=a,upper=b))
+    return pd.DataFrame(table)
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("run",type=Path);p.add_argument("output",type=Path)
+    p.add_argument("--variants",nargs="+",default=None)
+    p.add_argument("--workers",type=int,default=3)
+    args=p.parse_args();torch.set_num_threads(2)
+    m=read_manifest(args.run);vs=MOLECULAR if m["dataset"]["domain"]=="molecular" else ARTIFICIAL
+    if args.variants is not None:vs=tuple(v for v in vs if v.name in args.variants)
+    run_variants(args.run,args.output,variants=vs,workers=args.workers)

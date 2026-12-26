@@ -1,0 +1,49 @@
+import networkx as nx
+import numpy as np
+
+from nodefield import DistancePairNodeTransformer, NodeSumCondition, distance_pair_features
+from nodefield.representation.abstract_structure_nodes import labeled_abstract_node_transformer
+
+
+def test_pairs_have_explicit_distance_blocks_and_participation_counts():
+    graph=nx.path_graph(7)
+    nx.set_node_attributes(graph,"C","label")
+    x=distance_pair_features(graph,max_distance=6,nbits=4)
+    assert x.shape==(7,96)
+    # Exactly two copies of each unordered pair, one per endpoint.
+    assert np.asarray(x.sum(axis=0)).reshape(6,16).sum(axis=1).tolist()==[12,10,8,6,4,2]
+    assert np.asarray(x[0].toarray()).reshape(6,16).sum(axis=1).tolist()==[1]*6
+
+
+def test_pair_features_are_row_equivariant_and_unlabeled_option_ignores_labels():
+    graph=nx.path_graph(5)
+    nx.set_node_attributes(graph,{u:str(u) for u in graph},"label")
+    nx.set_edge_attributes(graph,"single","label")
+    permutation=[4,2,0,3,1]
+    h=nx.Graph()
+    h.add_nodes_from((u,graph.nodes[u]) for u in permutation)
+    h.add_edges_from(graph.edges(data=True))
+    for signature in ("label","degree","neighborhood"):
+        a=distance_pair_features(graph,endpoint_context=signature,use_labels=True)
+        b=distance_pair_features(h,endpoint_context=signature,use_labels=True)
+        np.testing.assert_array_equal(a.toarray()[permutation],b.toarray())
+        unlabeled=distance_pair_features(graph,endpoint_context=signature,use_labels=False)
+        nx.set_node_attributes(h,"other","label")
+        nx.set_edge_attributes(h,"double","label")
+        np.testing.assert_array_equal(unlabeled.toarray()[permutation],
+            distance_pair_features(h,endpoint_context=signature,use_labels=False).toarray())
+        nx.set_node_attributes(h,{u:str(u) for u in h},"label")
+        nx.set_edge_attributes(h,"single","label")
+
+
+def test_augmented_transformer_preserves_raw_counts_and_additive_condition():
+    g=nx.cycle_graph(6); nx.set_node_attributes(g,"C","label")
+    nx.set_edge_attributes(g,"single","label")
+    base=labeled_abstract_node_transformer(nbits=6)
+    model=DistancePairNodeTransformer(base,max_distance=3,pair_nbits=4,pair_weight=.5)
+    provider=NodeSumCondition(model).fit([g])
+    raw=model.transform([g])[0]
+    assert raw.shape==(6,64+48)
+    np.testing.assert_array_equal(raw[:,:64].toarray(),base.transform([g])[0].toarray())
+    np.testing.assert_array_equal(provider.transform([g]),np.asarray(raw.sum(axis=0)))
+    np.testing.assert_array_equal(provider.transform([g])[0,:2],[6,12])

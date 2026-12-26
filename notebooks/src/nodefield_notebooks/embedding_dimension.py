@@ -68,7 +68,9 @@ def true_embedding_rows(model, references, *, seed):
 def run_arm(base, manifest, train, validation, test, *, dimension, output,
             seed=291, device="mps", workers=3, batch_size=128, head_steps=600,
             node_steps=1000, flow_steps=800, adapt_steps=400,
-            representation_mode="source", context_mode=None):
+            representation_mode="source", context_mode=None, adapter_configurator=None,
+            temperature=None, graph_weight=None, node_scaling=None,
+            feasibility_learning=None, fit_support=False):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -110,15 +112,20 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             adapter.supplied_counts=exact_graph_counts
     elif representation_mode!="source":
         raise ValueError("Unknown representation comparison mode")
+    if adapter_configurator is not None:
+        adapter_configurator(adapter)
+    if node_scaling is not None:
+        adapter.node_scaling=node_scaling
     if hasattr(adapter.node_transformer, "workers"):
         adapter.node_transformer.workers = workers
     support = adapter.feasibility_estimator
     adapter.feasibility_estimator = None
-    temp = 1. if provenance["domain"] == "molecular" else .25
+    temp = (1. if provenance["domain"] == "molecular" else .25) if temperature is None else temperature
     context_mode=source["context_mode"] if context_mode is None else context_mode
     settings = replace(base.settings.training, head_steps=head_steps,
         node_steps=node_steps, seed=seed, patience=None, restore_best=False,
-        validation_interval=200, feasibility_learning=None,
+        validation_interval=200, feasibility_learning=feasibility_learning,
+        graph_weight=base.settings.training.graph_weight if graph_weight is None else graph_weight,
         reverse_weight=.005 if context_mode!="sum" else 0.)
     config = ExperimentConfig(
         "embedding-dimension", capacity=source["capacity"], embedding_dim=dimension,
@@ -135,7 +142,10 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     prepare_s = perf_counter()-start
     progress("anchor", node_dim=adapter.node_dim, prepare_seconds=prepare_s)
     start = perf_counter()
-    imitation = model.fit(batches, validation_batches=vb, verbose=1)
+    if feasibility_learning is not None and not fit_support:
+        adapter.feasibility_estimator=support
+    imitation = model.fit(batches, validation_batches=vb, verbose=1,
+                          feasibility_examples=corpus.train() if fit_support else None)
     anchor_s = perf_counter()-start
     pd.DataFrame(imitation).to_csv(output/"anchor_training.csv",index=False)
     progress("flow", anchor_seconds=anchor_s)
@@ -158,6 +168,8 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     progress("evaluate", adapt_seconds=adapt_s)
     timings = dict(dimension=dimension, node_dim=adapter.node_dim,
                    node_representation=adapter.node_representation, context_mode=context_mode,
+                   node_scaling=adapter.node_scaling, temperature=temp,
+                   graph_weight=settings.graph_weight,
                    condition_dim=adapter.condition_dim, train_count=len(train),
                    validation_count=len(validation), test_count=len(test),
                    prepare_seconds=prepare_s, anchor_seconds=anchor_s,
