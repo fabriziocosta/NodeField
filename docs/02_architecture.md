@@ -152,9 +152,15 @@ exact-size callbacks are optional, not assumed for arbitrary node sums.
 
 `DistancePairNodeTransformer` decorates any node transformer with participation
 counts of endpoint pairs at shortest-path distances 1 through a configurable
-cutoff. Each unordered pair contributes to both endpoints. Distance has an
-explicit feature block: the induced subgraph of two nonadjacent vertices
-would otherwise hash identically at distances two and six. Endpoints may
+cutoff, or a configurable set of inclusive distance intervals. Each unordered
+pair contributes to both endpoints. Distance has an explicit feature block:
+the induced subgraph of two nonadjacent vertices would otherwise hash
+identically at distances two and six. The AbstractGraph operator variant
+composes `combination(number_of_elements=(2,2),distance=(lo,hi))` with
+`node()`, preserving endpoint labels and adjacent bond labels; its optimized
+implementation materializes the combination over the full range once and
+assigns each pair to the appropriate interval block. For example, six
+multiscale blocks can be 1, 2, 3, 4, 5–7 and 8–12. Endpoints may
 encode labels, degree, a labeled/unlabeled neighborhood signature, or a
 sum of remote abstract-fragment participation in each distance shell. The
 features are permutation-equivariant and remain compatible with the additive

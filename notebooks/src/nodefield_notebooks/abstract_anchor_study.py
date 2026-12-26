@@ -20,6 +20,7 @@ class AnchorVariant:
     name: str
     endpoint_context: str = "label"
     max_distance: int = 6
+    intervals: tuple[tuple[int,int],...] | None = None
     pair_weight: float = 1.
     pair_nbits: int = 8
     condition_sum: bool = False
@@ -30,6 +31,7 @@ class AnchorVariant:
     pair_distance_weight: float = 0.
     projection: str = "joint"
     pair_enabled: bool = True
+    use_labels: bool | None = None
     type_weight: float | None = None
 
 
@@ -50,14 +52,15 @@ def configure_anchors(adapter, variant, *, domain):
         return adapter
     original = adapter.node_transformer
     wrapper = DistancePairNodeTransformer(original, max_distance=variant.max_distance,
-        pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
-        use_labels=domain=="molecular", pair_weight=variant.pair_weight)
+        intervals=variant.intervals,pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
+        use_labels=(domain=="molecular" if variant.use_labels is None else variant.use_labels),
+        pair_weight=variant.pair_weight)
     adapter.node_transformer = wrapper
     if variant.projection=="block":
         from functools import partial
         from nodefield import BlockTruncatedSVD
         adapter.projection_factory=partial(BlockTruncatedSVD,
-            block_sizes=(1<<original.nbits,variant.max_distance*(1<<variant.pair_nbits)))
+            block_sizes=(1<<original.nbits,wrapper.pair_feature_width))
     elif variant.projection!="joint":
         raise ValueError("Unknown projection policy")
     if variant.condition_sum:

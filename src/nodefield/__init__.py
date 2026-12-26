@@ -4,7 +4,7 @@ from importlib import import_module
 _EXPORT_GROUPS = {'context.context_reconstruction': ('ContextReconstruction', 'ContextReconstructionSettings'),
  'reconstruction.typed_reconstruction': ('GenericTypedDecoder',),
  'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition', 'NodeSumCondition'),
- 'representation.distance_pairs': ('DistancePairNodeTransformer', 'distance_pair_features', 'distance_fragment_shells'),
+ 'representation.distance_pairs': ('DistancePairNodeTransformer', 'distance_pair_features', 'distance_fragment_shells', 'operator_distance_pair_features', 'abstractgraph_pair_operators'),
  'representation.block_projection': ('BlockTruncatedSVD',),
  'representation.graph_support': ('FeasibilityDecomposition',),
  'generation.joint_set': ('ConditionalJointSet',),

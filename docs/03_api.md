@@ -318,12 +318,18 @@ anchored_transformer = DistancePairNodeTransformer(
     endpoint_context="neighborhood", use_labels=True,
 )
 # Supply anchored_transformer as GraphAdapter(node_transformer=...).
-# Use endpoint_context="label", "degree", "neighborhood" or "fragments".
+# Use endpoint_context="label", "degree", "neighborhood", "fragments"
+# or "operator". Operator mode uses AbstractGraph's combination composed
+# with node(), preserving the specific endpoint labels and adjacent bond label.
+# Multiscale variant:
+# DistancePairNodeTransformer(transformer, endpoint_context="operator",
+#     intervals=((1,1),(2,2),(3,3),(4,4),(5,7),(8,12)), use_labels=True)
 # For an unlabeled structural prior use use_labels=False and an unlabeled
 # base transformer. The fragments mode inherits the base feature semantics.
 
 # Optional, reserve equal SVD budgets for base and pair blocks:
-# projection_factory=partial(BlockTruncatedSVD, block_sizes=(base_width, 6*256))
+# projection_factory=partial(BlockTruncatedSVD,
+#     block_sizes=(base_width, anchored_transformer.pair_feature_width))
 
 # Optional, supervise pairwise geodesic distances during training:
 # ExperimentConfig(..., pair_distance_weight=.7, max_pair_distance=6)

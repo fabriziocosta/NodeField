@@ -61,3 +61,36 @@ def test_fragment_shells_collect_remote_features_without_root_order():
     p=[3,0,1,2]
     h=nx.Graph();h.add_nodes_from(p);h.add_edges_from(g.edges())
     np.testing.assert_array_equal(distance_fragment_shells(h,features[p],max_distance=3,nbits=2).toarray(),r[p])
+
+
+def test_operator_pairs_use_actual_abstractgraph_combination_with_labeled_endpoints():
+    from nodefield import operator_distance_pair_features
+    graph=nx.path_graph(7)
+    nx.set_node_attributes(graph,"C","label")
+    nx.set_edge_attributes(graph,"single","label")
+    features=operator_distance_pair_features(graph,max_distance=6,nbits=8)
+    assert features.shape==(7,6*256)
+    assert np.asarray(features.sum(axis=0)).reshape(6,256).sum(axis=1).tolist()==[12,10,8,6,4,2]
+    h=graph.copy();h.nodes[0]["label"]="O"
+    assert (features!=operator_distance_pair_features(h,max_distance=6,nbits=8)).nnz
+    unlabeled=operator_distance_pair_features(graph,max_distance=6,nbits=8,use_labels=False)
+    np.testing.assert_array_equal(unlabeled.toarray(),
+        operator_distance_pair_features(h,max_distance=6,nbits=8,use_labels=False).toarray())
+    p=[6,4,2,0,5,3,1]
+    reordered=nx.Graph();reordered.add_nodes_from((u,graph.nodes[u]) for u in p)
+    reordered.add_edges_from(graph.edges(data=True))
+    np.testing.assert_array_equal(features.toarray()[p],
+        operator_distance_pair_features(reordered,max_distance=6,nbits=8).toarray())
+
+
+def test_multiscale_intervals_partition_pairs_for_both_constructors():
+    from nodefield import operator_distance_pair_features, abstractgraph_pair_operators
+    graph=nx.path_graph(8)
+    nx.set_node_attributes(graph,"C","label")
+    nx.set_edge_attributes(graph,"single","label")
+    intervals=((1,1),(2,4),(5,7))
+    for f in (distance_pair_features,operator_distance_pair_features):
+        x=f(graph,intervals=intervals,nbits=8)
+        assert x.shape==(8,768)
+        np.testing.assert_array_equal(np.asarray(x.sum(axis=0)).reshape(3,256).sum(1),[14,30,12])
+    assert len(abstractgraph_pair_operators(intervals))==3

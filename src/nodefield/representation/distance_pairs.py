@@ -17,6 +17,31 @@ import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix, hstack
 
 
+def distance_bands(max_distance=6, intervals=None):
+    """Validate sorted nonoverlapping inclusive shortest-path intervals."""
+    if intervals is None:
+        if isinstance(max_distance,bool) or not isinstance(max_distance,Integral) or max_distance<1:
+            raise ValueError("Max distance must be a positive integer")
+        return tuple((d,d) for d in range(1,max_distance+1))
+    bands=tuple(tuple(x) for x in intervals)
+    if (not bands or any(len(x)!=2 or any(isinstance(v,bool) or not isinstance(v,Integral) for v in x)
+                         or x[0]<1 or x[1]<x[0] for x in bands)
+            or any(a[1]>=b[0] for a,b in zip(bands,bands[1:]))):
+        raise ValueError("Distance intervals must be positive, inclusive, sorted and nonoverlapping")
+    return bands
+
+
+def _band_lookup(bands):
+    return {d:i for i,(lo,hi) in enumerate(bands) for d in range(lo,hi+1)}
+
+
+def abstractgraph_pair_operators(intervals):
+    """Explicit AbstractGraph operator for each distance interval."""
+    from abstractgraph.operators import combination, compose, node
+    return tuple(compose(combination(number_of_elements=(2,2),distance=band),node())
+                 for band in distance_bands(intervals=intervals))
+
+
 @lru_cache(maxsize=65536)
 def _pair_bucket(a: tuple, b: tuple, nbits: int) -> int:
     # Sorting by repr handles heterogeneous label types without comparing them.
@@ -47,7 +72,7 @@ def _endpoint_signature(graph, node, endpoint_context, use_labels):
     return (label, degree, neighbors)
 
 
-def distance_pair_features(graph, *, max_distance=6, nbits=8,
+def distance_pair_features(graph, *, max_distance=6, nbits=8, intervals=None,
                            endpoint_context="label", use_labels=True):
     """Sparse per-base-node counts of unordered pairs at distances 1..D.
 
@@ -56,10 +81,11 @@ def distance_pair_features(graph, *, max_distance=6, nbits=8,
     Distance blocks are collision-free relative to each other; within each
     block the endpoint signatures are independently hashed.
     """
-    if (isinstance(max_distance, bool) or not isinstance(max_distance, Integral)
-            or max_distance < 1 or isinstance(nbits, bool)
-            or not isinstance(nbits, Integral) or not 1 <= nbits <= 20):
-        raise ValueError("Use a positive distance and 1..20 hash bits")
+    bands=distance_bands(max_distance,intervals)
+    lookup=_band_lookup(bands)
+    cutoff=bands[-1][1]
+    if isinstance(nbits,bool) or not isinstance(nbits,Integral) or not 1<=nbits<=20:
+        raise ValueError("Use 1..20 hash bits")
     if endpoint_context not in ("label", "degree", "neighborhood"):
         raise ValueError("Endpoint context must be label, degree or neighborhood")
     if graph.is_directed() or graph.is_multigraph():
@@ -70,18 +96,66 @@ def distance_pair_features(graph, *, max_distance=6, nbits=8,
     width = 1 << nbits
     rr, cc = [], []
     for i, u in enumerate(nodes):
-        for v, distance in nx.single_source_shortest_path_length(graph, u, cutoff=max_distance).items():
+        for v, distance in nx.single_source_shortest_path_length(graph, u, cutoff=cutoff).items():
             j = indices[v]
-            if j <= i:
+            if j <= i or distance not in lookup:
                 continue
-            col = (distance - 1) * width + _pair_bucket(signatures[i], signatures[j], nbits)
+            col = lookup[distance] * width + _pair_bucket(signatures[i], signatures[j], nbits)
             rr.extend((i, j))
             cc.extend((col, col))
     return coo_matrix((np.ones(len(rr), dtype=np.float32), (rr, cc)),
-                      shape=(len(nodes), max_distance * width)).tocsr()
+                      shape=(len(nodes), len(bands) * width)).tocsr()
 
 
-def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8):
+@lru_cache(maxsize=16)
+def _operator_pair_decomposition(min_distance,max_distance):
+    return abstractgraph_pair_operators(((min_distance,max_distance),))[0]
+
+
+def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals=None,use_labels=True):
+    """Use AbstractGraph's combination-of-singletons operator explicitly.
+
+    Preserve the mapped pair's node labels, and the bond label for distance-one
+    pairs. Partition the interpretation nodes by their actual base-graph
+    shortest-path distance before hashing the mapped subgraph. A single
+    bounded combination operator avoids repeating the construction for each
+    distance; its output is exactly the union of the individual distance
+    decompositions.
+    """
+    from abstractgraph.graphs import AbstractGraph, get_mapped_subgraph
+    from abstractgraph.vectorize import graph_hash_label_function_factory
+    bands=distance_bands(max_distance,intervals)
+    lookup=_band_lookup(bands)
+    cutoff=bands[-1][1]
+    if graph.is_directed() or graph.is_multigraph() or not 1<=nbits<=20:
+        raise ValueError("Expected an undirected simple graph and valid pair feature settings")
+    if not use_labels:
+        from nodefield.representation.graph_support import unlabeled_graph
+        graph=unlabeled_graph(graph)
+    nodes=list(graph);index={u:i for i,u in enumerate(nodes)}
+    base=AbstractGraph(graph=graph)
+    base.create_default_interpretation_node()
+    interpreted=_operator_pair_decomposition(bands[0][0],cutoff)(base)
+    label=graph_hash_label_function_factory(nbits=nbits)
+    distances=dict(nx.all_pairs_shortest_path_length(graph,cutoff=cutoff))
+    rr=[];cc=[];width=1<<nbits
+    for _,attrs in interpreted.interpretation_graph.nodes(data=True):
+        mapped=get_mapped_subgraph(attrs)
+        if mapped is None or len(mapped)!=2:
+            raise ValueError("Combination-of-singletons must map two distinct endpoints")
+        u,v=list(mapped)
+        d=distances[u].get(v)
+        if d is None or not bands[0][0]<=d<=cutoff:
+            raise ValueError("Unexpected distance in AbstractGraph pair decomposition")
+        if d not in lookup:
+            continue
+        col=lookup[d]*width+label(attrs)
+        rr.extend((index[u],index[v]));cc.extend((col,col))
+    return coo_matrix((np.ones(len(rr),dtype=np.float32),(rr,cc)),
+                      shape=(len(nodes),len(bands)*width)).tocsr()
+
+
+def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8, intervals=None):
     """Aggregate remote abstract-fragment counts in disjoint distance shells.
 
     For each unordered pair at distance d, each endpoint receives the other's
@@ -90,9 +164,12 @@ def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8):
     feature columns into a bounded shell width; no graph IDs or labels enter
     beyond the supplied base transformer.
     """
+    bands=distance_bands(max_distance,intervals)
+    lookup=_band_lookup(bands)
+    cutoff=bands[-1][1]
     base=csr_matrix(base_rows).tocoo()
     nodes=list(graph);n=len(nodes)
-    if base.shape[0]!=n or max_distance<1 or not 1<=nbits<=20:
+    if base.shape[0]!=n or not 1<=nbits<=20:
         raise ValueError("Invalid base-row shape or shell configuration")
     if graph.is_directed() or graph.is_multigraph():
         raise ValueError("Distance shells require an undirected simple graph")
@@ -101,13 +178,13 @@ def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8):
     # Folding them bounds each shell while preserving its separate distance.
     folded=coo_matrix((base.data,(base.row,base.col%width)),shape=(n,width)).tocsr()
     indices={u:i for i,u in enumerate(nodes)}
-    rr=[[] for _ in range(max_distance)]
-    cc=[[] for _ in range(max_distance)]
+    rr=[[] for _ in bands]
+    cc=[[] for _ in bands]
     for i,u in enumerate(nodes):
-        for v,d in nx.single_source_shortest_path_length(graph,u,cutoff=max_distance).items():
+        for v,d in nx.single_source_shortest_path_length(graph,u,cutoff=cutoff).items():
             j=indices[v]
-            if j<=i:continue
-            rr[d-1].extend((i,j));cc[d-1].extend((j,i))
+            if j<=i or d not in lookup:continue
+            rr[lookup[d]].extend((i,j));cc[lookup[d]].extend((j,i))
     shells=[]
     for rows,cols in zip(rr,cc):
         adjacency=coo_matrix((np.ones(len(rows),dtype=np.float32),(rows,cols)),shape=(n,n)).tocsr()
@@ -124,19 +201,25 @@ class DistancePairNodeTransformer:
     """
 
     def __init__(self, node_transformer, *, max_distance=6, pair_nbits=8,
-                 endpoint_context="label", use_labels=True, pair_weight=1.):
+                 endpoint_context="label", use_labels=True, pair_weight=1.,intervals=None):
         if not np.isfinite(pair_weight) or pair_weight <= 0:
             raise ValueError("pair_weight must be finite and positive")
-        if max_distance < 1 or not 1 <= pair_nbits <= 20:
-            raise ValueError("Invalid distance or hash width")
-        if endpoint_context not in ("label","degree","neighborhood","fragments"):
+        bands=distance_bands(max_distance,intervals)
+        if not 1 <= pair_nbits <= 20:
+            raise ValueError("Invalid hash width")
+        if endpoint_context not in ("label","degree","neighborhood","fragments","operator"):
             raise ValueError("Unknown endpoint context")
         self.node_transformer = node_transformer
-        self.max_distance = max_distance
+        self.max_distance = bands[-1][1]
+        self.intervals = bands
         self.pair_nbits = pair_nbits
         self.endpoint_context = endpoint_context
         self.use_labels = use_labels
         self.pair_weight = float(pair_weight)
+
+    @property
+    def pair_feature_width(self):
+        return len(distance_bands(self.max_distance,getattr(self,"intervals",None)))*(1<<self.pair_nbits)
 
     def fit(self, graphs, y=None):
         self.node_transformer.fit(graphs)
@@ -147,15 +230,18 @@ class DistancePairNodeTransformer:
         return hook(verbose) if callable(hook) else nullcontext()
 
     def pair_rows(self, graph, base_rows=None):
+        if self.endpoint_context=="operator":
+            return operator_distance_pair_features(graph,max_distance=self.max_distance,
+                nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None))
         if self.endpoint_context=="fragments":
             if base_rows is None:
                 base_rows=self.node_transformer.transform([graph])[0]
             return distance_fragment_shells(graph,base_rows,max_distance=self.max_distance,
-                                            nbits=self.pair_nbits)
+                                            nbits=self.pair_nbits,intervals=getattr(self,"intervals",None))
         return distance_pair_features(graph, max_distance=self.max_distance,
                                       nbits=self.pair_nbits,
                                       endpoint_context=self.endpoint_context,
-                                      use_labels=self.use_labels)
+                                      use_labels=self.use_labels,intervals=getattr(self,"intervals",None))
 
     def transform(self, graphs):
         graphs = list(graphs)
@@ -163,9 +249,17 @@ class DistancePairNodeTransformer:
         if len(base) != len(graphs):
             raise ValueError("Base transformer must return one matrix per graph")
         result = []
-        for graph, rows in zip(graphs, base):
+        operator_rows=None
+        if self.endpoint_context=="operator":
+            from joblib import Parallel, delayed, parallel_config
+            workers=getattr(self.node_transformer,"n_jobs",getattr(self.node_transformer,"workers",1))
+            with parallel_config(backend="loky",inner_max_num_threads=1):
+                operator_rows=Parallel(n_jobs=max(1,workers))(
+                    delayed(operator_distance_pair_features)(g,max_distance=self.max_distance,
+                        nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None)) for g in graphs)
+        for index,(graph, rows) in enumerate(zip(graphs, base)):
             if rows.shape[0] != len(graph):
                 raise ValueError("Base transformer must return one row per node")
-            pairs = self.pair_rows(graph,rows)
+            pairs = operator_rows[index] if operator_rows is not None else self.pair_rows(graph,rows)
             result.append(hstack((csr_matrix(rows), self.pair_weight * pairs), format="csr"))
         return result

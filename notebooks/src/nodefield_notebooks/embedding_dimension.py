@@ -35,7 +35,7 @@ def _pair_projection_metrics(projection, rows, transformer):
     from nodefield import DistancePairNodeTransformer
     if not isinstance(transformer,DistancePairNodeTransformer):
         return {}
-    pair_width=transformer.max_distance*(1<<transformer.pair_nbits)
+    pair_width=transformer.pair_feature_width
     split=rows.shape[1]-pair_width
     components=projection.components_
     embedded=projection.transform(rows)
