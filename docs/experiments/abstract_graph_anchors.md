@@ -214,3 +214,29 @@ All supported endpoints in this sample were RDKit-valid. This is an
 illustrative practical comparison, not conclusive evidence of a higher
 support pass rate than NSPPK; 32 queries give substantial uncertainty.
 Failures retain the raw candidate for all-request error reporting.
+
+## Multiscale and capacity follow-up
+
+Coarser intervals are not uniformly superior to exact distances. In the
+fixed-NSPPK comparison without the distance head, intervals 1, 2, 3, 4,
+5–7, 8–12 increase raw validity from 26.0% to 33.9%, but this difference
+is not established by the paired bootstrap. With the auxiliary head,
+they reduce raw RDKit validity from 59.9% to 44.3% while raw learned
+support changes from 9.4% to 10.9%; realization error is essentially
+unchanged (.625 versus .626). Using graph weight .14 instead improves
+both exact and multiscale operator models: 73.4% and 63.0% raw validity,
+13.0% and 14.1% learned support, respectively.
+
+For the condition-disjoint artificial domain, the unlabeled local baseline
+has mean grammar error 40.41, exact recovery 5.3% and support 11.4%.
+Labeled operators alone distinguish the underlying node roles but
+the generation metrics remain close to the baseline. For example exact
+labeled pairs produce grammar error 41.46, 3.5% exact recovery and 15.8%
+support; the long-band auxiliary variant gives 40.86, 3.5% and 10.5%.
+Thus the stronger descriptions do not by themselves resolve the field's
+ability to generate novel combinations. We retain both labeled and
+unlabeled options, with the same general decoder.
+
+See the [learning-curve study](learning_curve.md) for the larger model,
+training-size, and gradient-balance results that identify stronger
+structural supervision as more effective than increasing width alone.

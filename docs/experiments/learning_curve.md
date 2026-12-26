@@ -53,3 +53,110 @@ rollout can increase computation and may reduce diversity if weighted
 too strongly. It is not enabled by default.
 
 See [the executed learning-curve notebook](../../notebooks/experiments/14_learning_curve.ipynb).
+
+## Fixed-compute learning curve: measured results
+
+| Training graphs | Flow batch-equivalent passes | Raw RDKit valid | Raw learned support | Mean unsupported count | Independent NSPPK L2 | Generated edge AP | Actual-node edge AP |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 512 | 200 | 24.0% | 6.8% | 41.39 | .626 | .260 | .948 |
+| 1,024 | 100 | 42.7% | 8.3% | 38.31 | .640 | .261 | .966 |
+| 2,048 | 50 | 59.9% | 9.4% | 25.58 | .625 | .268 | .971 |
+| 4,096 | 25 | 45.8% | 6.2% | 30.29 | .616 | .279 | .968 |
+| 8,192 | 12.5 | 55.2% | 9.4% | 27.18 | .620 | .307 | .970 |
+
+The edge AP values for generated node embeddings use an optimal reference
+assignment only for measurement. Node and edge counts are exact on all
+these requests because the observed descriptor exposes them. The genuine
+positive trend is the increasing generated-edge AP, generated node-label
+accuracy (.799 to .835) and decreasing reverse-context error (.472 to
+.408), while the actual-node decoder is already near-perfect. More data
+is helping the field, although raw validity amplifies many local errors.
+
+A descriptive no-floor log-log fit over the five matched sizes gives:
+
+- Unsupported fragment count approximately proportional to data size
+  raised to −0.155 (paired query-bootstrap 95% interval for the positive
+  exponent .101 to .213).
+- Invalid fraction exponent .161 (.098 to .234).
+- Conditioning L2 exponent .009 (.001 to .017), essentially flat over
+  this range.
+
+These are slopes of a fixed-update sweep, **not universal scaling laws**.
+The estimates do not include variation from different initializations,
+and the validity curve is non-monotonic. Do not extrapolate outside this
+small range. The training budget needs to scale with data if the intention
+is to keep the same number of passes.
+
+Preparation took 40, 58, 82, 149 and 245 seconds respectively, while
+neural times ranged from 106 to 227 seconds for the common update budget.
+The measurements occurred under different concurrent workloads (and the
+2,048-example baseline predates the fused worker optimization); preparation
+and neural throughput should not be interpreted as isolated timing laws.
+
+## Capacity versus what the model is learning
+
+| Variant, 2,048 graphs | Field parameters (including frozen anchor) | Flow validation loss | Raw RDKit valid | Learned support | NSPPK L2 |
+|---|---:|---:|---:|---:|---:|
+| Width 128, graph weight .035 | 2.05M | .760 | 59.9% | 9.4% | .625 |
+| Width 256, graph weight .035 | 5.96M | .684 | 31.8% | 6.2% | .599 |
+| Width 128, more updates | 2.05M | see notebook | 29.7% | 4.2% | .605 |
+| Width 128, graph weight .14 | 2.05M | different objective | 73.4% | 13.0% | .627 |
+| Width 128, graph .14, restore validation-best weights | 2.05M | different objective | 74.5% | 13.5% | .634 |
+| Width 256, graph .14, restore validation-best weights | 5.96M | different objective | 33.3% | 5.2% | .597 |
+
+Increasing hidden width or training the original weakly structurally
+supervised model for longer did improve independent conditioning fidelity,
+but reduced raw plausibility. Width 256 also improves true-node
+shortest-path prediction (86.8% to 90.7%). This is a mismatch between
+training objective and actual graph quality, not evidence that the richer
+features lack information. The width experiment changes both the field
+and typed head, so the subsequent field-only capacity override isolates
+that distinction more cleanly.
+
+### Gradient measurements
+
+On four common training batches of 32 graphs, with the trained field and
+head frozen for gradient measurement:
+
+| Variant | Weighted graph gradient / node gradient norm | Weighted reverse-context gradient / node gradient norm | Graph-node gradient cosine |
+|---|---:|---:|---:|
+| Initial graph weight .035 | .436 | .00163 | .333 |
+| Strong graph weight .14 | .897 | .00189 | .344 |
+| Multiscale strong graph weight .14 | .711 | .00258 | .370 |
+| Width 256, graph weight .035 | .469 | .00616 | .407 |
+
+The weights in the loss imply neither equal gradients nor equal learning
+pressure. The stronger graph supervision brings its gradient close to
+the node-loss gradient, while the context gradient is nearly negligible.
+The latter motivates explicitly testing stronger reverse feedback. The
+gradient alignment is positive on average rather than systematically
+opposed.
+
+### Independent full-training confirmation
+
+On 11,179 actual training graphs, a different training seed and a
+disjoint set of 36 held-out requests (108 raw proposals):
+
+| Field / supervision | Raw valid | Raw support | Unsupported count | NSPPK L2 |
+|---|---:|---:|---:|---:|
+| Local AbstractGraph only | 33.3% | 3.7% | 37.56 | .615 |
+| Manual label-pair anchors | 21.3% | 4.6% | 38.29 | .604 |
+| Literal operator + distance, graph weight .035 | 29.6% | 6.5% | 37.89 | .597 |
+| Literal operator + distance, graph weight .14 | 58.3% | 12.0% | 23.25 | .608 |
+
+The stronger objective improves validity relative to the same literal
+operator and weak graph loss by +28.7 percentage points (paired query
+bootstrap +14.8 to +41.7), and reduces unsupported counts by 14.64
+(−21.60 to −7.33). Conditioning L2 changes by +.0115 (−.0091 to +.0307);
+the support rate changes by +5.6 points (−1.9 to +13.9). Compared with
+local features alone, both validity and support improve, with no
+established difference in condition fidelity. This replicates the
+benefit of stronger structural supervision across a second seed, larger
+data set and independent test queries.
+
+The fitted full-data stronger model can be opened in the standard
+molecular generation notebook by setting `RUN_DIRECTORY` to
+`.artifacts/experiments/abstract_anchor_confirmation_strong/molecular/operator_aux_graph014`
+(relative to the repository root, or give the absolute path). Its
+research manifest is saved alongside the model, and the production
+latest-run pointer is intentionally unchanged.
