@@ -20,7 +20,7 @@ Python 3.12 is the tested research environment.
 
 ```bash
 python -m pip install -r requirements/research.txt '.[dev,training,synthetic]'
-python -m nodefield.experiments.shared.shared_pipeline_smoke
+python -m nodefield.study.smoke
 ```
 
 For local development, install the package in editable mode (`pip install -e .`).

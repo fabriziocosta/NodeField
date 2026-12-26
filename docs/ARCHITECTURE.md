@@ -262,8 +262,10 @@ rationale and controlled evaluation.
 | Feedback and denoising | `context/condition_feedback.py`, `reconstruction/pipeline_feedback.py`, `reconstruction/graph_denoiser.py` |
 | Shared graph study and data/report adapters | `study/graph_study.py`, `study/notebook_domains.py` |
 | Configurable feasibility | `representation/graph_support.py`, `representation/structural_feasibility.py` |
-| Historical domain corpora and evaluations | `domains/` |
-| Experiment entry points and reporting | `experiments/` |
+| Domain corpora and independent evaluation | `domains/`, `study/notebook_domains.py` |
+| Shared model preparation and reporting | `study/` |
+| Trusted checkpoint compatibility only | `compat/`, `experiments/` |
+| Historical experiment implementations | [archived Git revision](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829) |
 
 Every stage has explicit inputs and outputs. The generation pipeline does
 not hand its mutable state to the domain adapters. All modules are installed

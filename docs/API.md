@@ -1,6 +1,6 @@
 # NodeField API
 
-Import the maintained pipeline from `nodefield`.
+Import the maintained pipeline from `nodefield`. The high-level API exposes the essential classes and configuration; advanced implementation types belong to their owning modules. Earlier explicit imports remain compatible.
 The public API is domain-independent; no graph grammar, chemistry-specific
 feature, or reference graph is required by its neural backbone.
 

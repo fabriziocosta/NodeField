@@ -4,7 +4,7 @@ import io
 import pickle
 import numpy as np
 from nodefield.utils.artifact_io import load_trusted_artifact
-from nodefield.experiments.shared.shared_pipeline_smoke import run_smoke
+from nodefield.study.smoke import run_smoke
 from nodefield.domains.molecular.adapter import MoleculeCase
 
 

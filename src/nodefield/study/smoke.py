@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import torch
 import networkx as nx
-from nodefield.domains.artificial.adapter import ArtificialRequestPlanner, GenericTypedDecoder
+from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
 from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, ELEMENTS
 from nodefield.pipeline import NodeField
 from nodefield.settings import PipelineSettings, TrainingSettings
@@ -52,7 +52,9 @@ def run_smoke():
     torch.manual_seed(914)
     settings = PipelineSettings(training=TrainingSettings(head_steps=3, node_steps=3))
     aq = np.array([[3, 0, 0, 0], [4, 0, 0, 0]], np.float32)
-    planner = ArtificialRequestPlanner()
+    def planner(q):
+        n = q[:, 0].astype(int)
+        return RequestPlan(n, n)
     aplan = planner(aq)
     batch = _batch(aq, [nx.cycle_graph(3), nx.cycle_graph(4)], aplan, 1)
     a = NodeField(

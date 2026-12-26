@@ -3,6 +3,11 @@
 Historical research notebooks and superseded workflows, retained with their
 original saved results and numbered names. They are not maintained entry
 points; some require old model checkpoints, datasets or code revisions.
+The historical implementations and their corresponding regression tests
+are archived in [commit bcc8eb0](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829).
+To rerun an old experiment, use that revision in a separate Git worktree.
+The current installed package contains only maintained workflows and
+trusted fitted-checkpoint compatibility.
 
 The five current notebooks are listed in [the notebook index](../README.md).
 The independent numerical records and protocols remain in

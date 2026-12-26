@@ -92,7 +92,20 @@ _EXPORT_GROUPS = {
     "reconstruction.typed_graph_head": ("TypedGraphHead",),
 }
 _EXPORTS = {name: module for module, names in _EXPORT_GROUPS.items() for name in names}
-__all__ = list(_EXPORTS)
+# The discoverable high-level API; advanced classes live in their owning
+# modules. Explicit legacy imports remain resolvable for compatibility.
+__all__ = [
+    "NodeField", "GraphStudy", "NSPPKCondition", "MetadataCondition",
+    "FeasibilityDecomposition", "AbstractStructureNodeEncoder",
+    "PipelineSettings", "TrainingSettings", "GenerationSettings",
+    "ContextReconstructionSettings", "ContextReconstruction",
+    "ExperimentalLearningSettings", "FeasibilityLearningSettings",
+    "OptimizationSettings", "OptimizationResult",
+    "ConditionalJointSet", "TypedGraphHead", "GenericTypedDecoder",
+    "LearnedRequestPlanner", "StructuralFeasibilityEstimator",
+    "RequestPlan", "EncodedBatch", "NodeProposal", "GraphCandidate",
+    "GraphReencoder",
+]
 
 
 def __getattr__(name: str):

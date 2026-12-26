@@ -3,6 +3,9 @@
 Use the [five maintained notebooks](../../notebooks/README.md) for current
 training, generation and oracle optimization. Historical measured studies are
 in the [notebook archive](../../notebooks/archive/README.md).
+Superseded experimental code and its tests are preserved in
+[commit bcc8eb0](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829)
+rather than installed as part of the maintained package.
 
 ## Measured results
 

@@ -1,1 +1,0 @@
-"""NodeField artificial components."""
