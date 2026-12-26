@@ -354,3 +354,70 @@ Keep the 128-wide field initially, preserve independent exact descriptor
 evaluation, and select checkpoints using actual validation-generation
 quality. Do not enable trajectory replay, endpoint rematching, longer
 training, or extra capacity merely because their surrogate loss falls.
+
+## Final independent full-data comparison and recommendation
+
+| Full-data model, 36 independent references × 3 raw draws | Raw RDKit valid | Learned support | Unsupported count | NSPPK L2 |
+|---|---:|---:|---:|---:|
+| Existing NSPPK checkpoint (different training history) | 42.6% | 15.7% | 23.90 | .578 |
+| Original local AbstractGraph | 33.3% | 3.7% | 37.56 | .615 |
+| Literal pair operators, graph .035 | 29.6% | 6.5% | 37.89 | .597 |
+| Literal pair operators, graph .14 | 58.3% | 12.0% | 23.25 | .608 |
+| Strong graph objective, longer schedule | 49.1% | 4.6% | 29.20 | .622 |
+| Strong graph objective, reverse weight .05 | 50.9% | 10.2% | 28.53 | .625 |
+| Strong graph objective, field-only width 256 | 44.4% | 10.2% | 26.49 | .602 |
+| Strong graph objective, internal condition SVD 128 | 50.0% | 12.0% | 26.91 | .626 |
+
+The compact-condition full-data model reduces the number of field parameters
+from 2.05M to 1.06M, with the same typed head and external conditioning
+dimension. Its neural training time was 134 seconds versus 218 seconds
+for the unprojected strong variant (approximately 39% shorter on these
+concurrently running experiments). Preparation took longer (344 versus
+276 seconds), so this is not an isolated end-to-end speed benchmark.
+The paired differences in validity, support, fidelity and violation counts
+are inconclusive; there is no confirmed quality improvement on the full
+data. The compact projection is a reasonable optional efficiency tradeoff
+rather than a required feature.
+
+### Recommended settings
+
+For the present small molecular graphs and the AbstractGraph family, use
+64-dimensional projected node representations with separate labeled
+endpoint-pair features at distances 1–6, a 128-wide joint regression anchor
+and conditional flow, pair-distance weight .7, and graph-supervision
+weight .14. Four Euler inference steps remain a reasonable default; the
+validation-selected alternative settings did not replicate a consistent
+benefit in learned support. Use the generic connected typed decoder,
+Boolean learned support, and the existing bounded node-local repair.
+
+The full-data configuration is confirmed relative to both the same
+weakly supervised abstract model and the original local-only abstract
+representation. It does not dominate the separate NSPPK generator on
+conditioning fidelity or raw learned support. Treat those objectives as
+explicit trade-offs; keep the NSPPK generator available when fidelity
+is more important. Do not claim a single universally best model.
+
+The research evidence does not justify enabling differentiable rollout
+imitation, endpoint rematching, additional decoder draws, or the
+unlabeled shortest-path union extension by default. The useful lesson is
+to balance actual graph supervision against the ordinary set/flow loss,
+then choose training duration using independently measured generated
+structures instead of relying solely on the velocity objective. Future
+work should use several independent initialization seeds and larger
+equal-exposure learning curves before asserting a general scaling law.
+
+### Inspect the models
+
+The standard molecular generation notebook can select a research directory
+explicitly via `RUN_DIRECTORY` (using the repository-root absolute path):
+
+- Full, structurally supervised model:
+  `.artifacts/experiments/abstract_anchor_confirmation_strong/molecular/operator_aux_graph014`
+- Full, compact-conditioning model:
+  `.artifacts/experiments/abstract_anchor_full_projection/molecular/operator_full_context128`
+- Entirely AbstractGraph sum conditioning, 128 total node coordinates:
+  `.artifacts/experiments/abstract_anchor_sum_capacity/molecular/operator_sum_dim64_strong`
+
+Each has a verified manifest and a reloadable fitted model. The default
+production model pointer and the user's maintained notebooks are not
+changed by these research trials.

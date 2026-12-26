@@ -88,3 +88,33 @@ up to 24 scored generic feasibility repairs:
 The richer union combinations have not improved practical learned-support
 acceptance over the matched labeled-pair baseline at this budget.
 RDKit is used exclusively to report chemical validity.
+
+The union-only model in the practical repair comparison gives 23/32
+raw valid, 5/32 raw supported, 18/32 accepted after repair, 26/32 valid
+after repair or raw, and .624 NSPPK L2.
+
+## Completed artificial comparison
+
+| Condition-disjoint artificial variant | Exact grammar | Learned support | Mean grammar error | Unsupported count |
+|---|---:|---:|---:|---:|
+| Original local unlabeled decomposition | 5.3% | 11.4% | 40.41 | see notebook |
+| Weak long-band pair auxiliary | 3.5% | 10.5% | 40.86 | 57.32 |
+| Strong exact-pair auxiliary, no added union | 0.0% | 7.9% | 45.85 | 53.46 |
+| Strong labeled pairs + long unions | 3.5% | 11.4% | 47.96 | 57.34 |
+| Strong labeled pairs + multiscale unions | 1.8% | 10.5% | 43.24 | 51.71 |
+| Exploratory graph .07 / reverse .05 + long unions | 0.9% | 16.7% | 40.32 | 49.01 |
+
+For the last, combined variant the mean grammar error is essentially the
+same as the original local baseline, while the support-rate difference
+is +5.3 percentage points (paired bootstrap −2.6 to +14.0). The precise
+grammar recovery is lower. The altered graph and context weights mean
+this row cannot isolate the union's causal contribution. Neither of the
+two matched union additions provides compelling evidence of an improved
+generator. In particular no new domain-specific grammar logic was used.
+
+**Conclusion:** the union-of-shortest-paths operator has distinct structural
+information in principle and is implemented as a reusable feature family.
+The molecular and artificial generation results do not support adding
+it to the default decomposition on top of already-rich features.
+Keep it available for domains where the corresponding structural
+knowledge is particularly relevant.
