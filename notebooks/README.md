@@ -13,6 +13,10 @@ Train a fresh v5 model before generating. Models and manifests are saved in
 The training notebooks expose the same configuration and fitting cells;
 only data, representation and domain settings differ.
 
+Current research diagnostics (separate from the five main workflow notebooks):
+
+- [Error-source experiment](experiments/01_error_sources.ipynb): isolate inventory, field, head/decoder, and feasibility-repair errors on frozen models.
+
 The earlier research notebooks and scientific results are at the
 [pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).
 They are not installed runtime dependencies.

@@ -166,6 +166,8 @@ result = model.generate_samples(
     use_feasibility=True,
     deduplicate=True,
     feasibility_repair_budget=96,
+    batch_size=64,
+    repair_workers=4,
     verbose=1,
 )
 
@@ -186,6 +188,18 @@ using bounded local graph edits. Specify `feasibility_repair_budget` to cap
 the number of scored edits per rejected proposal. With zero budget, only
 Boolean acceptance/rejection is performed. Failed repair does not relax the
 feasibility rule. `max_attempts` separately caps raw generated proposals.
+
+Sample multiple candidates together using `batch_size`: the neural field and
+typed head run as one tensor batch, while large sets of independent graph
+decodes can use CPU workers. `repair_workers` sets the CPU process count for
+independent feasibility searches; `None` selects up to four configured adapter
+workers, and `1` is serial. The standard GraphAdapter and generic decoder use
+ordered waves, no more concurrent repairs than missing samples, and count all
+evaluated edits. Each process has its own frozen scoring/support state; the
+parent independently verifies successful repairs. Learned reverse scoring
+in workers runs on CPU, so numerical differences from Metal are possible.
+Custom scorers/decoders remain serial. Small requests may be faster serially
+because starting workers has a cost.
 
 Train support explicitly using `model.fit_feasibility(training_graphs)` or the
 `feasibility_examples` argument to `fit`. When it is enabled on a loaded model,

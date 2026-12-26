@@ -158,3 +158,42 @@ def test_unrestricted_molecular_decoder_repairs_without_consulting_rdkit(monkeyp
     assert model.feasibility_estimator.predict([graph])[0]
     assert sorted(nx.get_node_attributes(graph, "label").values()) == ["C", "C", "C", "O"]
     assert len(graph) == 4 and graph.number_of_edges() == 3
+
+
+def test_parallel_repair_preserves_order_budgets_and_inventory():
+    from nodefield.graph_adapter import GraphAdapter
+    from nodefield.contracts import NodeProposal
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+
+    class ObservedSize:
+        observed = True
+        def transform(self, graphs):
+            return np.asarray([[len(g)] for g in graphs], dtype=np.float32)
+
+    model = model_with_star()
+    model.context = None
+    adapter = GraphAdapter(condition_provider=ObservedSize(), node_labels=(0,), edge_labels=(1,),
+                           feedback="direct", workers=2)
+    adapter.kernel = None
+    adapter.feasibility_estimator = Support()
+    model.domain_adapter = adapter
+    model.scorer = adapter.scorer(None)
+    model.decoder = GenericTypedDecoder(node_labels=(0,), edge_labels=(1,))
+    prob = np.zeros((4,4,2))
+    prob[...,0] = .99
+    prob[...,1] = .01
+    for i in range(1,4):
+        prob[0,i] = prob[i,0] = [.01,.99]
+    proposal = NodeProposal(np.zeros((4,2)), np.ones((4,1)), np.array([3.,1.,1.,1.]),
+                            prob,4,3,np.array([4.]),np.array([4]))
+    model.propose = lambda q, seed=None: [proposal for _ in q]
+    kwargs = dict(n_samples=4, max_attempts=4, use_feasibility=True,
+                  feasibility_repair_budget=16, seed=5)
+    serial = model.generate_samples([4.],repair_workers=1,**kwargs)
+    parallel = model.generate_samples([4.],repair_workers=2,**kwargs)
+    assert serial.statistics == parallel.statistics
+    assert parallel.repaired == 4
+    assert all(nx.utils.graphs_equal(a.graph,b.graph)
+               for a,b in zip(serial.candidates,parallel.candidates))
+    with pytest.raises(ValueError, match="repair_workers"):
+        model.generate_samples([4.],repair_workers=0,**kwargs)
