@@ -16,6 +16,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix, vstack, csr_matrix
 from scipy.sparse.csgraph import connected_components
+from nodefield.utils.highs_output import filter_highs_output
 
 Row = tuple[np.ndarray, np.ndarray, float, float]
 
@@ -74,7 +75,7 @@ def solve_connected_milp(
         if remaining <= 0:
             break
         calls += 1
-        with warnings.catch_warnings():
+        with warnings.catch_warnings(), filter_highs_output():
             warnings.filterwarnings("ignore", message="Unrecognized options detected")
             result = milp(
                 cost,

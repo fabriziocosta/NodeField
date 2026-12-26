@@ -241,7 +241,7 @@ def test_direct_nodefield_fit_save_load_and_progress(tmp_path, capsys):
     assert isinstance(model, NodeField)
     history = model.fit(batches, verbose=1)
     output = capsys.readouterr().err
-    assert "Train head" in output and "Train node" in output
+    assert "Train typed graph decoder" in output and "Train NodeField" in output
     assert "loss=" in output
     run = create_run_directory(tmp_path, cfg.name)
     model.save(run / "model.pkl")

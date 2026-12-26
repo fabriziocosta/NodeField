@@ -57,3 +57,23 @@ def test_artificial_support_fit_save_reload_and_training(tmp_path):
     q = restored.domain_adapter.conditions(list(corpus.heldout()))
     candidates = restored.generate(q, use_feasibility=True)
     assert all(restored.feasibility_estimator.predict([c.graph])[0] for c in candidates if c is not None)
+
+
+@pytest.mark.parametrize("cap,expected", [(None, 6), (4, 4)])
+def test_fit_feasibility_shows_exact_corpus_limit(cap, expected, capsys):
+    from operator import length_hint
+    from nodefield.domains.artificial.study import artificial_corpus, ArtificialStudy
+
+    corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=[3, 4],
+        path_lengths=1, branching_factors=2, branch_lengths=1,
+        train_per_class=3, max_train_count=cap)
+    stream = corpus.train()
+    assert length_hint(stream) == len(stream) == corpus.provenance["train_count"] == expected
+    next(stream)
+    assert length_hint(stream) == expected - 1
+    assert len(list(stream)) == expected - 1
+    study = ArtificialStudy()
+    estimator = study.fit_feasibility(corpus.train(), batch_size=2, verbose=1)
+    assert estimator.training_count == expected
+    captured = capsys.readouterr()
+    assert f"{expected}/{expected}" in captured.err

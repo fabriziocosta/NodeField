@@ -14,11 +14,37 @@ from .corpus import conditions, training_graph, parameter_grid, split_parameter_
 from .grammar import ArtificialGrammar, ArtificialCondition
 
 
-def _examples(classes, per_class, seed, condition_width=4):
-    rng = np.random.default_rng(seed)
-    for _ in range(per_class):
-        for i in rng.permutation(len(classes)):
-            yield training_graph(classes[i], rng, condition_width=condition_width)
+class _SizedExamples:
+    """Lazy, single-pass graph stream with the exact remaining sample count."""
+
+    def __init__(self, iterator, count):
+        self._iterator = iter(iterator)
+        self._remaining = count
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        graph = next(self._iterator)
+        self._remaining -= 1
+        return graph
+
+    def __len__(self):
+        return self._remaining
+
+
+def _examples(classes, per_class, seed, condition_width=4, *, limit=None):
+    count = len(classes) * per_class
+    if limit is not None:
+        count = min(count, limit)
+
+    def generate():
+        rng = np.random.default_rng(seed)
+        for _ in range(per_class):
+            for i in rng.permutation(len(classes)):
+                yield training_graph(classes[i], rng, condition_width=condition_width)
+
+    return _SizedExamples(islice(generate(), count), count)
 
 
 def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=None, seed=211, *,
@@ -108,14 +134,11 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
                         (t.node_count, t.edge_count) in train_sizes for t in test))
     if parameters is not None:
         metadata["parameter_values"] = parameters
-    train_examples = partial(_examples, train, train_per_class, seed, condition_width)
     if max_train_count is not None:
         metadata["max_train_count"] = max_train_count
-        count = min(metadata["train_count"], max_train_count)
-        metadata["train_count"] = count
-
-        def train_examples():
-            return islice(_examples(train, train_per_class, seed, condition_width), count)
+        metadata["train_count"] = min(metadata["train_count"], max_train_count)
+    train_examples = partial(_examples, train, train_per_class, seed, condition_width,
+                             limit=metadata["train_count"])
 
     return Corpus(train_examples,
                   partial(_examples, test, heldout_per_class, seed + 1, condition_width),

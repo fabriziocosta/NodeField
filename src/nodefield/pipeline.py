@@ -526,6 +526,7 @@ class NodeField:
         ):
             if not steps:
                 continue
+            stage_name = "typed graph decoder" if stage == "head" else "NodeField"
             stopper = EarlyStopping(settings.patience, settings.min_delta) if validation_batches is not None else None
             model.train()
             if stage == "head":
@@ -536,7 +537,7 @@ class NodeField:
             optimizer = torch.optim.AdamW(model.parameters(), lr=settings.learning_rate)
             stream = iter(batches())
             stopped = False
-            with ExitStack() as resources, tqdm(range(steps), desc=f"Train {stage}", unit="step", disable=not verbose) as progress:
+            with ExitStack() as resources, tqdm(range(steps), desc=f"Train {stage_name}", unit="step", disable=not verbose) as progress:
                 learner = None
                 if stage == "node" and feasibility_config is not None:
                     from nodefield.training.feasibility_learning import InterleavedFeasibilityLearner
@@ -557,7 +558,7 @@ class NodeField:
                             progress.set_description("Measure / learn feasibility")
                         refresh = learner.refresh(batch, verbose=verbose)
                         if verbose:
-                            progress.set_description(f"Train {stage} + feasibility")
+                            progress.set_description(f"Train {stage_name} + feasibility")
                         if step == feasibility_config.warmup_steps and stopper is not None:
                             stopper.stale_checks = 0
                     optimizer.zero_grad(set_to_none=True)
@@ -584,7 +585,7 @@ class NodeField:
                     if check:
                         if verbose:
                             from operator import length_hint
-                            progress.set_description(f"Validate {stage}")
+                            progress.set_description(f"Validate {stage_name}")
 
                             def visible_validation():
                                 stream = iter(validation_batches())
@@ -607,7 +608,7 @@ class NodeField:
                         row.update(validation_loss=val, best_validation_loss=stopper.best_loss,
                                    best_step=stopper.best_step, stale_checks=stopper.stale_checks)
                         if verbose:
-                            progress.set_description(f"Train {stage}" +
+                            progress.set_description(f"Train {stage_name}" +
                                 (" + feasibility" if learner is not None and learner.ready else ""))
                     if verbose and (check or verbose > 1 or step % max(1, steps // 100) == 0 or step + 1 == steps):
                         status = {"loss": f"{row['loss']:.5f}"}
@@ -629,7 +630,7 @@ class NodeField:
                                    stopped_early=stopped, restored_best=settings.restore_best)
                 if verbose:
                     action = "restored" if settings.restore_best else "selected"
-                    tqdm.write(f"{stage}: {action} best step {stopper.best_step}, "
+                    tqdm.write(f"{stage_name}: {action} best step {stopper.best_step}, "
                                f"validation loss {stopper.best_loss:.5f}"
                                + (" (early stop)" if stopped else ""))
         self.backbone.eval()
