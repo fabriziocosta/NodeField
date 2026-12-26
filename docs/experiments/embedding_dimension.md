@@ -110,6 +110,45 @@ roughly comparable validation validity/exactness. The validation set has
 only 32 queries, so use an independent confirmation instead of changing the
 production default from this single sweep.
 
+## Independent confirmation with more data and unseen conditions
+
+The validation-selected widths (8 molecular, 16 artificial) were compared with
+32 using a fresh model seed (731), a longer schedule (800 head, 1,600 anchor,
+1,200 flow and 600 adaptation updates), and held-out requests outside the
+initial measurement panel. The molecular models use all 11,179 training
+molecules and 36 remaining held-out references. Artificial models use the
+larger 3,696-graph condition-disjoint grid (308 training classes; the test
+contains 38 distinct unseen structural parameter combinations outside the
+previous diagnostic panel). Three raw draws per reference, no repair.
+
+| Domain / width | True-embedding error ↓ | Generated error ↓ | Best-of-three ↓ | Raw valid/exact | Any valid/exact / 3 | Raw support pass | Neural training time |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Molecular 8 | .547 | .597 | .557 | 38.9% | 66.7% | 9.3% | 113.4 s |
+| Molecular 32 | .487 | .597 | .554 | 48.1% | 75.0% | 9.3% | 156.9 s |
+| Artificial 16 | 9.289 | 40.079 | 30.079 | 5.3% | 10.5% | 15.8% | 193.6 s |
+| Artificial 32 | 8.842 | 40.412 | 31.184 | 5.3% | 7.9% | 11.4% | 222.6 s |
+
+Molecular error is actual NSPPK relative L2; artificial error is the
+independent grammar score. All 444 raw proposals were decoded. Molecular
+width 8 differs from 32 by −.0001 L2 (95% paired query interval −.0233
+to +.0251) and −9.3 percentage points raw RDKit validity (−22.2 to +3.7).
+Artificial width 16 differs by −.33 grammar error (−6.84 to +6.25) and
+zero exact-grammar percentage points (−8.8 to +8.8). Neither comparison
+establishes a quality improvement. The reduced widths are cheaper to train:
+about 28% lower molecular neural training time and 13% lower artificial
+neural training time in these concurrent runs.
+
+**Recommendation:** retain the current width 32 for general-purpose molecular
+generation, with width 8 as an efficient option if NSPPK fidelity and training
+cost matter more than raw chemical validity. Width 16 is a sensible lower-cost
+artificial configuration; it does not solve generalization to unseen structural
+classes. Width 128 is an interesting exploratory setting, but its initial
+validity/grammar-error improvements are traded against fidelity/exactness and
+were not independently confirmed. Do not automatically raise dimension simply
+because more information is retained. The evidence points toward better
+learning of compatible node configurations rather than unrestricted increases
+in the embedding width.
+
 ## Does NSPPK implicitly encode oxygen rings?
 
 On the separate fully fitted width-32 molecular model (11,179 training
