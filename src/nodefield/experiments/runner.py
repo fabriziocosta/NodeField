@@ -7,6 +7,7 @@ receives only the requested condition vectors.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
 from itertools import islice
 from pathlib import Path
@@ -126,7 +127,7 @@ def _batch(domain: Domain, examples, config: ExperimentConfig, *, raw=None):
         raw_condition=tensor(q))
 
 
-def _fit_context(domain, warmup_batch, config):
+def _fit_context(domain, warmup_batch, config, *, verbose=0):
     settings=ContextReconstructionSettings(config.context_mode)
     if config.context_mode=="sum":
         if warmup_batch.goal is None:
@@ -142,7 +143,9 @@ def _fit_context(domain, warmup_batch, config):
         model.fit_normalizers(x,mask,q)
         optimizer=torch.optim.AdamW(model.parameters(),lr=1e-3)
         generator=np.random.default_rng(config.seed)
-        for _ in range(config.reverse_steps):
+        from tqdm.auto import tqdm
+        for _ in tqdm(range(config.reverse_steps), desc="Train set-to-context network",
+                      unit="step", disable=not verbose):
             idx=generator.choice(len(q),min(config.batch_size,len(q)),replace=False)
             ix=torch.as_tensor(idx,device=config.device)
             loss=((model(x[ix],mask[ix])-q[ix])/model.q_std).square().mean()
@@ -209,14 +212,32 @@ def evaluate_candidates(domain, q, candidates, elapsed):
             "generation_seconds":elapsed}
 
 
-def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig):
+def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbose=0):
     """Build the actual NodeField and a repeatable encoded batch factory."""
+    from tqdm.auto import tqdm
     torch.manual_seed(config.seed)
-    warmup=list(islice(corpus.train(),config.representation_examples))
+    train_stream = iter(corpus.train())
+    known_count = corpus.provenance.get("train_count")
+    warmup_total = (config.representation_examples if known_count is None
+                    else min(config.representation_examples, known_count))
+    warmup=list(tqdm(islice(train_stream,config.representation_examples),
+                     total=warmup_total, desc="Sample representation-fit graphs",
+                     unit="graph", disable=not verbose))
     if len(warmup)<2:raise ValueError("Need at least two training graphs")
-    domain.fit(warmup,config)
-    warm_batch=_batch(domain,warmup,config)
-    context=_fit_context(domain,warm_batch,config)
+    transform = getattr(domain, "node_transformer", None)
+    show_progress = getattr(domain, "preparation_progress", None)
+    if not callable(show_progress):
+        show_progress = getattr(transform, "preparation_progress", None)
+    scope = show_progress(verbose) if callable(show_progress) else nullcontext()
+    if verbose:
+        tqdm.write(f"Fit node representation on {len(warmup):,} training graphs")
+    with scope:
+        domain.fit(warmup,config)
+        if verbose:
+            tqdm.write("Encode representation-fitting examples for context reconstruction")
+        warm_records = domain.encode(warmup)
+        warm_batch=_batch(domain,warmup,config,raw=warm_records)
+    context=_fit_context(domain,warm_batch,config,verbose=verbose)
     n_types=warm_batch.inventory.shape[-1]
     backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,
         local_dim=domain.local_dim,capacity=config.capacity,width=config.width,
@@ -236,7 +257,20 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig):
         if k in corpus.provenance}
     encoded = None
     if config.cache_encoded:
-        encoded = [domain.encode(examples) for examples in _chunks(corpus.train(), config.batch_size)]
+        encoded = []
+        # The stream is the same one that supplied the representation-fit
+        # examples. Reuse these already encoded rows instead of vectorizing
+        # them a third time, preserving original order and batch boundaries.
+        def encoded_records():
+            yield from warm_records
+            for examples in _chunks(train_stream, config.batch_size):
+                yield from domain.encode(examples)
+
+        with tqdm(total=corpus.provenance.get("train_count"), desc="Encode training graphs",
+                  unit="graph", disable=not verbose) as progress:
+            for records in _chunks(encoded_records(), config.batch_size):
+                encoded.append(records)
+                progress.update(len(records))
     def batches():
         if encoded is not None:
             for records in encoded:
@@ -247,25 +281,31 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig):
     return field,batches
 
 
-def prepare_validation_batches(domain, corpus: Corpus, config: ExperimentConfig):
+def prepare_validation_batches(domain, corpus: Corpus, config: ExperimentConfig, *, verbose=0):
     """Encode an independent validation partition using the already-fitted domain."""
     if corpus.validation is None:
         return None
-    batches = [_batch(domain, examples, config) for examples in
-               _chunks(corpus.validation(), config.batch_size)]
+    from tqdm.auto import tqdm
+    batches = []
+    with tqdm(total=corpus.provenance.get("validation_count"), desc="Encode validation graphs",
+              unit="graph", disable=not verbose) as progress:
+        for examples in _chunks(corpus.validation(), config.batch_size):
+            batches.append(_batch(domain, examples, config))
+            progress.update(len(examples))
     if not batches:
         raise ValueError("No eligible validation graphs")
     corpus.provenance["validation_count"] = sum(len(batch.q) for batch in batches)
     return lambda: iter(batches)
 
 
-def train_experiment(domain,corpus: Corpus,config: ExperimentConfig):
-    field,batches=prepare_experiment(domain,corpus,config)
-    validation_batches=prepare_validation_batches(domain,corpus,config)
+def train_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbose=0):
+    field,batches=prepare_experiment(domain,corpus,config,verbose=verbose)
+    validation_batches=prepare_validation_batches(domain,corpus,config,verbose=verbose)
     start=time.perf_counter()
     history=field.fit(batches,validation_batches=validation_batches,
                       feasibility_examples=corpus.train() if (config.generation.use_feasibility or
-                          getattr(config.training, "feasibility_learning", None) is not None) else None)
+                          getattr(config.training, "feasibility_learning", None) is not None) else None,
+                      verbose=verbose)
     seconds=time.perf_counter()-start
     return FittedExperiment(config,domain,field,history,json.loads(json.dumps(corpus.provenance)),seconds),history,seconds
 
@@ -324,8 +364,8 @@ def load_run(path):
     return fit
 
 
-def run_experiment(domain,corpus,config,root):
-    fit=FittedExperiment.fit(domain,corpus,config)
+def run_experiment(domain,corpus,config,root, *, verbose=0):
+    fit, _, _ = train_experiment(domain,corpus,config,verbose=verbose)
     queries=list(corpus.heldout())
     if not queries:raise ValueError("No held-out queries")
     metrics,candidates=fit.evaluate(queries)

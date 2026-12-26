@@ -1,5 +1,6 @@
 """Scaffold-held-out molecular data, NSPPK representation and domain adapter."""
 from functools import partial
+from contextlib import contextmanager
 from pathlib import Path
 import csv
 import hashlib
@@ -136,6 +137,20 @@ class MolecularStudy:
         from .optimization import MolecularOptimizationSpace
         return MolecularOptimizationSpace(model, seeds, settings)
 
+    @contextmanager
+    def preparation_progress(self, verbose=0):
+        """Expose progress and reuse exact fitted root features during warm-up."""
+        previous = getattr(self, "_preparation_verbose", 0)
+        self._preparation_verbose = verbose
+        self._preparing = True
+        try:
+            yield
+        finally:
+            self._preparing = False
+            self._preparation_verbose = previous
+            if getattr(self, "raw", None) is not None:
+                self.raw.cache.clear()
+
     def fit(self, examples, config):
         if getattr(self, "node_transformer", None) is not None:
             return self._fit_custom_nodes(examples, config)
@@ -145,7 +160,8 @@ class MolecularStudy:
         self.raw = AdditiveRawFeatures(examples, self.workers, local_dim=self.local_dim,
                                        root_dim=self.node_dim - self.local_dim, seed=config.seed,
                                        local_from_root=self.local_from_root, root_graph_weight=self.root_graph_weight,
-                                       keep_roots=bool(self.root_projection_steps))
+                                       keep_roots=bool(self.root_projection_steps),
+                                       verbose=getattr(self, "_preparation_verbose", 0))
         if self.root_projection_steps:
             import torch
             from nodefield.representation.task_aware_projection import refine_joint_projection
@@ -161,7 +177,8 @@ class MolecularStudy:
         rows = self.raw.node_rows(examples)
         self.scaler = StandardScaler().fit(np.vstack([r.toarray() for r in rows]))
         self._fit_inventory(examples, q)
-        self.raw.cache.clear()
+        if not getattr(self, "_preparing", False):
+            self.raw.cache.clear()
         return self
 
     def _fit_inventory(self, examples, q):
@@ -187,7 +204,14 @@ class MolecularStudy:
         q = fast_graph_transform(graphs, self.graph_kernel).toarray().astype(np.float32)
         self.condition_dim = q.shape[1]
         self.custom_kernel = self.node_transformer.fit(graphs)
-        rows = [csr_matrix(r) for r in self.custom_kernel.transform(graphs)]
+        from tqdm.auto import tqdm
+        rows = []
+        with tqdm(total=len(graphs), desc="Embed molecular nodes (AbstractGraph)",
+                  unit="graph", disable=not getattr(self, "_preparation_verbose", 0)) as progress:
+            for offset in range(0, len(graphs), 128):
+                chunk = graphs[offset:offset + 128]
+                rows.extend(csr_matrix(r) for r in self.custom_kernel.transform(chunk))
+                progress.update(len(chunk))
         if len(rows) != len(graphs) or any(r.shape[0] != len(g) for r, g in zip(rows, graphs)):
             raise ValueError("Custom transformer must return one row per actual base node")
         self.node_dim = min(2 * config.embedding_dim, rows[0].shape[1], sum(r.shape[0] for r in rows))
@@ -239,7 +263,11 @@ class MolecularStudy:
         if getattr(self, "custom_kernel", None) is not None:
             return [EncodedGraph(q, x, c.atoms, c.adjacency)
                     for c, q, x in zip(examples, self.descriptor(graphs), self.embeddings(graphs))]
-        rows, raw = self.raw.node_kernel.transform_with_graph(graphs)
+        if getattr(self, "_preparing", False) and all(
+                c.smiles in self.raw.cache and self.raw.cache[c.smiles][1] is not None for c in examples):
+            rows, raw = self.raw.node_rows(examples), self.raw.graph_rows(examples)
+        else:
+            rows, raw = self.raw.node_kernel.transform_with_graph(graphs)
         return [EncodedGraph(q, self.scaler.transform(r.toarray()).astype(np.float32),
                              c.atoms, c.adjacency) for c, r, q in zip(examples, rows, raw.toarray())]
 

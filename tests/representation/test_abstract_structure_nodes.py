@@ -101,3 +101,19 @@ def test_labeled_factory_preserves_chemical_labels():
     x,y=t.transform([a,b])
     assert x.shape==y.shape==(4,256)
     assert (x!=y).nnz>0
+
+
+def test_parallel_multicycle_features_preserve_original_coordinates():
+    from nodefield.domains.artificial.corpus import training_graph
+    from nodefield.domains.artificial.grammar import ArtificialCondition
+    rng = np.random.default_rng(13)
+    graphs = [training_graph(ArtificialCondition(4, 2, 3, 1, n), rng)
+              for n in (1, 2, 2, 3, 1, 2)]
+    serial = AbstractStructureNodeEncoder(nbits=8, workers=1)
+    parallel = AbstractStructureNodeEncoder(nbits=8, workers=2)
+    a = serial.transform(graphs)
+    b = parallel.transform(graphs)
+    assert len(a) == len(b) == len(graphs)
+    for x, y, g in zip(a, b, graphs):
+        assert x.shape == y.shape == (len(g), 256)
+        np.testing.assert_array_equal(x.toarray(), y.toarray())

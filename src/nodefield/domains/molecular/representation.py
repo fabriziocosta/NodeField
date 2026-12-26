@@ -129,7 +129,7 @@ class CombinedRootNodeKernel:
 
 class AdditiveRawFeatures:
     def __init__(self, train, workers, local_dim=32, root_dim=64, seed=914, keep_roots=False,
-                 local_from_root=True, root_graph_weight=1.):
+                 local_from_root=True, root_graph_weight=1., verbose=0):
         self.workers = workers
         self.cache = {}
         self.local_dim = local_dim
@@ -140,15 +140,21 @@ class AdditiveRawFeatures:
         local = (root if local_from_root else NodeNSPPK(**NODE_KERNEL).fit([first])) if local_dim else None
         chunks = [train[i : i + 64] for i in range(0, len(train), 64)]
         t = time.perf_counter()
-        with parallel_config(backend="loky", inner_max_num_threads=1):
-            results = Parallel(n_jobs=min(workers, len(chunks)), batch_size=1)(
+        from tqdm.auto import tqdm
+        locals_, roots = [], []
+        with parallel_config(backend="loky", inner_max_num_threads=1), tqdm(
+                total=len(train), desc="Embed molecular nodes (rooted NSPPK)",
+                unit="graph", disable=not verbose) as progress:
+            results = Parallel(n_jobs=min(workers, len(chunks)), batch_size=1, return_as="generator")(
                 delayed(_encode_roots)([(c.atoms, c.adjacency) for c in chunk], local, root)
                 for chunk in chunks
             )
-        locals_, roots = [], []
-        for a, b in results:
-            locals_.extend(a)
-            roots.extend(b)
+            for a, b in results:
+                locals_.extend(a)
+                roots.extend(b)
+                progress.update(len(b))
+        if verbose:
+            tqdm.write("Fit NSPPK node and graph projections")
         graph_rows = vstack([csr_matrix(r.sum(axis=0)) for r in roots]).tocsr()
         # Independent check against the actual graph encoder; do not assume a
         # particular kernel implementation without testing the identity.

@@ -511,3 +511,41 @@ def test_artificial_multicycle_grid_keeps_fifth_parameter_through_fit_and_genera
         assert c.graph.number_of_nodes() == condition.node_count
         assert c.graph.number_of_edges() == condition.edge_count
         assert len(nx.cycle_basis(c.graph)) == condition.num_cycles
+
+
+def test_preparation_progress_for_molecules_and_artificial_graphs(capsys):
+    pytest.importorskip("nsppk")
+    pytest.importorskip("rdkit")
+    from rdkit import Chem
+    from nodefield import AbstractStructureNodeEncoder
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.domains.molecular.study import MolecularStudy
+    from nodefield.domains.molecular.adapter import case_from_mol
+    from nodefield.experiments.runner import Corpus, prepare_experiment, prepare_validation_batches
+
+    artificial = artificial_corpus("simple", train_per_class=2, validation_per_class=1)
+    study = ArtificialStudy(node_transformer=AbstractStructureNodeEncoder(workers=2))
+    cfg = config("artificial-preparation", "nonlinear")
+    model, batches = prepare_experiment(study, artificial, cfg, verbose=1)
+    assert sum(len(b.q) for b in batches()) == artificial.provenance["train_count"]
+    prepare_validation_batches(study, artificial, cfg, verbose=1)
+    capture = capsys.readouterr()
+    assert "Embed graph nodes (AbstractGraph)" in capture.err
+    assert "Train set-to-context network" in capture.err
+    assert "Encode training graphs" in capture.err
+    assert "Encode validation graphs" in capture.err
+
+    cases = [case_from_mol(Chem.MolFromSmiles(s)) for s in
+             ("CCCCCC", "CCCCCO", "CCCCCN", "C1CCCCC1", "CCOCNC", "CCCOCC")]
+    molecular = Corpus(lambda: iter(cases[:4]), lambda: iter(cases[5:]),
+                       {"train_count":4, "validation_count":1}, lambda: iter(cases[4:5]))
+    study = MolecularStudy()
+    cfg = config("molecular-preparation", "sum")
+    _, batches = prepare_experiment(study, molecular, cfg, verbose=1)
+    assert sum(len(b.q) for b in batches()) == 4
+    assert not study.raw.cache
+    prepare_validation_batches(study, molecular, cfg, verbose=1)
+    capture = capsys.readouterr()
+    assert "Embed molecular nodes (rooted NSPPK)" in capture.err
+    assert "Encode training graphs" in capture.err
+    assert "Encode validation graphs" in capture.err
