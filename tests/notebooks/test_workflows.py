@@ -47,7 +47,11 @@ def test_random_reference_inherits_saved_split_and_bounds(tmp_path):
     reference = sample_heldout_reference(corpus.provenance, seed=22)
     assert reference.smiles in heldout and reference.smiles not in training
     assert 6 <= len(reference.atoms) <= 10
-    assert sample_heldout_reference(corpus.provenance, seed=22).smiles == reference.smiles
+    assert sample_heldout_reference(corpus.provenance, seed=22, previous_smiles=reference.smiles).smiles == reference.smiles
+    next_reference = sample_heldout_reference(corpus.provenance, previous_smiles=reference.smiles)
+    assert next_reference.smiles in heldout - {reference.smiles}
+    only = sample_heldout_reference(corpus.provenance, pool_size=1)
+    assert sample_heldout_reference(corpus.provenance, pool_size=1, previous_smiles=only.smiles).smiles == only.smiles
     with pytest.raises(ValueError):
         molecular_corpus(path, min_size=10, max_size=6)
 

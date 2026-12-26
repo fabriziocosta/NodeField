@@ -103,11 +103,16 @@ def heldout_molecules(provenance, *, pool_size=None, csv_path=None):
                        provenance["min_size"], provenance["max_size"]))
 
 
-def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=None):
-    """Choose uniformly from the saved model's eligible held-out pool."""
+def sample_heldout_reference(provenance, *, seed=None, pool_size=None, csv_path=None,
+                             previous_smiles=None):
+    """Sample from the held-out pool, avoiding an immediate repeat when unseeded."""
     pool = heldout_molecules(provenance, pool_size=pool_size, csv_path=csv_path)
     if not pool:
         raise ValueError("No eligible held-out reference molecules in the selected size range")
+    if seed is None and previous_smiles is not None:
+        alternatives = [case for case in pool if case.smiles != previous_smiles]
+        if alternatives:
+            pool = alternatives
     rng = np.random.default_rng(seed)
     return pool[int(rng.integers(len(pool)))]
 
