@@ -19,7 +19,8 @@ from .abstract_anchor_refinement import _study_data
 
 
 def budgeted_direct_feedback(arm, output, *, budget=9, weights=(.03,.1,.3),
-                             seed=3971, device="cpu", workers=3):
+                             seed=3971, device="cpu", workers=3, resume_validation=False,
+                             include_efficient=False):
     arm,output=Path(arm),Path(output)
     output.mkdir(parents=True,exist_ok=True)
     _,_,_,val,test=_study_data(arm,train_limit=1)
@@ -99,12 +100,22 @@ def budgeted_direct_feedback(arm, output, *, budget=9, weights=(.03,.1,.3),
             pd.DataFrame(rows).to_csv(output/f"{split}.csv",index=False)
             print(split,row,flush=True)
         return pd.DataFrame(rows)
-    v=eval_panel(val,"validation",configs,seed)
+    saved=output/"validation.csv"
+    if resume_validation and saved.exists() and set(pd.read_csv(saved).arm)=={c[0] for c in configs}:
+        v=pd.read_csv(saved)
+    else:
+        v=eval_panel(val,"validation",configs,seed)
     baseline=v[v.arm=="independent"].iloc[0]
     eligible=v[v.feasible>=max(0,baseline.feasible-.025)]
     selected=eligible.sort_values(["relative_l2","violations"]).iloc[0].arm
-    # Compare the development-selected local/hybrid recipe to both baselines.
+    # Compare the development-selected recipe to both baselines. Optionally
+    # preserve a separate faster local/hybrid Pareto candidate (same dev
+    # support guard, chosen by fidelity); never select it on held-out data.
+    efficient=eligible[(eligible.starts<budget)&(eligible.edits>0)]
+    efficient_name=(efficient.sort_values(["relative_l2","violations"]).iloc[0].arm
+                    if include_efficient and not efficient.empty else None)
     (output/"protocol.json").write_text(json.dumps(dict(source=str(arm.resolve()),budget=budget,
-        validation_seed=seed,test_seed=seed+1,selected=selected,primary="relative_l2",
+        validation_seed=seed,test_seed=seed+1,selected=selected,efficient=efficient_name,primary="relative_l2",
         support_margin=.025,options=configs),indent=2))
-    return v,eval_panel(test,"test",[c for c in configs if c[0] in ("raw","independent",selected)],seed+1)
+    return v,eval_panel(test,"test",[c for c in configs if c[0] in
+                                   ("raw","independent",selected,efficient_name)],seed+1)
