@@ -194,8 +194,10 @@ typed head run as one tensor batch, while large sets of independent graph
 decodes can use CPU workers. `repair_workers` sets the CPU process count for
 independent feasibility searches; `None` selects up to four configured adapter
 workers, and `1` is serial. The standard GraphAdapter and generic decoder use
-ordered waves, no more concurrent repairs than missing samples, and count all
-evaluated edits. Each process has its own frozen scoring/support state; the
+ordered waves, including up to workers minus one surplus repairs in the final
+wave to avoid serializing the last difficult sample. All evaluated edits count
+toward reported work; only the serial-order prefix of successful repairs is
+admitted. Each process has its own frozen scoring/support state; the
 parent independently verifies successful repairs. Learned reverse scoring
 in workers runs on CPU, so numerical differences from Metal are possible.
 Custom scorers/decoders remain serial. Small requests may be faster serially

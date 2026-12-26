@@ -683,6 +683,8 @@ limit and relative gap still apply.
 | MILP, 160-node confident synthetic graphs (3 runs) | 0.195 s | 0.0061 s | 32×; ~198 of 12,720 pairs, same objective |
 | Generate 100 raw molecular graphs, CPU, warm workers | 1.12 s | 0.59 s | 1.9×; identical graphs |
 | Generate 100 raw artificial graphs, CPU, warm workers | 0.76 s | 0.57 s | 1.3×; identical graphs |
+| Molecular sampling, 8 accepted graphs, difficult condition | 25.79 s | 17.07 s | 1.51×; same 8 graphs and 48 proposals; 1,400→1,584 scored repair edits |
+| Artificial sampling, 6 accepted graphs | 62.33 s | 48.01 s | 1.30×; same 64 proposals, 2,680→2,728 scored edits |
 | Needle optimizer, 384 oracle calls | 29.67 s | 7.54 s | 3.9×; same best score 0.060801 and proposal counts |
 
 The MILP result is for confident synthetic edge probabilities, not a claim
@@ -693,6 +695,10 @@ worker startup took 1.70 s for the molecular 100-graph request, so the
 parallel advantage is chiefly in repeated or larger requests. The
 paired repair checks returned precisely the same labeled graphs and
 attempt counts on eight held-out queries (including failed requests).
+Four independent repair processes were used for the two latest sampling timings.
+Full waves can spend bounded additional work to avoid a sequential tail; every
+actual repair evaluation is included in the reported counts. Model and query
+were fixed, but concurrent workloads on the Mac may affect wall time.
 The needle result is a repeated run on the same hidden molecule and
 budget, not a population-level estimate of optimization quality.
 

@@ -195,5 +195,12 @@ def test_parallel_repair_preserves_order_budgets_and_inventory():
     assert parallel.repaired == 4
     assert all(nx.utils.graphs_equal(a.graph,b.graph)
                for a,b in zip(serial.candidates,parallel.candidates))
+    # The final wave may repair surplus candidates, but only one is accepted.
+    one = model.generate_samples([4.], n_samples=1, max_attempts=4, proposal_draws=4,
+                                 use_feasibility=True, feasibility_repair_budget=16,
+                                 repair_workers=2, seed=5)
+    assert one.repaired == one.feasible == len(one.candidates) == 1
+    assert one.repair_attempted == 2
+    assert one.repair_evaluations <= 2*16
     with pytest.raises(ValueError, match="repair_workers"):
         model.generate_samples([4.],repair_workers=0,**kwargs)

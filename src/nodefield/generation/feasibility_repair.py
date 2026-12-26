@@ -6,7 +6,7 @@ gate or let a repair violate the decoder's hard typed inventory.
 from collections import Counter
 from dataclasses import replace
 from numbers import Integral
-from copy import copy, deepcopy
+from copy import deepcopy
 
 import numpy as np
 
@@ -19,15 +19,24 @@ class _RepairModel:
         self.decoder = model.decoder
         self.domain_adapter = None
         self.feasibility_estimator = model.ensure_feasibility()
-        context = deepcopy(model.context).to("cpu") if model.context is not None else None
-        adapter = copy(model.domain_adapter)
-        adapter.workers = 1
-        # Avoid process pools inside the process pool for known feature encoders.
+        # Serialize only the actual scorer (including its fitted reverse map),
+        # retaining its feedback terms exactly instead of recreating a closure.
+        # map_location moves any accelerator tensors in the scorer to CPU.
+        import io
+        import cloudpickle
+        import torch
+        buffer = io.BytesIO()
+        torch.save(model.scorer, buffer, pickle_module=cloudpickle)
+        buffer.seek(0)
+        self.scorer = torch.load(buffer, map_location="cpu", weights_only=False)
         from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
-        if type(adapter.kernel) is AbstractStructureNodeEncoder:
-            adapter.kernel = copy(adapter.kernel)
-            adapter.kernel.workers = 1
-        self.scorer = adapter.scorer(context)
+        for callback in (self.scorer.descriptor, self.scorer.embeddings):
+            adapter = getattr(callback, "__self__", None)
+            if adapter is not None:
+                adapter.workers = 1
+                if type(getattr(adapter, "kernel", None)) is AbstractStructureNodeEncoder:
+                    adapter.kernel.workers = 1
+
 
     def ensure_feasibility(self):
         return self.feasibility_estimator
@@ -194,12 +203,11 @@ class FeasibilityRepair:
         return (self.workers > 1 and type(self.model.decoder) is GenericTypedDecoder
                 and type(self.model.domain_adapter) is GraphAdapter
                 and type(scorer) is ReembeddingScorer
-                and getattr(scorer.feedback, "__qualname__", "") == "GraphAdapter.scorer.<locals>.feedback"
                 and all(callback is None or getattr(callback, "__self__", None) is self.model.domain_adapter
                         for callback in (scorer.descriptor, scorer.embeddings)))
 
     def _recover_wave(self, condition, candidates):
-        """Ordered independent repairs, with no speculative excess successes."""
+        """Ordered independent repairs; measure every launched search."""
         if len(candidates) < 2 or not self._parallel_supported():
             return [self.recover(condition, c) for c in candidates]
         from joblib.externals.loky import ProcessPoolExecutor
@@ -223,10 +231,27 @@ class FeasibilityRepair:
                 offset = 0
                 workers = self.workers if self._parallel_supported() else 1
                 while offset < len(rejected) and len(accepted) < limit:
-                    # At most the missing number of successes can be launched.
-                    width = min(workers, limit-len(accepted), len(rejected)-offset)
+                    # Full waves avoid serializing the difficult final sample.
+                    # Stop on the same ordered prefix as serial sampling; all
+                    # launched work is counted, including at most workers-1
+                    # extra searches in the final wave.
+                    width = min(workers, len(rejected)-offset)
                     wave = rejected[offset:offset+width]
-                    accepted.extend(c for c in self._recover_wave(condition, wave) if c is not None)
+                    state = deepcopy(self.rng.bit_generator.state)
+                    repaired = self._recover_wave(condition, wave)
+                    used = 0
+                    for used, fixed in enumerate(repaired, 1):
+                        if fixed is not None:
+                            accepted.append(fixed)
+                            if len(accepted) == limit:
+                                break
+                    if used < width:
+                        # Speculative successes were not admitted. Retain the
+                        # serial RNG stream for the next batch, but its actual
+                        # measured repair work remains in the counters.
+                        self.repaired -= sum(c is not None for c in repaired[used:])
+                        self.rng.bit_generator.state = state
+                        self.rng.integers(2**31, size=used)
                     offset += width
                     progress.update(width)
                     if self.verbose:

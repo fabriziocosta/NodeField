@@ -13,7 +13,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
         raise ValueError("Multiple draws require an explicit candidate scorer")
     from nodefield.generation.feasibility_repair import FeasibilityRepair
     repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter,
-                                       settings.seed if seed is None else seed)
+                                       settings.seed if seed is None else seed, workers=1)
     candidates = [[] for _ in q]
     for draw in range(settings.draws):
         proposals = self.propose(
@@ -56,6 +56,8 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
     repaired using measured node-local violations before resampling.
     The budget caps additional scored edits per rejected proposal.
     repair_workers controls concurrent independent repairs (1 is serial; None auto).
+    Full parallel waves may score up to workers-1 surplus repairs in the final
+    wave; all edit evaluations are counted and accepted samples keep serial order.
     If supplied, a request-local graph deduplicator rejects repeated final
     graphs within and across batches. Preserve feasible unique samples until
     the requested count is reached;
@@ -143,7 +145,7 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
     deduper = self._resolve_deduplicator(deduplicator, deduplicate)
     seed = settings.seed if seed is None else int(seed)
     from nodefield.generation.feasibility_repair import FeasibilityRepair
-    repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed)
+    repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed, workers=1)
     attempts = np.zeros(len(q), dtype=int)
     result = [None] * len(q)
     decoded = feasible = duplicates = 0
