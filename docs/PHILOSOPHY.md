@@ -302,9 +302,9 @@ may resolve the incompatibility by making a different graph.
 The next step is therefore to realize an actual object. In NodeField, a
 learned graph head proposes atom or node labels and pairwise edge scores;
 a shared unrestricted typed decoder turns those scores into a connected
-graph with the requested inventory. Learned structural support and independent
-domain-validity checks act on the realized graph, not on chemical constraints
-inside the solver. Realization is a
+graph with the requested inventory. Learned structural support acts on the
+realized graph; independent chemical-validity checks are evaluation only, not
+part of the construction or repair solver. Realization is a
 discrete act and may discard information from the continuous proposal.
 
 We can then re-encode the actual graph and ask a second question:
@@ -332,7 +332,9 @@ nodes participating in unsupported structures and preferentially explore
 local edits around them. The estimator identifies where the difficulty lies;
 the conditioning discrepancy determines whether a proposed correction still
 expresses the intention. A correction is returned only if the Boolean support
-check passes and hard domain constraints are preserved. This is optional
+check passes and the hard graph inventory and connectivity constraints are
+preserved. Independent domain validity is reported rather than enforced in
+this generic generation pipeline. This is optional
 inference-time repair, not learning: no model weights change. The same policy
 works with molecular or artificial structural decompositions. See
 [feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).

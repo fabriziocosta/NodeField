@@ -38,6 +38,31 @@ class IsomorphicIndex:
         return key
 
 
+class IsomorphicGraphDeduplicator:
+    """Request-local exact labeled graph identity, independent of domain validity."""
+
+    def __init__(self):
+        self.index = IsomorphicIndex()
+
+    def fit(self, graphs):
+        self.index = IsomorphicIndex()
+        for graph in graphs:
+            self.index.key(graph)
+        return self
+
+    def filter(self, graphs):
+        kept = []
+        for graph in graphs:
+            count = self.index.count
+            self.index.key(graph)
+            if self.index.count > count:
+                kept.append(graph)
+        return kept
+
+    def fit_filter(self, graphs):
+        return self.fit([]).filter(graphs)
+
+
 def connected_simple(graph, minimum, maximum):
     return (
         isinstance(graph, nx.Graph)

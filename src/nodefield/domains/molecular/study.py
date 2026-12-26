@@ -134,7 +134,7 @@ class MolecularStudy:
             raise ValueError("Custom node representation and root-projection options are mutually exclusive")
 
     def make_generic_decoder(self):
-        """Supply only labels and a final validity predicate to the shared decoder."""
+        """Supply only label vocabularies to the unrestricted shared decoder."""
         return make_generic_molecular_decoder()
 
     def optimization_space(self, model, seeds, settings):
@@ -233,6 +233,10 @@ class MolecularStudy:
             examples, workers=self.workers, batch_size=batch_size, verbose=verbose)
         return self.feasibility_estimator
 
+    def feasibility_is_current(self, estimator):
+        from .feasibility import PATH_LEVEL
+        return PATH_LEVEL in estimator.estimator_names
+
     def ensure_feasibility(self, run, provenance, *, workers=None, verbose=0):
         """Load the saved filter or fit it on the original training split."""
         from .feasibility import load_or_fit_feasibility
@@ -241,7 +245,7 @@ class MolecularStudy:
                                        verbose=verbose)
 
     def make_deduplicator(self):
-        """Fresh duplicate index for one molecular sampling request."""
+        """Fresh exact typed-graph duplicate index; no chemistry validation."""
         from .feasibility import make_molecular_deduplicator
         return make_molecular_deduplicator()
 

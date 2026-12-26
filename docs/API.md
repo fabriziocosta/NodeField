@@ -522,12 +522,12 @@ the training split. If the estimator was fit on q/N, use
   a refiner. Hard graph construction constraints are distinct from learned support.
 
 Both domains now use the unrestricted `GenericTypedDecoder`. The molecular
-adapter supplies label vocabularies and an independent final RDKit validity
-predicate, not a chemical valence constraint in the solver. Existing saved
-models retain their archived decoder until explicitly switched with
-`model.use_generic_decoder()`; the molecular generation notebook switches
-automatically. The learned support estimator can guide edits on invalid
-intermediate graphs. No invalid molecule is returned.
+adapter supplies label vocabularies, not a chemical valence constraint or
+validity predicate in the solver. Existing saved models retain their archived
+decoder until explicitly switched with `model.use_generic_decoder()`; the
+molecular generation notebook switches automatically. Learned structural
+support alone guides repair and gates acceptance. RDKit validity is measured
+after generation, so a learned false positive is visible rather than excluded.
 
 ## Further workflows
 
@@ -616,7 +616,7 @@ test assignment is unchanged.
 
 ### Optional Boolean molecular feasibility
 
-Fit the five-level structural support estimator using only the original
+Fit the six-level structural support estimator using only the original
 training corpus, then save the fitted NodeField as usual:
 
 ```python
@@ -643,15 +643,19 @@ the final batch are ranked by the existing conditioning scorer. Pass
 `proposal_draws=1` when an external oracle should score individual accepted
 samples without surplus pre-ranking; the proposal cap still applies. The returned
 statistics distinguish decoder failures, feasibility rejections, and duplicate
-rejections. The optional request-local deduplicator uses AbstractGraph's
-existing index with canonical non-isomeric SMILES as its molecular identity,
-so relabelled nodes or equivalent aromatic bond arrangements are not counted
-as new samples. Notebook 04 enables `DEDUPLICATE=True` independently of feasibility.
+rejections. The optional request-local deduplicator uses a
+shared exact typed-graph isomorphism index, so relabelled nodes are not counted
+as new samples. This does not collapse chemically equivalent but non-isomorphic
+Kekulé arrangements and does not require RDKit or valid SMILES. Notebook 04 enables `DEDUPLICATE=True` independently of feasibility.
 
 Notebooks 02 and 04 select this option by default; turn
 `USE_FEASIBILITY=False` to disable it. For older saved models, notebook 04
 fits and caches a filter using only the original training split, leaving the
-model archive and checksum untouched.
+model archive and checksum untouched. A saved five-level estimator is extended
+with just the new labeled three-edge path support, cached beside that archive.
+The path decomposition represents all simple paths of exactly three edges
+with node and edge labels; it learns from positive examples rather than
+hard-coding forbidden cumulene chains.
 
 ### Optional node-local feasibility repair at generation time
 
@@ -678,8 +682,9 @@ When too few initial draws pass, the existing local search ranks edits
 touching high-violation nodes, retaining random exploration. It preserves
 node type inventory, node/edge counts, connectivity and hard decoder
 edge-type inventories. In unrestricted molecular decoding, chemically invalid
-intermediate graphs are allowed so the radius-1 learned support can guide
-repair; an independent final RDKit check is mandatory. It uses the
+graphs are allowed during and after repair: labeled radius-1 and three-edge
+path support provide learned constraints. RDKit is strictly report-only.
+The repair uses the
 same actual-graph conditioning discrepancy to score edits and accepts
 only a zero-violation graph passing the original Boolean predicate, with
 at most 0.025 additional conditioning discrepancy relative to its initial
@@ -694,8 +699,9 @@ The [artificial 02](../notebooks/artificial/02_generate.ipynb) and
 [molecular 04](../notebooks/molecular/04_generate.ipynb) generation notebooks
 enable it by default with budgets 24 and 96 respectively. The latter is
 higher because unrestricted decoding makes more rejected initial proposals.
-Statistics report `initially_domain_valid` and `raw_domain_invalid` separately
-from the learned support checks.
+The generation statistics refer to learned support, not RDKit validation.
+The notebook independently reports the fraction RDKit-valid among returned
+graphs and shows the decoded structure even when SMILES conversion fails.
 See [feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).
 Turn off repair for matched rejection-only baselines, or disable
 feasibility entirely to study the unassisted generator.

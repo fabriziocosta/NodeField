@@ -269,3 +269,15 @@ def test_generation_notebooks_enable_optional_local_repair():
             assert "model.use_generic_decoder()" in source
         assert "feasibility_repair_budget=FEASIBILITY_REPAIR_BUDGET" in source
         assert "model.generate_samples(" in source
+
+
+def test_report_draws_invalid_graph_with_independent_feasibility_status():
+    pytest.importorskip("rdkit")
+    from nodefield.experiments.reporting import _molecule_for_report, show_conditioned_molecules
+    row = {"query": 0, "valid": False, "smiles": None, "relative_l2": .3,
+           "violations": 0, "nodes": [[0, {"label": "O"}],
+           *[[i, {"label": "C"}] for i in range(1, 4)]],
+           "edges": [[0, i, {"label": "single"}] for i in range(1, 4)]}
+    assert _molecule_for_report(row).GetNumAtoms() == 4
+    assert show_conditioned_molecules({"reference_smiles": "CCO", "reference_nodes": 3,
+                                       "rows": [row]}, n_cols=2) is not None

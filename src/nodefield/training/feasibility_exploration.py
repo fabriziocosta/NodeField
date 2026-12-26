@@ -124,7 +124,7 @@ class _PrioritizedStates:
 
 def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelity,
                         candidate_filter=None, batch_size=8, stop_on_feasible=False,
-                        search_space=None, final_filter=None):
+                        search_space=None):
     """Compare gate/count/local policies under the same scored-candidate budget.
 
     Candidates are ordered with the first decoded draw as the baseline.
@@ -143,8 +143,17 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
     from nodefield.optimization.spaces import LabelledGraphSpace
     factory = getattr(model.domain_adapter, "optimization_space", None)
     seeds = [c.graph for c in candidates]
-    space = (search_space if search_space is not None else
-             factory(model, seeds, opt) if callable(factory) else LabelledGraphSpace(model, seeds, opt))
+    decoder = getattr(model, "decoder", None)
+    node_labels = getattr(decoder, "node_labels", None)
+    edge_labels = getattr(decoder, "edge_labels", None)
+    if search_space is not None:
+        space = search_space
+    elif node_labels is not None or edge_labels is not None:
+        # The unrestricted decoder's vocabulary is sufficient for repair;
+        # do not invoke domain validity or canonical chemistry in search.
+        space = LabelledGraphSpace(model, seeds, opt, node_labels=node_labels, edge_labels=edge_labels)
+    else:
+        space = factory(model, seeds, opt) if callable(factory) else LabelledGraphSpace(model, seeds, opt)
     seen, archive = set(), []
     estimator = model.ensure_feasibility()
     # Learned support is soft during exploration. Any separately supplied
@@ -228,7 +237,6 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
                 and r.fidelity <= initial.fidelity + guidance.max_fidelity_degradation
                 and estimator.predict([r.candidate.graph])[0]
                 and model._accepted([r.candidate], candidate_filter)[0]
-                and model._accepted([r.candidate], final_filter)[0]
                 for r in archive[-len(pending):]):
             break
 
@@ -240,8 +248,7 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
     selected = None
     for r in feasible:
         if (estimator.predict([r.candidate.graph])[0]
-                and model._accepted([r.candidate], candidate_filter)[0]
-                and model._accepted([r.candidate], final_filter)[0]):
+                and model._accepted([r.candidate], candidate_filter)[0]):
             selected = r
             break
     if selected is None:

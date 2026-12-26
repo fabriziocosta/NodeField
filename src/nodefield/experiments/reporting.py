@@ -89,12 +89,36 @@ def show_molecular_training(examples, limit=14, *, n_cols=7):
                                 legends=legends, subImgSize=(230, 175))
 
 
-def show_molecular(metrics, limit=12):
+def _molecule_for_report(row):
+    """Draw a raw typed graph even when RDKit reports it as chemically invalid."""
     from rdkit import Chem
+    from rdkit.Chem import rdDepictor
+    if row.get("smiles"):
+        return Chem.MolFromSmiles(row["smiles"])
+    if not row.get("nodes") or not row.get("edges"):
+        return None
+    bond_types = {"single": Chem.BondType.SINGLE, "double": Chem.BondType.DOUBLE,
+                  "triple": Chem.BondType.TRIPLE, "aromatic": Chem.BondType.AROMATIC}
+    try:
+        molecule = Chem.RWMol()
+        ids = {u: molecule.AddAtom(Chem.Atom(attrs["label"])) for u, attrs in row["nodes"]}
+        for u, v, attrs in row["edges"]:
+            molecule.AddBond(ids[u], ids[v], bond_types[attrs["label"]])
+        result = molecule.GetMol()
+        result.UpdatePropertyCache(strict=False)
+        rdDepictor.Compute2DCoords(result)
+        return result
+    except (RuntimeError, ValueError, KeyError):
+        return None
+
+
+def show_molecular(metrics, limit=12):
     from rdkit.Chem import Draw
     rows = metrics["rows"][:limit]
-    mols = [Chem.MolFromSmiles(r["smiles"]) if r.get("smiles") else None for r in rows]
-    labels = [f'{r["query"]}: L2={r["relative_l2"]:.3f}' if r["valid"] else "Invalid" for r in rows]
+    mols = [_molecule_for_report(r) for r in rows]
+    labels = [
+        (f'{r["query"]}: L2={r["relative_l2"]:.3f}' if r.get("relative_l2") is not None else str(r["query"]))
+        + ("" if r["valid"] else " | RDKit invalid") for r in rows]
     return Draw.MolsToGridImage(mols, molsPerRow=min(4, len(rows)), legends=labels, subImgSize=(245, 190))
 
 
@@ -114,15 +138,16 @@ def show_conditioned_molecules(metrics, *, n_cols=4):
             return title
         status = "Feasible" if count == 0 else "Infeasible"
         unit = "violation" if count == 1 else "violations"
-        return f"{title} | {status} | {count} {unit}"
+        return f"{title}\n{status} | {count} {unit}"
 
     molecules = [Chem.MolFromSmiles(metrics["reference_smiles"])]
     labels = [legend(f'Reference · {metrics["reference_nodes"]} nodes',
                      metrics.get("reference_violations"))]
     for row in metrics["rows"]:
-        molecules.append(Chem.MolFromSmiles(row["smiles"]) if row.get("smiles") else None)
-        distance = f'L2={row["relative_l2"]:.3f}' if row["valid"] else "invalid"
-        labels.append(legend(distance, row.get("violations")))
+        molecules.append(_molecule_for_report(row))
+        distance = f'L2={row["relative_l2"]:.3f}' if row.get("relative_l2") is not None else "No graph"
+        validity = "RDKit valid" if row["valid"] else "RDKit invalid"
+        labels.append(legend(f"{distance} | {validity}", row.get("violations")))
     return Draw.MolsToGridImage(molecules, molsPerRow=min(n_cols, len(molecules)),
                                legends=labels, subImgSize=(260, 210))
 

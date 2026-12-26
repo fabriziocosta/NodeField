@@ -13,15 +13,35 @@ import numpy as np
 from nodefield.representation.structural_feasibility import StructuralFeasibilityEstimator
 
 
+PATH_LEVEL = "path3"
+
+
+def three_edge_paths(graph):
+    """Enumerate every unoriented simple three-edge path by its middle edge."""
+    return [[(a, b), (b, c), (c, d)]
+            for b, c in graph.edges()
+            for a in graph.neighbors(b) if a != c
+            for d in graph.neighbors(c) if d != b and d != a]
+
+
+def labeled_three_edge_paths(abstract_graph):
+    """Materialize edge-induced paths, preserving node and edge labels."""
+    from abstractgraph.operators import apply_local_edge_decomposition
+    return apply_local_edge_decomposition(
+        abstract_graph, three_edge_paths, source_operator=labeled_three_edge_paths,
+        params={"number_of_edges": 3}, skip_empty=True)
+
+
 class MolecularFeasibilityEstimator(StructuralFeasibilityEstimator):
     """Molecular specialization; preserved class identity for saved estimators."""
 
 
 def build_molecular_feasibility_estimator(
     *, unlabeled_radius=2, valence_radius=1, unlabeled_nbits=19,
-    valence_nbits=19, cycle_nbits=19, parallel=True, backend="loky", n_jobs=None,
+    valence_nbits=19, cycle_nbits=19, path_nbits=19, parallel=True, backend="loky", n_jobs=None,
+    include_path=True,
 ):
-    """Build the existing five-level Boolean molecular structural filter."""
+    """Build molecular structural support, including labeled three-edge paths."""
 
     from abstractgraph.operators import (
         neighborhood, cycle, compose, connected_component, unlabel, merge,
@@ -35,8 +55,7 @@ def build_molecular_feasibility_estimator(
             parallel=parallel, backend=backend, n_jobs=n_jobs,
         )
 
-    return MolecularFeasibilityEstimator(
-        [
+    children = [
             estimator(neighborhood(radius=valence_radius), valence_nbits),
             estimator(cycle(), cycle_nbits),
             estimator(compose(connected_component(), unlabel(), merge(use_edges=True),
@@ -44,12 +63,16 @@ def build_molecular_feasibility_estimator(
             estimator(compose(neighborhood(radius=unlabeled_radius), unlabel()), unlabeled_nbits),
             estimator(compose(combination(number_of_elements=(2,3), distance=0), cycle(), unlabel()),
                       cycle_nbits),
-        ],
-        estimator_names=["valence", "cycle", "aromatic", "structure", "cycle_composition"],
-        parallel=parallel,
-    )
+        ]
+    names = ["valence", "cycle", "aromatic", "structure", "cycle_composition"]
+    if include_path:
+        children.append(estimator(labeled_three_edge_paths, path_nbits))
+        names.append(PATH_LEVEL)
+    return MolecularFeasibilityEstimator(children, estimator_names=names, parallel=parallel)
 
-def fit_molecular_feasibility(examples, *, workers=1, batch_size=2048, verbose=0):
+
+def fit_molecular_feasibility(examples, *, workers=1, batch_size=2048, verbose=0,
+                              only_path=False):
     """Learn the union of all observed fragment features, in bounded batches.
 
     Each child estimator forbids buckets absent from training. Intersecting
@@ -65,12 +88,16 @@ def fit_molecular_feasibility(examples, *, workers=1, batch_size=2048, verbose=0
     estimator = build_molecular_feasibility_estimator(
         parallel=workers > 1, n_jobs=workers, backend="loky",
     )
+    if only_path:
+        estimator = MolecularFeasibilityEstimator([estimator.feasibility_estimators[-1]],
+                                                  estimator_names=[PATH_LEVEL], parallel=workers > 1)
     stream = iter(examples)
     forbidden = None
     count = 0
     with parallel_config(backend="loky", inner_max_num_threads=1):
         with tqdm(total=length_hint(stream) or None,
-                  desc="Fit feasibility", unit="graph", disable=not verbose) as progress:
+                  desc="Fit labeled three-edge paths" if only_path else "Fit feasibility",
+                  unit="graph", disable=not verbose) as progress:
             while batch := list(islice(stream, batch_size)):
                 graphs = [typed_graph(c.atoms, c.adjacency) for c in batch]
                 estimator.fit(graphs)
@@ -104,25 +131,40 @@ def load_or_fit_feasibility(study, run, provenance, *, workers=1, verbose=0):
     from .study import _cases
 
     fitted = getattr(study, "feasibility_estimator", None)
-    if fitted is not None:
+    if fitted is not None and PATH_LEVEL in fitted.estimator_names:
         return fitted
     run = Path(run)
     manifest = json.loads((run / "manifest.json").read_text())
     token = manifest["model_sha256"]
-    cache = run / f"feasibility-{token}.pkl"
+    cache = run / f"feasibility-path3-{token}.pkl"
     if cache.exists():
         with cache.open("rb") as stream:
             study.feasibility_estimator = load_trusted_artifact(stream)
         return study.feasibility_estimator
+    legacy_cache = run / f"feasibility-{token}.pkl"
+    if fitted is None and legacy_cache.exists():
+        with legacy_cache.open("rb") as stream:
+            fitted = load_trusted_artifact(stream)
+        if PATH_LEVEL in fitted.estimator_names:
+            study.feasibility_estimator = fitted
+            return fitted
     examples = _cases(provenance["path"], provenance["train_count"], False,
                       provenance["seed"], provenance["min_size"], provenance["max_size"],
                       validation_fraction=provenance.get("validation_fraction", 0.))
-    fitted = fit_molecular_feasibility(examples, workers=workers, verbose=verbose)
-    if fitted.training_count != provenance["train_count"]:
+    updated = fit_molecular_feasibility(examples, workers=workers, verbose=verbose,
+                                        only_path=fitted is not None)
+    if updated.training_count != provenance["train_count"]:
         # For a streaming manifest, train_count was only a requested cap.
-        # Avoid fitting silently from a shortened in-memory training split.
         if not provenance.get("streaming"):
             raise RuntimeError("Original molecular training split is no longer available")
+    if fitted is not None:
+        if updated.training_count != fitted.training_count:
+            raise RuntimeError("Path support must use the original fitted training split")
+        fitted.feasibility_estimators.extend(updated.feasibility_estimators)
+        fitted.estimator_names.append(PATH_LEVEL)
+        fitted.active_mask = np.r_[fitted.active_mask, True]
+    else:
+        fitted = updated
     temporary = cache.with_name(f".{cache.name}.{uuid.uuid4().hex}.tmp")
     try:
         with temporary.open("wb") as stream:
@@ -135,11 +177,6 @@ def load_or_fit_feasibility(study, run, provenance, *, workers=1, verbose=0):
 
 
 def make_molecular_deduplicator():
-    """Reuse AbstractGraph's duplicate index with exact molecular keys.
-
-    Canonical non-isomeric SMILES avoids bounded hash collisions and identifies
-    equivalent aromatic bond representations. The index is request-local.
-    """
-    from abstractgraph.hashing import GraphHashDeduper
-    from .adapter import canonical_molecular_identity
-    return GraphHashDeduper(hash_func=canonical_molecular_identity, parallel=False)
+    """Exact typed-graph isomorphism, without chemical validity or SMILES."""
+    from nodefield.optimization.spaces import IsomorphicGraphDeduplicator
+    return IsomorphicGraphDeduplicator()

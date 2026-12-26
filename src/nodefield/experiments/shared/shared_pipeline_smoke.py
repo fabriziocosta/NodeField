@@ -11,7 +11,7 @@ import numpy as np
 import torch
 import networkx as nx
 from nodefield.domains.artificial.adapter import ArtificialRequestPlanner, GenericTypedDecoder
-from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, ELEMENTS, valid_molecular_graph
+from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, ELEMENTS
 from nodefield.pipeline import (
     NodeField,
     PipelineSettings,
@@ -90,11 +90,9 @@ def run_smoke():
         settings=settings,
     )
     mh = m.fit(lambda: [batch])
-    # The unrestricted decoder can propose chemically invalid graphs; for this
-    # installation-only test, verify raw connected inventories separately.
-    molecular = [m.decoder.decode_raw(p) for p in m.propose(mq, seed=914)]
-    checked = m.generate(mq, seed=914)
-    assert all(c is None or valid_molecular_graph(c.graph) for c in checked)
+    # The unrestricted decoder returns connected typed graphs, independent of
+    # chemical validation (which is performed only in molecular reporting).
+    molecular = m.generate(mq, seed=914)
     assert len(ah) == len(mh) == 6
     for candidates, request in ((artificial, aplan), (molecular, mplan(mq))):
         for c, n, e in zip(candidates, request.node_counts, request.edge_counts):

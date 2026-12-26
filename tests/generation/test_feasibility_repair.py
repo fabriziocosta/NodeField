@@ -99,7 +99,7 @@ def test_repair_preserves_hard_edge_inventory():
     assert sorted(d["label"] for _, _, d in result.candidates[0].graph.edges(data=True)) == [1, 1, 2]
 
 
-def test_unrestricted_molecular_decoder_can_repair_chemically_invalid_start():
+def test_unrestricted_molecular_decoder_repairs_without_consulting_rdkit(monkeypatch):
     pytest.importorskip("rdkit")
     from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, valid_molecular_graph
     from nodefield.domains.molecular.features import ELEMENTS
@@ -131,13 +131,28 @@ def test_unrestricted_molecular_decoder_can_repair_chemically_invalid_start():
     raw = model.decoder.decode_raw(proposal)
     assert raw.graph.degree(0) == 3
     assert not valid_molecular_graph(raw.graph)
-    assert model.decoder(proposal) is None
-    assert model.generate([[1.]], use_feasibility=False) == [None]
-    result = model.generate_samples([1.], n_samples=1, max_attempts=1,
-        use_feasibility=True, feasibility_repair_budget=32, seed=5)
-    assert result.repaired == 1
-    assert result.statistics["raw_domain_invalid"] == 1
-    assert result.statistics["initially_domain_valid"] == 0
+    assert model.decoder(proposal) is not None
+    from nodefield.domains.molecular import adapter
+    def forbidden(*args, **kwargs):
+        raise AssertionError("RDKit chemistry must not be consulted during decode, repair or dedup")
+    from nodefield.domains.molecular.feasibility import make_molecular_deduplicator
+    model.domain_adapter.make_deduplicator = make_molecular_deduplicator
+    with monkeypatch.context() as m:
+        m.setattr(adapter, "molecule", forbidden)
+        # With learned feasibility disabled, an invalid graph must be returned.
+        assert model.generate([[1.]], use_feasibility=False)[0] is not None
+        result = model.generate_samples([1.], n_samples=1, max_attempts=1,
+            use_feasibility=True, feasibility_repair_budget=32, seed=5, deduplicate=True)
+        assert result.repaired == 1
+        # If the learned estimator misses the invalidity, it is accepted, not hidden.
+        class Permissive(Support):
+            def node_violations(self, graphs):
+                return [np.zeros(len(g)) for g in graphs]
+        model.domain_adapter.feasibility_estimator = Permissive()
+        accepted = model.generate_samples([1.], n_samples=1, max_attempts=1,
+            use_feasibility=True, feasibility_repair_budget=32, seed=5, deduplicate=True)
+        assert accepted.repaired == 0 and len(accepted.candidates) == 1
+    assert not valid_molecular_graph(accepted.candidates[0].graph)
     graph = result.candidates[0].graph
     assert valid_molecular_graph(graph)
     assert model.feasibility_estimator.predict([graph])[0]

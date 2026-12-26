@@ -69,12 +69,11 @@ def valid_molecular_graph(graph):
 
 
 def make_generic_molecular_decoder():
-    """Shared graph decoder with label vocabulary and independent validation only."""
+    """Shared unrestricted graph decoder; labels are the only domain input."""
     from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
     return GenericTypedDecoder(
         enforce_node_inventory=True, enforce_edge_inventory=False,
         node_labels=tuple(ELEMENTS), edge_labels=tuple(BONDS.values()),
-        graph_validator=valid_molecular_graph,
     )
 
 

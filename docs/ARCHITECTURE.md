@@ -64,20 +64,23 @@ flowchart LR
 The discrete decoding stage has two distinct responsibilities: construct a graph
 that satisfies the hard reconstruction constraints, then optionally check and
 repair its learned structural support. Both artificial and molecular domains use
-the same repair policy and generic typed moves. The molecular adapter supplies
-an independent final RDKit validity predicate; it does not constrain the
-construction or intermediate repair moves.
+the same repair policy and generic typed moves. RDKit is used only to report
+chemical validity afterwards; it does not participate in construction,
+repair, acceptance, or typed-graph deduplication.
 
 - The structural feasibility estimator is fitted on real training graphs and
   kept fixed. It returns a Boolean decision and counts of unsupported structural
-  features incident to each node.
+  features incident to each node. Molecular support includes labeled radius-1
+  neighborhoods, labeled cycles, aromatic fragments, unlabeled radius-2
+  neighborhoods, overlapping-cycle compositions, and labeled three-edge paths.
+  The path support distinguishes repeated bond sequences without a chemical rule.
 - A rejected decoded graph is a starting point for repair. The search examines
   edge relocations, endpoint exchanges and bond/edge-type changes, prioritizing
   edits touching nodes with higher violation counts while retaining random
   exploration. Hard node/edge counts, node inventory and enforced edge-type
-  inventory remain fixed. Intermediate molecular structures may be chemically
-  invalid: learned support guides their correction, and only the final molecule
-  must pass independent RDKit validation.
+  inventory remain fixed. Molecular structures may be chemically invalid:
+  learned support guides their correction, but the final chemical-validity
+  measurement is not a gate. An estimator false positive remains visible.
 - Each candidate is assessed on the actual graph, using the same conditioning
   discrepancy as ordinary generation plus the normalized violation count. The
   final repair must pass the Boolean predicate and cannot increase the original
@@ -104,7 +107,9 @@ In a small matched follow-up on 24 proposals from one saved molecular model
 and one held-out condition, the unrestricted decoder returned 4 chemically valid
 raw graphs and zero passing learned support. Learned repair recovered 2/24
 at budget 24 and 11/24 at budget 96, each independently chemically valid and
-passing learned support. This demonstrates the mechanism, not a general
+passing learned support, with the earlier validation gate still enabled.
+That gate has now been removed so chemical validity is an independent report.
+This demonstrates the mechanism, not a general
 quality or efficiency advantage. Its benefit on artificial graphs remains unproven.
 
 ## Molecular node representation

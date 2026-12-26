@@ -311,13 +311,6 @@ class GenericTypedDecoder:
     enforce_edge_inventory: bool = True
     node_labels: tuple | None = None
     edge_labels: tuple | None = None
-    graph_validator: object = None
-
-    def valid_graph(self, graph):
-        """Independent final validation, never a construction constraint."""
-        validator = getattr(self, "graph_validator", None)
-        return validator is None or bool(validator(graph))
-
     @staticmethod
     def _assign_types(prob, counts):
         """MAP assignment of types under an optional exact count inventory."""
@@ -362,8 +355,7 @@ class GenericTypedDecoder:
         return GraphCandidate(graph, proposal, diag)
 
     def __call__(self, proposal: NodeProposal):
-        candidate = self.decode_raw(proposal)
-        return candidate if self.valid_graph(candidate.graph) else None
+        return self.decode_raw(proposal)
 
     def relabel(self, candidate: GraphCandidate, labels: np.ndarray) -> GraphCandidate:
         """Node labels do not constrain generic connectivity; reuse the solve."""
@@ -371,6 +363,4 @@ class GenericTypedDecoder:
         vocabulary = getattr(self, "node_labels", None)
         nx.set_node_attributes(graph, {i: int(label) if vocabulary is None else vocabulary[int(label)]
                                        for i, label in enumerate(labels)}, "label")
-        if not self.valid_graph(graph):
-            return None
         return GraphCandidate(graph, candidate.proposal, candidate.diagnostics)

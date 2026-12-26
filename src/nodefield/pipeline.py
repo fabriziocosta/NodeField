@@ -110,7 +110,6 @@ class SampleResult:
     repaired: int = 0
     repair_evaluations: int = 0
     repair_edit_attempts: int = 0
-    raw_domain_invalid: int = 0
 
     @property
     def statistics(self):
@@ -118,8 +117,6 @@ class SampleResult:
                     max_attempts=self.max_attempts, attempts=self.attempts,
                     decoded=self.decoded, feasible=self.feasible,
                     initially_feasible=self.feasible-self.repaired,
-                    initially_domain_valid=self.decoded-self.raw_domain_invalid,
-                    raw_domain_invalid=self.raw_domain_invalid,
                     repair_attempted=self.repair_attempted, repaired=self.repaired,
                     repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts,
                     rejected_invalid=self.attempts-self.decoded,
@@ -145,7 +142,6 @@ class PopulationSampleResult:
     repaired: int = 0
     repair_evaluations: int = 0
     repair_edit_attempts: int = 0
-    raw_domain_invalid: int = 0
 
     @property
     def statistics(self):
@@ -154,8 +150,6 @@ class PopulationSampleResult:
                     attempts=int(self.attempts.sum()), decoded=self.decoded,
                     feasible=self.feasible, rejected_duplicates=self.duplicates,
                     initially_feasible=self.feasible-self.repaired,
-                    initially_domain_valid=self.decoded-self.raw_domain_invalid,
-                    raw_domain_invalid=self.raw_domain_invalid,
                     repair_attempted=self.repair_attempted, repaired=self.repaired,
                     repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts)
 
@@ -479,12 +473,14 @@ class NodeField:
     def ensure_feasibility(self, *, verbose=0):
         """Return the fitted estimator, or recover it from a loaded run."""
         estimator = self.feasibility_estimator
-        if estimator is not None:
-            return estimator
         adapter = getattr(self, "domain_adapter", None)
         ensure = getattr(adapter, "ensure_feasibility", None)
         run = getattr(self, "_loaded_run", None)
         dataset = getattr(self, "_loaded_provenance", None)
+        current = getattr(adapter, "feasibility_is_current", None)
+        if estimator is not None and (not callable(current) or current(estimator)
+                                      or run is None or dataset is None):
+            return estimator
         if ensure is None or run is None or dataset is None:
             raise ValueError("No fitted feasibility estimator; fit it on training examples first")
         return ensure(run, dataset, verbose=verbose)
@@ -758,9 +754,7 @@ class NodeField:
             score = self._score(condition, [best])[0]
         for _ in range(self.settings.generation.refine_rounds):
             proposed = self._validate_candidate(self.refiner(condition, best), best.proposal)
-            validator = getattr(self.decoder, "valid_graph", None)
-            if (proposed is None or (callable(validator) and not validator(proposed.graph))
-                    or not self._accepted([proposed], candidate_filter)[0]):
+            if proposed is None or not self._accepted([proposed], candidate_filter)[0]:
                 break
             value = self._score(condition, [proposed])[0]
             if value >= score:
