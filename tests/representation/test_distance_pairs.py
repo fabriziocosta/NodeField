@@ -127,3 +127,21 @@ def test_operator_can_coarsen_bond_labels_but_preserve_node_labels():
     np.testing.assert_array_equal(a.toarray(),b.toarray())
     h.nodes[0]["label"]="O"
     assert (a!=operator_distance_pair_features(h,nbits=12,use_edge_labels=False)).nnz>0
+
+
+def test_parallel_operator_transform_matches_batched_original_and_serial_pairs():
+    from nodefield import operator_distance_pair_features
+    from scipy.sparse import hstack
+    graphs=[nx.path_graph(n) for n in (4,5,6,7,8)]
+    for graph in graphs:
+        nx.set_node_attributes(graph,{u:'O' if u%3==0 else 'C' for u in graph},'label')
+        nx.set_edge_attributes(graph,'single','label')
+    base=labeled_abstract_node_transformer(nbits=6,workers=2)
+    wrapper=DistancePairNodeTransformer(base,intervals=((1,1),(2,4),(5,7)),pair_nbits=8)
+    original=base.transform(graphs)
+    result=wrapper.transform(graphs)
+    for graph,raw,actual in zip(graphs,original,result):
+        expected=hstack((raw,operator_distance_pair_features(graph,intervals=wrapper.intervals,nbits=8))).toarray()
+        np.testing.assert_array_equal(actual.toarray(),expected)
+    assert base.n_jobs==2
+    np.testing.assert_array_equal(wrapper.transform(graphs[:1])[0].toarray(),result[0].toarray())

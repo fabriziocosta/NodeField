@@ -9,9 +9,9 @@ from nodefield import NodeField
 from .abstract_anchor_refinement import _study_data
 
 
-def _distinct_rows(a, tol=1e-8):
+def _row_distances(a):
     a=csr_matrix(a).toarray() if hasattr(a,'toarray') else np.asarray(a)
-    return pdist(a,'euclidean')>tol
+    return pdist(a,'euclidean')
 
 
 def _same_rooted_role(g,u,v):
@@ -39,20 +39,29 @@ def compare_role_identifiability(reference_arm, arms, output, *, queries=None):
     if queries is not None:refs=refs[:queries]
     models={name:NodeField.load(Path(path)/'model.pkl',device='cpu') for name,path in arms.items()}
     base=next(iter(models.values())).domain_adapter
-    graphs=base.graphs(refs)
+    graphs=list(base.graphs(refs))
+    raw_rows={name:m.domain_adapter.node_transformer.transform(graphs) for name,m in models.items()}
+    projected_rows={name:m.domain_adapter.embeddings(graphs) for name,m in models.items()}
     rows=[]
     for query,g in enumerate(graphs):
         nodes=list(g);u,v=np.triu_indices(len(nodes),1)
-        raw={name:_distinct_rows(m.domain_adapter.node_transformer.transform([g])[0]) for name,m in models.items()}
-        projected={name:_distinct_rows(m.domain_adapter.embeddings([g])[0],tol=1e-5) for name,m in models.items()}
+        raw={name:_row_distances(values[query]) for name,values in raw_rows.items()}
+        projected={name:_row_distances(values[query]) for name,values in projected_rows.items()}
+        same_label=np.asarray([g.nodes[nodes[i]].get('label')==g.nodes[nodes[j]].get('label') for i,j in zip(u,v)])
         # Check every pair, including already-separated pairs, so we can
         # detect an accidental split of an automorphic node role.
         same=np.asarray([_same_rooted_role(g,nodes[i],nodes[j]) for i,j in zip(u,v)],dtype=bool)
         for name in models:
+            rp=raw[name]>1e-8
+            pp=projected[name]>1e-5
+            distances=projected[name][~same]
+            median=np.median(distances) if len(distances) else 0.
             rows.append(dict(query=query,variant=name,pairs=len(u),distinct_roles=int((~same).sum()),
-                automorphic_pairs=int(same.sum()),raw_unresolved=int((~raw[name]&~same).sum()),
-                projected_unresolved=int((~projected[name]&~same).sum()),
-                raw_split_automorphic=int((raw[name]&same).sum()),
-                projected_split_automorphic=int((projected[name]&same).sum())))
+                automorphic_pairs=int(same.sum()),raw_unresolved=int((~rp&~same).sum()),
+                raw_unresolved_same_label=int((~rp&~same&same_label).sum()),
+                projected_unresolved=int((~pp&~same).sum()),
+                projected_near_ties=int((distances<.1*median).sum()) if median else len(distances),
+                raw_split_automorphic=int((rp&same).sum()),
+                projected_split_automorphic=int((pp&same).sum())))
     table=pd.DataFrame(rows);Path(output).parent.mkdir(parents=True,exist_ok=True);table.to_csv(output,index=False)
     return table

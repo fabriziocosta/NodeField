@@ -138,3 +138,15 @@ RDKit validity (62.5% to 46.9%, versus 63.0% for edge-only). This is evidence
 against optimising the noisy distance head directly at inference. Its
 stronger role is as a training regularizer. The production decoder is
 unchanged.
+
+### Efficient exact construction
+
+For the concrete AbstractGraph node transformer, the base decomposition
+and the pair decomposition now execute together in the same independent
+graph worker. Unlike two separate parallel passes, this avoids repeatedly
+reconfiguring worker pools. On a 512-molecule, four-batch smoke benchmark
+with three CPU workers, the fused path took 19.0 seconds versus 25.8
+seconds for separate passes (27% less elapsed time under concurrent
+experiment load), producing exactly equal sparse feature matrices.
+Other supplied transformers retain their own batched transformation
+semantics. This change does not alter any feature or trained model.

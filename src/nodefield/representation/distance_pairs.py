@@ -8,6 +8,7 @@ distance two from distance six. No node identifiers enter the feature key.
 from __future__ import annotations
 
 from contextlib import nullcontext
+from copy import copy
 from functools import lru_cache
 from hashlib import blake2b
 from numbers import Integral
@@ -207,6 +208,13 @@ def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8, inter
         shells.append(adjacency@folded)
     return hstack(shells,format="csr")
 
+def _embed_with_operator_pairs(graph, transformer, max_distance, nbits, intervals, use_labels, use_edge_labels):
+    """One process owns both exact decompositions of a graph."""
+    base = transformer.transform([graph])[0]
+    pairs = operator_distance_pair_features(graph, max_distance=max_distance, nbits=nbits,
+        intervals=intervals, use_labels=use_labels, use_edge_labels=use_edge_labels)
+    return base, pairs
+
 
 class DistancePairNodeTransformer:
     """Append distance-aware pair interpretations to a supplied node transformer.
@@ -264,22 +272,45 @@ class DistancePairNodeTransformer:
 
     def transform(self, graphs):
         graphs = list(graphs)
-        base = self.node_transformer.transform(graphs)
+        if not graphs:
+            return []
+        original = self.node_transformer
+        operator_rows = None
+        if self.endpoint_context == "operator":
+            from abstractgraph.vectorize import AbstractGraphNodeTransformer
+            from joblib import Parallel, delayed, parallel_config
+            workers = getattr(original, "n_jobs", getattr(original, "workers", 1)) or 1
+            workers = min(len(graphs), int(workers)) if workers > 0 else workers
+            if len(graphs) < 4:
+                workers = 1
+            arguments = dict(max_distance=self.max_distance, nbits=self.pair_nbits,
+                             intervals=getattr(self, "intervals", None),
+                             use_labels=self.use_labels,
+                             use_edge_labels=getattr(self, "use_edge_labels", True))
+            with parallel_config(backend="loky", inner_max_num_threads=1):
+                if type(original) is AbstractGraphNodeTransformer:
+                    # The concrete upstream transformer independently embeds
+                    # each graph. Fuse both decompositions into the same
+                    # worker call, rather than launch two pools per batch.
+                    serial = copy(original)
+                    serial.n_jobs = 1
+                    results = Parallel(n_jobs=workers)(
+                        delayed(_embed_with_operator_pairs)(g, serial, **arguments) for g in graphs)
+                    base, operator_rows = zip(*results)
+                else:
+                    # Preserve arbitrary custom batched transformers and
+                    # the unlabeled encoder's shared topology cache.
+                    base = original.transform(graphs)
+                    operator_rows = Parallel(n_jobs=workers)(
+                        delayed(operator_distance_pair_features)(g, **arguments) for g in graphs)
+        else:
+            base = original.transform(graphs)
         if len(base) != len(graphs):
             raise ValueError("Base transformer must return one matrix per graph")
         result = []
-        operator_rows=None
-        if self.endpoint_context=="operator":
-            from joblib import Parallel, delayed, parallel_config
-            workers=getattr(self.node_transformer,"n_jobs",getattr(self.node_transformer,"workers",1)) or 1
-            with parallel_config(backend="loky",inner_max_num_threads=1):
-                operator_rows=Parallel(n_jobs=max(1,workers))(
-                    delayed(operator_distance_pair_features)(g,max_distance=self.max_distance,
-                        nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None),
-                use_edge_labels=getattr(self,"use_edge_labels",True)) for g in graphs)
-        for index,(graph, rows) in enumerate(zip(graphs, base)):
+        for index, (graph, rows) in enumerate(zip(graphs, base)):
             if rows.shape[0] != len(graph):
                 raise ValueError("Base transformer must return one row per node")
-            pairs = operator_rows[index] if operator_rows is not None else self.pair_rows(graph,rows)
+            pairs = operator_rows[index] if operator_rows is not None else self.pair_rows(graph, rows)
             result.append(hstack((csr_matrix(rows), self.pair_weight * pairs), format="csr"))
         return result
