@@ -19,6 +19,7 @@ from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 from nodefield.optimization.types import OptimizationSettings, OptimizationResult, SearchSpace
 from nodefield.training import fit as _fit
 from nodefield.training.flow import fit_flow as _fit_flow
+from nodefield.training.head_adaptation import fit_head_on_samples as _fit_head_on_samples
 from nodefield.generation import sampling as _sampling
 from nodefield import model_io as _model_io
 
@@ -129,6 +130,8 @@ class NodeField:
     fit = _fit.fit
 
     fit_flow = _fit_flow
+
+    fit_head_on_samples = _fit_head_on_samples
 
     _stage_loss = _fit._stage_loss
 

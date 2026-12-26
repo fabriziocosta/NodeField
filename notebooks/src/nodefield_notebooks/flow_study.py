@@ -514,41 +514,11 @@ def run_disjoint_artificial(*,output_dir,device,steps=1600,seed=721,workers=8):
     return pd.concat(tables,ignore_index=True),pd.concat(divs,ignore_index=True),pd.DataFrame(benchmarks),corpus.provenance
 
 
-def _generated_head_batches(model,batches,seed):
-    """Actual inference-style node samples, paired with aligned training edges."""
-    from nodefield.generation.joint_generation import predict_joint_packets
-    result=[]
-    model.head.eval()
-    for i,b in enumerate(tqdm(batches,desc="Sample node sets for robust head supervision")):
-        raw=b.raw_condition.cpu().numpy()
-        packets=predict_joint_packets(model.backbone,model.head,raw,
-            b.node_counts.cpu().numpy(),b.edge_counts.cpu().numpy().astype(int),
-            condition_scale=model.condition_scale,inventory_counts=b.inventory.cpu().numpy().astype(int),
-            additive_goal=None if b.goal is None else b.goal.cpu().numpy(),
-            context_reconstruction=model.context,context_target=None if b.reverse_target is None else b.reverse_target.cpu().numpy(),
-            head_transform=model.head_transform,device=str(model.device),draw_seed=seed+i,
-            latent_noise=model.settings.generation.latent_noise,draw_dropout=model.settings.generation.draw_dropout)
-        z=torch.zeros_like(b.nodes)
-        for j,p in enumerate(packets):
-            z[j,:p["n"]]=torch.as_tensor(p["z"])
-        _,labels,adjacency=align_node_sets(z,b.nodes,b.labels,b.adjacency,b.slots,b.node_counts,
-                                           model.settings.training.type_weight,target_groups=b.target_groups)
-        result.append(replace(b,nodes=z,labels=labels,adjacency=adjacency))
-    return result
-
-
-def _mixed_head_batches(real,generated):
-    """Equal-size, half-real half-generated batches with consistent labels."""
-    for i,(a,b) in enumerate(zip(real,generated,strict=True)):
-        select=(torch.arange(len(a.q))+i)%2==0
-        yield replace(a,nodes=torch.where(select[:,None,None],a.nodes,b.nodes),
-                       labels=torch.where(select[:,None],a.labels,b.labels),
-                       adjacency=torch.where(select[:,None,None],a.adjacency,b.adjacency))
-
 
 def run_head_adaptation(run,manifest,*,anchored_dir,output_dir,device,
                         train_limit=4096,steps=800,seed=291):
     """Freeze the field, adapt just its head to generated versus true rows."""
+    from nodefield.training.head_adaptation import sampled_head_batches,mixed_head_batches
     out=Path(output_dir);out.mkdir(parents=True,exist_ok=True)
     base=NodeField.load(run,device=device)
     _record_progress(out,stage="prepare")
@@ -564,7 +534,7 @@ def run_head_adaptation(run,manifest,*,anchored_dir,output_dir,device,
         path=Path(anchored_dir)/f"{field}.pkl"
         original=NodeField.load(path,device=device)
         _record_progress(out,stage="cache_generated_nodes",field=field)
-        generated=_generated_head_batches(original,batches,seed)
+        generated=sampled_head_batches(original,batches,seed=seed,verbose=1)
         for arm in ("original","true_only","mixed"):
             label=f"{field}-{arm}"
             model=NodeField.load(path,device=device)
@@ -575,7 +545,7 @@ def run_head_adaptation(run,manifest,*,anchored_dir,output_dir,device,
                 model.settings=replace(model.settings,training=setting,
                                        generation=replace(model.settings.generation,use_feasibility=False))
                 factory=(lambda: (b.to(device) for b in batches)) if arm=="true_only" else (
-                         lambda: (b.to(device) for b in _mixed_head_batches(batches,generated)))
+                         lambda: (b.to(device) for b in mixed_head_batches(batches,generated,.5)))
                 _record_progress(out,stage="train",method=label,steps=steps)
                 history=model.fit(factory,verbose=1)
                 pd.DataFrame(history).to_csv(out/f"{label}_training.csv",index=False)
@@ -596,7 +566,7 @@ def run_head_adaptation(run,manifest,*,anchored_dir,output_dir,device,
 
 
 def run_sampling_study(run,manifest,*,source_dir,selected_path,output_dir,device,
-                       references=8,n_samples=4,max_attempts=32,repair_budget=48,seed=291):
+                       references=8,n_samples=4,max_attempts=32,repair_budget=48,seed=291,regression_path=None):
     """Compare the actual accepted-sampling pipeline at the same hard caps."""
     from nodefield.training.prepare import evaluate_candidates
     from .molecular_data import reference_metrics
@@ -609,7 +579,7 @@ def run_sampling_study(run,manifest,*,source_dir,selected_path,output_dir,device
     else:raise FileNotFoundError(selected)
     refs=heldout_references(manifest,limit=references,seed=seed)
     rows=[];examples={}
-    for method,path in (("regression",Path(source_dir)/"regression_continued.pkl"),("anchored",selected)):
+    for method,path in (("regression",Path(regression_path) if regression_path is not None else Path(source_dir)/"regression_continued.pkl"),("anchored",selected)):
         model=NodeField.load(path,device=device)
         for i,ref in enumerate(refs):
             _record_progress(out,stage="sample",method=method,query=i,total=len(refs))
@@ -693,3 +663,110 @@ def run_narrow_anchor(run,manifest,*,pilot_dir,output_dir,device,steps=1600,
     pd.DataFrame(timing).to_csv(out/"timing.csv",index=False)
     _record_progress(out,stage="complete",train_count=count)
     return pd.concat(tables,ignore_index=True),pd.concat(divs,ignore_index=True),pd.DataFrame(timing)
+
+
+def evaluate_selected_adapted(run,manifest,*,root,domain,device,seed=291,steps=800):
+    """Confirm the validation-selected flow and matched mixed-head control."""
+    root=Path(root)
+    out=root/"conditional_flow_selected_head"/domain
+    out.mkdir(parents=True,exist_ok=True)
+    src=root/"conditional_flow_head_adaptation"/domain
+    import time
+    for _ in range(120):
+        if (src/"regression_continued-mixed.pkl").exists():break
+        time.sleep(2)
+    else:raise FileNotFoundError(src/"regression_continued-mixed.pkl")
+    regression=NodeField.load(src/"regression_continued-mixed.pkl",device=device)
+    if domain=="molecular":
+        # The validation-selected molecular temperature/steps match the
+        # already adapted anchor; no extra optimization is given to one arm.
+        flow=NodeField.load(src/"anchored_flow-mixed.pkl",device=device)
+    else:
+        path=root/"conditional_flow_temperature"/domain/"selected_anchored_flow.pkl"
+        flow=NodeField.load(path,device=device)
+        base=NodeField.load(run,device=device)
+        batches,_=cached_replay(base,manifest,train_limit=12000,batch_size=128,
+                                cache_dir=root/"encoded_flow_replay")
+        _record_progress(out,stage="adapt_selected_head",steps=steps)
+        start=perf_counter()
+        history=flow.fit_head_on_samples(lambda:iter(batches),steps=steps,generated_fraction=.5,
+                                          max_examples=4096,seed=seed,verbose=1)
+        pd.DataFrame(history).to_csv(out/"head_training.csv",index=False)
+        (out/"head_training_seconds.txt").write_text(str(perf_counter()-start))
+    flow.save(out/"selected_flow.pkl")
+    tables,divs,timings=[],[],[]
+    validation=saved_split(manifest,split="validation",limit=64)
+    test=heldout_references(manifest,limit=64,seed=seed)
+    for method,model in (("regression_mixed_head",regression),("selected_flow_mixed_head",flow)):
+        for split,refs,draw_seed in (("validation",validation,seed),
+                                    ("test-seed-291",test,seed),("test-seed-292",test,seed+1)):
+            _record_progress(out,stage="evaluate",method=method,split=split)
+            rows,div,timing=evaluate_draws(model,refs,draws=4,seed=draw_seed)
+            rows["method"],rows["split"]=method,split
+            div["method"],div["split"]=method,split
+            tables.append(rows);divs.append(div)
+            timings.append(dict(method=method,split=split,**timing))
+        pd.concat(tables,ignore_index=True).to_csv(out/"draws.csv",index=False)
+        pd.concat(divs,ignore_index=True).to_csv(out/"diversity.csv",index=False)
+        pd.DataFrame(timings).to_csv(out/"timing.csv",index=False)
+    _record_progress(out,stage="complete")
+    return pd.concat(tables,ignore_index=True),pd.concat(divs,ignore_index=True),pd.DataFrame(timings)
+
+
+def adapt_disjoint_heads(*,source_dir,output_dir,device,steps=800,seed=291):
+    """Test decoder robustness on the genuinely unseen-condition split."""
+    from .reporting import read_manifest
+    source=Path(source_dir)
+    out=Path(output_dir);out.mkdir(parents=True,exist_ok=True)
+    manifest=read_manifest(source/"base")
+    base=NodeField.load(source/"base",device=device)
+    _record_progress(out,stage="prepare")
+    batches,count=cached_replay(base,manifest,train_limit=12000,batch_size=128,
+                                cache_dir=out.parent/"encoded_flow_replay")
+    validation=saved_split(manifest,split="validation",limit=64)
+    test=heldout_references(manifest,limit=64,seed=seed)
+    records,divs,timings=[],[],[]
+    for name in ("regression_continued","anchored_flow"):
+        model=NodeField.load(source/f"{name}.pkl",device=device)
+        _record_progress(out,stage="adapt",method=name,train_count=count)
+        start=perf_counter()
+        history=model.fit_head_on_samples(lambda:iter(batches),steps=steps,max_examples=count,
+                                         generated_fraction=.5,seed=seed,verbose=1)
+        elapsed=perf_counter()-start
+        model.save(out/f"{name}.pkl")
+        pd.DataFrame(history).to_csv(out/f"{name}_head_training.csv",index=False)
+        for split,refs in (("validation",validation),("test",test)):
+            _record_progress(out,stage="evaluate",method=name,split=split)
+            rows,div,t=evaluate_draws(model,refs,draws=4,seed=seed)
+            label=name+"-mixed_head"
+            rows["method"],rows["split"]=label,split
+            div["method"],div["split"]=label,split
+            records.append(rows);divs.append(div)
+            timings.append(dict(method=label,split=split,head_adaptation_seconds=elapsed,**t))
+        pd.concat(records,ignore_index=True).to_csv(out/"draws.csv",index=False)
+        pd.concat(divs,ignore_index=True).to_csv(out/"diversity.csv",index=False)
+        pd.DataFrame(timings).to_csv(out/"timing.csv",index=False)
+    _record_progress(out,stage="complete",train_count=count)
+    return pd.concat(records,ignore_index=True),pd.concat(divs,ignore_index=True),pd.DataFrame(timings)
+
+
+def paired_bootstrap(rows,baseline,candidate,metrics,*,clusters=None,split_prefix="test",
+                     seed=291,repetitions=10000):
+    """Paired reference bootstrap, optionally clustering whole condition classes."""
+    rows=rows[rows.split.str.startswith(split_prefix)]
+    per=rows.groupby(["method","query"])[metrics].mean()
+    a,b=per.loc[candidate],per.loc[baseline]
+    if not a.index.equals(b.index):
+        raise ValueError("Paired comparison needs the same held-out queries")
+    differences=a-b
+    if clusters is not None:
+        differences["cluster"]=[clusters[i] for i in differences.index]
+        differences=differences.groupby("cluster")[metrics].mean()
+    v=differences.to_numpy(float)
+    if not np.isfinite(v).all():
+        raise ValueError("Bootstrap metrics require finite per-query values")
+    rng=np.random.default_rng(seed)
+    means=v[rng.integers(len(v),size=(repetitions,len(v)))].mean(1)
+    bounds=np.percentile(means,[2.5,97.5],axis=0)
+    return pd.DataFrame(dict(metric=metrics,difference=v.mean(0),lower=bounds[0],
+                             upper=bounds[1],clusters=len(v)))

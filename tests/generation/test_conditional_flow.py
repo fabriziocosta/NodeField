@@ -235,3 +235,40 @@ def test_public_fit_flow_freezes_original_head_and_frozen_anchor():
     assert all(torch.equal(v,model.backbone.anchor_prior.anchor.state_dict()[k]) for k,v in saved_anchor.items())
     proposal=model.propose(q.numpy(),seed=10)[0]
     assert proposal.nodes.shape==(3,2) and np.isfinite(proposal.nodes).all()
+
+
+def test_sampled_head_adaptation_freezes_field_and_preserves_sampling_settings():
+    from nodefield import ConditionalJointSet
+    from nodefield.contracts import RequestPlan
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+    q=torch.tensor([[.1],[.3],[.5],[.7]])
+    n=torch.full((4,),3,dtype=torch.long)
+    e=torch.full((4,),2.)
+    counts=torch.full((4,1),3.)
+    slots=torch.zeros((4,3),dtype=torch.long)
+    x=torch.randn(4,3,2)
+    adj=torch.tensor([[0,1,0],[1,0,1],[0,1,0]],dtype=torch.long).expand(4,-1,-1)
+    b=EncodedBatch(q,x,slots,adj,n,e,counts,slots,raw_condition=q)
+    planner=lambda q: RequestPlan(np.full(len(q),3),np.full(len(q),2),np.full((len(q),1),3))
+    backbone=ConditionalFlowSet(1,2,capacity=3,width=16,layers=1,heads=4,flow_steps=2)
+    head=TypedGraphHead(2,1,hidden_dim=16,layers=1,heads=4,n_edge_types=1)
+    model=NodeField(backbone,head,planner=planner,decoder=GenericTypedDecoder())
+    snapshot={k:v.detach().clone() for k,v in backbone.state_dict().items()}
+    settings=model.settings
+    h=model.fit_head_on_samples(lambda:iter([b]),steps=2,generated_fraction=.5,max_examples=3)
+    assert len(h)==2 and model.settings==settings
+    assert all(torch.equal(v,backbone.state_dict()[k]) for k,v in snapshot.items())
+    p=model.propose(q.numpy(),seed=11)
+    assert len(p)==4 and np.isfinite(p[0].edge_probabilities).all()
+
+
+def test_node_only_sampling_matches_full_proposal():
+    from nodefield.generation.joint_generation import predict_joint_nodes,predict_joint_packets
+    model=ConditionalFlowSet(1,2,capacity=4,width=16,layers=1,heads=4,flow_steps=2)
+    head=TypedGraphHead(2,1,hidden_dim=16,layers=1,heads=4)
+    q=np.array([[.1],[.2]])
+    n=np.array([3,4]);e=n-1
+    nodes=predict_joint_nodes(model,q,n,e,draw_seed=8)
+    proposals=predict_joint_packets(model,head,q,n,e,draw_seed=8)
+    for node,proposal in zip(nodes,proposals):
+        np.testing.assert_array_equal(node,proposal["z"])

@@ -15,9 +15,9 @@ from nodefield.context.context_reconstruction import ContextReconstruction, cont
 class InferenceBatch:
     nodes: torch.Tensor
     mask: torch.Tensor
-    label_probabilities: torch.Tensor
-    degrees: torch.Tensor
-    edge_probabilities: torch.Tensor
+    label_probabilities: torch.Tensor | None
+    degrees: torch.Tensor | None
+    edge_probabilities: torch.Tensor | None
     node_seconds: float
     head_seconds: float
 
@@ -85,6 +85,8 @@ def infer_joint_batch(
         z = context_reconstruction.correct(z, mask, context_target)
     synchronize()
     node_seconds = time.perf_counter() - start
+    if head is None:
+        return InferenceBatch(z,mask,None,None,None,node_seconds,0.)
     start = time.perf_counter()
     head_nodes = z if head_transform is None else head_transform(z)
     labels, degrees, edges = head.predict(head_nodes, q, mask, use_upper=use_upper)
@@ -169,6 +171,8 @@ def predict_joint_packets(
             raise ValueError("Inventory counts must be nonnegative and sum to each graph's size")
     edge_inventory = None
     if edge_inventory_counts is not None:
+        if head is None:
+            raise ValueError("Typed edge counts require a graph head")
         raw_inventory = np.asarray(edge_inventory_counts)
         if (raw_inventory.shape != (len(q), head.n_edge_types) or np.any(raw_inventory < 0)
                 or not np.equal(raw_inventory, raw_inventory.astype(int)).all()
@@ -177,7 +181,8 @@ def predict_joint_packets(
         edge_inventory = raw_inventory.astype(int)
     d = torch.device(device)
     backbone.eval()
-    head.eval()
+    if head is not None:
+        head.eval()
     if draw_seed is not None:
         torch.manual_seed(draw_seed)
         if draw_dropout and not getattr(backbone, "stochastic_in_eval", False):
@@ -260,14 +265,21 @@ def predict_joint_packets(
             active=int(n[k])
             output[k] = dict(
                 z=z[j, :active].cpu().numpy(),
-                atom_prob=a[j, :active].cpu().numpy(),
-                degree=degree[j, :active].cpu().numpy(),
-                prob=p[j, :active, :active].cpu().numpy(),
                 n=active,
                 e=int(e[k]),
                 q=q[k].copy(),
                 counts=counts[k].copy(),
                 edge_counts_by_type=None if edge_inventory is None else edge_inventory[k].copy(),
             )
+            if head is not None:
+                output[k].update(atom_prob=a[j,:active].cpu().numpy(),
+                                 degree=degree[j,:active].cpu().numpy(),
+                                 prob=p[j,:active,:active].cpu().numpy())
     backbone.eval()
     return output
+
+
+
+def predict_joint_nodes(backbone,condition,node_counts,edge_counts,**kwargs):
+    """Run the identical conditional node inference, without the graph head."""
+    return [p["z"] for p in predict_joint_packets(backbone,None,condition,node_counts,edge_counts,**kwargs)]

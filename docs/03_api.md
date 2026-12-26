@@ -328,3 +328,25 @@ readout, inventory estimator and support policy remain fitted and unchanged.
 The refinement uses imitation with graph/context supervision; it does not
 refresh the experimental-learning feasibility readout. Sampling supports the
 same NodeField generation API, feasibility repair, and deduplication.
+
+### Adapt the graph head to sampled node sets
+
+After either field is fitted, optionally train just the typed graph head on
+a balanced mixture of actual real node embeddings and inference-style
+samples:
+
+    model.fit_head_on_samples(train_batches, steps=800,
+                              generated_fraction=.5, max_examples=4096,
+                              validation_batches=validation_batches, verbose=1)
+
+Sampled training node sets use observed graph population sizes and estimated
+inventory inputs, with the same final context correction as generation.
+Hungarian matching aligns each sample to the actual training labels and
+adjacency. This stage freezes the field, context, planner, representation
+and support estimator. Mixed examples are cached once; node-only inference
+does not evaluate the graph head to generate the cache. Only the typed
+head changes. An independent validation mixture can be used for early
+stopping. The normal training notebooks expose these options through
+`FIELD_MODEL="anchored_flow"` and `ADAPT_HEAD_ON_SAMPLES`, with both
+additional stages optional. See [the flow study](experiments/conditional_flow.md)
+for measured outcomes and limitations.

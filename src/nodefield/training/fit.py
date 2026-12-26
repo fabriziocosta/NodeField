@@ -81,7 +81,8 @@ def _fit_batches(self, batches, *, validation_batches=None, verbose=0):
     ):
         if not steps:
             continue
-        stage_name = "typed graph decoder" if stage == "head" else "NodeField"
+        stage_name = ("typed graph decoder" if stage == "head" else
+                      "conditional node flow" if getattr(model,"stochastic_in_eval",False) else "NodeField")
         stopper = EarlyStopping(settings.patience, settings.min_delta) if validation_batches is not None else None
         model.train()
         if stage == "head":

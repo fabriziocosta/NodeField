@@ -120,3 +120,90 @@ these paired stochastic repeats do not establish a consistent fidelity win.
 The simple regression remains the default until stronger evidence supports
 a replacement. The optional `NodeField.fit_flow` method trains an anchored
 flow with the existing fitted decoder and representation.
+
+## Matched head adaptation and temperature selection
+
+Training the head on a balanced mixture of real and actually sampled node
+embeddings (800 head-only updates, 4,096 molecular training examples, fixed
+field) is a more effective way to use stochastic proposals than simply making
+a stronger point-regression head. The new public API is
+`model.fit_head_on_samples(train_batches, steps=800, generated_fraction=.5)`.
+This stage changes only the typed head; it is distinct from learning better
+node embeddings.
+
+### Molecular confirmation (continued and equally adapted fields)
+
+| Test seed | Regression relative L2 | Anchored relative L2 | Regression RDKit validity | Anchored RDKit validity | Regression any feasible | Anchored any feasible |
+|---|---:|---:|---:|---:|---:|---:|
+| 291 | 0.588 | 0.583 | 25.4% | 39.8% | 15/64 | 19/64 |
+| 292 | 0.585 | 0.578 | 28.5% | 41.0% | 19/64 | 16/64 |
+
+The two-seed paired bootstrap (64 reference clusters, 10,000 resamples)
+gives an anchored-minus-regression RDKit-validity difference of **+13.5
+percentage points** (95% interval +6.8 to +20.1). Mean relative L2 difference
+is −0.0066 (−0.0155 to +0.0022), so a fidelity improvement is not established.
+Learned-support difference is +0.4 points (−4.9 to +5.5). Training the
+anchored head on generated plus real samples, versus equal additional
+true-only head training, reduces descriptor error by 0.0263 (0.0165–0.0362)
+and adds 22.7 points of RDKit validity (16.0–28.9) on seed 291.
+The field embeddings are unchanged by this decoder intervention.
+
+### Artificial validation-selected temperature
+
+Lowering the anchored flow's inference temperature to 0.25 and integrating
+four Euler steps was selected by a separate 48-condition validation study.
+The same two test seeds gave:
+
+| Seed | Regression grammar error | Anchored grammar error | Regression exact grammar | Anchored exact grammar |
+|---|---:|---:|---:|---:|
+| 291 | 12.969 | 10.105 | 39.5% | 43.8% |
+| 292 | 15.387 | 10.023 | 36.7% | 45.3% |
+
+Paired bootstrap across the 32 distinct structural parameter classes
+(two held-out instances per class) gives a grammar-error difference of
+**−4.11** (95% interval −7.56 to −0.98). Exact grammar rate differs by +6.4
+points (0.0 to +14.1). The interval measures reference-class variation for
+these fixed checkpoints and draw seeds, not uncertainty across model
+initializations. No test query was used to select the temperature.
+
+### Genuinely unseen artificial conditions
+
+A larger [condition-disjoint experiment](../../notebooks/experiments/08_flow_condition_disjoint.ipynb)
+uses 3,696 training graphs and 102 unseen test parameter classes
+(64 classes evaluated, four draws each), with a fresh shared representation,
+head, and planner. Both continued methods use the same total field updates.
+
+| Field | Test grammar error ↓ | Test exact grammar | Feasible |
+|---|---:|---:|---:|
+| Base regression | 46.227 | 1.2% | 14.5% |
+| Pure typed flow | 53.293 | 0.8% | 10.9% |
+| Continued regression | 45.699 | 0.4% | 12.5% |
+| Anchored flow | 44.617 | 2.3% | 14.1% |
+
+The anchored grammar-error difference versus continued regression is −1.08
+(95% interval −4.39 to +2.19). Exact recovery remains very low, despite
+the modest increase. This fresh split demonstrates that learning new
+structural combinations remains a fundamental open problem, not one solved
+by increasing stochastic diversity.
+
+### Actual bounded sampling
+
+The [sampling notebook](../../notebooks/experiments/10_flow_sampling.ipynb)
+contains rendered graphs from predetermined held-out requests. At identical
+raw proposal caps and 48 scored edits per attempted repair:
+
+| Domain / field | Requested | Returned | Independently valid | Repair evaluations | Wall time |
+|---|---:|---:|---:|---:|---:|
+| Molecular regression | 32 | 23 | 23 RDKit | 6,344 | 123.7 s |
+| Molecular anchored | 32 | 28 | 28 RDKit | 3,248 | 105.5 s |
+| Artificial regression | 16 | 9 | 4 grammar | 5,864 | 160.2 s |
+| Artificial anchored | 16 | 12 | 9 grammar | 1,880 | 58.1 s |
+| Molecular mixed-head regression | 32 | 28 | 28 RDKit | 2,848 | 82.0 s |
+| Molecular mixed-head anchored | 32 | 31 | 31 RDKit | 2,280 | 99.3 s |
+
+Molecular rows use eight requests, artificial four. All methods use 32 raw
+proposals per request and four-way CPU repair. The mixed-head anchored method
+returns more molecules with fewer repair evaluations but was slower in this
+particular concurrent-workload timing. Do not compare average returned-graph
+errors without also considering failures, or claim universal speed gains from
+these small panels.
