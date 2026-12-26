@@ -301,7 +301,7 @@ and artificial-topology objectives, but pure conditional generation was
 often less economical than local edits. This motivated the conservative
 adaptive defaults rather than mandating global generation on every round.
 
-See the [API reference](API.md#optimize-an-external-graph-oracle) for all
+See the [API reference](03_api.md#optimize-an-external-graph-oracle) for all
 parameters, [needle-in-the-haystack notebook](../notebooks/05_needle_in_haystack.ipynb) for
 executed examples, and the [experimental results](experiments/shared/oracle_optimization/README.md)
 for measured trade-offs.

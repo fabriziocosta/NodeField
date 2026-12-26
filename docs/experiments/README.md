@@ -56,5 +56,5 @@ remain at [the archived revision](https://github.com/fabriziocosta/NodeField/tre
 for retired models. Historical reports below may contain commands and
 interface names that were valid at their original revision.
 
-For new development: [architecture](../ARCHITECTURE.md) and [API](../API.md).
+For new development: [architecture](../02_architecture.md) and [API](../03_api.md).
 See [retired experiments](retired_drivers.md) for archival/reproduction guidance.

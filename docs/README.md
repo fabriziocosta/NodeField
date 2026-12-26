@@ -1,0 +1,15 @@
+# NodeField documentation
+
+Read the numbered documents in order, or jump to the one relevant to your work.
+
+| Document | Purpose |
+|---|---|
+| [01 · Philosophy](01_philosophy.md) | Why conditional graph construction, feedback and structural knowledge belong together. |
+| [02 · Architecture](02_architecture.md) | The shared pipeline, its components and data flow. |
+| [03 · API](03_api.md) | The public interfaces, configuration and usage. |
+| [04 · Experimental learning](04_experimental_learning.md) | Learning by imitation and from independently evaluated experiments. |
+| [05 · Optimization](05_optimization.md) | Finding better graphs under a scalar oracle and a finite evaluation budget. |
+
+For executable usage, start with the [five maintained notebooks](../notebooks/README.md).
+For evidence, protocols and measured results, see [experiments](experiments/README.md).
+Historical notebooks and their original outputs are in the [notebook archive](../notebooks/archive/README.md).

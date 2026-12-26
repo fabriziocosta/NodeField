@@ -337,7 +337,7 @@ preserved. Independent domain validity is reported rather than enforced in
 this generic generation pipeline. This is optional
 inference-time repair, not learning: no model weights change. The same policy
 works with molecular or artificial structural decompositions. See
-[feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).
+[feasibility-aware decoding](02_architecture.md#feasibility-aware-decoding).
 
 Latent consistency, graph feasibility and realized condition fidelity are
 three separate measurements. A correction that improves one but harms
@@ -499,7 +499,7 @@ can remain fixed. This is particularly useful when the user knows how
 to evaluate a desired property but cannot directly specify a condition
 that will produce it. The search itself does not change the generator. Its verified discoveries can
 be used in experimental learning, which does change the generator's parameters. See
-[Oracle-driven graph optimization](OPTIMIZATION.md).
+[Oracle-driven graph optimization](05_optimization.md).
 
 ## 9. Cognitive inspiration: construction, interpretation and revision
 
@@ -644,11 +644,11 @@ realize a specified intention.
 
 ### Implementation and experimental companions
 
-- [Architecture](ARCHITECTURE.md) — the maintained modules and interfaces.
-- [Learning from experimentation](EXPERIMENTAL_LEARNING.md) — architectural history,
+- [Architecture](02_architecture.md) — the maintained modules and interfaces.
+- [Learning from experimentation](04_experimental_learning.md) — architectural history,
   feedback pathways, optional outer learning and controlled experiments.
 - [Notebook 08](../notebooks/archive/08_abstract_structure_conditioning.ipynb) — domain
   decomposition, interchangeable node transformers and opaque conditioning.
 - [Notebook 09](../notebooks/archive/09_abstractgraph_priority.ipynb) — the executed
   artificial and molecular representation comparison.
-- [API](API.md) — imitation, generation, experimental learning and oracle optimization.
+- [API](03_api.md) — imitation, generation, experimental learning and oracle optimization.

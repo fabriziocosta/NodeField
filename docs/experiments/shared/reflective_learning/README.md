@@ -1,6 +1,6 @@
 # Learning from verified reflection
 
-[Notebook 07](../../../../notebooks/archive/07_experimental_learning.ipynb) | [Architecture and white paper](../../../EXPERIMENTAL_LEARNING.md)
+[Notebook 07](../../../../notebooks/archive/07_experimental_learning.ipynb) | [Architecture and white paper](../../../04_experimental_learning.md)
 
 The experiment distinguishes **search improvement** from **learned improvement**. An offline teacher proposes and corrects a graph for a training-side condition, checks the realized graph, and uses only strictly improved verified graphs as additional node-set training targets. The student sees the original condition throughout; the fitted representation, condition readout, graph head, solver, and request planner remain fixed. Real replay remains in every mixed optimizer update.
 

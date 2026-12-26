@@ -1,6 +1,6 @@
 # Architecture
 
-For the conceptual motivation behind the design, see [From Intention to Structure](PHILOSOPHY.md).
+For the conceptual motivation behind the design, see [From Intention to Structure](01_philosophy.md).
 
 NodeField generates a graph G conditioned on a vector q. The condition and the
 node representation can be different feature spaces. In particular, the
@@ -132,7 +132,7 @@ The standard [artificial generation](../notebooks/04_generate_artificial.ipynb)
 and [molecular generation](../notebooks/02_generate_mol.ipynb) notebooks
 enable bounded repair (24 and 96 scored edits per rejected graph respectively).
 Setting the budget to zero gives Boolean
-rejection sampling alone. See the [API and accounting details](API.md#optional-node-local-feasibility-repair-at-generation-time).
+rejection sampling alone. See the [API and accounting details](03_api.md#optional-node-local-feasibility-repair-at-generation-time).
 
 The repair stage has matched-budget evidence in molecular experiments
 (node-local guidance 243/256 feasible requests versus 231/256 global-count
@@ -239,13 +239,13 @@ conditioning fidelity. Ordinary fit can also interleave a differentiable
 node-local feasibility readout trained on newly decoded graphs. This is enabled
 in the main artificial and molecular training notebooks, but its benefit over
 matched continued imitation remains inconclusive. Neither form of learning is
-necessary for inference-time repair. See [feasibility-guided experiments](EXPERIMENTAL_LEARNING.md#9-learning-from-feasibility-guided-experiments).
+necessary for inference-time repair. See [feasibility-guided experiments](04_experimental_learning.md#9-learning-from-feasibility-guided-experiments).
 
 The independent oracle optimizer can search for valuable candidates without
 changing weights. It is complementary to experimental learning; graph
 denoising is instead training a dedicated graph-to-graph editor.
 
-See [Learning from experimentation](EXPERIMENTAL_LEARNING.md) for the
+See [Learning from experimentation](04_experimental_learning.md) for the
 rationale and controlled evaluation.
 
 ## Code boundaries
@@ -282,7 +282,7 @@ module. The historical checkpoint adapters and sequential or stationary
 model loaders have been removed. See
 [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c) for experiments relying on them.
 
-See the [API](API.md) and [experiments](experiments/README.md).
+See the [API](03_api.md) and [experiments](experiments/README.md).
 
 
 ## Oracle-driven optimization
@@ -310,4 +310,4 @@ or elapsed time. The earlier needle-search experiments remain separately
 reproducible as controlled comparisons, not alternative public APIs.
 
 For the detailed search algorithm, objective-specific surrogates, and budget
-accounting, see [Oracle-driven graph optimization](OPTIMIZATION.md).
+accounting, see [Oracle-driven graph optimization](05_optimization.md).

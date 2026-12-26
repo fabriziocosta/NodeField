@@ -222,7 +222,7 @@ Completed **645 policy/needle or property trials**, 192,768 actual new graph eva
 
 ## Reproduce or inspect
 
-- [Public API reference](../../../API.md)
+- [Public API reference](../../../03_api.md)
 - [Budget summary](budget_summary.csv) and [measured Pareto sets](frontier.csv)
 - [Per-policy cost and calibration diagnostics](policy_diagnostics.csv)
 - [Individual run summaries](runs.csv) and [policy settings, seeds, targets](run_configurations.json)

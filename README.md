@@ -59,11 +59,13 @@ best_graph = result.best_graph
 
 ## Documentation
 
-- [Philosophy: From Intention to Structure](docs/PHILOSOPHY.md): the conceptual principles of conditional construction, collective organization, structural expertise, feedback and learning.
-- [Architecture](docs/ARCHITECTURE.md): the shared algorithm, modular stages and feedback.
-- [API](docs/API.md): settings, training, generation, and oracle optimization.
-- [Learning from experimentation](docs/EXPERIMENTAL_LEARNING.md): interleave imitation and independent hypothesis testing; distil verified outcomes.
-- [Oracle optimization](docs/OPTIMIZATION.md): search algorithm, surrogate learning, and budgets.
+The [documentation index](docs/README.md) sets out the recommended reading order.
+
+- [01 · Philosophy: From Intention to Structure](docs/01_philosophy.md): the conceptual principles of conditional construction, collective organization, structural expertise, feedback and learning.
+- [02 · Architecture](docs/02_architecture.md): the shared algorithm, modular stages and feedback.
+- [03 · API](docs/03_api.md): settings, training, generation, and oracle optimization.
+- [04 · Learning from experimentation](docs/04_experimental_learning.md): interleave imitation and independent hypothesis testing; distil verified outcomes.
+- [05 · Oracle optimization](docs/05_optimization.md): search algorithm, surrogate learning, and budgets.
 - [Feasibility-guided experimentation](docs/experiments/molecular/feasibility_experimentation/README.md): measured global and node-local search, interpolation/displacement and student-learning controls.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
@@ -83,7 +85,7 @@ Older four-coordinate checkpoints remain single-cycle models.
 Historical studies and rendered outputs are in the [notebook archive](notebooks/archive/README.md).
 The preferred artificial training notebook uses the structural AbstractGraph
 node representation (47% lower matched grammar error than NSPPK).
-Both generation notebooks enable [node-local feasibility repair](docs/ARCHITECTURE.md#feasibility-aware-decoding).
+Both generation notebooks enable [node-local feasibility repair](docs/02_architecture.md#feasibility-aware-decoding).
 The main training notebooks also enable optional interleaved feasibility
 learning; its improvement over matched additional imitation remains inconclusive.
 

@@ -58,7 +58,7 @@ provided AbstractGraph node transformer with a learned readout.
 All feasibility decomposition operators learn positive support, with an
 optional unlabeled transform. The estimator, vocabulary, condition provider,
 inventory and representation are persisted with the model. Reporting does not
-gate the generator. The shared [training and generation workflows](ARCHITECTURE.md#configurable-study-and-notebook-boundary)
+gate the generator. The shared [training and generation workflows](02_architecture.md#configurable-study-and-notebook-boundary)
 are the recommended starting point for new domains.
 
 For generation, load the saved model and request one or more graphs:
@@ -184,7 +184,7 @@ original conditions. A learned scorer may be wrong off-distribution; its
 improvement does not prove a meaningful improvement of the student. Always
 evaluate independent held-out actual graphs against the same inference
 budget, including a real-only continuation control. See the
-[experimental learning white paper](EXPERIMENTAL_LEARNING.md) and
+[experimental learning white paper](04_experimental_learning.md) and
 [Notebook 07](../notebooks/archive/07_experimental_learning.ipynb).
 
 ### Feasibility-guided hypothesis exploration
@@ -437,7 +437,7 @@ or pass an explicit `space=` object. Without a graph-to-condition map, the
 default labeled graph space performs local search; explicit `strategy="global"`
 requires such a map. All the core search mechanics and accounting are shared.
 
-See [Oracle-driven graph optimization](OPTIMIZATION.md) for the algorithm
+See [Oracle-driven graph optimization](05_optimization.md) for the algorithm
 and budget allocation, and [needle-in-the-haystack notebook](../notebooks/05_needle_in_haystack.ipynb)
 for the executable held-out molecular example. The other oracle examples and policy comparisons are in the [archive](../notebooks/archive/06_oracle_optimization.ipynb).
 
@@ -676,7 +676,7 @@ higher because unrestricted decoding makes more rejected initial proposals.
 The generation statistics refer to learned support, not RDKit validation.
 The notebook independently reports the fraction RDKit-valid among returned
 graphs and shows the decoded structure even when SMILES conversion fails.
-See [feasibility-aware decoding](ARCHITECTURE.md#feasibility-aware-decoding).
+See [feasibility-aware decoding](02_architecture.md#feasibility-aware-decoding).
 Turn off repair for matched rejection-only baselines, or disable
 feasibility entirely to study the unassisted generator.
 

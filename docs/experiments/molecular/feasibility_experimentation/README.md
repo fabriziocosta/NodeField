@@ -1,8 +1,8 @@
 # Feasibility-guided learning from molecular experiments
 
 [Notebook 12](../../../../notebooks/archive/12_feasibility_experimentation.ipynb) ·
-[Experimental-learning API](../../../API.md#learn-from-experimentation) ·
-[Conceptual framework](../../../EXPERIMENTAL_LEARNING.md#9-learning-from-feasibility-guided-experiments)
+[Experimental-learning API](../../../03_api.md#learn-from-experimentation) ·
+[Conceptual framework](../../../04_experimental_learning.md#9-learning-from-feasibility-guided-experiments)
 
 The report covers 18 search arms (290,122 cumulative scored graph
 evaluations), 35 validation-learning or inference arms, nine held-out

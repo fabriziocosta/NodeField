@@ -117,7 +117,7 @@ sequence: a conditional Transformer directly predicts all active node
 embeddings, trained by permutation matching. A learned decoder predicts
 labels, degrees and edges; its supervision can also train the proposal
 network to produce node sets that are easier to realize. The current
-[architecture](ARCHITECTURE.md) uses this joint-set formulation.
+[architecture](02_architecture.md) uses this joint-set formulation.
 
 In molecular experiments, the strongest 30k-trained realization-aware joint
 model obtained average cosine similarity 0.8883 and raw relative error 0.4419
@@ -507,7 +507,7 @@ learned readout understands arbitrary structural conditions.
 
 This procedure is an optional continuation of training, not an automatic
 online update every time a user requests a graph. The fitted baseline is
-retained. It is distinct from [oracle optimization](OPTIMIZATION.md): in
+retained. It is distinct from [oracle optimization](05_optimization.md): in
 that API an independent objective is used to find a better graph for
 a particular request, while the generator weights remain fixed. An oracle
 could supply future teaching feedback, but that would require separate,
@@ -875,7 +875,7 @@ and a differentiable support readout learned from actual localized
 violations. Keep successful graph search distinct from an established
 benefit to generator learning.
 
-See [API](API.md#learn-from-experimentation) for the optional
+See [API](03_api.md#learn-from-experimentation) for the optional
 `FeasibilityGuidance`, `local_preference_weight`, `achieved_fraction`
 and neighbor hypothesis utilities.
 
@@ -928,7 +928,7 @@ updates, imitation-validation batches and actual-graph fidelity checks.
 The readout is a training-time auxiliary network; the saved generator and
 exact feasibility estimator suffice for inference. Generation still uses
 the Boolean estimator and optional deduplication, with no relaxed feasibility
-threshold. Its optional [node-local repair](API.md#optional-node-local-feasibility-repair-at-generation-time)
+threshold. Its optional [node-local repair](03_api.md#optional-node-local-feasibility-repair-at-generation-time)
 uses measured violations to rescue rejected proposals; it does not train or alter
 the saved model. A decoder must preserve proposal slot identifiers and an estimator
 must expose `node_violations(graphs)`. No NSPPK-specific assumption is made
