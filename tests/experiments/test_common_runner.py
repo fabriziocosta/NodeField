@@ -473,3 +473,41 @@ def test_molecular_stochastic_inventory_preserves_exact_counts_and_seed():
     np.testing.assert_allclose(sample.additive_goal,fixed.additive_goal)
     assert len(np.unique(sample.inventory,axis=0))>1
     assert len(np.unique(fixed.inventory,axis=0))==1
+
+
+def test_artificial_multicycle_grid_keeps_fifth_parameter_through_fit_and_generation(tmp_path):
+    import networkx as nx
+    pytest.importorskip("nsppk")
+    from nodefield import NodeField
+    from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.experiments.runner import prepare_experiment, prepare_validation_batches
+    corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=4,
+        path_lengths=2, branching_factors=2, branch_lengths=1, num_cycles=[1, 2, 3],
+        train_per_class=2, evaluation_target=3)
+    assert corpus.provenance["parameter_values"]["num_cycles"] == [1, 2, 3]
+    assert corpus.provenance["condition_width"] == 5
+    assert corpus.provenance["train_classes"] == [(4, 2, 2, 1, i) for i in (1, 2, 3)]
+    study = ArtificialStudy()
+    cases = list(corpus.train())
+    q = study.conditions(cases)
+    assert q.shape == (6, 5)
+    for row, graph in zip(q, cases):
+        condition = ArtificialCondition.from_vector(row)
+        assert len(graph) == condition.node_count
+        assert len(nx.cycle_basis(graph)) == condition.num_cycles
+        assert ArtificialGrammar(condition).error(graph).valid
+    cfg = config("multicycle", "nonlinear")
+    model, batches = prepare_experiment(study, corpus, cfg)
+    model.fit(batches, validation_batches=prepare_validation_batches(study, corpus, cfg))
+    assert study.condition_dim == 5
+    model.save(tmp_path / "model.pkl")
+    restored = NodeField.load(tmp_path / "model.pkl")
+    queries = np.asarray(corpus.provenance["heldout_classes"], dtype=np.float32)
+    candidates = restored.generate(queries)
+    for row, c in zip(queries, candidates):
+        condition = ArtificialCondition.from_vector(row)
+        assert c is not None
+        assert c.graph.number_of_nodes() == condition.node_count
+        assert c.graph.number_of_edges() == condition.edge_count
+        assert len(nx.cycle_basis(c.graph)) == condition.num_cycles

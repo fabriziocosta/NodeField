@@ -32,30 +32,46 @@ def evaluation_graph(row):
     return graph
 
 
-def show_artificial(metrics, limit=8, *, n_cols=4, show_label=True):
-    """Render decoded graphs with the original cycle/path/star palette."""
+def _render_artificial(graphs, titles, *, n_cols=4, show_label=True):
+    """Shared rendering for real training graphs and decoded candidates."""
     import matplotlib.pyplot as plt
     from nodefield.domains.artificial.datasets import make_artificial_graph_plotter
     from io import BytesIO
     from IPython.display import Image
 
-    rows = metrics["rows"][:limit]
-    if not rows:
+    if not graphs:
         return None
     plot = make_artificial_graph_plotter(node_alphabet_size=3)
-    graphs = [evaluation_graph(row) for row in rows]
-    titles = [f'{row["condition"]}\nerror={row["structural_error"]}' for row in rows]
     fig = plot(
-        graphs,
-        titles=titles,
-        n_cols=max(1,min(n_cols,len(rows))),
-        layout="kamada_kawai",
-        show_label=show_label,
+        graphs, titles=titles, n_cols=max(1, min(n_cols, len(graphs))),
+        layout="kamada_kawai", show_label=show_label,
     )
     stream = BytesIO()
     fig.savefig(stream, format="png", dpi=130, bbox_inches="tight")
     plt.close(fig)
     return Image(data=stream.getvalue())
+
+
+def show_artificial(metrics, limit=8, *, n_cols=4, show_label=True):
+    """Render decoded graphs with the original cycle/path/star palette."""
+    rows = metrics["rows"][:limit]
+    graphs = [evaluation_graph(row) for row in rows]
+    titles = [f'{row["condition"]}\nerror={row["structural_error"]}' for row in rows]
+    return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
+
+
+def show_artificial_training(examples, limit=8, *, n_cols=4, show_label=True):
+    """Preview actual training examples with their structural conditions."""
+    from itertools import islice
+    from nodefield.domains.artificial.grammar import ArtificialCondition
+
+    graphs = list(islice(examples, limit))
+    titles = []
+    for graph in graphs:
+        c = ArtificialCondition.from_vector(graph.graph["training_condition"])
+        titles.append(f"Cycles: {c.num_cycles} × {c.cycle_length} | Path: {c.path_length}\n"
+                      f"Branches: {c.num_rays} × {c.ray_length}")
+    return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
 
 
 def show_molecular(metrics, limit=12):

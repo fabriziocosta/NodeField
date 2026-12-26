@@ -40,11 +40,12 @@ def corpus_from_manifest(manifest,count,seed):
     data=manifest["dataset"]
     classes=lambda key:[ArtificialCondition.from_vector(q) for q in data[key]]
     train,val,test=(classes(k) for k in ("train_classes","validation_classes","heldout_classes"))
+    width=len(data["train_classes"][0])
     def train_factory():
-        return islice(_examples(train,(count+len(train)-1)//len(train),seed),count)
-    return Corpus(train_factory,partial(_examples,test,1,seed+2),
+        return islice(_examples(train,(count+len(train)-1)//len(train),seed,width),count)
+    return Corpus(train_factory,partial(_examples,test,1,seed+2,width),
                   dict(data,train_count=count,validation_count=len(val)*2,heldout_count=len(test)),
-                  partial(_examples,val,2,seed+1))
+                  partial(_examples,val,2,seed+1,width))
 
 
 def evaluate(model,corpus,*,seed=331,draws=4):

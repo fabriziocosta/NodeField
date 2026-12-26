@@ -38,13 +38,18 @@ def conditions(protocol):
     return classes,held
 
 
-def training_graph(condition, rng):
+def training_graph(condition, rng, *, condition_width=None):
     g=generate_cycle_path_star_graph(*condition.vector[:4],num_cycles=condition.num_cycles,
         n_iterations=condition.n_iterations,node_alphabet_size=3,edge_alphabet_size=1,
         seed=int(rng.integers(0,2**32-1)))
     # Deliberately remove role, template, node-order and generation metadata.
     order=rng.permutation(list(g)).tolist()
     h=nx.Graph(training_condition=condition.vector)
+    if condition_width is not None:
+        if condition_width not in (4, 5, 6) or ArtificialCondition.from_vector(
+                condition.vector[:condition_width]) != condition:
+            raise ValueError("Condition width must preserve all active structural parameters")
+        h.graph["condition_width"] = condition_width
     index={v:i for i,v in enumerate(order)}
     h.add_nodes_from((i,{"label":int(g.nodes[v]["label"])}) for i,v in enumerate(order))
     h.add_edges_from((index[u],index[v],{"label":int(d["label"])}) for u,v,d in g.edges(data=True))
@@ -52,11 +57,12 @@ def training_graph(condition, rng):
 
 
 
-def parameter_grid(cycle_sizes, path_lengths, branching_factors, branch_lengths):
+def parameter_grid(cycle_sizes, path_lengths, branching_factors, branch_lengths, *, num_cycles=None):
     """Cartesian product of independently selected integer structural levels.
 
     Any axis may be a single integer or an iterable (list, tuple, range).
     Repeated levels are removed; every distinct combination occurs once.
+    An explicit num_cycles axis adds a fifth conditioning coordinate.
     """
     def levels(values):
         if isinstance(values, Integral):
@@ -68,6 +74,8 @@ def parameter_grid(cycle_sizes, path_lengths, branching_factors, branch_lengths)
 
     parameters = dict(cycle_sizes=levels(cycle_sizes), path_lengths=levels(path_lengths),
                       branching_factors=levels(branching_factors), branch_lengths=levels(branch_lengths))
+    if num_cycles is not None:
+        parameters["num_cycles"] = levels(num_cycles)
     classes = [ArtificialCondition(*v) for v in itertools.product(*parameters.values())]
     if min(c.node_count for c in classes) < 2:
         raise ValueError("All selected conditions must contain at least two nodes")

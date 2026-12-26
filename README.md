@@ -65,7 +65,7 @@ and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
 give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_abstract_structure_conditioning.ipynb) shows interchangeable AbstractGraph node transformers, learned opaque conditioning, and matched structural-prior results.
 
 For new training, use [molecular 02/03](notebooks/molecular/) or
-[artificial 01](notebooks/artificial/01_train.ipynb). Both use the same fitted NodeField pipeline and produce a common run archive.
+[artificial 01](notebooks/artificial/01_train.ipynb). Both use the same fitted NodeField pipeline and produce a common run archive. In artificial 01, `NUM_CYCLES = range(1, 4)` varies the number of fused rings independently of their size; the requested vector is `[cycle_size, path_length, branching_factor, branch_length, num_cycles]`. Older four-coordinate checkpoints remain single-cycle models.
 The preferred artificial training notebook uses the structural AbstractGraph
 node representation (47% lower matched grammar error than NSPPK). Experimental learning
 is optional, not part of ordinary fit or generate.

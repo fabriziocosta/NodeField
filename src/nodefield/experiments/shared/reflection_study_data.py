@@ -124,7 +124,7 @@ def _prepare_artificial(model, provenance, settings, rng):
         return [train_classes[i] for i in indices[:count]]
 
     def graphs(classes):
-        return [training_graph(ArtificialCondition.from_vector(c), rng) for c in classes]
+        return [training_graph(ArtificialCondition.from_vector(c), rng, condition_width=len(c)) for c in classes]
 
     # Draw new labelled instances only within original training classes.
     # No graph from validation/test participates in replay or the teacher.

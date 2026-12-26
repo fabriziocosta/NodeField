@@ -52,9 +52,9 @@ class ArtificialCondition:
     @classmethod
     def from_vector(cls, values):
         values = tuple(values)
-        if len(values) not in (4, 6) or any(isinstance(v, bool) or not isinstance(v, Real)
+        if len(values) not in (4, 5, 6) or any(isinstance(v, bool) or not isinstance(v, Real)
                                    or not isfinite(v) or int(v) != v for v in values):
-            raise ValueError("Expected four or six integer-valued parameters in ArtificialCondition.vector order")
+            raise ValueError("Expected four, five or six integer-valued parameters in ArtificialCondition.vector order")
         return cls(*map(int, values))
 
     @classmethod

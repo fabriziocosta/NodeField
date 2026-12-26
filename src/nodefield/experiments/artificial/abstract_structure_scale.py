@@ -34,12 +34,13 @@ def reconstruct_corpus(manifest):
     train,val,test=([ArtificialCondition.from_vector(q) for q in data[k]]
                    for k in ("train_classes","validation_classes","heldout_classes"))
     seed=data["seed"]
+    width=len(data["train_classes"][0])
     def train_factory():
-        return islice(_examples(train, math.ceil(data["train_count"]/len(train)), seed),
+        return islice(_examples(train, math.ceil(data["train_count"]/len(train)), seed, width),
                       data["train_count"])
     return Corpus(train_factory,
-        partial(_examples,test,math.ceil(data["heldout_count"]/len(test)),seed+1),
-        data,partial(_examples,val,math.ceil(data["validation_count"]/len(val)),seed+3))
+        partial(_examples,test,math.ceil(data["heldout_count"]/len(test)),seed+1,width),
+        data,partial(_examples,val,math.ceil(data["validation_count"]/len(val)),seed+3,width))
 
 
 def run(baseline_path,output,device="mps",workers=4,draws=8):

@@ -14,16 +14,16 @@ from .corpus import conditions, training_graph, parameter_grid, split_parameter_
 from .grammar import ArtificialGrammar, ArtificialCondition
 
 
-def _examples(classes, per_class, seed):
+def _examples(classes, per_class, seed, condition_width=4):
     rng = np.random.default_rng(seed)
     for _ in range(per_class):
         for i in rng.permutation(len(classes)):
-            yield training_graph(classes[i], rng)
+            yield training_graph(classes[i], rng, condition_width=condition_width)
 
 
 def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=None, seed=211, *,
                       validation_per_class=None, cycle_sizes=None, path_lengths=None,
-                      branching_factors=None, branch_lengths=None, max_train_count=None,
+                      branching_factors=None, branch_lengths=None, num_cycles=None, max_train_count=None,
                       split="condition-disjoint", evaluation_target=None):
     """Hold out entire conditions or draw independent instances of each condition.
 
@@ -31,6 +31,7 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
     By default use zero validation and four test examples per class.
     Alternatively, evaluation_target enables both splits and rounds each
     target up to a whole number of balanced passes through its classes.
+    Supplying num_cycles adds that axis to the four original coordinates.
     """
     if evaluation_target is not None:
         if type(evaluation_target) is not int or evaluation_target < 1:
@@ -49,13 +50,14 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
     if max_train_count is not None and (type(max_train_count) is not int or max_train_count < 1):
         raise ValueError("max_train_count must be a positive integer or None")
     axes = (cycle_sizes, path_lengths, branching_factors, branch_lengths)
-    custom = protocol == "custom" or any(axis is not None for axis in axes)
+    custom = protocol == "custom" or num_cycles is not None or any(axis is not None for axis in axes)
     parameters = None
+    condition_width = 5 if num_cycles is not None else 4
     if custom:
         if any(axis is None for axis in axes):
             raise ValueError("Specify all four structural parameter axes")
         protocol = "custom"
-        classes, parameters = parameter_grid(*axes)
+        classes, parameters = parameter_grid(*axes, num_cycles=num_cycles)
     else:
         classes, held = conditions(protocol)
 
@@ -92,11 +94,12 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
         heldout_per_class = (evaluation_target + len(test) - 1) // len(test)
     train_sizes = {(c.node_count, c.edge_count) for c in train}
     metadata = dict(domain="artificial", split=split, seed=seed,
-                    protocol=protocol, train_classes=[c.vector[:4] for c in train],
-                    heldout_classes=[c.vector[:4] for c in test],
+                    protocol=protocol, condition_width=condition_width,
+                    train_classes=[c.vector[:condition_width] for c in train],
+                    heldout_classes=[c.vector[:condition_width] for c in test],
                     train_count=len(train)*train_per_class,
                     heldout_count=len(test)*heldout_per_class,
-                    validation_classes=[c.vector[:4] for c in validation],
+                    validation_classes=[c.vector[:condition_width] for c in validation],
                     validation_count=len(validation)*validation_per_class,
                     min_nodes=min(c.node_count for c in classes),
                     max_nodes=max(c.node_count for c in classes),
@@ -105,19 +108,19 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
                         (t.node_count, t.edge_count) in train_sizes for t in test))
     if parameters is not None:
         metadata["parameter_values"] = parameters
-    train_examples = partial(_examples, train, train_per_class, seed)
+    train_examples = partial(_examples, train, train_per_class, seed, condition_width)
     if max_train_count is not None:
         metadata["max_train_count"] = max_train_count
         count = min(metadata["train_count"], max_train_count)
         metadata["train_count"] = count
 
         def train_examples():
-            return islice(_examples(train, train_per_class, seed), count)
+            return islice(_examples(train, train_per_class, seed, condition_width), count)
 
     return Corpus(train_examples,
-                  partial(_examples, test, heldout_per_class, seed + 1),
+                  partial(_examples, test, heldout_per_class, seed + 1, condition_width),
                   metadata,
-                  partial(_examples, validation, validation_per_class, seed+3) if validation else None)
+                  partial(_examples, validation, validation_per_class, seed+3, condition_width) if validation else None)
 
 
 class ArtificialStudy:
@@ -199,7 +202,17 @@ class ArtificialStudy:
             if rows.ndim != 2 or not np.isfinite(rows).all():
                 raise ValueError("A custom condition getter must return finite vector rows")
             return rows
-        return np.asarray([g.graph["training_condition"][:4] for g in examples], dtype=np.float32)
+        examples = list(examples)
+        explicit = {g.graph["condition_width"] for g in examples if "condition_width" in g.graph}
+        if len(explicit) > 1:
+            raise ValueError("Artificial examples must use the same conditioning coordinates")
+        values = [ArtificialCondition.from_vector(g.graph["training_condition"]) for g in examples]
+        inferred = max([self.condition_dim, *[
+            6 if c.n_iterations != 1 else 5 if c.num_cycles != 1 else 4 for c in values]])
+        width = next(iter(explicit)) if explicit else inferred
+        if any(ArtificialCondition.from_vector(c.vector[:width]) != c for c in values):
+            raise ValueError("Conditioning coordinates omit active structural parameters")
+        return np.asarray([c.vector[:width] for c in values], dtype=np.float32).reshape(-1, width)
 
     def embeddings(self, graphs):
         return [self.scaler.transform(self.svd.transform(r)).astype(np.float32)
