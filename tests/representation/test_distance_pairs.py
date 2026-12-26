@@ -94,3 +94,23 @@ def test_multiscale_intervals_partition_pairs_for_both_constructors():
         assert x.shape==(8,768)
         np.testing.assert_array_equal(np.asarray(x.sum(axis=0)).reshape(3,256).sum(1),[14,30,12])
     assert len(abstractgraph_pair_operators(intervals))==3
+
+
+def test_single_operator_range_matches_explicit_compositions_per_interval():
+    from abstractgraph.graphs import AbstractGraph,get_mapped_subgraph
+    from abstractgraph.vectorize import graph_hash_label_function_factory
+    from nodefield import abstractgraph_pair_operators,operator_distance_pair_features
+    g=nx.cycle_graph(8);g.add_edge(0,4)
+    nx.set_node_attributes(g,{u:("O" if u in (1,5) else "C") for u in g},"label")
+    nx.set_edge_attributes(g,"single","label");g.edges[0,4]["label"]="double"
+    intervals=((1,1),(2,3),(3,4),(5,7));bits=8
+    expected=np.zeros((len(g),len(intervals)*(1<<bits)))
+    label=graph_hash_label_function_factory(nbits=bits)
+    for i,operator in enumerate(abstractgraph_pair_operators(intervals)):
+        abstract=AbstractGraph(graph=g);abstract.create_default_interpretation_node()
+        result=operator(abstract)
+        for _,attrs in result.interpretation_graph.nodes(data=True):
+            col=i*(1<<bits)+label(attrs)
+            for u in get_mapped_subgraph(attrs):expected[u,col]+=1
+    np.testing.assert_array_equal(expected,
+        operator_distance_pair_features(g,nbits=bits,intervals=intervals).toarray())

@@ -18,7 +18,7 @@ from scipy.sparse import coo_matrix, csr_matrix, hstack
 
 
 def distance_bands(max_distance=6, intervals=None):
-    """Validate sorted nonoverlapping inclusive shortest-path intervals."""
+    """Validate sorted distinct inclusive intervals; overlapping scales are allowed."""
     if intervals is None:
         if isinstance(max_distance,bool) or not isinstance(max_distance,Integral) or max_distance<1:
             raise ValueError("Max distance must be a positive integer")
@@ -26,13 +26,17 @@ def distance_bands(max_distance=6, intervals=None):
     bands=tuple(tuple(x) for x in intervals)
     if (not bands or any(len(x)!=2 or any(isinstance(v,bool) or not isinstance(v,Integral) for v in x)
                          or x[0]<1 or x[1]<x[0] for x in bands)
-            or any(a[1]>=b[0] for a,b in zip(bands,bands[1:]))):
-        raise ValueError("Distance intervals must be positive, inclusive, sorted and nonoverlapping")
+            or any(a>=b for a,b in zip(bands,bands[1:]))):
+        raise ValueError("Distance intervals must be positive, inclusive, sorted and distinct")
     return bands
 
 
 def _band_lookup(bands):
-    return {d:i for i,(lo,hi) in enumerate(bands) for d in range(lo,hi+1)}
+    result={}
+    for i,(lo,hi) in enumerate(bands):
+        for d in range(lo,hi+1):
+            result.setdefault(d,[]).append(i)
+    return result
 
 
 def abstractgraph_pair_operators(intervals):
@@ -83,7 +87,7 @@ def distance_pair_features(graph, *, max_distance=6, nbits=8, intervals=None,
     """
     bands=distance_bands(max_distance,intervals)
     lookup=_band_lookup(bands)
-    cutoff=bands[-1][1]
+    cutoff=max(hi for _,hi in bands)
     if isinstance(nbits,bool) or not isinstance(nbits,Integral) or not 1<=nbits<=20:
         raise ValueError("Use 1..20 hash bits")
     if endpoint_context not in ("label", "degree", "neighborhood"):
@@ -100,9 +104,10 @@ def distance_pair_features(graph, *, max_distance=6, nbits=8, intervals=None,
             j = indices[v]
             if j <= i or distance not in lookup:
                 continue
-            col = lookup[distance] * width + _pair_bucket(signatures[i], signatures[j], nbits)
-            rr.extend((i, j))
-            cc.extend((col, col))
+            bucket=_pair_bucket(signatures[i], signatures[j], nbits)
+            for band in lookup[distance]:
+                col=band*width+bucket
+                rr.extend((i,j));cc.extend((col,col))
     return coo_matrix((np.ones(len(rr), dtype=np.float32), (rr, cc)),
                       shape=(len(nodes), len(bands) * width)).tocsr()
 
@@ -126,7 +131,7 @@ def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals
     from abstractgraph.vectorize import graph_hash_label_function_factory
     bands=distance_bands(max_distance,intervals)
     lookup=_band_lookup(bands)
-    cutoff=bands[-1][1]
+    cutoff=max(hi for _,hi in bands)
     if graph.is_directed() or graph.is_multigraph() or not 1<=nbits<=20:
         raise ValueError("Expected an undirected simple graph and valid pair feature settings")
     if not use_labels:
@@ -149,8 +154,10 @@ def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals
             raise ValueError("Unexpected distance in AbstractGraph pair decomposition")
         if d not in lookup:
             continue
-        col=lookup[d]*width+label(attrs)
-        rr.extend((index[u],index[v]));cc.extend((col,col))
+        bucket=label(attrs)
+        for band in lookup[d]:
+            col=band*width+bucket
+            rr.extend((index[u],index[v]));cc.extend((col,col))
     return coo_matrix((np.ones(len(rr),dtype=np.float32),(rr,cc)),
                       shape=(len(nodes),len(bands)*width)).tocsr()
 
@@ -166,7 +173,7 @@ def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8, inter
     """
     bands=distance_bands(max_distance,intervals)
     lookup=_band_lookup(bands)
-    cutoff=bands[-1][1]
+    cutoff=max(hi for _,hi in bands)
     base=csr_matrix(base_rows).tocoo()
     nodes=list(graph);n=len(nodes)
     if base.shape[0]!=n or not 1<=nbits<=20:
@@ -184,7 +191,8 @@ def distance_fragment_shells(graph, base_rows, *, max_distance=6, nbits=8, inter
         for v,d in nx.single_source_shortest_path_length(graph,u,cutoff=cutoff).items():
             j=indices[v]
             if j<=i or d not in lookup:continue
-            rr[lookup[d]].extend((i,j));cc[lookup[d]].extend((j,i))
+            for band in lookup[d]:
+                rr[band].extend((i,j));cc[band].extend((j,i))
     shells=[]
     for rows,cols in zip(rr,cc):
         adjacency=coo_matrix((np.ones(len(rows),dtype=np.float32),(rows,cols)),shape=(n,n)).tocsr()
@@ -201,7 +209,7 @@ class DistancePairNodeTransformer:
     """
 
     def __init__(self, node_transformer, *, max_distance=6, pair_nbits=8,
-                 endpoint_context="label", use_labels=True, pair_weight=1.,intervals=None):
+                 endpoint_context="operator", use_labels=True, pair_weight=1.,intervals=None):
         if not np.isfinite(pair_weight) or pair_weight <= 0:
             raise ValueError("pair_weight must be finite and positive")
         bands=distance_bands(max_distance,intervals)
@@ -210,7 +218,7 @@ class DistancePairNodeTransformer:
         if endpoint_context not in ("label","degree","neighborhood","fragments","operator"):
             raise ValueError("Unknown endpoint context")
         self.node_transformer = node_transformer
-        self.max_distance = bands[-1][1]
+        self.max_distance = max(hi for _,hi in bands)
         self.intervals = bands
         self.pair_nbits = pair_nbits
         self.endpoint_context = endpoint_context
@@ -252,7 +260,7 @@ class DistancePairNodeTransformer:
         operator_rows=None
         if self.endpoint_context=="operator":
             from joblib import Parallel, delayed, parallel_config
-            workers=getattr(self.node_transformer,"n_jobs",getattr(self.node_transformer,"workers",1))
+            workers=getattr(self.node_transformer,"n_jobs",getattr(self.node_transformer,"workers",1)) or 1
             with parallel_config(backend="loky",inner_max_num_threads=1):
                 operator_rows=Parallel(n_jobs=max(1,workers))(
                     delayed(operator_distance_pair_features)(g,max_distance=self.max_distance,

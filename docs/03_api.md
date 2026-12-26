@@ -315,7 +315,7 @@ from functools import partial
 
 anchored_transformer = DistancePairNodeTransformer(
     transformer, max_distance=6, pair_nbits=8,
-    endpoint_context="neighborhood", use_labels=True,
+    endpoint_context="operator", use_labels=True,
 )
 # Supply anchored_transformer as GraphAdapter(node_transformer=...).
 # Use endpoint_context="label", "degree", "neighborhood", "fragments"
