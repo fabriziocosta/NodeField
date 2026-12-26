@@ -109,12 +109,20 @@ def show_conditioned_molecules(metrics, *, n_cols=4):
         raise ValueError("n_cols must be positive")
     from rdkit import Chem
     from rdkit.Chem import Draw
+    def legend(title, count):
+        if count is None:
+            return title
+        status = "Feasible" if count == 0 else "Infeasible"
+        unit = "violation" if count == 1 else "violations"
+        return f"{title} | {status} | {count} {unit}"
+
     molecules = [Chem.MolFromSmiles(metrics["reference_smiles"])]
-    labels = [f'Reference · {metrics["reference_nodes"]} nodes']
+    labels = [legend(f'Reference · {metrics["reference_nodes"]} nodes',
+                     metrics.get("reference_violations"))]
     for row in metrics["rows"]:
         molecules.append(Chem.MolFromSmiles(row["smiles"]) if row.get("smiles") else None)
-        labels.append(f'Output {row["query"]+1} · L2={row["relative_l2"]:.3f}' if row["valid"] else
-                      f'Output {row["query"]+1} · invalid')
+        distance = f'L2={row["relative_l2"]:.3f}' if row["valid"] else "invalid"
+        labels.append(legend(distance, row.get("violations")))
     return Draw.MolsToGridImage(molecules, molsPerRow=min(n_cols, len(molecules)),
                                legends=labels, subImgSize=(260, 210))
 
