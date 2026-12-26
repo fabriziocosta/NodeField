@@ -81,3 +81,43 @@ The same expert decomposition describes real molecular parts better, but
 does not guarantee that independently generated parts describe a consistently
 realizable whole. The largest remaining errors are local valence, path and
 neighborhood structure, not simply the cycle decomposition.
+
+## Change the conditioning to the AbstractGraph node sum
+
+A further controlled arm eliminates the representation/conditioning mismatch.
+The raw condition is the sum of the *same* feasibility-decomposition node
+features, using a 2,048-column hash width. The field uses one node-fitted
+32-dimensional projection and one graph-sum-fitted 32-dimensional projection,
+as in the NSPPK exact-sum arm. The adapter verifies the raw sum and count
+coordinates and explicitly supplies the exact total-count callback. Both the
+conditioning and additive node coordinates share the same graph projection.
+All other data, update counts and raw evaluation budgets match the preceding
+arms. The new generic API is `NodeSumCondition(transformer)` and
+`context_mode="sum"`; it works with arbitrary compatible node transformers.
+
+| Intervention | Native AbstractGraph L2 ↓ | RDKit valid | Support pass | Violations ↓ | Head edge AP ↑ |
+|---|---:|---:|---:|---:|---:|
+| True node embeddings | .323 | 62.5% | 54.7% | 11.38 | .924 |
+| Generated embeddings | .842 | 18.2% | 3.1% | 40.70 | .423 |
+
+All 192 samples decoded. The two fitted projections retain 84.5% of
+held-out node feature energy and 92.2% of graph feature energy.
+Native error uses the AbstractGraph descriptor and must not be compared
+numerically with native NSPPK error. In a separate cross-descriptor audit
+(192 new raw draws and 64 true-node decodes), evaluate both against the
+original NSPPK condition:
+
+| Intervention | Native AbstractGraph L2 ↓ | Independent NSPPK L2 ↓ | RDKit valid | Support pass |
+|---|---:|---:|---:|---:|
+| True node embeddings | .323 | .278 | 62.5% | 54.7% |
+| Generated embeddings | .845 | .610 | 18.2% | 2.6% |
+
+The sum of generated embedding coordinates is constrained exactly in the
+projected additive space; it is not a guarantee that there exists a discrete
+graph realizing those coordinates. The true-node result confirms the
+structural information is useful, but neither the shared decomposition
+nor the exact additive context is sufficient to learn its feasible joint
+distribution at this budget. The next investigation should target generated
+node-set realizability and the role of learning from node-local feasibility,
+rather than simply replacing NSPPK or maximizing SVD retention. Do **not**
+switch the molecular default to this representation based on these results.

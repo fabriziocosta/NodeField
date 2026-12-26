@@ -39,6 +39,28 @@ def compare(run,output,*,seed=291,device="mps",train_limit=2048,workers=3,varian
                 representation_mode=representation,context_mode="nonlinear")
 
 
+def compare_abstract_sum(run, output, *, seed=291, device="mps", train_limit=2048, workers=3):
+    """Fit the same feasibility-aligned transformer with its own additive condition."""
+    run=Path(run)
+    output=Path(output)
+    arm=output/"abstract_sum"
+    if (arm/"metrics.json").exists():
+        return
+    output.mkdir(parents=True,exist_ok=True)
+    manifest=read_manifest(run)
+    base=NodeField.load(run,device="cpu")
+    train=saved_split(manifest,split="train",limit=train_limit)
+    val=saved_split(manifest,split="validation",limit=32)
+    test=heldout_references(manifest,limit=64,seed=seed)
+    (output/"protocol.json").write_text(json.dumps(dict(
+        source=str(run.resolve()),source_sha256=manifest["model_sha256"],
+        seed=seed,test_count=len(test),train_count=len(train),validation_count=len(val)),
+        indent=2))
+    run_arm(base,manifest,train,val,test,dimension=32,output=arm,
+            seed=seed,device=device,workers=workers,
+            representation_mode="feasibility_abstract_sum",context_mode="sum")
+
+
 def summary(output, *, sum_baseline=None):
     """Equal-query means from raw draws and the true-node intervention."""
     sources={p.parent.name:p.parent for p in Path(output).glob("*/metrics.json")}
