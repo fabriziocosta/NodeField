@@ -233,6 +233,9 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         tqdm.write(f"Fit node representation on {len(warmup):,} training graphs")
     with scope:
         domain.fit(warmup,config)
+        fit_planner = getattr(domain, "fit_request_planner", None)
+        if getattr(domain, "learned_planner", False) and callable(fit_planner):
+            fit_planner(corpus.train(), config, verbose=verbose)
         if verbose:
             tqdm.write("Encode representation-fitting examples for context reconstruction")
         warm_records = domain.encode(warmup)

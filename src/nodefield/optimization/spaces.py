@@ -68,12 +68,14 @@ def size_bounds(model, seeds, config):
             getattr(model, "backbone", None), "capacity", max((len(g) for g in seeds), default=1)
         )
     )
+    learned = getattr(getattr(model, "domain_adapter", None), "learned_planner", False)
     lower = config.min_nodes
     if lower is None:
-        lower = int(data.get("min_size", data.get("min_nodes", 1)))
+        lower = int(getattr(model.planner, "minimum_nodes", 1) if learned else
+                    data.get("min_size", data.get("min_nodes", 1)))
     upper = config.max_nodes
     if upper is None:
-        upper = int(data.get("max_size", data.get("max_nodes", capacity)))
+        upper = capacity if learned else int(data.get("max_size", data.get("max_nodes", capacity)))
     if not 1 <= lower <= upper <= capacity:
         raise ValueError("Optimization size bounds must fit the model capacity")
     return lower, upper

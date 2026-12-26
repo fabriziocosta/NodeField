@@ -153,9 +153,15 @@ class ArtificialStudy:
 
     def __init__(self, *, motif_inventory=False, node_transformer=None,
                  learned_planner=False, condition_getter=None, condition_evaluator=None,
+                 learn_node_inventory=False, learn_edge_inventory=False,
+                 enforce_node_inventory=None, enforce_edge_inventory=None,
                  feasibility_workers=1, feasibility_decomposition=None):
-        self.plan = ArtificialRequestPlanner(motif_inventory)
+        self.plan = None if learned_planner else ArtificialRequestPlanner(motif_inventory)
         self.decoder = GenericTypedDecoder()
+        self.learn_node_inventory = learn_node_inventory
+        self.learn_edge_inventory = learn_edge_inventory
+        self.enforce_node_inventory = enforce_node_inventory
+        self.enforce_edge_inventory = enforce_edge_inventory
         self.node_transformer = node_transformer
         self.learned_planner = learned_planner
         self.condition_getter = condition_getter
@@ -166,6 +172,12 @@ class ArtificialStudy:
             raise ValueError("Custom opaque conditions require a learned request planner")
         if learned_planner and motif_inventory:
             raise ValueError("Learn opaque graph counts without requiring known motif inventories")
+        if (learn_node_inventory or learn_edge_inventory) and not learned_planner:
+            raise ValueError("Learned label inventories require the learned request planner")
+        if enforce_node_inventory and not learn_node_inventory:
+            raise ValueError("Cannot enforce an unfitted node label inventory")
+        if enforce_edge_inventory and not learn_edge_inventory:
+            raise ValueError("Cannot enforce an unfitted edge label inventory")
 
     def optimization_space(self, model, seeds, settings):
         from .optimization import ArtificialOptimizationSpace
@@ -195,12 +207,55 @@ class ArtificialStudy:
         self.condition_lower, self.condition_upper = q.min(0), q.max(0)
         self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
         if getattr(self,"learned_planner",False):
-            from nodefield.generation.learned_request import LearnedRequestPlanner
             if config.context_mode == "sum":
                 raise ValueError("Opaque conditions use a learned linear/nonlinear reverse mapping")
-            self.plan = LearnedRequestPlanner(config.capacity).fit(
-                q, [len(g) for g in examples], [g.number_of_edges() for g in examples])
+            self.fit_request_planner(examples, config)
         return self
+
+    def fit_request_planner(self, examples, config, *, verbose=0):
+        """Fit counts from observed graphs and opaque vectors, not grammar formulas."""
+        from operator import length_hint
+        from tqdm.auto import tqdm
+        from nodefield.generation.learned_request import LearnedRequestPlanner
+
+        rows, sizes, edges, node_types, edge_types = [], [], [], [], []
+        use_nodes = getattr(self, "learn_node_inventory", False)
+        use_edges = getattr(self, "learn_edge_inventory", False)
+        stream = iter(examples)
+        with tqdm(total=length_hint(stream) or None, desc="Fit learned graph inventory",
+                  unit="graph", disable=not verbose) as progress:
+            while batch := list(islice(stream, 256)):
+                rows.append(self.conditions(batch))
+                for graph in batch:
+                    sizes.append(len(graph))
+                    edges.append(graph.number_of_edges())
+                    if use_nodes:
+                        node_types.append(np.bincount(
+                            [d["label"] for _, d in graph.nodes(data=True)], minlength=self.n_labels))
+                    if use_edges:
+                        edge_types.append(np.bincount(
+                            [d["label"] for _, _, d in graph.edges(data=True)], minlength=self.n_edge_types))
+                progress.update(len(batch))
+        q = np.concatenate(rows)
+        self.condition_dim = q.shape[1]
+        self.condition_lower, self.condition_upper = q.min(0), q.max(0)
+        self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
+        self.plan = LearnedRequestPlanner(config.capacity).fit(
+            q, sizes, edges, inventory=np.asarray(node_types) if use_nodes else None,
+            edge_inventory=np.asarray(edge_types) if use_edges else None)
+        self.plan.training_count = len(q)
+        requested_nodes = getattr(self, "enforce_node_inventory", None)
+        requested_edges = getattr(self, "enforce_edge_inventory", None)
+        # Automatic policy: enforce only counts shown to be fixed by repeated
+        # observations at the same opaque q. Never constrain stochastic labels
+        # to their mean merely because their expected inventory is predictable.
+        self.decoder = GenericTypedDecoder(
+            time_limit=getattr(self.decoder, "time_limit", 2.0),
+            enforce_node_inventory=use_nodes and (
+                self.plan.stable_node_inventory if requested_nodes is None else requested_nodes),
+            enforce_edge_inventory=use_edges and (
+                self.plan.stable_edge_inventory if requested_edges is None else requested_edges))
+        return self.plan
 
     def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
         """Fit positive structural support, independent of conditioning semantics."""
@@ -213,7 +268,7 @@ class ArtificialStudy:
 
     def feasibility_validation_score(self, q, candidate):
         """Independent grammar fidelity for standard artificial conditions only."""
-        if getattr(self, "condition_getter", None) is not None:
+        if getattr(self, "learned_planner", False) or getattr(self, "condition_getter", None) is not None:
             return None  # The opaque condition must use the caller's generic scorer.
         score = self.evaluate(q, candidate).get("structural_error")
         return None if score is None else float(score) / max(1, len(candidate.graph))
@@ -229,6 +284,16 @@ class ArtificialStudy:
         explicit = {g.graph["condition_width"] for g in examples if "condition_width" in g.graph}
         if len(explicit) > 1:
             raise ValueError("Artificial examples must use the same conditioning coordinates")
+        if getattr(self, "learned_planner", False):
+            # The corpus supplies numeric condition rows and their width. Do
+            # not parse or interpret any coordinate in the learned pipeline.
+            raw = [g.graph["training_condition"] for g in examples]
+            width = next(iter(explicit)) if explicit else (
+                self.__dict__.get("condition_dim", len(raw[0]) if raw else self.condition_dim))
+            q = np.asarray([v[:width] for v in raw], dtype=np.float32).reshape(-1, width)
+            if len(q) != len(examples) or not np.isfinite(q).all():
+                raise ValueError("Expected finite opaque conditioning vectors")
+            return q
         values = [ArtificialCondition.from_vector(g.graph["training_condition"]) for g in examples]
         inferred = max([self.condition_dim, *[
             6 if c.n_iterations != 1 else 5 if c.num_cycles != 1 else 4 for c in values]])

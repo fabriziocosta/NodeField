@@ -549,3 +549,45 @@ def test_preparation_progress_for_molecules_and_artificial_graphs(capsys):
     assert "Embed molecular nodes (rooted NSPPK)" in capture.err
     assert "Encode training graphs" in capture.err
     assert "Encode validation graphs" in capture.err
+
+
+def test_generic_artificial_training_never_parses_grammar_and_preserves_learned_counts(monkeypatch):
+    from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
+    from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
+    from nodefield.experiments.runner import Corpus, prepare_experiment, prepare_validation_batches
+    from nodefield import NodeField
+    data=artificial_corpus("custom",split="instance-disjoint",cycle_sizes=[3,4],
+        path_lengths=1,branching_factors=2,branch_lengths=1,num_cycles=[1,2],
+        train_per_class=3,evaluation_target=4)
+    train,valid,held=(list(factory()) for factory in (data.train,data.validation,data.heldout))
+    corpus=Corpus(lambda:iter(train),lambda:iter(held),data.provenance,lambda:iter(valid))
+    study=ArtificialStudy(learned_planner=True,learn_node_inventory=True,learn_edge_inventory=True,
+                          enforce_node_inventory=True,enforce_edge_inventory=True)
+    cfg=config("opaque-inventory","nonlinear")
+
+    def forbidden(*args,**kwargs):
+        raise AssertionError("Grammar is not a training or generation oracle")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ArtificialCondition,"from_vector",forbidden)
+        patch.setattr(ArtificialGrammar,"error",forbidden)
+        model,batches=prepare_experiment(study,corpus,cfg)
+        assert study.plan.training_count==len(train)
+        validation=prepare_validation_batches(study,corpus,cfg)
+        model.fit(batches,validation_batches=validation)
+        q=study.conditions(held)
+        plan=model.planner(q)
+        candidates=model.generate(q,use_feasibility=False)
+        for i,c in enumerate(candidates):
+            assert c is not None
+            assert len(c.graph)==plan.node_counts[i]
+            assert c.graph.number_of_edges()==plan.edge_counts[i]
+            assert study.feasibility_validation_score(q[i],c) is None
+            np.testing.assert_array_equal(
+                np.bincount([d["label"] for _,d in c.graph.nodes(data=True)],minlength=study.n_labels),
+                plan.inventory[i])
+            np.testing.assert_array_equal(
+                np.bincount([d["label"] for _,_,d in c.graph.edges(data=True)],minlength=study.n_edge_types),
+                plan.edge_inventory[i])
+    # The exact grammar remains available for independent post-training reporting.
+    assert "structural_error" in study.evaluate(q[0],candidates[0])

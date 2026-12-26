@@ -953,13 +953,14 @@ custom-decomposition graphs are processed without this shortcut.
 
 The same node-local readout and replay loop supervise the generator. The
 condition reconstruction and typed decoder still learn the requested
-structural and label information from imitation. For standard artificial
-conditions, independent validation additionally measures exact grammar
-discrepancy on the actual decoded graphs (normalized by graph size);
-opaque external conditions fall back to their supplied scorer. This grammar
-score is a checkpoint-selection metric, not a forbidden-fragment training
-label. A feasible graph can belong to the wrong condition, so both
-measurements are necessary.
+structural and label information from imitation. The current generic
+artificial notebook uses a learned request planner, so validation measures
+the learned set-to-context discrepancy on decoded graphs, alongside actual
+structural feasibility and imitation loss. The exact grammar checker is
+reserved for independent final evaluation and does not select checkpoints.
+The earlier explicit analytic planner can still be selected as an experiment
+baseline and uses its historical grammar-validation criterion. A feasible
+graph can belong to the wrong condition, so both measurements are necessary.
 
 The artificial notebook's final held-out evaluation is deliberately
 unfiltered: it reports exact grammar fidelity and learned structural

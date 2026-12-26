@@ -647,3 +647,39 @@ Notebooks 02 and 04 select this option by default; turn
 `USE_FEASIBILITY=False` to disable it. For older saved models, notebook 04
 fits and caches a filter using only the original training split, leaving the
 model archive and checksum untouched.
+
+### Opaque artificial conditioning and learned inventory
+
+The current artificial training notebook enables the generic request planner:
+
+```python
+study = ArtificialStudy(
+    node_transformer=transformer,
+    learned_planner=True,
+    learn_node_inventory=True,
+    learn_edge_inventory=True,
+)
+```
+
+The learner reads paired numerical conditioning vectors and actual training
+graphs. It estimates node and edge counts, and optionally node-label and
+edge-label counts, using regularized regression. Integer projection enforces
+nonnegative counts and generic simple connected graph constraints. It fits
+the inventory estimator on the entire training partition, independently of
+the representation-fit sample cap.
+
+By default, predicted label inventories are enforced by the generic decoder
+only when repeated observations of the same condition show stable counts.
+If counts vary, the model can predict their expected values without forcing
+every generated instance to share the same category histogram. Explicit
+`enforce_node_inventory` and `enforce_edge_inventory` overrides are available.
+The node-type inventory, if enabled, supplies the node field's slots; edge
+category counts are allocated by maximum-probability assignment after
+connected topology reconstruction. No motif-to-label mapping is supplied.
+
+With the learned planner, the artificial condition is opaque during fitting,
+generation, feasibility feedback and model selection. The exact grammar
+checker is reserved for independent evaluation. The learned set-to-context
+map supplies the conditional discrepancy instead. The explicit analytic
+planner remains available for comparisons with historical experiments, but
+is not the default in the maintained notebook.

@@ -100,3 +100,31 @@ def show_conditioned_molecules(metrics):
                       f'Output {row["query"]+1} · invalid')
     return Draw.MolsToGridImage(molecules, molsPerRow=min(4, len(molecules)),
                                legends=labels, subImgSize=(260, 210))
+
+
+def artificial_inventory_report(model, examples):
+    """Evaluate request-plan counts against observed held-out graphs, not grammar."""
+    import numpy as np
+    graphs = list(examples)
+    plan = model.planner(model.domain_adapter.conditions(graphs))
+    n = np.asarray([len(g) for g in graphs])
+    e = np.asarray([g.number_of_edges() for g in graphs])
+
+    def summary(predicted, observed):
+        error = np.abs(np.asarray(predicted) - observed)
+        exact = error == 0 if error.ndim == 1 else np.all(error == 0, axis=1)
+        return {"mae": float(error.mean()), "exact": float(exact.mean()), "count": len(error)}
+
+    result = {"nodes": summary(plan.node_counts, n), "edges": summary(plan.edge_counts, e)}
+    adapter = model.domain_adapter
+    if plan.inventory is not None and plan.inventory.shape[1] == adapter.n_labels:
+        actual = np.stack([np.bincount([d["label"] for _, d in g.nodes(data=True)],
+                                      minlength=adapter.n_labels) for g in graphs])
+        result["node_label_counts"] = summary(plan.inventory, actual)
+        result["node_label_counts"]["enforced"] = bool(getattr(getattr(model, "decoder", adapter.decoder), "enforce_node_inventory", False))
+    if getattr(plan, "edge_inventory", None) is not None:
+        actual = np.stack([np.bincount([d["label"] for _, _, d in g.edges(data=True)],
+                                      minlength=adapter.n_edge_types) for g in graphs])
+        result["edge_label_counts"] = summary(plan.edge_inventory, actual)
+        result["edge_label_counts"]["enforced"] = bool(getattr(getattr(model, "decoder", adapter.decoder), "enforce_edge_inventory", False))
+    return result

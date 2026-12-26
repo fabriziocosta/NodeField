@@ -42,6 +42,7 @@ class RequestPlan:
     inventory: np.ndarray | None = None
     additive_goal: np.ndarray | None = None
     reverse_target: np.ndarray | None = None
+    edge_inventory: np.ndarray | None = None
 
     def __post_init__(self):
         n, e = np.asarray(self.node_counts), np.asarray(self.edge_counts)
@@ -51,6 +52,12 @@ class RequestPlan:
             raise ValueError("Node and edge counts must be integers")
         if np.any(e > n * (n - 1) // 2):
             raise ValueError("Edge counts exceed simple graph capacity")
+        if self.edge_inventory is not None:
+            counts = np.asarray(self.edge_inventory)
+            if (counts.ndim != 2 or len(counts) != len(e) or np.any(counts < 0)
+                    or not np.equal(counts, counts.astype(int)).all()
+                    or not np.array_equal(counts.sum(1), e)):
+                raise ValueError("Edge-type counts must be nonnegative integers summing to edge counts")
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,7 @@ class NodeProposal:
     edge_count: int
     condition: np.ndarray
     inventory: np.ndarray
+    edge_inventory: np.ndarray | None = None
 
     @classmethod
     def from_packet(cls, packet):
@@ -75,6 +83,7 @@ class NodeProposal:
             packet["e"],
             packet["q"],
             packet["counts"],
+            packet.get("edge_counts_by_type"),
         )
 
 
@@ -650,6 +659,7 @@ class NodeField:
                 plan.edge_counts,
                 condition_scale=self.condition_scale,
                 inventory_counts=plan.inventory,
+                edge_inventory_counts=getattr(plan, "edge_inventory", None),
                 additive_goal=plan.additive_goal,
                 context_reconstruction=self.context,
                 context_target=plan.reverse_target,

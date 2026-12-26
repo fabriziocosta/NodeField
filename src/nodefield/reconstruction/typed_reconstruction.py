@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 import numpy as np
 import networkx as nx
-from scipy.optimize import Bounds
+from scipy.optimize import Bounds, linear_sum_assignment
 from nodefield.reconstruction.direct_graph_decoder import connected_probability_initialization
 
 
@@ -307,15 +307,41 @@ from nodefield.pipeline import NodeProposal, GraphCandidate
 @dataclass(frozen=True)
 class GenericTypedDecoder:
     time_limit: float = 2.0
+    enforce_node_inventory: bool = False
+    enforce_edge_inventory: bool = True
+
+    @staticmethod
+    def _assign_types(prob, counts):
+        """MAP assignment of types under an optional exact count inventory."""
+        prob = np.asarray(prob, dtype=float)
+        counts = np.asarray(counts, dtype=int)
+        if counts.shape != (prob.shape[-1],) or np.any(counts < 0) or counts.sum() != len(prob):
+            raise ValueError("Category inventory does not match proposal probabilities")
+        slots = np.repeat(np.arange(len(counts)), counts)
+        i, j = linear_sum_assignment(-np.log(np.maximum(prob[:, slots], 1e-12)))
+        result = np.empty(len(prob), dtype=int)
+        result[i] = slots[j]
+        return result
 
     def __call__(self, proposal: NodeProposal):
         labels = proposal.node_probabilities.argmax(-1)
+        if self.enforce_node_inventory:
+            labels = self._assign_types(proposal.node_probabilities, proposal.inventory)
         a, diag = solve_generic(
             proposal.edge_probabilities,
             proposal.degrees,
             proposal.edge_count,
             time_limit=self.time_limit,
         )
+        edge_inventory = getattr(proposal, "edge_inventory", None)
+        if self.enforce_edge_inventory and edge_inventory is not None:
+            # The generic topology has no chemistry-specific restrictions on
+            # edge labels. Allocate them on the chosen connected edge set.
+            u, v = np.where(np.triu(a, 1) > 0)
+            prob = .5 * (proposal.edge_probabilities[u, v, 1:] +
+                         proposal.edge_probabilities[v, u, 1:])
+            assigned = self._assign_types(prob, edge_inventory) + 1
+            a[u, v] = a[v, u] = assigned
         return GraphCandidate(graph_from_typed(a, labels), proposal, diag)
 
     def relabel(self, candidate: GraphCandidate, labels: np.ndarray) -> GraphCandidate:

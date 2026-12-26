@@ -102,6 +102,7 @@ def predict_joint_packets(
     *,
     condition_scale=None,
     inventory_counts=None,
+    edge_inventory_counts=None,
     additive_goal=None,
     context_reconstruction=None,
     context_target=None,
@@ -142,6 +143,14 @@ def predict_joint_packets(
             or not np.array_equal(counts.sum(1), n)
         ):
             raise ValueError("Inventory counts must be nonnegative and sum to each graph's size")
+    edge_inventory = None
+    if edge_inventory_counts is not None:
+        raw_inventory = np.asarray(edge_inventory_counts)
+        if (raw_inventory.shape != (len(q), head.n_edge_types) or np.any(raw_inventory < 0)
+                or not np.equal(raw_inventory, raw_inventory.astype(int)).all()
+                or not np.array_equal(raw_inventory.sum(1), e)):
+            raise ValueError("Edge-category counts must sum to requested edge counts")
+        edge_inventory = raw_inventory.astype(int)
     d = torch.device(device)
     backbone.eval()
     head.eval()
@@ -220,6 +229,7 @@ def predict_joint_packets(
                 e=int(e[k]),
                 q=q[k].copy(),
                 counts=counts[k].copy(),
+                edge_counts_by_type=None if edge_inventory is None else edge_inventory[k].copy(),
             )
     backbone.eval()
     return output

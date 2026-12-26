@@ -27,7 +27,8 @@ class ArtificialOptimizationSpace(LabelledGraphSpace):
         )
         self.supports_global = model.context is not None and model.context.mode != "sum"
         self.include_conditions = self.supports_global and settings.strategy != "local"
-        self.opaque = getattr(model.domain_adapter, "condition_getter", None) is not None
+        self.opaque = (getattr(model.domain_adapter, "learned_planner", False) or
+                       getattr(model.domain_adapter, "condition_getter", None) is not None)
         data = (
             getattr(model, "_loaded_provenance", None)
             or getattr(model, "_optimization_provenance", None)
@@ -42,7 +43,7 @@ class ArtificialOptimizationSpace(LabelledGraphSpace):
         elif self.classes is not None:
             self.lower, self.upper = classes.min(0), classes.max(0)
         else:
-            self.lower = np.array([0, 0, 0, 0], float)
+            self.lower = np.zeros_like(model.domain_adapter.q_scale, dtype=float)
             self.upper = np.asarray(model.domain_adapter.q_scale, float)
 
     def describe(self, graphs):
