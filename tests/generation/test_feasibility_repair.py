@@ -1,0 +1,99 @@
+"""Inference repair must reuse exact feasibility and preserve strict budgets."""
+from types import SimpleNamespace
+import networkx as nx
+import numpy as np
+import pytest
+
+from nodefield.pipeline import NodeField, GraphCandidate, GenerationSettings, PipelineSettings
+
+
+class Support:
+    def node_violations(self, graphs):
+        # Only paths are in observed support; flag the over-branching node.
+        return [np.array([max(0, g.degree(u)-2) for u in g]) for g in graphs]
+
+    def predict(self, graphs):
+        return np.array([not r.any() for r in self.node_violations(graphs)], dtype=bool)
+
+
+def model_with_star():
+    model = NodeField.__new__(NodeField)
+    model.settings = PipelineSettings(generation=GenerationSettings())
+    model.domain_adapter = SimpleNamespace(feasibility_estimator=Support())
+    model.refiner = None
+    model.backbone = SimpleNamespace(capacity=4)
+    model.scorer = lambda q, candidates: np.zeros(len(candidates))
+    def propose(q, *, seed=None):
+        return [SimpleNamespace(node_count=4, edge_count=3, condition=c) for c in q]
+    def decode(p):
+        g = nx.star_graph(3)
+        nx.set_node_attributes(g, 0, "label")
+        nx.set_edge_attributes(g, 1, "label")
+        return GraphCandidate(g, p)
+    model.propose, model.decoder = propose, decode
+    return model
+
+
+def test_bounded_repair_recovers_rejected_graphs_and_reports_edit_budget():
+    model = model_with_star()
+    before = model.generate_samples([1.], n_samples=1, max_attempts=1, use_feasibility=True)
+    assert not before.candidates
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1, use_feasibility=True,
+                                    feasibility_repair_budget=16, seed=5)
+    assert len(result.candidates) == result.repaired == result.repair_attempted == 1
+    assert result.attempts == result.decoded == result.feasible == 1
+    assert result.statistics["initially_feasible"] == 0
+    assert 0 < result.repair_evaluations <= 16
+    assert model.feasibility_estimator.predict([result.candidates[0].graph]).all()
+    assert result.candidates[0].diagnostics["feasibility_repaired"]
+
+
+def test_generate_and_population_reuse_same_repair():
+    model = model_with_star()
+    assert model.generate([[1.]], use_feasibility=True) == [None]
+    output = model.generate([[1.]], use_feasibility=True, feasibility_repair_budget=16, seed=5)
+    assert output[0].diagnostics["feasibility_repaired"]
+    result = model.generate_population_samples([[1.], [2.]], use_feasibility=True,
+        feasibility_repair_budget=16, max_attempts_per_condition=1, seed=5)
+    assert result.repaired == 2
+    assert result.repair_evaluations <= 32
+    assert np.all(result.attempts == 1)
+    assert all(c is not None for c in result.candidates)
+
+
+def test_repair_never_trades_away_condition_fidelity_or_boolean_gate():
+    model = model_with_star()
+    model.scorer = lambda q, candidates: np.array([0. if max(dict(c.graph.degree()).values()) == 3 else 1. for c in candidates])
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1, use_feasibility=True,
+                                    feasibility_repair_budget=16)
+    assert not result.candidates
+    assert result.repair_attempted == 1 and result.repaired == 0
+    assert result.statistics["exhausted"]
+
+
+def test_budget_requires_real_estimator_gate_and_nonnegative_integer():
+    model = model_with_star()
+    with pytest.raises(ValueError, match="use_feasibility=True"):
+        model.generate_samples([1.], n_samples=1, feasibility_repair_budget=1, use_feasibility=False)
+    with pytest.raises(ValueError, match="nonnegative integer"):
+        model.generate_samples([1.], n_samples=1, feasibility_repair_budget=-1, use_feasibility=True)
+
+
+def test_repair_preserves_hard_edge_inventory():
+    model = model_with_star()
+    original = model.decoder
+
+    class Decoder:
+        enforce_edge_inventory = True
+
+        def __call__(self, proposal):
+            proposal.edge_inventory = np.array([2, 1])
+            candidate = original(proposal)
+            candidate.graph.edges[0, 1]["label"] = 2
+            return candidate
+
+    model.decoder = Decoder()
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1,
+        use_feasibility=True, feasibility_repair_budget=16, seed=5)
+    assert result.repaired == 1
+    assert sorted(d["label"] for _, _, d in result.candidates[0].graph.edges(data=True)) == [1, 1, 2]

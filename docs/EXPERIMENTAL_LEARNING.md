@@ -922,7 +922,9 @@ updates, imitation-validation batches and actual-graph fidelity checks.
 The readout is a training-time auxiliary network; the saved generator and
 exact feasibility estimator suffice for inference. Generation still uses
 the Boolean estimator and optional deduplication, with no relaxed feasibility
-threshold. A decoder must preserve proposal slot identifiers and an estimator
+threshold. Its optional [node-local repair](API.md#optional-node-local-feasibility-repair-at-generation-time)
+uses measured violations to rescue rejected proposals; it does not train or alter
+the saved model. A decoder must preserve proposal slot identifiers and an estimator
 must expose `node_violations(graphs)`. No NSPPK-specific assumption is made
 by the feasibility learner.
 

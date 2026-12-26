@@ -123,7 +123,7 @@ class _PrioritizedStates:
 
 
 def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelity,
-                        candidate_filter=None, batch_size=8):
+                        candidate_filter=None, batch_size=8, stop_on_feasible=False):
     """Compare gate/count/local policies under the same scored-candidate budget.
 
     Candidates are ordered with the first decoded draw as the baseline.
@@ -221,6 +221,13 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
             break
         add(pending, keys)
         scored += len(pending)
+        if stop_on_feasible and any(
+                r.violations == 0
+                and r.fidelity <= initial.fidelity + guidance.max_fidelity_degradation
+                and estimator.predict([r.candidate.graph])[0]
+                and model._accepted([r.candidate], candidate_filter)[0]
+                for r in archive[-len(pending):]):
+            break
 
     # Never select a graph that substantially sacrifices the requested condition
     # to reduce violations. The hard Boolean check is repeated independently.

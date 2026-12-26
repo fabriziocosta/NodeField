@@ -648,6 +648,45 @@ Notebooks 02 and 04 select this option by default; turn
 fits and caches a filter using only the original training split, leaving the
 model archive and checksum untouched.
 
+### Optional node-local feasibility repair at generation time
+
+Use the same inference API in either domain:
+
+```python
+result = model.generate_samples(
+    condition, n_samples=12, max_attempts=120,
+    use_feasibility=True, feasibility_repair_budget=24,
+    deduplicate=True,  # molecular domain
+    seed=42, verbose=1,
+)
+print(result.statistics)
+```
+
+A positive `feasibility_repair_budget` is the maximum number of additional
+unique, hard-valid candidate graphs scored per rejected decoded proposal.
+Zero restores ordinary Boolean rejection sampling. A positive budget
+requires the fitted Boolean gate and a condition scorer. The option is
+also available on `generate`, `generate_population_samples`, and
+`GenerationSettings` (default zero).
+
+When too few initial draws pass, the existing local search ranks edits
+touching high-violation nodes, retaining random exploration. It preserves
+node type inventory, node/edge counts, connectivity and hard decoder
+edge-type inventories, and validates molecular chemistry. It uses the
+same actual-graph conditioning discrepancy to score edits and accepts
+only a zero-violation graph passing the original Boolean predicate, with
+at most 0.025 additional conditioning discrepancy relative to its initial
+graph. It stops after the first successful scored batch or the budget.
+Deduplication still acts on final graphs. The raw neural proposal cap is
+unchanged; additional scored edits and raw edit attempts are reported
+separately as `repair_evaluations` and `repair_edit_attempts`, alongside
+`initially_feasible`, `repair_attempted` and `repaired`.
+No retraining is required. No infeasible fallback is returned.
+
+The artificial and molecular generation notebooks expose this option.
+Turn off repair for matched rejection-only baselines, or disable
+feasibility entirely to study the unassisted generator.
+
 ### Opaque artificial conditioning and learned inventory
 
 The current artificial training notebook enables the generic request planner:

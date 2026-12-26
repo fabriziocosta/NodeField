@@ -226,3 +226,13 @@ def test_conditioned_molecule_grid_columns(n_cols, size):
     assert grid.size == size
     with pytest.raises(ValueError, match="n_cols"):
         show_conditioned_molecules(metrics, n_cols=0)
+
+
+def test_generation_notebooks_enable_optional_local_repair():
+    for name in ("artificial/02_generate.ipynb", "molecular/04_generate.ipynb"):
+        notebook = json.loads((NOTEBOOK_ROOT/name).read_text())
+        source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
+        assert "USE_FEASIBILITY = True" in source
+        assert "FEASIBILITY_REPAIR_BUDGET = 24" in source
+        assert "feasibility_repair_budget=FEASIBILITY_REPAIR_BUDGET" in source
+        assert "model.generate_samples(" in source
