@@ -673,6 +673,7 @@ limit and relative gap still apply.
 | Operation | Before | After | Comparison |
 |---|---:|---:|---|
 | Molecular sample/repair profile, same 12 raw proposals | 18.18 s | 6.08 s | 3.0×; same accepted count |
+| Matched 13-molecule request, MPS + CPU | 31.56 s | 10.87 s | 2.9×; same 64 proposals, 824 repair evaluations, 13 RDKit-valid graphs |
 | Artificial sample/repair profile, same 12 raw proposals | 36.92 s | 19.07 s | 1.9×; same accepted count |
 | Boolean support, 100 molecular graphs | 2.47 s | 0.42 s | 5.9×; identical decisions |
 | Boolean support, 100 artificial graphs | 5.98 s | 1.68 s | 3.6×; identical decisions |
