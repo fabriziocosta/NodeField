@@ -1,313 +1,646 @@
 # Architecture
 
-For the conceptual motivation behind the design, see [From Intention to Structure](01_philosophy.md).
+NodeField constructs a graph from a vector that describes the desired outcome.
+It learns to propose its parts jointly, turn them into a discrete graph, and
+check whether the result satisfies the original request. These responsibilities
+are deliberately separated so that the graphical representation, conditioning
+semantics, feasibility knowledge and external objective can change independently.
 
-NodeField generates a graph G conditioned on a vector q. The condition and the
-node representation can be different feature spaces. In particular, the
-conditioning vector may be an NSPPK descriptor, a few structural parameters,
-or an arbitrary continuous embedding.
+For the motivation behind this design, see [From Intention to Structure](01_philosophy.md).
+For runnable examples, see the [five maintained notebooks](../notebooks/README.md)
+and the [API reference](03_api.md).
 
-## Configurable study and notebook boundary
+**Reading map**
 
-The [molecular](../notebooks/01_train_mol.ipynb) and
-[artificial](../notebooks/03_train_artificial.ipynb) training notebooks instantiate the same
-`GraphStudy`. Data selection and visualization are separate from model
-configuration. All model preparation, fitting, persistence, generation, repair
-and optimization run through the same code.
-
-| Independent parameter | ZINC example | Artificial example |
-|---|---|---|
-| Data and conversion | ZINC SMILES → labeled graph | Synthetic graph corpus |
-| External condition provider | `NSPPKCondition()` | `MetadataCondition(artificial_condition)` |
-| Node representation | Rooted NSPPK | AbstractGraph structural operator |
-| Node scaling | Standard | Min-max |
-| Reverse context | Exact sum | Nonlinear learned readout |
-| Actual-graph feedback | Direct observed condition | Learned condition readout |
-| Inventory | Supplied N/E; learned node and edge categories (edge counts not enforced by type) | Learned N/E and category counts |
-| Feasibility decomposition | Explicit labeled neighborhoods, rings and paths | Explicit unlabeled structural fragments |
-| Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
-
-The choices are independent. Either domain can use a supplied
-`AbstractGraphNodeTransformer`, rooted NSPPK, learned linear/nonlinear
-context reconstruction, or arbitrary numeric conditions. Exact sum is allowed
-only when a known additive relation has been verified. The shared inventory
-learner accepts an optional external exact-count function, and the shared
-support estimator accepts a list of named decomposition operators. Neither
-the learned repair nor the optimizer has to understand the semantics of the
-condition vector. Domain evaluators and renderers are external callbacks.
-
-Historical `MolecularStudy` and `ArtificialStudy` live in `compat/` solely for
-loading trusted fitted checkpoints and reproducing earlier comparisons. The
-older analytic planner, chemical decoder, and domain-specific search spaces
-are also isolated there. Active domain modules provide data and reporting,
-not a second generation implementation.
+- [Overview and study configuration](#shared-pipeline)
+- [Node features](#node-representation) and [inventory](#request-planner-and-inventory)
+- [Joint field](#joint-node-field) and [context reconstruction](#context-reconstruction-and-latent-feedback)
+- [Graph head](#typed-graph-head) and [MILP decoder](#connected-discrete-decoder-milp)
+- [Feasibility and repair](#feasibility-aware-decoding), [graph feedback](#actual-graph-feedback-and-refinement), and [sampling](#sampling-selection-and-deduplication)
+- [Imitation](#training-objective) and [experimental learning](#learning-from-imitation-and-experimentation)
+- [Oracle optimization](#oracle-driven-optimization) and [public interface](#public-façade-contracts-and-persistence)
 
 ## Shared pipeline
 
+There are two complementary flows. During fitting, observed graphs provide
+node representations, graph targets and conditioning vectors. During generation,
+only the requested condition and the fitted components are available; the actual
+reference graph is neither needed nor consulted.
+
 ```mermaid
-flowchart LR
-  Q[Requested q] --> I[Inventory]
-  Q --> F[Joint node field]
-  I --> F
-  F --> R[Context reconstruction]
-  Q --> R
-  R --> H[Typed graph head]
-  H --> D[Connected graph decoder]
-  I --> D
-  D --> V{Optional structural support check}
-  V -->|Accepted or disabled| C[Actual graph feedback]
-  V -->|Rejected, repair enabled| P[Node-local feasibility repair]
-  Q --> P
-  P -->|Repair passes| C
-  P -->|Budget exhausted| X[Reject and resample within cap]
-  V -->|Rejected, repair disabled| X
-  Q --> C
-  C --> E[Optional learned refinement]
-  E --> G[Final graph selection and deduplication]
+flowchart TD
+    Q[Requested condition] --> I[Request planner]
+    Q --> F[Joint node field]
+    I --> F
+    F --> R[Context reconstruction / correction]
+    Q --> R
+    R --> H[Typed graph head]
+    Q --> H
+    H --> D[Connected discrete decoder]
+    I --> D
+    D --> V{Structural feasibility enabled?}
+    V -->|Pass or disabled| C[Actual graph feedback]
+    V -->|Fail| P[Optional node-local repair]
+    Q --> P
+    P -->|Pass| C
+    P -->|Fail or budget exhausted| X[Reject / resample]
+    Q --> C
+    C --> E[Optional graph refinement]
+    E --> G[Rank, deduplicate, return graphs]
 ```
 
-1. **Request planner:** obtains the node and edge counts and optional inferred
-   category inventory from q. The standard artificial notebook uses the generic
-   learned planner for node, edge and category counts; the molecular adapter
-   uses descriptor counts and fitted inventory models. The generic planner
-   learns from paired examples without knowing how q was computed.
-2. **Joint node field:** a conditional Transformer generates the unordered
-   set of node embeddings. Hungarian matching aligns the generated and true
-   sets during training, without assuming a node order.
-3. **Context reconstruction:** a fixed or learned permutation-invariant reverse
-   map predicts q from the node set. Its context discrepancy augments the node
-   matching loss. At inference it can correct the jointly generated vectors.
-4. **Typed graph head:** predicts labels, degrees and undirected pair
-   probabilities from the proposed node representations and q.
-5. **Connected decoder:** realizes a discrete graph by maximizing learned
-   typed-edge scores subject to requested sizes, connectivity and configured
-   category inventories. Both domains use the same unrestricted
-   `GenericTypedDecoder` and sparse MILP solver. Atom and bond names are
-   vocabulary supplied by the molecular adapter; no chemical valence constraints
-   are imposed during construction.
-6. **Optional feasibility-aware decoding:** test the realized graph against the
-   fitted structural support estimator. If too few decoded candidates pass,
-   repair rejected candidates by bounded node-local search before resampling.
-   The raw decoder and MILP solver remain independent of this optional step.
-7. **Feedback and refinement:** re-embed the actual graph and score its context
-   agreement. Select from a fixed candidate budget and optionally apply a
-   distilled graph denoiser, accepting an edit only when its score improves.
-   Deduplication, where configured, operates on the final graphs.
+The rest of this document describes each module in the order of the data flow,
+followed by the learning and optimization controllers. Each section begins with
+the core idea, then explains the interface and implementation.
+
+## Configurable study and notebook boundary
+
+**Concept.** A study specifies what a graph means for a particular application.
+It supplies the model with numeric conditions, node features, label vocabularies
+and structural knowledge without telling the generator how to construct a
+particular kind of graph.
+
+**Details.**
+
+- **Inputs:** a repeatable train/validation/test corpus, graph conversion and
+  conditioning providers, node representation, inventory and feasibility settings.
+- **Outputs:** a configured, fitted representation, request planner, reverse
+  context estimator, and decoder; encoded examples and a `NodeField` instance
+  ready for neural training.
+- `GraphStudy` implements common preparation. A condition provider may compute
+  a descriptor on any graph (`NSPPKCondition`) or retrieve an opaque vector
+  associated with an observed graph (`MetadataCondition`).
+- Vocabulary, representation, reverse-map mode, exact-count callback and
+  decomposition operators are independent configuration choices.
+- Data adapters and reporting callbacks are the only parts that need to
+  understand dataset semantics. They are not part of the graph-generation algorithm.
+
+The [molecular](../notebooks/01_train_mol.ipynb) and
+[artificial](../notebooks/03_train_artificial.ipynb) notebooks differ only in these
+choices and in the training budget:
+
+| Independent parameter | ZINC example | Artificial example |
+|---|---|---|
+| Data and conversion | SMILES to labeled graph | Synthetic graph corpus |
+| Condition | Observed NSPPK descriptor | Opaque structural-parameter vector |
+| Node representation | Rooted NSPPK | AbstractGraph structural decomposition |
+| Scaling | Standard | Min-max |
+| Context reconstruction | Exact sum | Nonlinear learned readout |
+| Actual-graph feedback | Direct observed condition | Learned condition readout |
+| Inventory | Supplied total node/edge counts; learned categories | Learned totals and categories |
+| Feasibility | Labeled neighborhoods, rings and paths | Unlabeled structural fragments |
+| Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
+
+**Implementation:** [graph study](../src/nodefield/study/graph_study.py),
+[preparation](../src/nodefield/study/runner.py), and
+[domain callbacks](../src/nodefield/study/notebook_domains.py).
+
+## Node representation
+
+**Concept.** A node embedding describes a node in its structural surroundings,
+not merely its label or position in an adjacency matrix. The chosen
+representation determines what structural distinctions the generator can learn.
+It is also the language through which the system interprets a constructed graph.
+
+**Details.**
+
+- **Inputs:** an observed or generated graph.
+- **Outputs:** one feature vector per base node, in the same order as the
+  graph's nodes; training additionally uses node labels and typed adjacency.
+- The feature transformer is fitted on training graphs, then reused unchanged
+  for validation, generation feedback and experimental measurements.
+- Raw sparse features are compressed with fitted truncated SVD projections
+  and scaled. Padding and masks align variable-size graphs in a batch.
+- The node feature space and condition space need not have the same
+  dimensionality or meaning. They are connected through context reconstruction.
+
+### Molecular node representation
+
+Rooted NSPPK counts features of pairs of neighborhoods and their connecting
+structure around each root. Summing the rooted count vectors recovers the
+compatible graph-level NSPPK descriptor. The current NSPPK route computes one
+raw vector per node, then fits two linear projections: one on individual node
+rows and one on graph-level sums. The former preserves local distinctions;
+the latter preserves the additive identity useful for exact context reconstruction.
+
+Both blocks are concatenated and scaled. The exact sum is imposed only on
+the additive block in `sum` mode. With standard scaling, the projected
+graph condition must be centered by the number of nodes times the fitted
+node mean before dividing by the fitted scale. This maintains the identity
+even when graph size changes. The raw conditioning descriptor is unchanged.
+
+### Structural expertise as a representation prior
+
+A domain expert can instead supply an `AbstractGraphNodeTransformer` or use an
+unlabeled structural encoder. A decomposition defines meaningful objects
+such as ego neighborhoods, degree patterns, cycles and unions of shortest
+paths. The resulting vectors encode node participation in those objects.
+
+This is how domain knowledge is injected: not by specifying a graph generator,
+but by selecting a richer structural language. A learned reverse context map
+can then predict any paired conditioning vector, even one whose computation is
+unknown. For example, artificial graph parameters need not be reconstructed by
+analytically counting components in each generated graph.
+
+**Implementation:** [rooted NSPPK](../src/nodefield/representation/rooted_nsppk.py),
+[AbstractGraph node encoder](../src/nodefield/representation/abstract_structure_nodes.py),
+and [graph study](../src/nodefield/study/graph_study.py).
+
+## Request planner and inventory
+
+**Concept.** Before constructing the parts, the model needs to know roughly how
+many parts there should be and, optionally, how many of each kind. The inventory
+estimator predicts these quantities from the intended condition.
+
+**Details.**
+
+- **Input:** the requested condition vector.
+- **Output:** a `RequestPlan` containing node count, edge count, optional
+  node/edge-category histograms and the exact additive goal when applicable.
+- A regularized regression learns counts from paired training graphs.
+  Small condition vectors can use polynomial features; high-dimensional
+  vectors use regularized linear regression.
+- Predicted counts are rounded and constrained to the model's capacity and
+  the range permitting a connected simple graph. Category counts are rounded
+  to nonnegative integers that sum to the corresponding total.
+- If the external condition reliably supplies exact totals, an explicit
+  count callback can replace the learned total predictions. This is the
+  conventional molecular NSPPK configuration; the artificial configuration
+  learns counts without knowing parameter semantics.
+- During training the actual graph sizes are used; prediction errors in the
+  planner are not treated as ground truth. Category inventories may be
+  enforced, learned but not enforced, or omitted. Automatic enforcement
+  uses evidence of stable repeated-condition inventories.
+
+The inventory constrains possible constructions but does not specify topology,
+motif placement or chemical rules.
+
+**Implementation:** [learned request planner](../src/nodefield/generation/learned_request.py),
+[integer category allocation](../src/nodefield/generation/learned_inventory.py),
+and `GraphRequestPlanner` in the [graph study](../src/nodefield/study/graph_study.py).
+
+## Joint node field
+
+**Concept.** Individual nodes are proposed together so that every candidate
+node is informed by all the other candidate nodes and by the global condition.
+A graph has no intrinsic ordering; a joint field avoids making its construction
+depend on an arbitrary serialization.
+
+**Details.**
+
+- **Inputs:** the scaled condition, total node/edge counts, optional category
+  inventory, learned slot coordinates and active-node mask.
+- **Outputs:** an unordered matrix of proposed node embeddings, one row per
+  requested node.
+- A condition MLP combines the condition with normalized inventory, size
+  and additive-goal information. Its output is broadcast to learned slots,
+  along with optional slot-category embeddings.
+- A Transformer encoder allows the active slots to exchange information
+  through self-attention. A shared output MLP maps them to the fitted node
+  representation coordinates. Inactive slots are masked.
+- Training aligns the proposed and observed node sets using Hungarian matching
+  before measuring their discrepancy. Matching also reorders the target
+  labels and adjacency consistently. There is no target node order to predict.
+- Generation can introduce dropout or latent noise to produce different
+  candidate node sets from the same requested condition. Exact-sum mode
+  applies an affine projection to the additive coordinates.
+
+### Why a joint field
+
+The earlier sequential proposal and end-to-end autoregressive experiments
+did not establish an advantage over direct joint generation. They have been
+retired, with results preserved in the [component ablation](experiments/shared/component_ablation/README.md)
+and [gradient-flow study](experiments/shared/end_to_end_proposal/README.md).
+An autoregressive model remains a future possibility for an intrinsically
+ordered domain, rather than a requirement for graphs.
+
+**Implementation:** [joint field](../src/nodefield/generation/joint_set.py),
+[batched proposal generation](../src/nodefield/generation/joint_generation.py),
+and [node matching](../src/nodefield/training/node_matching.py).
+
+## Context reconstruction and latent feedback
+
+**Concept.** Producing individually plausible nodes is insufficient: taken
+together they must express the requested intention. A reverse readout estimates
+the intended condition from the proposed set, so its discrepancy provides a
+global correction signal before the graph has even been constructed.
+
+**Details.**
+
+- **Inputs:** the unordered node embeddings and active-node mask; the requested
+  condition is supplied separately as the target, not as a readout input.
+- **Outputs:** reconstructed conditioning coordinates, a normalized
+  discrepancy, and optionally corrected node embeddings.
+- Three interchangeable modes are supported:
+
+| Mode | Reverse mapping | Correction |
+|---|---|---|
+| `sum` | Known sum over additive node coordinates | Exact affine projection distributing the residual across active nodes |
+| `linear` | Fitted affine map of pooled node features and count | Bounded differentiable condition projection |
+| `nonlinear` | Learned permutation-invariant set network | Bounded differentiable condition projection |
+
+- The nonlinear estimator uses a shared input MLP, optional self-attention
+  without positional embeddings, masked mean, standard deviation, maximum
+  and log-count pooling, followed by an output MLP. This permits interactions
+  and nonlinear readouts beyond a sum.
+- Learned readouts are trained on paired real node sets and observed condition
+  vectors, normalized for the scale of the target coordinates. Their parameters
+  are frozen when supervising the generator; the context loss is differentiable
+  with respect to generated nodes.
+- At inference the node vectors can be corrected while holding the readout
+  fixed. For small condition vectors the method uses a damped, minimum-change
+  projection; for high-dimensional conditions it uses bounded first-order
+  updates that reduce error without forming a dense Jacobian.
+
+Latent agreement is not proof that a realizable graph exists. Later actual-graph
+feedback checks a different object: the reconstructed discrete graph.
+
+**Implementation:** [context reconstruction](../src/nodefield/context/context_reconstruction.py),
+[nonlinear readout](../src/nodefield/context/node_set_condition.py), and
+[projection](../src/nodefield/context/condition_projection.py).
+
+## Typed graph head
+
+**Concept.** A set of node embeddings is not yet a graph. The graph head interprets
+those embeddings as a distribution over node categories, node degrees and typed
+connections. It provides the discrete decoder with learned preferences rather
+than hand-coded graph-construction rules.
+
+**Details.**
+
+- **Inputs:** the proposed node embeddings, scaled condition and active mask.
+- **Outputs:** node-category probabilities, expected node degrees and a
+  probability distribution over no-edge and each possible edge category for
+  every unordered pair.
+- A conditional Transformer contextualizes the node embeddings. Shared
+  prediction heads estimate node category and degree.
+- Symmetric pair features use the sum, absolute difference and elementwise
+  product of the two contextualized vectors. An MLP predicts edge existence
+  and, separately, edge type conditional on existence.
+- The probability of a typed edge is its existence probability times its
+  conditional type probability. The probability of no edge is one minus
+  the existence probability.
+- The head learns from real labeled adjacency matrices, with losses for
+  node categories, degrees, edge existence, edge types and agreement
+  between degree predictions and edge probabilities.
+- Only the upper triangle is evaluated; pair scores are symmetric, and
+  optional factoring/chunking reduces pair-activation memory. The number
+  of candidate pairs still grows quadratically with graph size.
+
+**Implementation:** [typed graph head](../src/nodefield/reconstruction/typed_graph_head.py).
+
+## Connected discrete decoder (MILP)
+
+**Concept.** The graph head predicts probabilities, but independently taking
+the most likely edges could produce a disconnected graph or the wrong number
+of connections. The decoder chooses a globally consistent graph that best
+respects those learned probabilities and the requested inventory.
+
+**Details.**
+
+- **Inputs:** the `NodeProposal` containing node and pair probabilities,
+  degrees, counts and optional category inventories.
+- **Outputs:** a concrete labeled, connected graph, plus diagnostics such as
+  the number of MILP calls and whether a fallback was used.
+- Node types are selected by maximum probability, or by optimal assignment
+  to a specified node-category histogram.
+- The mixed-integer linear program (MILP) has one binary decision per
+  unordered node pair. It chooses which pairs to connect. Its objective
+  rewards the log-odds of the most likely typed edge relative to no edge and
+  penalizes absolute deviation from the expected node degrees (default
+  degree weight 0.5).
+- Hard constraints enforce the requested edge count, no self-loops or parallel
+  edges, at least one incident edge per node in nontrivial graphs, and global
+  connectivity. The sparse solver iteratively adds connectivity cuts for
+  disconnected intermediate solutions.
+- Edge types initially take their most likely category. If an edge-category
+  histogram is enforced, optimal assignment allocates those categories
+  to the selected edge set. Optional pair-group counts exist in the
+  lower-level solver but are not imposed by the standard generic decoder.
+- If the time/iteration budget is exhausted, a maximum spanning tree plus
+  the highest-probability remaining edges provides a connected graph with
+  exactly the requested edge count. It does not optimize the degree penalty.
+
+This module knows no molecular valence rules, artificial graph grammar or
+reference graph. The historical chemistry-specific MILP jointly chose bond
+types and imposed valence constraints, with optional bond and neighbor
+inventory penalties. It is retained only for trusted checkpoint compatibility.
+Both active domains use `GenericTypedDecoder`.
+
+**Implementation:** [generic typed reconstruction](../src/nodefield/reconstruction/typed_reconstruction.py),
+[sparse connected MILP](../src/nodefield/reconstruction/connected_milp.py), and
+[connected fallback](../src/nodefield/reconstruction/direct_graph_decoder.py).
 
 ## Feasibility-aware decoding
 
-The discrete decoding stage has two distinct responsibilities: construct a graph
-that satisfies the hard reconstruction constraints, then optionally check and
-repair its learned structural support. Both artificial and molecular domains use
-the same repair policy and generic typed moves. RDKit is used only to report
-chemical validity afterwards; it does not participate in construction,
-repair, acceptance, or typed-graph deduplication.
+A graph can be connected, have exactly the requested counts and still contain
+structures that are implausible in the domain. Feasibility-aware decoding separates
+that determination from probabilistic graph construction. It uses observed
+structural fragments instead of hard-coded chemistry or grammar rules.
 
-- The structural feasibility estimator is fitted on real training graphs and
-  kept fixed. It returns a Boolean decision and counts of unsupported structural
-  features incident to each node. Molecular support includes labeled radius-1
-  neighborhoods, labeled cycles, aromatic fragments, unlabeled radius-2
-  neighborhoods, overlapping-cycle compositions, and labeled three-edge paths.
-  The path support distinguishes repeated bond sequences without a chemical rule.
-- A rejected decoded graph is a starting point for repair. The search examines
-  edge relocations, endpoint exchanges and bond/edge-type changes, prioritizing
-  edits touching nodes with higher violation counts while retaining random
-  exploration. Hard node/edge counts, node inventory and enforced edge-type
-  inventory remain fixed. Molecular structures may be chemically invalid:
-  learned support guides their correction, but the final chemical-validity
-  measurement is not a gate. An estimator false positive remains visible.
-- Each candidate is assessed on the actual graph, using the same conditioning
-  discrepancy as ordinary generation plus the normalized violation count. The
-  final repair must pass the Boolean predicate and cannot increase the original
-  conditioning discrepancy by more than 0.025. The latter is a fidelity guard,
-  not a feasibility threshold. Failed repairs are discarded.
-- Each repair has a separate cap on scored edits and stops after the first
-  successful scored batch. Raw generation attempts remain bounded separately.
+### Structural feasibility estimator
 
-In code this stage is orchestrated immediately after the initial decoder by
-`NodeField`, using `generation/feasibility_repair.py` and the shared
-`training/feasibility_exploration.py` search implementation. It does not modify
-the decoder weights, node field, or fitted estimator. No retraining is required.
-The standard [artificial generation](../notebooks/04_generate_artificial.ipynb)
-and [molecular generation](../notebooks/02_generate_mol.ipynb) notebooks
-enable bounded repair (24 and 96 scored edits per rejected graph respectively).
-Setting the budget to zero gives Boolean
-rejection sampling alone. See the [API and accounting details](03_api.md#optional-node-local-feasibility-repair-at-generation-time).
+**Concept.** Learn the vocabulary of structures that occur in real graphs.
+When a constructed graph contains an unfamiliar structure, identify where
+it occurs rather than treating the whole graph as an undifferentiated failure.
 
-The repair stage has matched-budget evidence in molecular experiments
-(node-local guidance 243/256 feasible requests versus 231/256 global-count
-guidance and 185/256 Boolean-only repair). These figures refer to the
-dedicated search benchmark with the historical chemically constrained decoder.
-In a small matched follow-up on 24 proposals from one saved molecular model
-and one held-out condition, the unrestricted decoder returned 4 chemically valid
-raw graphs and zero passing learned support. Learned repair recovered 2/24
-at budget 24 and 11/24 at budget 96, each independently chemically valid and
-passing learned support, with the earlier validation gate still enabled.
-That gate has now been removed so chemical validity is an independent report.
-This demonstrates the mechanism, not a general
-quality or efficiency advantage. Its benefit on artificial graphs remains unproven.
+**Details.**
 
-## Molecular node representation
+- **Inputs:** decompositions of observed training graphs, and subsequently
+  actual candidate graphs.
+- **Outputs:** a Boolean supported/unsupported decision, counts of violations
+  per decomposition and counts localized at individual base nodes.
+- Each named decomposition learns positive support for its structural
+  feature buckets. A graph is supported if every selected estimator accepts
+  its features; there is no probability threshold.
+- Example molecular decompositions include labeled radius-1 neighborhoods,
+  labeled cycles, aromatic fragments, unlabeled radius-2 neighborhoods,
+  overlapping cycles and labeled three-edge paths. The path decomposition
+  detects unsupported bond sequences without specifying a chemical rule.
+- Artificial examples use a configurable structural decomposition without
+  semantic node or edge labels. The estimator is fitted only on the
+  training split and remains fixed.
+- Per-node counts are obtained from the same feature rows as the graph-level
+  estimator. Summing them recovers the global count. Graphs may still be
+  false positives or false negatives because training support is finite.
 
-For molecular training, compute a single rooted NSPPK count vector per
-node. Learn one linear projection from individual node rows and another
-from their graph-level sums. Concatenate the two projected vectors. The
-first preserves variation between node environments for reconstruction; the
-second is additive and matches the projected conditioning vector exactly.
-The raw graph descriptor is unchanged, and fitted checkpoints keep their
-original encoders.
+**Implementation:** [graph-support fitting](../src/nodefield/representation/graph_support.py)
+and [structural feasibility](../src/nodefield/representation/structural_feasibility.py).
 
-## Why a joint field
+### Node-local feasibility repair
 
-Graphs are intrinsically unordered. A joint conditional set model allows
-all candidate nodes to interact, and permutation-invariant matching
-avoids the need to select an arbitrary serialization. The sequential
-initialization and end-to-end gradient experiments did not establish a
-quality advantage over the simpler joint field. They are retired, with
-measurements preserved in [the component ablation](experiments/shared/component_ablation/README.md)
-and [the gradient-flow study](experiments/shared/end_to_end_proposal/README.md).
-A future sequential-domain generator would exploit an actual ordering,
-rather than imposing one on graphs.
+**Concept.** Instead of discarding every failed graph, use the localized
+violations to identify promising places to modify it. The generator and
+decoder remain unchanged; the search improves the particular candidate.
 
-## Structural expertise as a representation prior
+**Details.**
 
-Both study adapters accept an optional node transformer that returns one
-feature row per base vertex. An expert may use an AbstractGraph decomposition
-of degrees, ego neighborhoods, cycles, unions of shortest paths or other
-meaningful structural objects. The node vectors record which objects each
-vertex participates in. A shared, permutation-invariant context estimator
-learns to predict the intention from these rows. The joint neural Transformer,
-graph-head loss, decoder, and experimental learning loop do not need specialized
-graph-construction rules.
+- **Inputs:** a rejected decoded graph, the requested condition, per-node
+  violation counts, an actual-graph fidelity scorer and a search budget.
+- **Outputs:** a repaired graph that passes the learned Boolean check, or
+  a failed repair and its cost.
+- The search proposes edge relocations, endpoint exchanges and edge-type
+  changes. It preferentially explores edits touching violating nodes,
+  with random exploration to avoid a purely greedy neighborhood.
+- Moves preserve connectivity, node labels, node and edge counts, and any
+  enforced edge-category inventory. Candidates are ranked by conditioning
+  discrepancy plus normalized structural violations.
+- An accepted result must pass the original Boolean estimator and cannot
+  increase the initial conditioning discrepancy by more than 0.025. This
+  is a fidelity guard, not a relaxed feasibility threshold.
+- Repair stops after the first successful scored batch or on exhaustion
+  of its edit budget. Failed candidates can be replaced by new proposals,
+  within the independent generation attempt cap.
 
-For custom molecular node transforms, the requested descriptor is still raw
-NSPPK unless the domain itself changes; use linear or nonlinear learned
-context reconstruction rather than assuming the exact sum of the new
-features. For artificial graphs the structural condition is external to the
-node transformer (four parameters, with optional cycle and recursion counts).
-Explicit topology feedback can also compare an actual graph's
-unlabeled decomposition with the reference or predicted target decomposition,
-separately from label fidelity. This makes the representational prior
-modular and inspectable.
+The standard generation notebooks enable bounded repair (24 scored edits per
+rejected artificial graph; 96 per rejected molecule). A zero budget reduces
+this to Boolean rejection sampling. RDKit validity is reported independently
+after generation; it is not a construction, repair, or acceptance predicate
+in the current shared generator.
+
+**Evidence:** in a historical matched molecular search benchmark, node-local
+guidance passed 243/256 requests versus 231/256 using global violation counts
+and 185/256 using Boolean-only feedback. That benchmark used the historical
+chemically constrained decoder. A small follow-up with the unrestricted decoder
+recovered 2/24 and 11/24 at budgets 24 and 96, respectively, under the earlier
+chemical validation gate. These results establish the mechanism, not a general
+quality or efficiency advantage.
+
+**Implementation:** [inference repair](../src/nodefield/generation/feasibility_repair.py)
+and [guided graph search](../src/nodefield/training/feasibility_exploration.py).
+See [API and accounting](03_api.md#optional-node-local-feasibility-repair-at-generation-time).
+
+## Actual-graph feedback and refinement
+
+**Concept.** After construction, inspect the graph itself rather than trusting
+the node proposal. Re-embedding a real graph closes the feedback loop between
+the original intention and the structure that actually emerged.
+
+**Details.**
+
+- **Inputs:** the requested condition and one or more actual decoded graphs.
+- **Outputs:** a discrepancy for each graph, used for ranking, optional
+  refinement and the fidelity term of feasibility repair.
+- **Direct feedback** recomputes an observable graph condition (such as
+  NSPPK) and compares it with the request.
+- **Learned feedback** embeds the actual graph's nodes, applies the fitted
+  set-to-context readout, and compares the reconstructed condition.
+- **Hybrid feedback** combines the two when both are available; the scorer
+  is a composition of separate feedback terms.
+- A learned observer is an approximation, not an independent oracle. Its
+  error may be low on a graph that does not actually satisfy an opaque
+  conditioning request. Independent evaluation, such as an artificial
+  grammar error, remains necessary to measure genuine quality.
+- An optional trained graph denoiser can propose revised probabilities for
+  the actual graph. The shared decoder realizes a new candidate and the
+  scorer accepts an improvement. This is distinct from learned feasibility
+  repair and is not a mandatory component.
+
+**Implementation:** [feedback terms](../src/nodefield/context/condition_feedback.py),
+[re-embedding scorer and denoising refiner](../src/nodefield/reconstruction/pipeline_feedback.py),
+and [graph denoiser](../src/nodefield/reconstruction/graph_denoiser.py).
+
+## Sampling, selection and deduplication
+
+**Concept.** A single condition can describe many different graphs. Sample
+alternative constructions, retain feasible candidates, and return a bounded
+number of distinct graphs that match the request as closely as possible.
+
+**Details.**
+
+- **Inputs:** one or more requested conditions, sample and proposal budgets,
+  optional filters, scorer and repair/refinement settings.
+- **Outputs:** realized candidates, also reporting considered proposals,
+  rejected or repaired candidates and duplicate counts.
+- Candidate proposals may be decoded in batches. Their support decisions
+  and actual-graph scores determine which can enter the returned set.
+- Exact typed-graph isomorphism deduplication uses a graph-hash bucket followed
+  by an exact comparison; a node ordering is not a graph identity.
+- Raw generation attempts and per-candidate repair evaluations are separate
+  limits. If the budget cannot deliver the requested number of supported
+  distinct graphs, return fewer rather than relaxing the filter silently.
+
+**Implementation:** [sampling controller](../src/nodefield/generation/sampling.py),
+[feasibility repair](../src/nodefield/generation/feasibility_repair.py) and
+[generic graph identity](../src/nodefield/optimization/spaces.py).
 
 ## Training objective
 
-The generator learns local node fidelity and global conditioning consistency.
-Given a permutation-matched target node set, the objective combines
-graph-balanced node embedding MSE, an optional graph-head realization loss,
-and an optional differentiable reverse-context loss.
+**Concept.** Learning by imitation teaches the system how observed graphs
+are made. The graph head learns how to interpret meaningful node representations;
+the node field then learns to generate representations that both resemble the
+observed node set and support a faithful graph reconstruction.
 
-The reverse map may be a known sum, a learned affine sum/count map, or a
-nonlinear permutation-invariant network. The exact sum is a special case,
-not a prerequisite for conditional generation.
+**Details.**
 
-A teacher that performs costly graph-space search can train a fast denoiser
-on generated mistakes. The inference refiner works on the actual graph, not
-the hidden target.
+- **Inputs:** encoded batches of real graph conditions, node embeddings,
+  labels and adjacency, with an independent validation partition.
+- **Outputs:** fitted head and node field, loss history and best validation
+  checkpoint.
+- The typed head is first trained using real node embeddings and graph
+  targets. It is then frozen while the joint field is trained.
+- The forward direction produces proposed nodes; Hungarian alignment matches
+  them to the true set. The joint objective combines graph-balanced node
+  MSE, weighted typed-graph realization loss and, where configured, a
+  weighted context reconstruction loss:
+
+  `loss = node_loss + graph_weight * graph_loss + reverse_weight * context_loss`
+
+- The graph-head and context losses differentiate through the generated
+  node vectors, not through the discrete MILP. The known exact sum is
+  enforced analytically, without needing a learned reverse-loss term.
+- Heads and fields have separate configurable training budgets and validation.
+  Patience counts unsuccessful checks; best parameters can be restored.
+  Batching uses masks and graph-size-aware widths to avoid wasting compute
+  on padded nodes.
+
+**Implementation:** [training loop](../src/nodefield/training/fit.py),
+[joint loss](../src/nodefield/training/loss.py),
+[node matching](../src/nodefield/training/node_matching.py) and
+[early stopping](../src/nodefield/training/early_stopping.py).
 
 ## Learning from imitation and experimentation
 
-Ordinary `NodeField.fit()` learns by imitation of observed condition/graph
-pairs. The inner feedback loop corrects candidate structures at inference
-time without changing model parameters.
+**Concept.** Imitation reproduces the knowledge already available in observed
+graphs. Experimentation tests a hypothesis by constructing alternatives and
+evaluating them. A verified discovery can become a learning example, so the
+system may improve future proposals instead of repeating the same correction.
 
-The optional `NodeField.learn_from_experiments()` method adds a second route
-to learning. Supply raw conditions as hypotheses (including newly proposed
-training-side conditions), generate alternatives, refine actual graphs and
-score them. Prefer an independent external verifier, especially for opaque
-conditioning. Accepted, feasible improvements are re-encoded and distilled
-under the original requested condition. Real imitation examples occupy a
-positive fraction of each training batch. The representation, planner, head
-and context estimator stay fixed; only the joint proposer changes. Each
-round uses its updated generator to obtain fresh examples.
+**Details.**
 
-This is learning from experimentation, not merely repair. The self-distillation
-step assimilates selected results. It does not itself guarantee better
-generalization: experiments on observed conditions may add weaker supervision
-than the original real graphs. New conditions with no observed target are
-the motivating research direction. The present API accepts those conditions;
-interpolation and neighbor-displacement utilities propose hypotheses, but are
-not used automatically during ordinary fit.
+There are two different optional learning mechanisms.
 
-A separate experimental-learning policy uses the same frozen estimator as a source
-of experimental feedback rather than just a rejection filter. It explores
-near-neighbor interpolations, scores actual graphs using global violations
-and condition discrepancy, and can prioritize edits at nodes associated
-with forbidden features. Intermediate proposals may fail learned support,
-but accepted teaching graphs must pass the Boolean gate and preserve
-conditioning fidelity. Ordinary fit can also interleave a differentiable
-node-local feasibility readout trained on newly decoded graphs. This is enabled
-in the main artificial and molecular training notebooks, but its benefit over
-matched continued imitation remains inconclusive. Neither form of learning is
-necessary for inference-time repair. See [feasibility-guided experiments](04_experimental_learning.md#9-learning-from-feasibility-guided-experiments).
+### Experimental discovery and assimilation
 
-The independent oracle optimizer can search for valuable candidates without
-changing weights. It is complementary to experimental learning; graph
-denoising is instead training a dedicated graph-to-graph editor.
+`NodeField.learn_from_experiments()` takes training-side hypotheses such as a
+newly interpolated or displaced conditioning vector. It generates alternatives
+and refines actual graphs, then uses a configured objective or independent
+verifier to evaluate them. Selected feasible improvements are re-encoded and
+distilled under their original requested condition. Real imitation examples
+remain present in training batches. The representation, planner, head and
+context estimator are held fixed while the node field learns from the selected
+discoveries.
 
-See [Learning from experimentation](04_experimental_learning.md) for the
-rationale and controlled evaluation.
+Interpolation and near-neighbor displacement are available as hypothesis
+proposal utilities; ordinary `fit()` does not automatically generate new
+conditions using them. Correcting an existing proposal is not evidence that
+the learner has improved, particularly when an original training graph
+already supplies stronger supervision.
 
-## Code boundaries
+**Implementation:** [experimental learning](../src/nodefield/training/experimental_learning.py),
+[teacher](../src/nodefield/training/experimental_learning_teacher.py),
+[student](../src/nodefield/training/experimental_learning_student.py), and
+[condition exploration](../src/nodefield/training/condition_exploration.py).
 
-| Component | Source module |
-|---|---|
-| Public façade | `pipeline.py` |
-| Contracts and configuration | `contracts.py`, `settings.py` |
-| Train and validate | `training/fit.py`, `training/loss.py` |
-| Bounded sampling and persistence | `generation/sampling.py`, `model_io.py` |
-| Joint node generation and exact matching | `generation/`, `training/node_matching.py` |
-| Reverse context map and correction | `context/` |
-| Typed graph head and shared solver | `reconstruction/` |
-| Inference feasibility repair | `generation/feasibility_repair.py`, `training/feasibility_exploration.py` |
-| Feedback and denoising | `context/condition_feedback.py`, `reconstruction/pipeline_feedback.py`, `reconstruction/graph_denoiser.py` |
-| Shared graph study and data/report adapters | `study/graph_study.py`, `study/notebook_domains.py` |
-| Configurable feasibility | `representation/graph_support.py`, `representation/structural_feasibility.py` |
-| Domain corpora and independent evaluation | `domains/`, `study/notebook_domains.py` |
-| Shared model preparation and reporting | `study/` |
-| Trusted checkpoint compatibility only | `compat/`, `experiments/` |
-| Historical experiment implementations | [archived Git revision](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829) |
+### Interleaved feasibility learning
 
-Every stage has explicit inputs and outputs. The generation pipeline does
-not hand its mutable state to the domain adapters. All modules are installed
-from `src/nodefield/`. Encoders are in `representation/`, fit and batching in `training/`, and I/O in `utils/`.
+The fixed structural feasibility estimator can provide dense node-local error
+information from decoded outputs. An optional differentiable readout learns to
+predict these measured violations from generated node embeddings. It is
+periodically updated using fresh decoded proposals and replay; when used to
+train the node field, the readout itself is frozen. A weighted predicted-risk
+penalty augments the imitation objective while conditioning fidelity remains
+active.
 
-## Reproducibility
+Both maintained training notebooks enable this option. Their ordinary
+interleaved loop samples conditions from training batches after a warm-up;
+it is distinct from the explicit interpolation/displacement experiments.
+The added benefit over matched continued imitation remains inconclusive.
+Node-local inference repair has clearer supporting evidence and does not
+require learning the differentiable readout.
 
-Install the artifact-era public dependency revisions in
-`requirements/research.txt`. The artifact-free smoke and CI verify generation
-in both domains. The current fitted joint-field checkpoints remain readable, including the
-Boolean molecular feasibility estimator formerly owned by the retired demo
-module. The historical checkpoint adapters and sequential or stationary
-model loaders have been removed. See
-[the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c) for experiments relying on them.
-
-See the [API](03_api.md) and [experiments](experiments/README.md).
-
+**Implementation:** [feasibility learning](../src/nodefield/training/feasibility_learning.py).
+See [experimental learning](04_experimental_learning.md) for hypotheses,
+controlled results and limitations.
 
 ## Oracle-driven optimization
 
-The public `NodeField.optimize` method is an independent, domain-neutral
-search controller. The fitted model is fixed during optimization.
+**Concept.** Conditional construction produces a graph matching a requested
+description. Optimization instead seeks graphs that receive a high or low
+score from an external oracle, even when no target conditioning vector is
+known. The fitted generative model supplies proposals, not the objective.
 
-1. Evaluate distinct starting graphs (or use their supplied measured scores).
-2. Propose persistent typed graph edits around diverse good observations.
-3. Periodically propose new conditions using observed graph representations and
-   the existing conditional field. Shift allocation away from unsuccessful
-   global excursions and increase exploration on stagnation.
-4. Deduplicate and validate all proposal sources in one request-local pool.
-   Learn a bounded scalar regression from only real evaluated observations,
-   screening actual graphs before spending additional external oracle calls.
-5. Query the external oracle on an actual graph batch and update the archive.
-   Retain the best measured graph and cost/convergence trace.
+**Details.**
 
-A `SearchSpace` adapter supplies domain validity, exact identity, graph edits
-and a graph-to-condition/feature representation. Molecular generation uses raw
-NSPPK; artificial generation uses the fitted reverse context map. The scalar
-oracle is independent of both. The query budget and raw proposal budget are
-hard caps, and all optional early stopping depends solely on observed scores
-or elapsed time. The earlier needle-search experiments remain separately
-reproducible as controlled comparisons, not alternative public APIs.
+- **Inputs:** starting graphs, a scalar external oracle, a finite query budget
+  and optional search settings.
+- **Outputs:** the best oracle-scored graph, evaluated archive, convergence
+  history and cost statistics.
+- An adaptive search combines generic graph edits around good observed
+  candidates with periodic proposals from the existing conditional field.
+- Candidate conditions are derived from measured graph representations:
+  direct descriptors when obtainable, or the learned context readout.
+  Allocation changes with search progress and stagnation.
+- A surrogate can learn from actual oracle observations to screen
+  candidates, but the oracle alone determines measured objective scores.
+- Feasibility and graph identity checks filter proposals, while total oracle
+  calls and raw proposal attempts are independently bounded. The best
+  observed graph is retained even if later proposals are worse.
+- Model weights remain fixed during optimization. Using discoveries to
+  train the field is an additional experimental-learning decision, not
+  an automatic side effect of calling `optimize`.
 
-For the detailed search algorithm, objective-specific surrogates, and budget
-accounting, see [Oracle-driven graph optimization](05_optimization.md).
+The older needle-search experiments are archived. The current
+[needle-in-the-haystack notebook](../notebooks/05_needle_in_haystack.ipynb)
+demonstrates the same public optimizer with a hidden target and withheld
+nearest-neighbor benchmark.
+
+**Implementation:** [search controller](../src/nodefield/optimization/search.py),
+[generic search spaces](../src/nodefield/optimization/spaces.py),
+[local proposals](../src/nodefield/optimization/local.py),
+[global proposals](../src/nodefield/optimization/global_search.py), and
+[surrogate](../src/nodefield/optimization/surrogate.py).
+See [oracle optimization](05_optimization.md) for the algorithm and budget semantics.
+
+## Public façade, contracts and persistence
+
+**Concept.** `NodeField` is the single model object used by callers. It does
+not reimplement each algorithm. It owns the fitted components, connects their
+interfaces, and delegates training, generation, optimization and persistence
+to the responsible modules.
+
+**Details.**
+
+- `RequestPlan`, `EncodedBatch`, `NodeProposal` and `GraphCandidate`
+  define the objects passed between components. Configuration is stored
+  separately in settings dataclasses.
+- The public lifecycle is `fit`, `generate` / `generate_samples`,
+  `optimize`, optional `learn_from_experiments`, and `save` / `load`.
+- Checkpoints persist the fitted representation, planner, neural components,
+  context estimator and optional support estimator together. Training and
+  inference can run on different supported devices.
+- Historical fitted adapters and solver policies live in `compat/`;
+  narrowly scoped aliases preserve trusted older checkpoint loading.
+  New models do not instantiate those adapters.
+
+**Implementation:** [public façade](../src/nodefield/pipeline.py),
+[contracts](../src/nodefield/contracts.py), [settings](../src/nodefield/settings.py)
+and [model persistence](../src/nodefield/model_io.py).
+
+## Code boundaries
+
+| Package | Responsibility |
+|---|---|
+| `study/` | Domain-neutral preparation, configuration and notebook reporting |
+| `domains/` | Data, graph conversion, decomposition and independent evaluation |
+| `representation/` | Fitted node features and structural support |
+| `generation/` | Request planning, joint field, sampling and inference repair |
+| `context/` | Context reconstruction, projection and feedback terms |
+| `reconstruction/` | Typed graph head, connected solver and optional graph editing |
+| `training/` | Matching, objectives, optimization of neural weights, experimental learning |
+| `optimization/` | Oracle-guided graph search with fixed model weights |
+| `pipeline.py`, `contracts.py`, `settings.py`, `model_io.py` | Public façade, interfaces, configuration and model persistence |
+| `compat/`, `experiments/` | Trusted historical checkpoint compatibility only |
+
+This division keeps the domain's structural knowledge out of the generic
+construction algorithm. Historical experiment implementations and their tests
+are preserved in [the archived Git revision](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829);
+measured records remain in [experiments](experiments/README.md).
+
+## Reproducibility
+
+Install the dependency revisions specified in `requirements/research.txt`.
+The artifact-free smoke test and CI exercise fit and generation in both
+domains. Models and validation provenance remain separate from the held-out
+evaluation data. See the [API](03_api.md) for configuration and the
+[notebooks](../notebooks/README.md) for current execution workflows.
