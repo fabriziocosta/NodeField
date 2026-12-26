@@ -4,8 +4,8 @@ from numbers import Integral
 from collections import Counter
 import networkx as nx
 import numpy as np
-from .datasets import generate_cycle_path_star_graph
-from .grammar import ArtificialCondition
+from .artificial_graphs import generate_cycle_path_star_graph
+from nodefield.domains.artificial.grammar import ArtificialCondition
 
 def conditions(protocol):
     if protocol=="simple":

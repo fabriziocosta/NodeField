@@ -4,6 +4,62 @@ import contextlib
 import numpy as np
 
 
+def _project_fragment_violations(abstract, forbidden, label_function):
+    """Compute vectorize(abstract) @ forbidden without allocating its sparse matrix.
+
+    Each interpretation contributes its attribute to every mapped base node.
+    Columns zero and one are overwritten by the vectorizer's bias and degree.
+    Scalar fragments are the common case; vector attributes remain supported.
+    """
+    from abstractgraph.graphs import get_mapped_subgraph
+
+    abstract.label_function = label_function
+    abstract.apply_label_function()
+    abstract.apply_attribute_function()
+    base = abstract.base_graph
+    index = {u: row for row, u in enumerate(base)}
+    forbidden = np.asarray(forbidden)
+    result = np.zeros(len(base), dtype=float)
+    bins = 1 << label_function.nbits
+    width = None
+    for _, attrs in abstract.interpretation_graph.nodes(data=True):
+        value = np.asarray(1.0 if attrs.get("attribute") is None else attrs["attribute"], dtype=float)
+        if value.ndim == 0:
+            value = value.reshape(1)
+        if value.ndim != 1:
+            raise TypeError("Interpretation attributes must be scalar or one-dimensional")
+        if width is None:
+            width = len(value)
+            if forbidden.shape != (bins * width,):
+                raise ValueError("Feasibility mask does not match fragment attribute width")
+        elif len(value) != width:
+            raise ValueError("Inconsistent interpretation attribute width")
+        mapped = get_mapped_subgraph(attrs)
+        label = int(attrs["label"])
+        if mapped is None or not 0 <= label < bins:
+            continue
+        start = label * width
+        skip = max(0, 2 - start)
+        if skip >= width:
+            continue
+        if width == 1:
+            amount = value[0] if forbidden[start] else 0.
+        else:
+            amount = float(value[skip:] @ forbidden[start+skip:start+width])
+        if amount:
+            for u in mapped:
+                if u in index:
+                    result[index[u]] += amount
+    if width is None and forbidden.shape != (bins,):
+        raise ValueError("Feasibility mask does not match fragment attribute width")
+    if len(base):
+        if forbidden[0]:
+            result += 1.
+        if forbidden[1]:
+            result += np.fromiter((base.degree(u) for u in base), dtype=float, count=len(base))
+    return result, index
+
+
 class StructuralFeasibilityEstimator:
     """Short-circuit composite of Boolean structural feasibility estimators."""
 
@@ -141,7 +197,7 @@ class StructuralFeasibilityEstimator:
         Rows follow the original NetworkX graph node order.
         """
         from abstractgraph.graphs import AbstractGraph
-        from abstractgraph.vectorize import vectorize, graph_hash_label_function_factory
+        from abstractgraph.vectorize import graph_hash_label_function_factory
 
         graphs = self._prepare(graphs)
         selected = self._selected_estimators(estimator_mask)
@@ -156,13 +212,7 @@ class StructuralFeasibilityEstimator:
                 abstract.create_default_interpretation_node()
                 decomposition = child.decomposition_function or (lambda graph: graph)
                 abstract = decomposition(abstract)
-                x = vectorize(abstract, nbits=child.nbits, return_dense=False,
-                              label_function=label_function)
-                # Operate on nonzero entries; avoid dense 2**nbits vectors.
-                values = x.data * forbidden[x.indices]
-                counts = np.bincount(np.repeat(np.arange(x.shape[0]), np.diff(x.indptr)),
-                                     weights=values, minlength=x.shape[0])
-                index = {u: row for row, u in enumerate(abstract.base_graph)}
+                counts, index = _project_fragment_violations(abstract, forbidden, label_function)
                 matrix[:, col] = [counts[index[u]] for u in graph]
         return result
 

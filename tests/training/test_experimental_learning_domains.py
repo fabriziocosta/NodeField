@@ -19,7 +19,7 @@ def config(mode):
 
 def test_artificial_generated_encoding_uses_actual_graph_without_training_metadata():
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from tests._study_fixtures import artificial_study
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
     model, batches = prepare_experiment(artificial_study(), corpus, config("nonlinear"))

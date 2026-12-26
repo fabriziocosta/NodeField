@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import sys
-import uuid
-from datetime import datetime
 from pathlib import Path
 
 
@@ -41,45 +37,5 @@ def resolve_artifact_root(
     return root
 
 
-def make_timestamped_run_dir(
-    root: str | Path,
-    prefix: str,
-    *,
-    now: datetime | None = None,
-    short_id: str | None = None,
-    create: bool = True,
-) -> Path:
-    """Create ``<root>/<prefix>_YYYYMMDD_HHMMSS_<shortid>`` and return it."""
-    timestamp = (now or datetime.now()).strftime("%Y%m%d_%H%M%S")
-    token = short_id or uuid.uuid4().hex[:6]
-    run_dir = Path(root).expanduser().resolve() / f"{prefix}_{timestamp}_{token}"
-    if create:
-        run_dir.mkdir(parents=True, exist_ok=False)
-    return run_dir
-
-
 def resolve_data_root(repo_root: str | Path | None = None) -> Path:
     return resolve_repo_root(repo_root) / ".artifacts" / "datasets"
-
-
-def resolve_pubchem_data_root(
-    pubchem_dir: str | Path | None = None,
-    *,
-    repo_root: str | Path | None = None,
-) -> Path:
-    if pubchem_dir is not None:
-        return Path(pubchem_dir).expanduser().resolve()
-    env_path = os.environ.get("PUBCHEM_DATA_DIR")
-    if env_path:
-        return Path(env_path).expanduser().resolve()
-    return resolve_data_root(repo_root=repo_root) / "PUBCHEM"
-
-
-def resolve_zinc_data_root(
-    dataset_dir: str | Path | None = None,
-    *,
-    repo_root: str | Path | None = None,
-) -> Path:
-    if dataset_dir is not None:
-        return Path(dataset_dir).expanduser().resolve()
-    return resolve_data_root(repo_root=repo_root) / "zinc"

@@ -1,29 +1,10 @@
 """Synthetic dataset builders."""
 
-import json
 import math
 import random
-from pathlib import Path
 
 import networkx as nx
 import numpy as np
-from toolz import curry
-
-from nodefield.utils.naming_utils import sanitize_model_token
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def _make_alphabet(size, kind="int", offset=0):
@@ -419,10 +400,6 @@ def generate_cycle_path_star_graph(
 
     assert nx.is_connected(graph)
     return graph
-
-
-
-
 
 
 _ARTIFICIAL_DATASET_CONFIG_KEYS = (

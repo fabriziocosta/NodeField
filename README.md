@@ -45,6 +45,9 @@ flowchart LR
    should be attempted.
 
 The same construction pipeline serves artificial and molecular graphs.
+Dataset selection, sampling, visualization and notebook setup live under
+`notebooks/src/nodefield_notebooks/`; the installed library retains only the
+representation, generation, reconstruction, optimization and runtime callbacks.
 Its optional experimental-learning mechanism turns measured feasibility
 information or verified discoveries into further training signals.
 The independent oracle optimizer searches for better graphs without changing
@@ -55,7 +58,7 @@ model weights.
 Python 3.12 is the tested research environment. From the repository root:
 
 ```bash
-python -m pip install -r requirements/research.txt -e '.[dev,training,synthetic]'
+python -m pip install -r requirements/research.txt -e '.[dev,notebooks]'
 python -m nodefield.smoke
 ```
 
@@ -88,7 +91,7 @@ It needs no dataset download or saved weights.
 import networkx as nx
 from abstractgraph.operators import neighborhood, cycle
 from nodefield import (
-    NodeField, GraphStudy, NSPPKCondition, FeasibilityDecomposition,
+    NodeField, GraphAdapter, NSPPKCondition, FeasibilityDecomposition,
     TrainingSettings, GenerationSettings,
 )
 from nodefield.training.prepare import (
@@ -118,7 +121,7 @@ corpus = Corpus(
 )
 
 # Specify the condition and node representation independently.
-study = GraphStudy(
+study = GraphAdapter(
     condition_provider=NSPPKCondition(),
     node_labels=("node",),
     edge_labels=("edge",),

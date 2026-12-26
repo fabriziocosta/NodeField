@@ -35,7 +35,7 @@ def evaluation_graph(row):
 def _render_artificial(graphs, titles, *, n_cols=4, show_label=True):
     """Shared rendering for real training graphs and decoded candidates."""
     import matplotlib.pyplot as plt
-    from nodefield.domains.artificial.datasets import make_artificial_graph_plotter
+    from nodefield_notebooks.artificial_graphs import make_artificial_graph_plotter
     from io import BytesIO
     from IPython.display import Image
 
@@ -178,3 +178,27 @@ def artificial_inventory_report(model, examples):
         result["edge_label_counts"] = summary(plan.edge_inventory, actual)
         result["edge_label_counts"]["enforced"] = bool(getattr(getattr(model, "decoder", adapter.decoder), "enforce_edge_inventory", False))
     return result
+
+
+try:
+    from abstractgraph_graphicalizer.chem import draw_molecules
+except ModuleNotFoundError:  # pragma: no cover - depends on optional chemistry extra
+    draw_molecules = None
+
+
+def show_molecules(graphs, n=12, title=None, legends=None, *, n_graphs_per_line=7, return_figure=False):
+    graph_list = list(graphs)[:n]
+    if title:
+        print(title)
+    if not graph_list:
+        print("No graphs to display.")
+        return None
+    if draw_molecules is None:
+        raise ModuleNotFoundError(
+            "show_molecules requires the optional chemistry extra. "
+            "Install the pinned research dependencies from requirements/research.txt."
+        )
+    figure = draw_molecules(graph_list, titles=legends, n_graphs_per_line=n_graphs_per_line)
+    if return_figure:
+        return figure
+    return None

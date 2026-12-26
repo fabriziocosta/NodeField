@@ -1,6 +1,6 @@
 from abstractgraph_graphicalizer.chem import normalize_graph_schema, smiles_to_graph
 
-from nodefield.utils.visualization import show_molecules
+from nodefield_notebooks.reporting import show_molecules
 
 
 def test_show_molecules_uses_graphicalizer_drawer(monkeypatch):
@@ -13,7 +13,7 @@ def test_show_molecules_uses_graphicalizer_drawer(monkeypatch):
         return "figure"
 
     monkeypatch.setattr(
-        "nodefield.utils.visualization.draw_molecules",
+        "nodefield_notebooks.reporting.draw_molecules",
         fake_draw_molecules,
     )
 
@@ -29,7 +29,7 @@ def test_show_molecules_can_return_figure_when_requested(monkeypatch):
     graph = smiles_to_graph("CCO")
 
     monkeypatch.setattr(
-        "nodefield.utils.visualization.draw_molecules",
+        "nodefield_notebooks.reporting.draw_molecules",
         lambda *args, **kwargs: "figure",
     )
 

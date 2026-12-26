@@ -4,7 +4,7 @@ import json
 import pytest
 from pathlib import Path
 
-from nodefield.utils.notebooks import configure_notebook
+from nodefield_notebooks.bootstrap import configure_notebook
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -41,9 +41,9 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
         assert "for _root in [Path.cwd(), *Path.cwd().parents]:" not in source
         assert "next(\n    candidate.resolve()" not in source
         assert "_repo_root = Path.cwd().resolve()" not in source
-        assert "sys.path.insert(0" not in source
+        assert source.count("sys.path.insert(0") == 1
         assert "_notebook_bootstrap" not in source
-        assert "from nodefield.utils.notebooks import configure_notebook" in source
+        assert "from nodefield_notebooks.bootstrap import configure_notebook" in source
 
 
 def test_retired_generator_notebooks_are_absent():
@@ -62,7 +62,7 @@ def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
         code_cells = [cell for cell in notebook["cells"] if cell.get("cell_type") == "code"]
         source = "\n".join("".join(cell.get("source", [])) for cell in code_cells)
         assert all(term not in source for term in legacy_terms), notebook_path
-        assert "from nodefield.utils.notebooks import configure_notebook" in source
+        assert "from nodefield_notebooks.bootstrap import configure_notebook" in source
 
 
 def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
@@ -136,7 +136,7 @@ def test_molecular_notebooks_enable_optional_boolean_feasibility():
 
 def test_select_device_prefers_available_accelerator(monkeypatch):
     import torch
-    from nodefield.utils.notebooks import select_device
+    from nodefield_notebooks.bootstrap import select_device
 
     monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)

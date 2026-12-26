@@ -18,3 +18,5 @@ The earlier research notebooks and scientific results are at the
 They are not installed runtime dependencies.
 
 See [installation and overview](../README.md) and the [documentation index](../docs/README.md).
+
+Dataset sampling, setup and rendering live in `src/nodefield_notebooks/`, outside the installed NodeField library.

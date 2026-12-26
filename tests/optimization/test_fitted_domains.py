@@ -35,7 +35,7 @@ def unchanged(model, before):
 
 def test_fitted_artificial_optimizer_uses_learned_reverse_and_generic_edits(tmp_path):
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from tests._study_fixtures import artificial_study
 
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=3)

@@ -33,7 +33,7 @@ def test_artificial_support_fit_save_reload_and_training(tmp_path):
     pytest.importorskip("abstractgraph_ml.feasibility")
     pytest.importorskip("nsppk")
     from nodefield import NodeField, FeasibilityLearningSettings, TrainingSettings
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from tests._study_fixtures import artificial_study
     from nodefield.training.prepare import ExperimentConfig, prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
@@ -63,7 +63,7 @@ def test_artificial_support_fit_save_reload_and_training(tmp_path):
 @pytest.mark.parametrize("cap,expected", [(None, 6), (4, 4)])
 def test_fit_feasibility_shows_exact_corpus_limit(cap, expected, capsys):
     from operator import length_hint
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from tests._study_fixtures import artificial_study
 
     corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=[3, 4],

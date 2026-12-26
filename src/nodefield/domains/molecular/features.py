@@ -1,4 +1,4 @@
-"""Lightweight process workers for actual graph and node NSPPK features."""
+"""Molecular label vocabulary and typed graph conversion."""
 
 import networkx as nx
 import numpy as np
@@ -14,17 +14,3 @@ def typed_graph(atoms, a):
     for i, j in zip(*np.where(np.triu(a, 1))):
         g.add_edge(int(i), int(j), label=BONDS[int(a[i, j])])
     return g
-
-
-def encode_chunk(cases, graph_kernel, node_kernel):
-    """Both kernels have been initialized from training graphs only."""
-    graphs = [typed_graph(atoms, a) for atoms, a in cases]
-    return graph_kernel.transform(graphs), node_kernel.transform(graphs)
-
-
-def encode_graph_chunk(cases, graph_kernel):
-    return graph_kernel.transform([typed_graph(atoms, a) for atoms, a in cases])
-
-
-GRAPH_KERNEL = dict(radius=2, distance=4, connector=1, nbits=11, dense=False, parallel=False)
-NODE_KERNEL = dict(radius=1, distance=2, connector=0, nbits=10, dense=False, parallel=False)

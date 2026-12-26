@@ -1,13 +1,13 @@
 # API
 
-The supported high-level interface is `GraphStudy` for preparation and
+The supported high-level interface is `GraphAdapter` for preparation and
 `NodeField` for fitting, sampling, experimental learning, optimization and
 persistence. The [five notebooks](../notebooks/README.md) are complete examples
 of these calls. See [architecture](02_architecture.md) for how the modules work.
 
 ## Construct a study
 
-`GraphStudy` accepts independently configurable condition, node representation,
+`GraphAdapter` accepts independently configurable condition, node representation,
 inventory and structural support. It does not need to know the meaning of an
 opaque external conditioning vector.
 
@@ -16,13 +16,13 @@ For example, suppose graphs carry an externally supplied condition in
 
 ```python
 from nodefield import (
-    GraphStudy, MetadataCondition, FeasibilityDecomposition,
+    GraphAdapter, MetadataCondition, FeasibilityDecomposition,
     AbstractStructureNodeEncoder,
 )
 from abstractgraph.operators import add, neighborhood, cycle, degree
 
 node_structure = add(neighborhood(radius=1), neighborhood(radius=2), cycle(), degree(value=1), degree(value=2), degree(value=3))
-study = GraphStudy(
+study = GraphAdapter(
     condition_provider=MetadataCondition(lambda g: g.graph["condition"]),
     node_labels=(0, 1, 2),
     edge_labels=(0, 1),
@@ -52,8 +52,7 @@ valid coordinate range, independently of the generator.
 | `node_transformer`, `node_scaling` | Custom node feature transformer; standard or min-max scaling. |
 | `feedback` | `auto`, `direct`, `learned` or `hybrid` actual-graph discrepancy. Direct requires observable conditions. |
 | `supplied_counts` | Optional externally computed exact node and edge totals. |
-| `learn_node_inventory`, `learn_edge_inventory` | Fit category-count regressors. |
-| `enforce_node_inventory`, `enforce_edge_inventory` | Force predicted histograms, leave them unconstrained, or use evidence of stable inventories when set to `None`. |
+| `node_inventory`, `edge_inventory` | `off`: no label-count model; `learn`: predict but do not enforce; `enforce`: require predicted histogram; `auto`: enforce only when training evidence supports stable inventories. |
 | `feasibility_decompositions` | Named positive-support feature decompositions. |
 | `feasibility_unlabeled` | Ignore input node/edge labels for the learned support estimator. |
 | `to_graph`, `evaluator` | Optional conversion from source records and independent measurement callback. |

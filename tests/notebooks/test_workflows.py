@@ -2,11 +2,11 @@ import numpy as np
 import pytest
 
 from nodefield.training.prepare import ExperimentConfig
-from nodefield import GraphStudy, MetadataCondition
+from nodefield import GraphAdapter, MetadataCondition
 from nodefield.domains.artificial.study import artificial_condition, artificial_measurements
 
 def artificial_study(**kwargs):
-    return GraphStudy(condition_provider=MetadataCondition(artificial_condition),node_labels=range(9),edge_labels=range(3),evaluator=artificial_measurements,**kwargs)
+    return GraphAdapter(condition_provider=MetadataCondition(artificial_condition),node_labels=range(9),edge_labels=range(3),evaluator=artificial_measurements,**kwargs)
 from nodefield_notebooks.reporting import read_evaluation, latest_run
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
@@ -28,7 +28,7 @@ def test_random_reference_inherits_saved_split_and_bounds(tmp_path):
     import csv
     pytest.importorskip("rdkit")
     pytest.importorskip("nsppk")
-    from nodefield.domains.molecular.study import molecular_corpus, sample_heldout_reference
+    from nodefield_notebooks.molecular_data import molecular_corpus, sample_heldout_reference
 
     path = tmp_path / "zinc.csv"
     smiles = ["CCCCCC", "CCCCCCC", "CCCCCCCC", "CCCCCCCCC", "CCCCCCCCCC",
@@ -57,7 +57,7 @@ def test_molecular_corpus_skips_scaffold_stereo_failure(tmp_path, monkeypatch):
     pytest.importorskip("rdkit")
     pytest.importorskip("nsppk")
     from rdkit.Chem.Scaffolds import MurckoScaffold
-    from nodefield.domains.molecular.study import molecular_corpus
+    from nodefield_notebooks.molecular_data import molecular_corpus
 
     bad = "NN1C(=O)/C(=C/C(Cl)=C/c2ccccc2)SC1=S"
     path = tmp_path / "stereo.csv"
@@ -90,7 +90,7 @@ def test_molecular_corpus_counts_are_caps(tmp_path):
     import csv
     pytest.importorskip("rdkit")
     pytest.importorskip("nsppk")
-    from nodefield.domains.molecular.study import molecular_corpus, sample_heldout_reference
+    from nodefield_notebooks.molecular_data import molecular_corpus, sample_heldout_reference
 
     path = tmp_path / "zinc.csv"
     smiles = ["CCCCCC", "CCCCCCC", "CCCCCCCC", "CCCCCCCCC", "CCCCCCCCCC",
@@ -126,7 +126,7 @@ def test_nodefield_restores_best_head_before_node_and_best_node_at_end(monkeypat
     import torch
     from dataclasses import replace
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from nodefield.training.prepare import prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
     cfg = replace(config("early-stop", "linear"),
@@ -170,7 +170,7 @@ def test_molecular_validation_partition_is_disjoint_and_test_is_unchanged(tmp_pa
     import csv
     pytest.importorskip("rdkit")
     pytest.importorskip("nsppk")
-    from nodefield.domains.molecular.study import molecular_corpus
+    from nodefield_notebooks.molecular_data import molecular_corpus
     from rdkit import Chem
     from rdkit.Chem.Scaffolds import MurckoScaffold
     path = tmp_path/"zinc.csv"
@@ -195,7 +195,7 @@ def test_molecular_validation_partition_is_disjoint_and_test_is_unchanged(tmp_pa
 def test_configurable_artificial_grid_uses_all_selected_combinations():
     from itertools import product
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from nodefield.domains.artificial.grammar import ArtificialCondition
     kwargs = dict(cycle_sizes=[3, 5], path_lengths=range(1, 3), branching_factors=2,
                   branch_lengths=[1, 2, 3], train_per_class=2, validation_per_class=1,
@@ -219,7 +219,7 @@ def test_configurable_artificial_grid_uses_all_selected_combinations():
 
 def test_custom_artificial_grid_reports_incompatible_selections():
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     with pytest.raises(ValueError, match="all four"):
         artificial_corpus("custom", cycle_sizes=[3, 4])
     with pytest.raises(ValueError, match="distinct parameter combinations"):
@@ -229,7 +229,7 @@ def test_custom_artificial_grid_reports_incompatible_selections():
 
 def test_artificial_instance_split():
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=4,
                                path_lengths=3, branching_factors=3, branch_lengths=2,
                                train_per_class=2, validation_per_class=1, heldout_per_class=1)
@@ -253,7 +253,7 @@ def test_artificial_instance_split():
 def test_balanced_artificial_evaluation(split, count):
     from collections import Counter
     pytest.importorskip("nsppk")
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     corpus = artificial_corpus("simple", split=split, evaluation_target=10)
     for name, source in [("validation", corpus.validation), ("heldout", corpus.heldout)]:
         counts = Counter(tuple(g.graph["training_condition"][:4]) for g in source())
@@ -274,16 +274,16 @@ def test_balanced_artificial_evaluation(split, count):
 
 
 def test_generic_artificial_training_never_parses_grammar_and_preserves_learned_counts(monkeypatch):
-    from nodefield.domains.artificial.study import artificial_corpus
+    from nodefield_notebooks.artificial_data import artificial_corpus
     from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
     from nodefield.training.prepare import Corpus, prepare_experiment, prepare_validation_batches
-    from nodefield import NodeField, GraphStudy
+    from nodefield import NodeField, GraphAdapter
     data=artificial_corpus("custom",split="instance-disjoint",cycle_sizes=[3,4],
         path_lengths=1,branching_factors=2,branch_lengths=1,num_cycles=[1,2],
         train_per_class=3,evaluation_target=4)
     train,valid,held=(list(factory()) for factory in (data.train,data.validation,data.heldout))
     corpus=Corpus(lambda:iter(train),lambda:iter(held),data.provenance,lambda:iter(valid))
-    study=artificial_study(enforce_node_inventory=True,enforce_edge_inventory=True)
+    study=artificial_study(node_inventory="enforce",edge_inventory="enforce")
     cfg=config("opaque-inventory","nonlinear")
 
     def forbidden(*args,**kwargs):

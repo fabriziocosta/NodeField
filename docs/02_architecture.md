@@ -66,7 +66,7 @@ particular kind of graph.
 - **Outputs:** a configured, fitted representation, request planner, reverse
   context estimator, and decoder; encoded examples and a `NodeField` instance
   ready for neural training.
-- `GraphStudy` implements common preparation. A condition provider may compute
+- `GraphAdapter` implements common preparation. A condition provider may compute
   a descriptor on any graph (`NSPPKCondition`) or retrieve an opaque vector
   associated with an observed graph (`MetadataCondition`).
 - Vocabulary, representation, reverse-map mode, exact-count callback and
@@ -90,7 +90,7 @@ choices and in the training budget:
 | Feasibility | Labeled neighborhoods, rings and paths | Unlabeled structural fragments |
 | Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
 
-**Implementation:** [graph study](../src/nodefield/graph_study.py),
+**Implementation:** [graph study](../src/nodefield/graph_adapter.py),
 [preparation](../src/nodefield/training/prepare.py), and
 [domain callbacks](../src/nodefield/domains/molecular/study.py).
 
@@ -143,7 +143,7 @@ analytically counting components in each generated graph.
 
 **Implementation:** [rooted NSPPK](../src/nodefield/representation/rooted_nsppk.py),
 [AbstractGraph node encoder](../src/nodefield/representation/abstract_structure_nodes.py),
-and [graph study](../src/nodefield/graph_study.py).
+and [graph study](../src/nodefield/graph_adapter.py).
 
 ## Request planner and inventory
 
@@ -176,7 +176,7 @@ motif placement or chemical rules.
 
 **Implementation:** [learned request planner](../src/nodefield/generation/learned_request.py),
 [integer category allocation](../src/nodefield/generation/learned_inventory.py),
-and `GraphRequestPlanner` in the [graph study](../src/nodefield/graph_study.py).
+and `GraphRequestPlanner` in the [graph study](../src/nodefield/graph_adapter.py).
 
 ## Joint node field
 
@@ -612,8 +612,8 @@ and [model persistence](../src/nodefield/model_io.py).
 
 | Package | Responsibility |
 |---|---|
-| `graph_study.py`, `training/prepare.py` | Domain-neutral representation and batch preparation |
-| `domains/` | Data, graph conversion, decomposition and independent evaluation |
+| `graph_adapter.py`, `training/prepare.py` | Domain-neutral representation and batch preparation |
+| `domains/` | Graph conversion and runtime condition/evaluation callbacks |
 | `representation/` | Fitted node features and structural support |
 | `generation/` | Request planning, joint field, sampling and inference repair |
 | `context/` | Context reconstruction, projection and feedback terms |
@@ -621,7 +621,7 @@ and [model persistence](../src/nodefield/model_io.py).
 | `training/` | Matching, objectives, optimization of neural weights, experimental learning |
 | `optimization/` | Oracle-guided graph search with fixed model weights |
 | `pipeline.py`, `contracts.py`, `settings.py`, `model_io.py` | Public façade, interfaces, configuration and model persistence |
-| `notebooks/src/` | Notebook-only rendering, reporting and benchmark setup |
+| `notebooks/src/` | Notebook-only datasets, graph sampling, rendering, setup, reporting and benchmarks |
 
 This division keeps the domain's structural knowledge out of the generic
 construction algorithm. Historical experiment implementations and their tests

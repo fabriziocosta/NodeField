@@ -1,7 +1,7 @@
 """The notebook report should reuse the original component palette and layout."""
 import networkx as nx
 from matplotlib import pyplot as plt
-from nodefield.domains.artificial.datasets import artificial_node_label_colors
+from nodefield_notebooks.artificial_graphs import artificial_node_label_colors
 from nodefield_notebooks.reporting import show_artificial
 
 

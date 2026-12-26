@@ -2,7 +2,7 @@ import itertools
 import networkx as nx
 import pytest
 
-from nodefield.domains.artificial.datasets import generate_cycle_path_star_graph
+from nodefield_notebooks.artificial_graphs import generate_cycle_path_star_graph
 from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
 
 

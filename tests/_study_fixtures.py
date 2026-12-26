@@ -1,5 +1,5 @@
 """Shared constructors for tests of the active, domain-neutral study."""
-from nodefield import GraphStudy, MetadataCondition, NSPPKCondition, FeasibilityDecomposition
+from nodefield import GraphAdapter, MetadataCondition, NSPPKCondition, FeasibilityDecomposition
 from nodefield.domains.artificial.study import artificial_condition, artificial_measurements
 from nodefield.domains.molecular.study import molecular_graph, molecular_measurements
 from nodefield.representation.graph_support import fit_graph_support, labeled_three_edge_paths, unlabeled_graph
@@ -13,7 +13,7 @@ def artificial_study(node_transformer=None, condition_getter=artificial_conditio
                  node_transformer=node_transformer, evaluator=artificial_measurements,
                  feasibility_unlabeled=True, feasibility_cache_unlabeled=True,
                  feasibility_decompositions=[FeasibilityDecomposition("structural",structural_operator())])
-    return GraphStudy(**(options|kwargs))
+    return GraphAdapter(**(options|kwargs))
 
 
 def molecular_decompositions(only_path=False):
@@ -34,9 +34,9 @@ def molecular_study(node_transformer=None, **kwargs):
                  node_labels=ELEMENTS,edge_labels=tuple(BONDS.values()),
                  node_representation="abstract" if node_transformer is not None else "nsppk",
                  node_transformer=node_transformer, evaluator=molecular_measurements,
-                 supplied_counts=exact_graph_counts,enforce_node_inventory=True,
-                 enforce_edge_inventory=False,feasibility_decompositions=molecular_decompositions())
-    return GraphStudy(**(options|kwargs))
+                 supplied_counts=exact_graph_counts,node_inventory="enforce",
+                 edge_inventory="learn",feasibility_decompositions=molecular_decompositions())
+    return GraphAdapter(**(options|kwargs))
 
 
 def fit_artificial_support(graphs, **kwargs):

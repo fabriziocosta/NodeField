@@ -23,45 +23,22 @@ dependencies = [
   "numpy<3",
   "torch",
   "scipy",
-  "pandas",
   "joblib",
   "cloudpickle>=3.0",
-  "threadpoolctl",
-  "psutil",
   "scikit-learn",
   "networkx",
-  "pulp<4",
-  "pyyaml",
   "tqdm"
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov", "jupyterlab", "notebook", "ruff"]
-training = [
-  "matplotlib"
-]
-notebooks = [
-  "requests",
-  "pyyaml"
-]
-synthetic = [
-  "toolz"
-]
+dev = ["pytest", "pytest-cov", "ruff"]
+notebooks = ["matplotlib", "pandas", "jupyterlab", "notebook"]
 ecosystem = [
   "abstractgraph>=0.1.0",
   "abstractgraph-ml>=0.1.0",
   "abstractgraph-graphicalizer>=0.1.0"
 ]
 chem = [
-  "abstractgraph-graphicalizer[chem]>=0.1.0; python_version < '3.13'",
-  "abstractgraph-graphicalizer>=0.1.0; python_version >= '3.13'"
-]
-full = [
-  "matplotlib",
-  "requests",
-  "toolz",
-  "abstractgraph>=0.1.0",
-  "abstractgraph-ml>=0.1.0",
   "abstractgraph-graphicalizer[chem]>=0.1.0; python_version < '3.13'",
   "abstractgraph-graphicalizer>=0.1.0; python_version >= '3.13'"
 ]

@@ -1,13 +1,9 @@
-from datetime import datetime
 from pathlib import Path
 
-from nodefield.utils.runtime_paths import (
-    make_timestamped_run_dir,
+from nodefield_notebooks.paths import (
     resolve_artifact_root,
     resolve_data_root,
-    resolve_pubchem_data_root,
     resolve_repo_root,
-    resolve_zinc_data_root,
 )
 
 
@@ -20,20 +16,3 @@ def test_runtime_paths_resolve_repo_and_artifact_roots_from_nested_start():
     assert repo_root == Path(__file__).resolve().parents[2]
     assert artifact_root == repo_root / ".artifacts"
     assert resolve_data_root(repo_root=repo_root) == repo_root / ".artifacts" / "datasets"
-
-
-def test_runtime_paths_resolve_dataset_roots_with_explicit_overrides(tmp_path):
-    assert resolve_pubchem_data_root(tmp_path / "PUBCHEM") == (tmp_path / "PUBCHEM").resolve()
-    assert resolve_zinc_data_root(tmp_path / "zinc") == (tmp_path / "zinc").resolve()
-
-
-def test_make_timestamped_run_dir_uses_campaign_prefix_and_short_id(tmp_path):
-    run_dir = make_timestamped_run_dir(
-        tmp_path,
-        "molecules",
-        now=datetime(2026, 6, 25, 9, 10, 11),
-        short_id="abc123",
-    )
-
-    assert run_dir == (tmp_path / "molecules_20260625_091011_abc123").resolve()
-    assert run_dir.is_dir()

@@ -4,6 +4,6 @@ abstractgraph-ml @ git+https://github.com/fabriziocosta/abstractgraph-ml.git@a40
 abstractgraph-graphicalizer[chem] @ git+https://github.com/fabriziocosta/abstractgraph-graphicalizer.git@c461d1a7e455a12984c2d2ce105d54b7c2c87ec5
 nsppk @ git+https://github.com/fabriziocosta/NSPPK.git@8fbdd1eea4e4ab2edb435b79a3c6728b0cbd45e2
 
-# Archive-era joblib release for optional historical source replay.
+# Reproducible parallel execution and checkpoint serialization.
 joblib==1.5.3
 cloudpickle==3.1.2

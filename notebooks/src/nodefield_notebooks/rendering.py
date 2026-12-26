@@ -7,7 +7,7 @@ def render_artificial_generation(model, reference, metrics, candidates, seed, *,
 
 def render_molecular_generation(model, reference, metrics, candidates, seed, *, n_cols):
     """Measure chemistry and learned support independently of generation."""
-    from nodefield.domains.molecular.study import reference_metrics
+    from nodefield_notebooks.molecular_data import reference_metrics
     from nodefield_notebooks.reporting import show_conditioned_molecules, show_molecular
     if reference is None:
         return show_molecular(metrics, limit=len(candidates)) if candidates else None

@@ -1,4 +1,4 @@
-"""One configurable study for connected labeled graphs with arbitrary conditions."""
+"""Adapt connected labeled graphs and arbitrary conditions to NodeField."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -88,8 +88,8 @@ class GraphRequestPlanner:
         return self._goal(q, self.learned.training_plan(q, node_counts, edge_counts))
 
 
-class GraphStudy:
-    """Data and evaluation are callbacks; all model fitting is graph-family independent.
+class GraphAdapter:
+    """Representation, conditioning, inventory and feasibility for connected graphs.
 
     `to_graph` converts a source example to a labeled NetworkX graph. A condition
     provider supplies numeric training targets, optionally computable on generated
@@ -101,8 +101,7 @@ class GraphStudy:
     def __init__(self, *, condition_provider, node_labels, edge_labels,
                  to_graph=identity_graph, node_representation="nsppk", node_transformer=None,
                  node_scaling="standard", supplied_counts=None, feedback="auto",
-                 learn_node_inventory=True, learn_edge_inventory=True,
-                 enforce_node_inventory=None, enforce_edge_inventory=None,
+                 node_inventory="auto", edge_inventory="auto",
                  inventory_fit_limit=None, inventory_alpha=1e-5, inventory_degree=2,
                  feasibility_decompositions=(), feasibility_unlabeled=False,
                  feasibility_cache_unlabeled=False, workers=1,
@@ -124,10 +123,12 @@ class GraphStudy:
         self.edge_map = {v: i+1 for i, v in enumerate(self.edge_labels)}
         self.node_representation, self.node_transformer = node_representation, node_transformer
         self.node_scaling, self.supplied_counts, self.feedback = node_scaling, supplied_counts, feedback
-        self.learn_node_inventory, self.learn_edge_inventory = learn_node_inventory, learn_edge_inventory
-        self.enforce_node_inventory, self.enforce_edge_inventory = enforce_node_inventory, enforce_edge_inventory
-        if enforce_node_inventory and not learn_node_inventory or enforce_edge_inventory and not learn_edge_inventory:
-            raise ValueError("Cannot enforce an unfitted inventory")
+        policies = {"off": (False, False), "learn": (True, False),
+                    "enforce": (True, True), "auto": (True, None)}
+        if node_inventory not in policies or edge_inventory not in policies:
+            raise ValueError("Inventory policy must be off, learn, enforce, or auto")
+        self.learn_node_inventory, self.enforce_node_inventory = policies[node_inventory]
+        self.learn_edge_inventory, self.enforce_edge_inventory = policies[edge_inventory]
         self.inventory_fit_limit, self.inventory_alpha, self.inventory_degree = inventory_fit_limit, inventory_alpha, inventory_degree
         self.feasibility_decompositions = tuple(feasibility_decompositions)
         self.feasibility_unlabeled, self.feasibility_cache_unlabeled = feasibility_unlabeled, feasibility_cache_unlabeled
@@ -320,7 +321,7 @@ class GraphStudy:
         return IsomorphicGraphDeduplicator()
 
     def optimization_space(self, model, seeds, settings):
-        return GraphStudySearchSpace(model, seeds, settings)
+        return GraphAdapterSearchSpace(model, seeds, settings)
 
     def evaluate(self, q, candidate):
         if self.evaluator is None:
@@ -328,7 +329,7 @@ class GraphStudy:
         return self.evaluator(self, q, candidate)
 
 
-class GraphStudySearchSpace(LabelledGraphSpace):
+class GraphAdapterSearchSpace(LabelledGraphSpace):
     """Shared persistent edits, identity and condition-space proposals."""
     supports_global = True
 

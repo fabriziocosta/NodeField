@@ -26,7 +26,7 @@ def test_cached_unlabeled_node_features_follow_actual_node_order():
 def test_artificial_study_accepts_supplied_node_transformer():
     from tests._study_fixtures import artificial_study
     from nodefield.domains.artificial.grammar import ArtificialCondition
-    from nodefield.domains.artificial.corpus import training_graph
+    from nodefield_notebooks.artificial_grid import training_graph
     from nodefield.training.prepare import ExperimentConfig
     rng=np.random.default_rng(44)
     graphs=[training_graph(ArtificialCondition(n,2,2,1),rng) for n in (3,4,5,6)]
@@ -72,7 +72,7 @@ def test_direct_abstractgraph_transformer_with_opaque_condition_and_learned_coun
     from nodefield.representation.abstract_structure_nodes import structural_operator
     from tests._study_fixtures import artificial_study
     from nodefield.domains.artificial.grammar import ArtificialCondition
-    from nodefield.domains.artificial.corpus import training_graph
+    from nodefield_notebooks.artificial_grid import training_graph
     from nodefield.training.prepare import ExperimentConfig,_batch
     rng=np.random.default_rng(46)
     graphs=[training_graph(ArtificialCondition(n,2,2,1),rng) for n in (3,4,5,6,7,8)]
@@ -105,7 +105,7 @@ def test_labeled_factory_preserves_chemical_labels():
 
 
 def test_parallel_multicycle_features_preserve_original_coordinates():
-    from nodefield.domains.artificial.corpus import training_graph
+    from nodefield_notebooks.artificial_grid import training_graph
     from nodefield.domains.artificial.grammar import ArtificialCondition
     rng = np.random.default_rng(13)
     graphs = [training_graph(ArtificialCondition(4, 2, 3, 1, n), rng)
