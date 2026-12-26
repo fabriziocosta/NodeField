@@ -73,3 +73,18 @@ grammar error 47.96, exact recovery 3.5%, learned support 11.4%.
 The matched strong exact-pair baseline has 45.85, 0% and 7.9%, respectively;
 the earlier local unlabeled baseline has 40.41, 5.3% and 11.4%. This is
 a trade-off rather than established compositional improvement.
+
+### Practical repair comparison on molecules
+
+One fresh raw proposal on each of 32 common held-out conditions, with
+up to 24 scored generic feasibility repairs:
+
+| Representation | Raw valid | Raw learned support | Accepted after repair | Valid after repair or raw | NSPPK L2 |
+|---|---:|---:|---:|---:|---:|
+| Labeled endpoint pairs | 25/32 | 5/32 | 23/32 | 29/32 | .594 |
+| + Short unions | 16/32 | 9/32 | 18/32 | 20/32 | .589 |
+| + Multiscale unions | 24/32 | 6/32 | 19/32 | 26/32 | .602 |
+
+The richer union combinations have not improved practical learned-support
+acceptance over the matched labeled-pair baseline at this budget.
+RDKit is used exclusively to report chemical validity.

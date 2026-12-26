@@ -313,3 +313,44 @@ move the field away from the distribution on which that head is useful.
 This is a hypothesis, not a proved cause. Actual validation measures
 should include aggregate violations and fidelity, rather than relying
 on sparse Boolean support passes or velocity loss alone.
+
+## Further capacity and training controls
+
+| Short 2,048-example strong-supervision variant | Raw valid | Raw support | Unsupported count | NSPPK L2 |
+|---|---:|---:|---:|---:|
+| Field width 128, restore-best | 74.5% | 13.5% | 22.03 | .634 |
+| Field-only width 256 | 57.8% | 12.5% | 25.54 | .612 |
+| Field-only depth 6 | 77.1% | 11.5% | 24.03 | .631 |
+| Condition projection inside field, rank 128 | 71.4% | 13.5% | 21.73 | .620 |
+| Condition projection inside field, rank 256 | 77.6% | 13.5% | 23.02 | .626 |
+| Reverse weight .02 with graph .14 | 69.3% | 14.6% | 22.78 | .629 |
+| Reverse weight .05 with graph .14 | 69.3% | 15.6% | 23.40 | .623 |
+| Reverse weight .5 with graph .14 | 69.3% | 15.1% | 22.52 | .627 |
+| Reverse weight 1.0 with graph .14 | 67.7% | 7.8% | 24.15 | .619 |
+
+The stronger reverse weights move along a validity/fidelity trade-off and
+are not a universal gain. On the independent full-data split, increasing
+the field alone to width 256 gives 44.4% validity, 10.2% learned support
+and .602 L2 compared with 58.3%, 12.0% and .608 for width 128. Likewise,
+raising reverse weight to .05 gives 50.9%, 10.2% and .625. These
+confirmations argue against simply increasing capacity or context
+weight without validating the resulting graph.
+
+A clean real-node-trained structural teacher for additional field learning
+reduces the collapse seen when continuing against the previously adapted
+head. However, its validation-selected 800-update checkpoint still gives
+only 44.3% test validity versus 71.4% at the initial checkpoint; the
+final 1,200-update checkpoint gives 32.8%. It is not a reliable improvement.
+The additional frozen-head-only adaptation experiment produces 79.7%
+raw validity and 14.6% support with one new draw per request, versus
+77.1% and 12.5% with four. The single-draw improvement is exploratory
+(on the same short query set), and fidelity is slightly worse (.634);
+larger sampled snapshots do not help in this comparison.
+
+**Interim recommendation:** For the molecular AbstractGraph node
+representation, the most reproducible change is explicit shortest-path
+supervision (weight .7) and stronger typed-graph feedback (weight .14).
+Keep the 128-wide field initially, preserve independent exact descriptor
+evaluation, and select checkpoints using actual validation-generation
+quality. Do not enable trajectory replay, endpoint rematching, longer
+training, or extra capacity merely because their surrogate loss falls.
