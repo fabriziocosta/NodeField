@@ -232,3 +232,57 @@ re-embedded graph reduces the held-out generated-state readout L2 from
 .504 to .463, but does not reliably improve the final generator with
 the current feedback rule. It is evidence of a correctable distribution
 shift in the observer, not yet a generative advantage.
+
+## Additional checks on the source of the error
+
+Keeping the typed head and context readout at width 128 while changing
+only the field makes the comparison cleaner. On the short matched
+strong-supervision study, a width-256 field improves NSPPK L2 from .634
+to .612 but reduces raw validity from 74.5% to 57.8%. A six-layer field
+gives 77.1% raw validity and 11.5% learned support versus 74.5% and 13.5%
+for three layers; these differences are inconclusive. Larger field capacity
+is therefore not an automatic solution to structural plausibility.
+
+An optional 128-dimensional fixed projection of the external condition
+inside the field yields .620 independent NSPPK L2 versus .634 for the
+unprojected strong baseline (paired difference −.014, interval −.025 to
+−.003). Learned support is unchanged at 13.5% and raw validity changes
+from 74.5% to 71.4% (inconclusive). Rank 256 gives 77.6% raw validity,
+13.5% support and .626 fidelity. The raw conditioning API and the
+typed head's raw condition are unchanged; this is a promising
+data-efficiency alternative, not a mandatory projection.
+
+Increasing the full-data strong-supervision run's stage budgets from
+800/1,600/1,200/600 to 1,600/4,000/3,200/1,200 and restoring the
+best surrogate-validation weights made raw generation worse:
+49.1% validity, 4.6% support, 29.20 violations and .622 NSPPK L2 versus
+58.3%, 12.0%, 23.25 and .608. Even a lower-learning-rate continuation
+of the already adapted full-data model degraded the validation generation
+curve. The training objective is not an adequate standalone checkpoint
+criterion; a measured actual-graph validation curve is essential.
+
+Endpoint re-matching (align typed graph targets to the predicted terminal
+state instead of reusing the source transport assignment) keeps the
+velocity objective unchanged but did not improve the short strong arm:
+71.4% validity, 8.9% learned support, .634 L2. This option remains
+experimental and disabled.
+
+## Practical generation on full-data independent queries
+
+One initial draw for each of 36 common unseen molecule references,
+up to 24 scored learned-feasibility repairs per unsupported graph.
+No RDKit oracle is consulted by the repair. Reports retain failed raw
+candidates for the all-request fidelity measure.
+
+| Model | Raw valid | Raw supported | Accepted support after repair | Valid after repair or raw | Mean repair evaluations | All-request NSPPK L2 |
+|---|---:|---:|---:|---:|---:|---:|
+| Existing full NSPPK anchored flow | 14/36 | 3/36 | 15/36 | 19/36 | 18.44 | .561 |
+| Local AbstractGraph | 14/36 | 1/36 | 14/36 | 18/36 | 20.44 | .601 |
+| Literal pairs, graph .035 | 11/36 | 1/36 | 12/36 | 16/36 | 21.11 | .591 |
+| Literal pairs, graph .14 | 21/36 | 6/36 | 20/36 | 26/36 | 16.00 | .610 |
+
+Every support-accepted candidate in this small sample was RDKit-valid.
+The stronger abstract model produces more accepted molecules with fewer
+repair evaluations, but the existing NSPPK model better preserves the
+requested descriptor. Do not confuse this practical one-draw comparison
+with the primary three-draw raw ablation.

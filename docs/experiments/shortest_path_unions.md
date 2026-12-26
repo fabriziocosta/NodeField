@@ -48,3 +48,28 @@ union fragments are 3 versus 2. Thus this operator contributes
 structurally different information in principle. The comparison against
 the full existing decomposition is necessary because radius-two
 neighborhoods and cycle features can also resolve this example.
+
+## Molecular results
+
+| Feature configuration, same strong objective | Raw RDKit valid | Learned support | Unsupported count | Independent NSPPK L2 | Added union projection share |
+|---|---:|---:|---:|---:|---:|
+| Labeled endpoint pair baseline | 74.5% | 13.5% | 22.03 | .634 | — |
+| + Short unlabeled unions (1–4) | 62.0% | 13.0% | 23.97 | .621 | 4.4% |
+| + Multiscale unlabeled unions (1–2, 3–4, 5–7, 8–12) | 75.5% | 9.9% | 21.45 | .633 | 17.7% |
+| Multiscale unions instead of labeled pairs | 64.6% | 12.5% | 25.67 | .625 | see notebook |
+
+The short block improves independent condition error by .013 (paired
+bootstrap interval −.026 to −.001) but decreases raw validity by 12.5
+percentage points (−21.4 to −3.7). The banded block has much larger
+projection share and nearly all its energy is recoverable (98.5%); it
+does not produce a clear overall improvement over the strong pair
+baseline. Replacing endpoint pairs by the union instead preserves much of
+the structural support and fidelity while reducing chemical validity.
+The unlabeled operator is useful as a configurable structural prior but
+is not a justified universal default.
+
+For artificial graphs, the long-range union extension currently has mean
+grammar error 47.96, exact recovery 3.5%, learned support 11.4%.
+The matched strong exact-pair baseline has 45.85, 0% and 7.9%, respectively;
+the earlier local unlabeled baseline has 40.41, 5.3% and 11.4%. This is
+a trade-off rather than established compositional improvement.

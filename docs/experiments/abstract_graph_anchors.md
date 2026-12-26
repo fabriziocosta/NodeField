@@ -240,3 +240,19 @@ unlabeled options, with the same general decoder.
 See the [learning-curve study](learning_curve.md) for the larger model,
 training-size, and gradient-balance results that identify stronger
 structural supervision as more effective than increasing width alone.
+
+### AbstractGraph sum condition at higher latent dimension
+
+Using the exact sum of labeled operator features as the external condition,
+and increasing the two projected blocks from 32+32 to 64+64 coordinates
+while strengthening the graph objective to .14, improves raw generation
+from 26.6% validity and 5.2% support in the smaller auxiliary exact-operator
+sum model to 46.9% and 9.4%. The independent cross-descriptor repeat has
+46.4% validity, 7.8% learned support and .598 NSPPK L2. True-node
+reconstruction attains 78.1% learned support on those references.
+
+Because both latent dimension and graph supervision change, this is
+a combined configuration improvement, not an isolated dimensional
+effect. It is promising evidence that an entirely AbstractGraph-defined
+conditioning and node representation can approach the original short
+NSPPK baseline, but not yet the stronger fixed-NSPPK-condition model.
