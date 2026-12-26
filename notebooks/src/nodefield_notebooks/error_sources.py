@@ -218,3 +218,32 @@ def summarize(rows):
     cols = [c for c in columns if c in rows and rows[c].notna().any()]
     per_query = rows.groupby(["stage","phase","query"],sort=False)[cols].mean()
     return per_query.groupby(["stage","phase"],sort=False).mean()
+
+
+def diagnose_training_inventory(model, references, *, seed=291, verbose=1):
+    """Hold all inventory inputs to the values used at field training time.
+
+    The earlier oracle-inventory intervention can be out of distribution:
+    training provides measured sizes but estimated category histograms.
+    This additional comparison separates field error from that intervention.
+    No repair or rejection resampling is applied.
+    """
+    adapter = model.domain_adapter
+    records = adapter.encode(references)
+    graphs = [nx.convert_node_labels_to_integers(g) for g in adapter.graphs(references)]
+    q = np.stack([r.condition for r in records])
+    n = np.array([len(r.nodes) for r in records])
+    e = np.array([np.count_nonzero(np.triu(r.adjacency,1)) for r in records])
+    plan = model.planner.training_plan(q,n,e)
+    truth = [proposal_from_truth(model,r,plan,i) for i,r in enumerate(records)]
+    generated = field_proposals(model,q,plan,seed)
+    decoder = FeasibilityRepair.resolve(model,0,None,seed,workers=1)
+    rows = []
+    for stage, proposals in (("true_nodes_training_inventory",truth),("field_training_inventory",generated)):
+        for i,(r,ref,p,c) in enumerate(tqdm(zip(records,graphs,proposals,decoder.decode_many(proposals)),
+                                      total=len(records),desc=stage,disable=not verbose)):
+            target = (plan.additive_goal if model.context and model.context.mode=="sum" else plan.reverse_target)[i]
+            align, rmse = match_nodes(r.nodes,p.nodes)
+            rows.append(dict(query=i,stage=stage,phase="raw",embedding_rmse=rmse,
+                             **graph_row(model,ref,r,p,c,align,target)))
+    return pd.DataFrame(rows)
