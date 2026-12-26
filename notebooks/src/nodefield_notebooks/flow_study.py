@@ -1,6 +1,7 @@
 """Conditional node-set flow experiments; separate from production training."""
 from dataclasses import replace
 import json
+import hashlib
 from pathlib import Path
 from time import perf_counter
 
@@ -166,13 +167,13 @@ def evaluate_draws(model, references, *, draws, seed):
     return pd.DataFrame(rows),pd.DataFrame(diversity),dict(proposal_seconds=proposal_seconds,decode_seconds=decode_seconds)
 
 
-def _new_backbone(model, method, seed, *, flow_steps, solver, prior_mode="global"):
+def _new_backbone(model, method, seed, *, flow_steps, solver, prior_mode="global",velocity_loss="normalized"):
     torch.manual_seed(seed)
     config=dict(model.backbone.config)
     if method=="regression":
         return ConditionalJointSet(**config)
     config.pop("dropout",None)
-    return ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=solver,prior_mode=prior_mode)
+    return ConditionalFlowSet(**config,flow_steps=flow_steps,flow_solver=solver,prior_mode=prior_mode,velocity_loss=velocity_loss)
 
 
 def _record_progress(directory, **values):
@@ -182,10 +183,37 @@ def _record_progress(directory, **values):
     tmp.replace(path)
 
 
+def cached_replay(model,manifest,*,train_limit,batch_size,cache_dir):
+    """Share trusted encoded training rows between matched research arms."""
+    dataset=manifest["dataset"]
+    provenance=dict(model_sha256=manifest.get("model_sha256"),dataset=dataset,
+                    train_limit=train_limit,batch_size=batch_size)
+    if dataset["domain"]=="molecular":
+        stat=Path(dataset["path"]).stat()
+        provenance["source_stat"]=[stat.st_size,stat.st_mtime_ns]
+    key=hashlib.sha256(json.dumps(provenance,sort_keys=True).encode()).hexdigest()[:20]
+    directory=Path(cache_dir)
+    directory.mkdir(parents=True,exist_ok=True)
+    path=directory/f"{dataset['domain']}-{key}.pt"
+    if path.exists():
+        print("Reuse prepared training batches:",path.name,flush=True)
+        batches=torch.load(path,map_location="cpu",weights_only=False)
+    else:
+        train=saved_split(manifest,split="train",limit=train_limit)
+        batches=replay_batches(model,manifest,train,batch_size=batch_size)
+        # Atomic write; two matched jobs never read a partially written cache.
+        import uuid
+        pending=path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+        torch.save(batches,pending)
+        pending.replace(path)
+    return batches,sum(len(b.q) for b in batches)
+
+
 def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, validation_limit=64,
                               test_limit=64, steps=1600, draws=4, batch_size=128, seed=291,
                               device="cpu", graph_weight=.035, flow_steps=6, solver="euler",
-                              prior_mode="global", methods=("regression","flow"), solver_sweep=True):
+                              prior_mode="global", methods=("regression","flow"), solver_sweep=True, type_weight=None,
+                              velocity_loss="normalized", cache_replay=True):
     """Train matched fields from scratch, keeping the pretrained head/adapter fixed.
 
     Checkpoints, actual generated-graph measures and training history remain
@@ -196,24 +224,30 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
     out.mkdir(parents=True,exist_ok=True)
     _record_progress(out,stage="prepare")
     base=NodeField.load(run,device=device)
-    train=saved_split(manifest,split="train",limit=train_limit)
     validation=saved_split(manifest,split="validation",limit=validation_limit)
     test=heldout_references(manifest,limit=test_limit,seed=seed)
-    batches=replay_batches(base,manifest,train,batch_size=batch_size)
+    if cache_replay:
+        batches,train_count=cached_replay(base,manifest,train_limit=train_limit,batch_size=batch_size,
+                                         cache_dir=out.parents[1]/"encoded_flow_replay")
+    else:
+        train=saved_split(manifest,split="train",limit=train_limit)
+        batches=replay_batches(base,manifest,train,batch_size=batch_size)
+        train_count=len(train)
     # Diagonal prior statistics are shared across all observations of nodes
     # in the training split and never fitted on validation/test examples.
     prior_rows=torch.cat([b.nodes[b.mask] for b in batches],dim=0)
     tables,diversities,benchmarks,histories=[],[],[],{}
     for method in methods:
-        _record_progress(out,stage="train",method=method,train_count=len(train),steps=steps)
+        _record_progress(out,stage="train",method=method,train_count=train_count,steps=steps)
         model=NodeField.load(run,device=device)
-        model.backbone=_new_backbone(model,method,seed,flow_steps=flow_steps,solver=solver,prior_mode=prior_mode).to(device)
+        model.backbone=_new_backbone(model,method,seed,flow_steps=flow_steps,solver=solver,prior_mode=prior_mode,velocity_loss=velocity_loss).to(device)
         if method=="flow":
             model.backbone.fit_prior(prior_rows[None],torch.ones((1,len(prior_rows)),dtype=torch.bool))
-            if prior_mode=="conditional_mean":
+            if prior_mode!="global":
                 model.backbone.fit_conditional_prior(batches)
         setting=replace(model.settings.training,head_steps=0,node_steps=steps,graph_weight=graph_weight,
-                        seed=seed,patience=None,restore_best=False,feasibility_learning=None)
+                        seed=seed,patience=None,restore_best=False,feasibility_learning=None,
+                        type_weight=model.settings.training.type_weight if type_weight is None else type_weight)
         generation=replace(model.settings.generation,use_feasibility=False,
                            latent_noise=0. if method=="flow" else model.settings.generation.latent_noise)
         model.settings=replace(model.settings,training=setting,generation=generation)
@@ -226,7 +260,7 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
         _record_progress(out,stage="evaluate",method=method,train_seconds=train_seconds)
         for split,refs in (("validation",validation),("test",test)):
             rows,div,timing=evaluate_draws(model,refs,draws=draws,seed=seed)
-            label=method if method=="regression" else f"flow-{prior_mode}-{solver}-{flow_steps}"
+            label=method if method=="regression" else f"flow-{prior_mode}-{velocity_loss}-{solver}-{flow_steps}"
             rows["method"],rows["split"]=label,split
             div["method"],div["split"]=label,split
             tables.append(rows)
@@ -243,7 +277,7 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
                 _record_progress(out,stage="solver_sweep",method=method,solver=selected_solver,steps=selected_steps)
                 model.backbone.set_integration(steps=selected_steps,solver=selected_solver)
                 rows,div,timing=evaluate_draws(model,validation,draws=draws,seed=seed)
-                label=f"flow-{prior_mode}-{selected_solver}-{selected_steps}"
+                label=f"flow-{prior_mode}-{velocity_loss}-{selected_solver}-{selected_steps}"
                 rows["method"],rows["split"]=label,"validation"
                 div["method"],div["split"]=label,"validation"
                 tables.append(rows)
@@ -254,7 +288,7 @@ def run_graph_flow_comparison(run, manifest, *, output_dir, train_limit=12000, v
         pd.concat(tables,ignore_index=True).to_csv(out/"draws.csv",index=False)
         pd.concat(diversities,ignore_index=True).to_csv(out/"diversity.csv",index=False)
         pd.DataFrame(benchmarks).to_csv(out/"timing.csv",index=False)
-    _record_progress(out,stage="complete",train_count=len(train),validation_count=len(validation),test_count=len(test))
+    _record_progress(out,stage="complete",train_count=train_count,validation_count=len(validation),test_count=len(test))
     return pd.concat(tables,ignore_index=True),pd.concat(diversities,ignore_index=True),pd.DataFrame(benchmarks)
 
 
@@ -271,3 +305,64 @@ def flow_summary(rows, diversity):
     mean["any_feasible"]=per_query["feasible"].max().groupby(by,sort=False).mean()
     mean["any_exact_topology"]=per_query["exact_topology"].max().groupby(by,sort=False).mean()
     return mean.join(diversity.groupby(by,sort=False).mean().drop(columns=["query"],errors="ignore"))
+
+
+def run_matched_continuation(run,manifest,*,pilot_dir,output_dir,steps=1600,draws=4,
+                             seed=292,query_seed=291,device="cpu",anchor_noise=.5,
+                             flow_steps=4,train_limit=12000,batch_size=128):
+    """An anchored flow versus equal extra updates of either existing field.
+
+    The regression pilot is frozen inside the anchored source. Its initial
+    centers are randomly assigned to particles within type, not serialized.
+    All three methods have the same first-stage and additional update count.
+    The extra anchor-forward cost is included in measured training/sampling.
+    """
+    out=Path(output_dir)
+    out.mkdir(parents=True,exist_ok=True)
+    pilot=Path(pilot_dir)
+    _record_progress(out,stage="prepare")
+    base=NodeField.load(run,device=device)
+    batches,train_count=cached_replay(base,manifest,train_limit=train_limit,batch_size=batch_size,
+                                      cache_dir=out.parents[1]/"encoded_flow_replay")
+    rows=torch.cat([b.nodes[b.mask] for b in batches])
+    validation=saved_split(manifest,split="validation",limit=64)
+    test=heldout_references(manifest,limit=64,seed=query_seed)
+    tables,diversities,benchmarks=[],[],[]
+    for method in ("regression_continued","flow_continued","anchored_flow"):
+        checkpoint=pilot/("flow.pkl" if method=="flow_continued" else "regression.pkl")
+        model=NodeField.load(checkpoint,device=device)
+        if method=="anchored_flow":
+            anchor=model.backbone
+            field=_new_backbone(model,"flow",seed,flow_steps=flow_steps,solver="euler").to(device)
+            field.fit_prior(rows[None],torch.ones((1,len(rows)),dtype=torch.bool))
+            field.set_anchor(anchor,noise_scale=anchor_noise)
+            model.backbone=field
+        elif method=="flow_continued":
+            model.backbone.set_integration(steps=flow_steps,solver="euler")
+        setting=replace(model.settings.training,head_steps=0,node_steps=steps,
+                        seed=seed,patience=None,restore_best=False,feasibility_learning=None)
+        model.settings=replace(model.settings,training=setting,
+                               generation=replace(model.settings.generation,use_feasibility=False,
+                                    latent_noise=.015 if method=="regression_continued" else 0.))
+        _record_progress(out,stage="train",method=method,train_count=train_count,steps=steps)
+        start=perf_counter()
+        history=model.fit(lambda:(b.to(device) for b in batches),verbose=1)
+        train_seconds=perf_counter()-start
+        model.save(out/f"{method}.pkl")
+        pd.DataFrame(history).to_csv(out/f"{method}_training.csv",index=False)
+        _record_progress(out,stage="evaluate",method=method,train_seconds=train_seconds)
+        for split,refs in (("validation",validation),("test",test)):
+            metric,div,timing=evaluate_draws(model,refs,draws=draws,seed=query_seed)
+            metric["method"],metric["split"]=method,split
+            div["method"],div["split"]=method,split
+            tables.append(metric);diversities.append(div)
+            benchmarks.append(dict(method=method,split=split,train_seconds=train_seconds,
+                trainable_parameters=sum(p.numel() for p in model.backbone.parameters() if p.requires_grad),
+                total_parameters=sum(p.numel() for p in model.backbone.parameters()),
+                nfe=1 if method=="regression_continued" else flow_steps+int(method=="anchored_flow"),
+                **timing))
+        pd.concat(tables,ignore_index=True).to_csv(out/"draws.csv",index=False)
+        pd.concat(diversities,ignore_index=True).to_csv(out/"diversity.csv",index=False)
+        pd.DataFrame(benchmarks).to_csv(out/"timing.csv",index=False)
+    _record_progress(out,stage="complete",train_count=train_count)
+    return pd.concat(tables,ignore_index=True),pd.concat(diversities,ignore_index=True),pd.DataFrame(benchmarks)

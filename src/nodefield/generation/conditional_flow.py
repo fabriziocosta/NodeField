@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from copy import deepcopy
 import math
 
 import torch
@@ -34,6 +35,10 @@ class ConditionalGaussianPrior(nn.Module):
     def forward(self,features):
         return F.linear(features,self.weight,self.bias),self.scale
 
+    def particles(self,features,slots,counts):
+        center,scale=self(features)
+        return center[:,None],scale
+
     @torch.no_grad()
     def fit(self,features,means,sizes,within_sums,minimum_scale,*,alpha=10.):
         # Ridge estimates the conditional graph-average node embedding. The
@@ -59,6 +64,84 @@ class ConditionalGaussianPrior(nn.Module):
         return self
 
 
+class TypedConditionalGaussianPrior(ConditionalGaussianPrior):
+    """A conditional graph mean plus exchangeable category-specific offsets.
+
+    Use only when the request planner supplies meaningful category slots.
+    Shrunk category moments are fitted on observed nodes; the requested
+    counts determine how category centers combine. All particles of a given
+    type are exchangeable, without learned positions or graph serialization.
+    """
+    def __init__(self,feature_dim,node_dim,n_types):
+        super().__init__(feature_dim,node_dim)
+        self.n_types=n_types
+        self.register_buffer("type_mean",torch.zeros(n_types,node_dim))
+        self.register_buffer("type_scale",torch.ones(n_types,node_dim))
+
+    @torch.no_grad()
+    def fit_types(self,batches,global_mean,global_scale,*,shrinkage=20.):
+        sums=torch.zeros_like(self.type_mean,device="cpu")
+        squares=torch.zeros_like(sums)
+        count=torch.zeros(self.n_types)
+        for batch in batches:
+            groups=batch.labels if batch.target_groups is None else batch.target_groups
+            groups=groups[batch.mask].cpu().long()
+            if self.n_types==1:
+                groups=torch.zeros_like(groups)
+            rows=batch.nodes[batch.mask].cpu()
+            if len(groups) and (groups.min()<0 or groups.max()>=self.n_types):
+                raise ValueError("Typed prior target categories disagree with slot vocabulary")
+            sums.index_add_(0,groups,rows)
+            squares.index_add_(0,groups,rows.square())
+            count.index_add_(0,groups,torch.ones(len(groups)))
+        gmean=global_mean.cpu()
+        gscale=global_scale.cpu()
+        norm=count[:,None]+shrinkage
+        mean=(sums+shrinkage*gmean)/norm
+        second=(squares+shrinkage*(gmean.square()+gscale.square()))/norm
+        scale=(second-mean.square()).clamp_min(0.).sqrt().maximum(.05*gscale)
+        self.type_mean.copy_(mean.to(self.type_mean))
+        self.type_scale.copy_(scale.to(self.type_scale))
+        return self
+
+    def particles(self,features,slots,counts):
+        center,_=self(features)
+        expected=counts@self.type_mean/counts.sum(1,keepdim=True).clamp_min(1.)
+        return self.type_mean[slots]+(center-expected)[:,None],self.type_scale[slots]
+
+
+class AnchoredSetPrior(nn.Module):
+    """Exchangeable perturbations of a frozen conditional set proposal.
+
+    Canonically evaluate the anchor by type inventory and randomly assign its
+    centers to particles of the same type. Each particle carries an independent
+    Gaussian assignment key in addition to its Gaussian coordinate noise.
+    Permuting the particles, keys, and types together permutes the prior
+    exactly; the anchor does not need a serialization of target graphs.
+    """
+    def __init__(self,anchor,noise_scale):
+        super().__init__()
+        if not math.isfinite(noise_scale) or noise_scale<=0:
+            raise ValueError("anchor noise_scale must be positive")
+        self.anchor=deepcopy(anchor).eval().requires_grad_(False)
+        self.noise_scale=float(noise_scale)
+
+    @torch.no_grad()
+    def forward(self,q,goal,n,e,counts,slots,mask,noise,scale,mode):
+        # Canonical slots depend only on the invariant inventory.
+        positions=torch.arange(slots.shape[1],device=q.device)[None,:,None]
+        canonical=(positions>=counts.cumsum(1)[:,None]).sum(-1).clamp_max(counts.shape[1]-1)
+        canonical=canonical.masked_fill(~mask,0)
+        self.anchor.eval()
+        centers,_=self.anchor(q,goal,n,e,counts,canonical,context_reconstruction=mode)
+        keys=slots.to(q.dtype)+.5*noise[...,-1].sigmoid()
+        keys=keys.masked_fill(~mask,counts.shape[1]+1.)
+        order=keys.argsort(1)
+        inverse=order.argsort(1)
+        center=centers.gather(1,inverse[...,None].expand_as(centers))
+        return center+self.noise_scale*scale*noise[...,:-1]
+
+
 class ConditionalFlowSet(nn.Module):
     """A time-dependent velocity field on padded, unordered node sets.
 
@@ -78,14 +161,17 @@ class ConditionalFlowSet(nn.Module):
 
     def __init__(self, q_dim, node_dim, local_dim=None, capacity=20, width=128,
                  layers=3, heads=4, n_types=1, context_reconstruction=None,
-                 flow_steps=6, flow_solver="euler", prior_mode="global"):
+                 flow_steps=6, flow_solver="euler", prior_mode="global", velocity_loss="normalized"):
         super().__init__()
         local_dim = node_dim if local_dim is None else local_dim
         if not 0 <= local_dim <= node_dim:
             raise ValueError("local_dim must be within node dimensions")
         self._validate_solver(flow_steps, flow_solver)
-        if prior_mode not in ("global","conditional_mean"):
-            raise ValueError("prior_mode must be global or conditional_mean")
+        if prior_mode not in ("global","conditional_mean","typed_conditional"):
+            raise ValueError("prior_mode must be global, conditional_mean or typed_conditional")
+        if velocity_loss not in ("normalized","raw"):
+            raise ValueError("velocity_loss must be normalized or raw")
+        self.velocity_loss=velocity_loss
         self.node_dim, self.local_dim = node_dim, local_dim
         self.capacity, self.n_types = capacity, n_types
         self.context_reconstruction = context_mode(context_reconstruction, node_dim-local_dim)
@@ -93,7 +179,7 @@ class ConditionalFlowSet(nn.Module):
         self.config = dict(q_dim=q_dim, node_dim=node_dim, local_dim=local_dim, capacity=capacity,
                            width=width, layers=layers, heads=heads, n_types=n_types,
                            context_reconstruction=self.context_reconstruction,
-                           flow_steps=flow_steps, flow_solver=flow_solver,prior_mode=prior_mode)
+                           flow_steps=flow_steps, flow_solver=flow_solver,prior_mode=prior_mode,velocity_loss=velocity_loss)
         condition_dim = q_dim+node_dim-local_dim+n_types+2
         self.condition = nn.Sequential(nn.Linear(condition_dim, width*2),
                                        nn.LayerNorm(width*2), nn.GELU(), nn.Linear(width*2,width))
@@ -110,8 +196,13 @@ class ConditionalFlowSet(nn.Module):
         nn.init.zeros_(self.output[-1].bias)
         self.register_buffer("prior_mean",torch.zeros(node_dim))
         self.register_buffer("prior_scale",torch.ones(node_dim))
-        self.conditional_prior=(ConditionalGaussianPrior(condition_dim,node_dim)
-                                if prior_mode=="conditional_mean" else None)
+        if prior_mode=="typed_conditional":
+            self.conditional_prior=TypedConditionalGaussianPrior(condition_dim,node_dim,n_types)
+        elif prior_mode=="conditional_mean":
+            self.conditional_prior=ConditionalGaussianPrior(condition_dim,node_dim)
+        else:
+            self.conditional_prior=None
+        self.anchor_prior=None
 
     @staticmethod
     def _validate_solver(steps, solver):
@@ -132,6 +223,24 @@ class ConditionalFlowSet(nn.Module):
         floor = max(1e-3, float(positive.median().cpu())*.05 if len(positive) else 1e-3)
         self.prior_mean.copy_(mean.to(self.prior_mean))
         self.prior_scale.copy_(scale.clamp_min(floor).to(self.prior_scale))
+        return self
+
+    @property
+    def noise_dim(self):
+        return self.node_dim+int(getattr(self,"anchor_prior",None) is not None)
+
+    def set_anchor(self,anchor,*,noise_scale=.5):
+        """Use a frozen fitted point field as a stochastic conditional source."""
+        if getattr(self,"conditional_prior",None) is not None:
+            raise ValueError("An anchored prior and a conditional Gaussian prior are alternative sources")
+        for name in ("node_dim","local_dim","capacity","n_types","context_reconstruction"):
+            if getattr(anchor,name)!=getattr(self,name):
+                raise ValueError(f"Anchor {name} must match the flow")
+        if anchor.config["q_dim"]!=self.config["q_dim"]:
+            raise ValueError("Anchor condition dimension must match the flow")
+        if getattr(anchor,"stochastic_in_eval",False):
+            raise ValueError("Anchor must be a deterministic point predictor in evaluation mode")
+        self.anchor_prior=AnchoredSetPrior(anchor,noise_scale).to(self.prior_mean.device)
         return self
 
     def _mask(self,q,n,slots):
@@ -159,7 +268,8 @@ class ConditionalFlowSet(nn.Module):
     def fit_conditional_prior(self,batches,*,alpha=10.):
         """Fit request-dependent particle centers from training graph moments."""
         if self.conditional_prior is None:
-            raise ValueError("Select prior_mode=conditional_mean first")
+            raise ValueError("Select a conditional prior mode first")
+        batches=list(batches)
         features,means,sizes,within_sums=[],[],[],[]
         for b in batches:
             n=b.node_counts.to(b.nodes.dtype)
@@ -172,6 +282,8 @@ class ConditionalFlowSet(nn.Module):
             raise ValueError("Conditional prior needs training batches")
         values=[torch.cat(v) for v in (features,means,sizes,within_sums)]
         self.conditional_prior.fit(*values,self.prior_scale*.05,alpha=alpha)
+        if isinstance(self.conditional_prior,TypedConditionalGaussianPrior):
+            self.conditional_prior.fit_types(batches,self.prior_mean,self.prior_scale)
         return self
 
     def set_integration(self,*,steps=None,solver=None):
@@ -196,20 +308,26 @@ class ConditionalFlowSet(nn.Module):
     def prior(self,q,goal,n,slots,*,e=None,counts=None,noise=None,context_reconstruction=None):
         """Return particles, mask; supplied noise is in standard-normal coordinates."""
         mask=self._mask(q,n,slots)
-        shape=(*slots.shape,self.node_dim)
+        shape=(*slots.shape,self.noise_dim)
         if noise is None:
             noise=torch.randn(shape,device=q.device,dtype=q.dtype)
         elif noise.shape!=shape:
             raise ValueError("Flow noise must align with the node slots")
+        mode=self._mode(context_reconstruction)
+        anchor=getattr(self,"anchor_prior",None)
         prior=getattr(self,"conditional_prior",None)
-        if prior is not None:
+        if anchor is not None:
+            if e is None or counts is None:
+                raise ValueError("Anchored prior needs the full inventory")
+            x=anchor(q,goal,n,e,counts,slots,mask,noise.to(q),self.prior_scale,mode)
+        elif prior is not None:
             if e is None or counts is None:
                 raise ValueError("Conditional Gaussian prior needs the full inventory")
-            center,scale=prior(self._condition_features(q,goal,n,e,counts))
-            x=center[:,None]+noise.to(q)*scale
+            center,scale=prior.particles(self._condition_features(q,goal,n,e,counts),slots,counts)
+            x=center+noise.to(q)*scale
         else:
             x=self.prior_mean+noise.to(q)*self.prior_scale
-        return self._project(x,mask,goal,self._mode(context_reconstruction)),mask
+        return self._project(x,mask,goal,mode),mask
 
     def _time_embedding(self,t):
         t=t.reshape(-1,1)
@@ -258,7 +376,7 @@ class ConditionalFlowSet(nn.Module):
         if not self.training and (noise is None or time is None):
             rng=torch.Generator(device="cpu").manual_seed(1763)
             if noise is None:
-                noise=torch.randn((*slots.shape,self.node_dim),generator=rng,dtype=q.dtype).to(q.device)
+                noise=torch.randn((*slots.shape,self.noise_dim),generator=rng,dtype=q.dtype).to(q.device)
             if time is None:
                 time=torch.rand(len(q),generator=rng,dtype=q.dtype).to(q.device)
         mode=self._mode(context_reconstruction)
@@ -284,7 +402,8 @@ class ConditionalFlowSet(nn.Module):
         xt=x0+t*delta
         v=self.velocity(xt,time,q,batch.goal,batch.node_counts,batch.edge_counts,
                         batch.inventory,slots,mask=mask,context_reconstruction=mode)
-        loss=graph_balanced_mse(v/self.prior_scale,delta/self.prior_scale,mask)
+        scale=self.prior_scale if getattr(self,"velocity_loss","normalized")=="normalized" else 1.
+        loss=graph_balanced_mse(v/scale,delta/scale,mask)
         endpoint=self._project(xt+(1-t)*v,mask,batch.goal,mode)
         return FlowMatch(loss,endpoint,mask,labels,adj)
 

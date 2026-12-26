@@ -218,8 +218,13 @@ target sets.
   training embeddings. Optionally, a fitted linear request-to-mean readout
   centers the particles around the expected graph-average embedding and
   estimates residual scales. Both are exchangeable particle sources; neither
-  sees reference nodes during generation. The initial set has the requested
-  population and optional slot categories.
+  sees reference nodes during generation. A typed conditional source can
+  add exchangeable category-specific offsets and noise scales when
+  category inventories are informative. An experimental anchored source
+  instead perturbs a frozen fitted joint field and randomly assigns its
+  centers to particles within each slot category, using independent
+  assignment keys. The initial set has the requested population and
+  optional slot categories.
 - Pair noise particles to observed nodes by optimal within-graph Hungarian
   assignment, in scaled embedding coordinates. This defines a straight
   interpolation between two unordered sets; it is not minibatch OT between
@@ -234,8 +239,10 @@ target sets.
   reverse-context losses can supervise the one-step terminal estimate.
 - At generation, integrate the learned velocities jointly with configurable
   Euler (one evaluation per step) or Heun (two). All graphs of the same active
-  size are sampled in parallel tensor batches; request and slot embeddings
-  are cached inside the integration loop.
+  size are sampled in parallel tensor batches; adjacent sizes may share
+  a padded batch when at least 80% of its quadratic attention capacity
+  is active. Request, slot and integration-time embeddings are cached
+  inside the integration loop.
 - For exact-sum conditioning, project the initial state onto the affine
   constraint and every velocity onto its zero-sum tangent space. This
   maintains the requested sum at every integration step. The learned

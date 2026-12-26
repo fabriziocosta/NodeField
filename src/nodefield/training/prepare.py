@@ -48,6 +48,7 @@ class ExperimentConfig:
     flow_steps: int = 6
     flow_solver: str = "euler"
     flow_prior: str = "global"
+    flow_velocity_loss: str = "normalized"
     seed: int = 914
     device: str = "cpu"
     cache_encoded: bool = False
@@ -64,8 +65,10 @@ class ExperimentConfig:
         if self.field_model not in ("regression","flow"):
             raise ValueError("field_model must be 'regression' or 'flow'")
         ConditionalFlowSet._validate_solver(self.flow_steps,self.flow_solver)
-        if self.flow_prior not in ("global","conditional_mean"):
-            raise ValueError("flow_prior must be global or conditional_mean")
+        if self.flow_prior not in ("global","conditional_mean","typed_conditional"):
+            raise ValueError("flow_prior must be global, conditional_mean or typed_conditional")
+        if self.flow_velocity_loss not in ("normalized","raw"):
+            raise ValueError("flow_velocity_loss must be normalized or raw")
         if self.context_mode not in ("sum","linear","nonlinear"):
             raise ValueError("Choose sum, linear, or nonlinear context reconstruction")
 
@@ -230,9 +233,10 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         context_reconstruction=config.context_mode)
     if config.field_model=="flow":
         backbone=ConditionalFlowSet(domain.condition_dim,domain.node_dim,**field_args,
-                                    flow_steps=config.flow_steps,flow_solver=config.flow_solver,prior_mode=config.flow_prior)
+                                    flow_steps=config.flow_steps,flow_solver=config.flow_solver,prior_mode=config.flow_prior,
+                                    velocity_loss=config.flow_velocity_loss)
         backbone.fit_prior(warm_batch.nodes,warm_batch.mask)
-        if config.flow_prior=="conditional_mean":
+        if config.flow_prior!="global":
             backbone.fit_conditional_prior([warm_batch])
     else:
         backbone=ConditionalJointSet(domain.condition_dim,domain.node_dim,**field_args)

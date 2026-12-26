@@ -132,3 +132,64 @@ def test_conditional_prior_is_exchangeable_and_learns_request_dependent_center()
     p=torch.tensor([2,0,1])
     xp,_=model.prior(q,None,n,slots[:,p],e=e,counts=counts,noise=noise[:,p])
     torch.testing.assert_close(xp,x[:,p])
+
+
+def test_typed_prior_preserves_mean_and_category_equivariance():
+    q=torch.linspace(-1,1,32)[:,None]
+    n=torch.full((32,),4,dtype=torch.long)
+    e=torch.full((32,),3.)
+    slots=torch.tensor([0,0,1,1]).expand(32,-1)
+    counts=torch.full((32,2),2.)
+    center=torch.cat((q,q),dim=1)
+    offsets=torch.tensor([[2.,0.],[2.,0.],[-2.,0.],[-2.,0.]])
+    nodes=center[:,None]+offsets[None]
+    adj=torch.zeros((32,4,4),dtype=torch.long)
+    batch=EncodedBatch(q,nodes,slots,adj,n,e,counts,slots)
+    model=ConditionalFlowSet(1,2,capacity=4,width=16,heads=4,layers=1,n_types=2,prior_mode="typed_conditional")
+    model.fit_prior(nodes,batch.mask).fit_conditional_prior([batch],alpha=.01)
+    x,_=model.prior(q,None,n,slots,e=e,counts=counts,noise=torch.zeros_like(nodes))
+    torch.testing.assert_close(x.mean(1),center,atol=.001,rtol=.001)
+    assert (x[:,0,0]>x[:,2,0]).all()
+    p=torch.tensor([3,1,2,0])
+    noise=torch.randn_like(nodes)
+    x,_=model.prior(q,None,n,slots,e=e,counts=counts,noise=noise)
+    xp,_=model.prior(q,None,n,slots[:,p],e=e,counts=counts,noise=noise[:,p])
+    torch.testing.assert_close(xp,x[:,p])
+
+
+def test_padded_flow_bucketing_preserves_seeded_sample_and_pair_mask():
+    from nodefield.generation.joint_generation import predict_joint_packets,_size_groups
+    model=ConditionalFlowSet(2,4,capacity=9,width=16,layers=1,heads=4,n_types=1,flow_steps=3).eval()
+    head=TypedGraphHead(4,2,hidden_dim=16,layers=1,heads=4,n_labels=1,n_edge_types=1)
+    q=np.array([[.1,.2],[.3,.4],[.4,.1],[.2,.3]],np.float32)
+    n=np.array([8,9,8,9])
+    e=n-1
+    kw=dict(draw_seed=31,device="cpu")
+    exact=predict_joint_packets(model,head,q,n,e,size_bucket_utilization=1.,**kw)
+    padded=predict_joint_packets(model,head,q,n,e,size_bucket_utilization=.8,**kw)
+    assert len(_size_groups(n,.8))==1
+    for a,b,k in zip(exact,padded,n):
+        assert a["n"]==b["n"]==k
+        np.testing.assert_allclose(a["z"],b["z"],atol=1e-5,rtol=1e-5)
+        np.testing.assert_allclose(a["prob"],b["prob"],atol=1e-5,rtol=1e-5)
+        assert b["prob"].shape[:2]==(k,k)
+
+
+def test_frozen_anchor_prior_is_pathwise_equivariant_and_sum_conserving():
+    from nodefield import ConditionalJointSet
+    q,goal,n,e,counts,slots=inputs(True)
+    anchor=ConditionalJointSet(2,4,local_dim=2,capacity=5,width=16,layers=1,heads=4,n_types=2,
+                               context_reconstruction="sum")
+    flow=ConditionalFlowSet(2,4,local_dim=2,capacity=5,width=16,layers=1,heads=4,n_types=2,
+                            context_reconstruction="sum").set_anchor(anchor,noise_scale=.4)
+    noise=torch.randn(2,5,5)
+    x,mask=flow.prior(q,goal,n,slots,e=e,counts=counts,noise=noise)
+    p=torch.tensor([[2,0,1,3,4],[4,0,2,3,1]])
+    xp,_=flow.prior(q,goal,n,slots.gather(1,p),e=e,counts=counts,
+                    noise=noise.gather(1,p[...,None].expand_as(noise)))
+    torch.testing.assert_close(xp,x.gather(1,p[...,None].expand_as(x)),atol=1e-6,rtol=1e-5)
+    torch.testing.assert_close(x[...,2:].sum(1),goal,atol=1e-6,rtol=1e-6)
+    assert not any(p.requires_grad for p in flow.anchor_prior.parameters())
+    flow.train()
+    y,_=flow.sample(q,goal,n,e,counts,slots,noise=noise,steps=2)
+    assert torch.isfinite(y).all() and not flow.anchor_prior.anchor.training

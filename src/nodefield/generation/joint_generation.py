@@ -39,6 +39,7 @@ def infer_joint_batch(
     use_upper=True,
     synchronize: Callable = lambda: None,
     latent_noise: float = 0.0,
+    base_noise: torch.Tensor | None = None,
 ):
     """The single batched node-generation and typed-head execution path.
 
@@ -58,6 +59,7 @@ def infer_joint_batch(
         raise ValueError("Select a fitted ContextReconstruction object for learned inference")
     synchronize()
     start = time.perf_counter()
+    noise_args = {} if base_noise is None else {"noise":base_noise}
     # MPS's no-grad scaled-dot-product attention does not support dropout.
     # During stochastic draws, use its differentiable attention path and
     # immediately discard the graph. This preserves the trained dropout
@@ -65,10 +67,10 @@ def infer_joint_batch(
     if q.device.type == "mps" and backbone.training:
         with torch.enable_grad():
             z, mask = backbone(q.detach().requires_grad_(True), goal, n, e, counts,
-                               slots, context_reconstruction=selected)
+                               slots, context_reconstruction=selected, **noise_args)
         z = z.detach()
     else:
-        z, mask = backbone(q, goal, n, e, counts, slots, context_reconstruction=selected)
+        z, mask = backbone(q, goal, n, e, counts, slots, context_reconstruction=selected, **noise_args)
     if latent_noise:
         if latent_noise < 0:
             raise ValueError("Node perturbation must be nonnegative")
@@ -92,6 +94,27 @@ def infer_joint_batch(
     )
 
 
+def _size_groups(n, utilization):
+    """Greedy adjacent-size grouping with bounded quadratic padding overhead."""
+    if not 0 < utilization <= 1:
+        raise ValueError("Size-bucket utilization must be in (0, 1]")
+    sizes, counts = np.unique(n,return_counts=True)
+    groups=[]
+    group=[]
+    population=used=0
+    for size,count in zip(sizes,counts):
+        candidate_used=used+int(count)*int(size)**2
+        candidate_population=population+int(count)
+        if group and candidate_used < utilization*candidate_population*int(size)**2-1e-9:
+            groups.append(group)
+            group=[];population=used=0
+        group.append(int(size))
+        used+=int(count)*int(size)**2
+        population+=int(count)
+    if group:groups.append(group)
+    return groups
+
+
 @torch.no_grad()
 def predict_joint_packets(
     backbone,
@@ -111,6 +134,7 @@ def predict_joint_packets(
     head_transform=None,
     latent_noise=0.0,
     draw_dropout=True,
+    size_bucket_utilization=.8,
 ):
     """Generate packets from arbitrary q and an external graph-count adapter.
 
@@ -176,8 +200,20 @@ def predict_joint_packets(
         raise ValueError("Select a fitted ContextReconstruction object for learned inference")
     if context_target is not None and len(context_target) != len(q):
         raise ValueError("Context targets must align with queries")
-    for size in np.unique(n):
-        ix = np.flatnonzero(n == size)
+    # A flow performs multiple velocity evaluations, so exact-size launches
+    # can dominate for small nearby sizes. Batch nearby populations together
+    # with a certified minimum active-pair utilization. Regression and post-
+    # perturbed flows keep the established exact-size path.
+    precompute_noise = getattr(backbone,"stochastic_in_eval",False) and not latent_noise
+    groups = _size_groups(n,size_bucket_utilization if precompute_noise else 1.)
+    indices = {int(size):np.flatnonzero(n==size) for size in np.unique(n)}
+    noise = ({size: torch.randn((len(ix),size,backbone.noise_dim),device=d,dtype=torch.float32)
+              for size,ix in indices.items()} if precompute_noise else {})
+    for group in groups:
+        size=max(group)
+        ix=np.concatenate([indices[k] for k in group])
+        initial_noise=(torch.cat([torch.nn.functional.pad(noise[k],(0,0,0,size-k)) for k in group])
+                       if precompute_noise else None)
         qt = torch.as_tensor(q[ix], device=d) / scale
         nt = torch.as_tensor(n[ix], device=d, dtype=torch.long)
         et = torch.as_tensor(e[ix], device=d, dtype=torch.float32)
@@ -212,6 +248,7 @@ def predict_joint_packets(
             context_target=target,
             head_transform=head_transform,
             latent_noise=latent_noise,
+            base_noise=initial_noise,
         )
         z, a, degree, p = (
             result.nodes,
@@ -220,12 +257,13 @@ def predict_joint_packets(
             result.edge_probabilities,
         )
         for j, k in enumerate(ix):
+            active=int(n[k])
             output[k] = dict(
-                z=z[j, :size].cpu().numpy(),
-                atom_prob=a[j, :size].cpu().numpy(),
-                degree=degree[j, :size].cpu().numpy(),
-                prob=p[j, :size, :size].cpu().numpy(),
-                n=int(size),
+                z=z[j, :active].cpu().numpy(),
+                atom_prob=a[j, :active].cpu().numpy(),
+                degree=degree[j, :active].cpu().numpy(),
+                prob=p[j, :active, :active].cpu().numpy(),
+                n=active,
                 e=int(e[k]),
                 q=q[k].copy(),
                 counts=counts[k].copy(),

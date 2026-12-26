@@ -284,10 +284,14 @@ not the installed package.
 `ExperimentConfig(field_model="regression")` selects the existing direct
 node-set predictor. `field_model="flow"` selects conditional flow matching,
 with `flow_steps` (positive integer, default 6), `flow_solver` ("euler" or
-"heun"), and `flow_prior` ("global" or "conditional_mean"). The latter fits a
+"heun"), and `flow_prior` ("global", "conditional_mean" or "typed_conditional"). The conditional
+mean mode fits a
 linear map from request and inventory to the expected mean embedding, with
-exchangeable Gaussian residual particles. Both prior modes are fitted on
-training data only. Both share the planner, graph head, context reconstruction, generic
+exchangeable Gaussian residual particles. The typed mode adds shrunk
+category-specific means and scales while maintaining exchangeability within
+each type. All source statistics are fitted on training data only.
+`flow_velocity_loss` chooses "normalized" or "raw"; raw loss uses the
+same embedding-coordinate units as graph-regression MSE. Both share the planner, graph head, context reconstruction, generic
 decoder, and feasibility interfaces. The flow is stochastic even with neural
 dropout disabled, so post-generation latent noise is unnecessary. Fix a
 generation seed for reproducibility. Change the inference budget on a fitted
@@ -300,3 +304,8 @@ It accepts the same condition/node dimensions, capacity, width, layers,
 attention heads and slot vocabulary as the regression field, plus the flow
 integration settings. The Gaussian prior's coordinate statistics are fitted
 on training node embeddings by the standard experiment preparation.
+
+For an experimental anchored source, call `flow.set_anchor(fitted_field.backbone, noise_scale=.5)`
+on a compatible flow with global prior before training it. The fitted point field is
+frozen, and the particles are independently assigned to its predicted centers
+within categories. This remains a joint flow, not an autoregressive generator.
