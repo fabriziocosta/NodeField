@@ -77,3 +77,46 @@ and all 24 matched decoder outputs per domain were identical. MPS
 floating-point roundoff and learned context correction can differ slightly
 with batch shape. These are measured proposal timings under concurrent Mac
 workloads, not full-generation or universal speedup claims.
+
+## Anchored stochastic flow
+
+The [anchored-flow experiment](../../notebooks/experiments/06_anchored_flow.ipynb)
+begins with the already trained joint regression proposal as a frozen
+conditional source. Gaussian perturbations are attached to its centers using
+independent assignment keys and a category-wise permutation; the transition
+field is pathwise permutation-equivariant. Its velocity field trains for
+1,600 additional steps. Compare with 1,600 additional steps of regression and
+global-prior flow (3,200 total field training updates for each path). The head
+remains fixed. Anchored flow uses four Euler steps plus one anchor evaluation.
+
+| Domain / field (test) | Independent error ↓ | Best of 4 ↓ | Any feasible / 64 | Embedding RMSE ↓ | Embedding spread | Exact grammar |
+|---|---:|---:|---:|---:|---:|---:|
+| Molecular regression continued | 0.603 | 0.561 | 6 | 0.630 | 0.156 | — |
+| Molecular global flow continued | 0.617 | 0.563 | 9 | 0.800 | 0.698 | — |
+| Molecular anchored flow | 0.602 | 0.553 | 11 | 0.745 | 0.616 | — |
+| Artificial regression continued | 12.969 | 6.891 | 31 | 0.078 | 0.035 | 39.5% |
+| Artificial global flow continued | 47.922 | 34.109 | 1 | 0.094 | 0.090 | 0.0% |
+| Artificial anchored flow | 13.191 | 7.109 | 36 | 0.056 | 0.045 | 43.0% |
+
+For artificial graphs, transporting a structured source rather than independent
+global Gaussian particles restores useful generation. It reduces embedding
+RMSE 28% versus the matched continued regression and modestly improves
+exact grammar rate and feasible-query coverage, although mean grammar error
+and the best-of-four error are fractionally worse. Because the grammar checks
+coarse motif categories, the exact-topology and exact-grammar scopes should
+not be conflated with matching every arbitrary within-motif color.
+
+A validation-selected sampling-budget/temperature study on 48 molecular
+validation queries chose four Euler steps and temperature one. On two
+independent stochastic repeats over the same 64 test queries:
+
+| Seed | Regression mean / best-of-4 L2 | Anchored mean / best-of-4 L2 | Regression any feasible | Anchored any feasible |
+|---|---:|---:|---:|---:|
+| 291 | 0.603 / 0.561 | 0.602 / 0.553 | 6/64 | 11/64 |
+| 292 | 0.596 / 0.550 | 0.603 / 0.558 | 12/64 | 12/64 |
+
+The molecular anchor provides greater node-set diversity at similar fidelity;
+these paired stochastic repeats do not establish a consistent fidelity win.
+The simple regression remains the default until stronger evidence supports
+a replacement. The optional `NodeField.fit_flow` method trains an anchored
+flow with the existing fitted decoder and representation.

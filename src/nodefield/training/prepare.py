@@ -49,6 +49,7 @@ class ExperimentConfig:
     flow_solver: str = "euler"
     flow_prior: str = "global"
     flow_velocity_loss: str = "normalized"
+    flow_temperature: float = 1.
     seed: int = 914
     device: str = "cpu"
     cache_encoded: bool = False
@@ -65,6 +66,7 @@ class ExperimentConfig:
         if self.field_model not in ("regression","flow"):
             raise ValueError("field_model must be 'regression' or 'flow'")
         ConditionalFlowSet._validate_solver(self.flow_steps,self.flow_solver)
+        ConditionalFlowSet._validate_temperature(self.flow_temperature)
         if self.flow_prior not in ("global","conditional_mean","typed_conditional"):
             raise ValueError("flow_prior must be global, conditional_mean or typed_conditional")
         if self.flow_velocity_loss not in ("normalized","raw"):
@@ -234,7 +236,7 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
     if config.field_model=="flow":
         backbone=ConditionalFlowSet(domain.condition_dim,domain.node_dim,**field_args,
                                     flow_steps=config.flow_steps,flow_solver=config.flow_solver,prior_mode=config.flow_prior,
-                                    velocity_loss=config.flow_velocity_loss)
+                                    velocity_loss=config.flow_velocity_loss,flow_temperature=config.flow_temperature)
         backbone.fit_prior(warm_batch.nodes,warm_batch.mask)
         if config.flow_prior!="global":
             backbone.fit_conditional_prior([warm_batch])

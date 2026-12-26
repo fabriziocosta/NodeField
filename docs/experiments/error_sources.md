@@ -98,9 +98,11 @@ The matched training-inventory experiment confirms the field is the major
 source of error: using true embeddings reduces grammar error 13.875 → 0.641
 (95.4%). The exact topology rate rises from 25/64 to 62/64. Exact typed
 identity is zero even with true embeddings because the representation
-intentionally discards labels and the labels are not specified by the
-condition. Grammar and topology, rather than recovery of arbitrary colors,
-are the appropriate independent scores for this configuration.
+intentionally discards labels, and the condition does not specify arbitrary
+within-motif colors. The independent grammar does explicitly check coarse
+motif categories; it accepts any label within the required category. Grammar
+and topology, rather than recovery of exact random colors, are the
+appropriate scores for this configuration.
 
 Surprisingly, providing the **actual** node-label inventory hurts the artificial
 field. Its normal label-count inputs are estimated, smoothing unpredictable

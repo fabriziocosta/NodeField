@@ -161,12 +161,15 @@ class ConditionalFlowSet(nn.Module):
 
     def __init__(self, q_dim, node_dim, local_dim=None, capacity=20, width=128,
                  layers=3, heads=4, n_types=1, context_reconstruction=None,
-                 flow_steps=6, flow_solver="euler", prior_mode="global", velocity_loss="normalized"):
+                 flow_steps=6, flow_solver="euler", prior_mode="global", velocity_loss="normalized",
+                 flow_temperature=1.):
         super().__init__()
         local_dim = node_dim if local_dim is None else local_dim
         if not 0 <= local_dim <= node_dim:
             raise ValueError("local_dim must be within node dimensions")
         self._validate_solver(flow_steps, flow_solver)
+        self._validate_temperature(flow_temperature)
+        self.flow_temperature=float(flow_temperature)
         if prior_mode not in ("global","conditional_mean","typed_conditional"):
             raise ValueError("prior_mode must be global, conditional_mean or typed_conditional")
         if velocity_loss not in ("normalized","raw"):
@@ -179,7 +182,8 @@ class ConditionalFlowSet(nn.Module):
         self.config = dict(q_dim=q_dim, node_dim=node_dim, local_dim=local_dim, capacity=capacity,
                            width=width, layers=layers, heads=heads, n_types=n_types,
                            context_reconstruction=self.context_reconstruction,
-                           flow_steps=flow_steps, flow_solver=flow_solver,prior_mode=prior_mode,velocity_loss=velocity_loss)
+                           flow_steps=flow_steps, flow_solver=flow_solver,prior_mode=prior_mode,velocity_loss=velocity_loss,
+                           flow_temperature=flow_temperature)
         condition_dim = q_dim+node_dim-local_dim+n_types+2
         self.condition = nn.Sequential(nn.Linear(condition_dim, width*2),
                                        nn.LayerNorm(width*2), nn.GELU(), nn.Linear(width*2,width))
@@ -210,6 +214,11 @@ class ConditionalFlowSet(nn.Module):
             raise ValueError("flow_steps must be a positive integer")
         if solver not in ("euler","heun"):
             raise ValueError("flow_solver must be 'euler' or 'heun'")
+
+    @staticmethod
+    def _validate_temperature(temperature):
+        if not math.isfinite(temperature) or temperature<=0:
+            raise ValueError("Flow sampling temperature must be finite and positive")
 
     @torch.no_grad()
     def fit_prior(self,nodes,mask):
@@ -286,13 +295,15 @@ class ConditionalFlowSet(nn.Module):
             self.conditional_prior.fit_types(batches,self.prior_mean,self.prior_scale)
         return self
 
-    def set_integration(self,*,steps=None,solver=None):
+    def set_integration(self,*,steps=None,solver=None,temperature=None):
         """Choose the inference budget without changing trained weights."""
         steps=self.flow_steps if steps is None else steps
         solver=self.flow_solver if solver is None else solver
         self._validate_solver(steps,solver)
-        self.flow_steps,self.flow_solver=steps,solver
-        self.config.update(flow_steps=steps,flow_solver=solver)
+        temperature=getattr(self,"flow_temperature",1.) if temperature is None else temperature
+        self._validate_temperature(temperature)
+        self.flow_steps,self.flow_solver,self.flow_temperature=steps,solver,float(temperature)
+        self.config.update(flow_steps=steps,flow_solver=solver,flow_temperature=temperature)
         return self
 
     def _mode(self,override):
@@ -305,7 +316,7 @@ class ConditionalFlowSet(nn.Module):
     def _project(self,x,mask,goal,mode):
         return project_root_sum(x,mask,goal if mode=="sum" else None,self.local_dim)
 
-    def prior(self,q,goal,n,slots,*,e=None,counts=None,noise=None,context_reconstruction=None):
+    def prior(self,q,goal,n,slots,*,e=None,counts=None,noise=None,temperature=1.,context_reconstruction=None):
         """Return particles, mask; supplied noise is in standard-normal coordinates."""
         mask=self._mask(q,n,slots)
         shape=(*slots.shape,self.noise_dim)
@@ -313,20 +324,23 @@ class ConditionalFlowSet(nn.Module):
             noise=torch.randn(shape,device=q.device,dtype=q.dtype)
         elif noise.shape!=shape:
             raise ValueError("Flow noise must align with the node slots")
+        self._validate_temperature(temperature)
         mode=self._mode(context_reconstruction)
         anchor=getattr(self,"anchor_prior",None)
         prior=getattr(self,"conditional_prior",None)
         if anchor is not None:
             if e is None or counts is None:
                 raise ValueError("Anchored prior needs the full inventory")
+            # Temperature affects the coordinate residuals, not the independent assignment keys.
+            noise=torch.cat((noise[...,:-1]*temperature,noise[...,-1:]),dim=-1)
             x=anchor(q,goal,n,e,counts,slots,mask,noise.to(q),self.prior_scale,mode)
         elif prior is not None:
             if e is None or counts is None:
                 raise ValueError("Conditional Gaussian prior needs the full inventory")
             center,scale=prior.particles(self._condition_features(q,goal,n,e,counts),slots,counts)
-            x=center+noise.to(q)*scale
+            x=center+temperature*noise.to(q)*scale
         else:
-            x=self.prior_mean+noise.to(q)*self.prior_scale
+            x=self.prior_mean+temperature*noise.to(q)*self.prior_scale
         return self._project(x,mask,goal,mode),mask
 
     def _time_embedding(self,t):
@@ -407,7 +421,7 @@ class ConditionalFlowSet(nn.Module):
         endpoint=self._project(xt+(1-t)*v,mask,batch.goal,mode)
         return FlowMatch(loss,endpoint,mask,labels,adj)
 
-    def sample(self,q,goal,n,e,counts,slots,*,steps=None,solver=None,noise=None,
+    def sample(self,q,goal,n,e,counts,slots,*,steps=None,solver=None,noise=None,temperature=None,
                context_reconstruction=None):
         """Integrate a shared batched ODE; return final node states and mask.
 
@@ -419,7 +433,8 @@ class ConditionalFlowSet(nn.Module):
         solver=self.flow_solver if solver is None else solver
         self._validate_solver(steps,solver)
         mode=self._mode(context_reconstruction)
-        x,mask=self.prior(q,goal,n,slots,e=e,counts=counts,noise=noise,context_reconstruction=mode)
+        temperature=getattr(self,"flow_temperature",1.) if temperature is None else temperature
+        x,mask=self.prior(q,goal,n,slots,e=e,counts=counts,noise=noise,temperature=temperature,context_reconstruction=mode)
         condition=self._condition(q,goal,n,e,counts)
         atom=self.atom(slots)
         dt=1./steps

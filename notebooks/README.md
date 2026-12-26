@@ -21,6 +21,10 @@ Current research diagnostics (separate from the five main workflow notebooks):
 - [Conditional flow prior](experiments/04_conditional_flow_prior.ipynb): test a learned request-dependent Gaussian source.
 - [Flow refinements](experiments/05_flow_refinements.ipynb): category-aware source and velocity loss units.
 - [Anchored flow](experiments/06_anchored_flow.ipynb): stochastic transport from a frozen joint point field.
+- [Flow temperature](experiments/07_flow_temperature.ipynb): validation-selected accuracy, diversity and integration budget.
+- [Unseen structural conditions](experiments/08_flow_condition_disjoint.ipynb): larger condition-disjoint artificial corpus.
+- [Robust graph head](experiments/09_flow_head_adaptation.ipynb): matched head-only adaptation on generated states.
+- [Accepted sampling](experiments/10_flow_sampling.ipynb): bounded end-to-end generation, including rendered graphs.
 
 The earlier research notebooks and scientific results are at the
 [pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).

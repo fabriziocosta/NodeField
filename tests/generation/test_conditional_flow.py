@@ -193,3 +193,45 @@ def test_frozen_anchor_prior_is_pathwise_equivariant_and_sum_conserving():
     flow.train()
     y,_=flow.sample(q,goal,n,e,counts,slots,noise=noise,steps=2)
     assert torch.isfinite(y).all() and not flow.anchor_prior.anchor.training
+
+
+def test_sampling_temperature_scales_prior_not_condition():
+    model=ConditionalFlowSet(2,4,local_dim=2,capacity=5,width=16,layers=1,heads=4,
+                             n_types=2,context_reconstruction="sum")
+    q,goal,n,e,counts,slots=inputs(True)
+    noise=torch.randn(2,5,4)
+    a,mask=model.prior(q,goal,n,slots,noise=noise,temperature=1.)
+    b,_=model.prior(q,goal,n,slots,noise=noise,temperature=.5)
+    center,_=model.prior(q,goal,n,slots,noise=torch.zeros_like(noise))
+    torch.testing.assert_close(b-center,.5*(a-center),atol=1e-6,rtol=1e-6)
+    torch.testing.assert_close(b[...,2:].sum(1),goal,atol=1e-6,rtol=1e-6)
+    model.set_integration(temperature=.5)
+    assert model.flow_temperature==.5
+    with pytest.raises(ValueError,match="temperature"):
+        model.set_integration(temperature=0.)
+
+
+def test_public_fit_flow_freezes_original_head_and_frozen_anchor():
+    from nodefield import ConditionalJointSet
+    from nodefield.contracts import RequestPlan
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+    q=torch.tensor([[.1],[.3]])
+    n=torch.full((2,),3,dtype=torch.long)
+    e=torch.full((2,),2.)
+    counts=torch.full((2,1),3.)
+    slots=torch.zeros((2,3),dtype=torch.long)
+    x=torch.randn(2,3,2)
+    adj=torch.tensor([[0,1,0],[1,0,1],[0,1,0]],dtype=torch.long).expand(2,-1,-1)
+    b=EncodedBatch(q,x,slots,adj,n,e,counts,slots,raw_condition=q)
+    planner=lambda q: RequestPlan(np.full(len(q),3),np.full(len(q),2),np.full((len(q),1),3))
+    point=ConditionalJointSet(1,2,capacity=3,width=16,layers=1,heads=4)
+    head=TypedGraphHead(2,1,hidden_dim=16,layers=1,heads=4,n_edge_types=1)
+    model=NodeField(point,head,planner=planner,decoder=GenericTypedDecoder())
+    saved_head={k:v.detach().clone() for k,v in head.state_dict().items()}
+    saved_anchor={k:v.detach().clone() for k,v in point.state_dict().items()}
+    history=model.fit_flow(lambda:iter([b]),node_steps=3,flow_steps=2,prior_examples=2)
+    assert len(history)==3 and isinstance(model.backbone,ConditionalFlowSet)
+    assert all(torch.equal(v,head.state_dict()[k]) for k,v in saved_head.items())
+    assert all(torch.equal(v,model.backbone.anchor_prior.anchor.state_dict()[k]) for k,v in saved_anchor.items())
+    proposal=model.propose(q.numpy(),seed=10)[0]
+    assert proposal.nodes.shape==(3,2) and np.isfinite(proposal.nodes).all()

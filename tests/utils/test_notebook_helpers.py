@@ -21,7 +21,11 @@ EXPERIMENT_NOTEBOOKS = [NOTEBOOK_ROOT / "experiments" / "01_error_sources.ipynb"
                         NOTEBOOK_ROOT / "experiments" / "03_conditional_flow.ipynb",
                         NOTEBOOK_ROOT / "experiments" / "04_conditional_flow_prior.ipynb",
                         NOTEBOOK_ROOT / "experiments" / "05_flow_refinements.ipynb",
-                        NOTEBOOK_ROOT / "experiments" / "06_anchored_flow.ipynb"]
+                        NOTEBOOK_ROOT / "experiments" / "06_anchored_flow.ipynb",
+                        NOTEBOOK_ROOT / "experiments" / "07_flow_temperature.ipynb",
+                        NOTEBOOK_ROOT / "experiments" / "08_flow_condition_disjoint.ipynb",
+                        NOTEBOOK_ROOT / "experiments" / "09_flow_head_adaptation.ipynb",
+                        NOTEBOOK_ROOT / "experiments" / "10_flow_sampling.ipynb"]
 
 
 @pytest.mark.parametrize("folder", ["", "src", "src/nodefield_notebooks", "experiments"])

@@ -294,8 +294,9 @@ each type. All source statistics are fitted on training data only.
 same embedding-coordinate units as graph-regression MSE. Both share the planner, graph head, context reconstruction, generic
 decoder, and feasibility interfaces. The flow is stochastic even with neural
 dropout disabled, so post-generation latent noise is unnecessary. Fix a
-generation seed for reproducibility. Change the inference budget on a fitted
-flow via `model.backbone.set_integration(steps=4, solver="euler")`; the
+generation seed for reproducibility. Change the inference budget and noise
+temperature on a fitted flow via
+`model.backbone.set_integration(steps=4, solver="euler", temperature=1.0)`; the
 training notebooks expose the field and prior settings, and the generation
 notebooks expose optional integration overrides.
 
@@ -309,3 +310,21 @@ For an experimental anchored source, call `flow.set_anchor(fitted_field.backbone
 on a compatible flow with global prior before training it. The fitted point field is
 frozen, and the particles are independently assigned to its predicted centers
 within categories. This remains a joint flow, not an autoregressive generator.
+
+### Anchored flow from an already-fitted generator
+
+The high-quality starting proposal can itself be a conditional source. This
+requires a previously fitted direct point field and a repeatable training
+batch factory in its saved representation coordinates. For example:
+
+    model.fit_flow(train_batches, validation_batches=validation_batches,
+                   node_steps=1600, flow_steps=4, anchor_noise=.5,
+                   velocity_loss="normalized", verbose=1)
+    model.save("anchored_model.pkl")
+
+This freezes the previous point field as the source and trains only the new
+equivariant velocity field. The existing graph head, representation, context
+readout, inventory estimator and support policy remain fitted and unchanged.
+The refinement uses imitation with graph/context supervision; it does not
+refresh the experimental-learning feasibility readout. Sampling supports the
+same NodeField generation API, feasibility repair, and deduplication.

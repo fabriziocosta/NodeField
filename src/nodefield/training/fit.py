@@ -19,7 +19,8 @@ def fit(
         raise ValueError("Early stopping requires separate validation_batches")
     if feasibility_examples is not None:
         self.fit_feasibility(feasibility_examples, verbose=verbose)
-    elif getattr(self.settings.generation, "use_feasibility", False):
+    elif (getattr(self.settings.generation, "use_feasibility", False)
+          and self.feasibility_estimator is None):
         raise ValueError("Enabled feasibility requires raw training feasibility_examples")
     feasibility_learning = getattr(self.settings.training, "feasibility_learning", None)
     if feasibility_learning is not None:

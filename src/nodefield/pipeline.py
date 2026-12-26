@@ -18,6 +18,7 @@ from nodefield.generation.conditional_flow import ConditionalFlowSet
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 from nodefield.optimization.types import OptimizationSettings, OptimizationResult, SearchSpace
 from nodefield.training import fit as _fit
+from nodefield.training.flow import fit_flow as _fit_flow
 from nodefield.generation import sampling as _sampling
 from nodefield import model_io as _model_io
 
@@ -126,6 +127,8 @@ class NodeField:
         return factory()
 
     fit = _fit.fit
+
+    fit_flow = _fit_flow
 
     _stage_loss = _fit._stage_loss
 
