@@ -21,7 +21,7 @@ import torch
 
 from nodefield import NodeField
 from nodefield.domains.molecular.study import MolecularStudy, molecular_corpus
-from nodefield.experiments.runner import (
+from nodefield.study.runner import (
     ExperimentConfig, prepare_experiment, prepare_validation_batches,
 )
 from nodefield.experiments.shared.reflection_study_evaluation import (

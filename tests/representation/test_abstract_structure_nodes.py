@@ -27,7 +27,7 @@ def test_artificial_study_accepts_supplied_node_transformer():
     from nodefield.domains.artificial.study import ArtificialStudy
     from nodefield.domains.artificial.grammar import ArtificialCondition
     from nodefield.domains.artificial.corpus import training_graph
-    from nodefield.experiments.runner import ExperimentConfig
+    from nodefield.study.runner import ExperimentConfig
     rng=np.random.default_rng(44)
     graphs=[training_graph(ArtificialCondition(n,2,2,1),rng) for n in (3,4,5,6)]
     transformer=AbstractStructureNodeEncoder(nbits=8)
@@ -47,7 +47,7 @@ def test_molecular_custom_node_transformer_keeps_raw_nsppk_request():
     from nodefield.representation.abstract_structure_nodes import structural_operator
     from nodefield.domains.molecular.adapter import case_from_mol
     from nodefield.domains.molecular.study import MolecularStudy
-    from nodefield.experiments.runner import ExperimentConfig
+    from nodefield.study.runner import ExperimentConfig
     cases=[case_from_mol(Chem.MolFromSmiles(s),min_size=3,max_size=8)
            for s in ("CCC","CCO","CCN","CC(C)O","C1CC1","CC(=O)O")]
     assert all(c is not None for c in cases)
@@ -72,7 +72,7 @@ def test_direct_abstractgraph_transformer_with_opaque_condition_and_learned_coun
     from nodefield.domains.artificial.study import ArtificialStudy
     from nodefield.domains.artificial.grammar import ArtificialCondition
     from nodefield.domains.artificial.corpus import training_graph
-    from nodefield.experiments.runner import ExperimentConfig,_batch
+    from nodefield.study.runner import ExperimentConfig,_batch
     rng=np.random.default_rng(46)
     graphs=[training_graph(ArtificialCondition(n,2,2,1),rng) for n in (3,4,5,6,7,8)]
     # External values: opaque to the domain and planner; no grammar metadata.

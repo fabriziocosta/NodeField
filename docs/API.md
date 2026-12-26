@@ -13,7 +13,7 @@ and feasibility decomposition:
 
 ```python
 from nodefield import NodeField, GraphStudy, NSPPKCondition, FeasibilityDecomposition
-from nodefield.experiments.runner import (
+from nodefield.study.runner import (
     ExperimentConfig, prepare_experiment, prepare_validation_batches,
 )
 from abstractgraph.operators import neighborhood, cycle

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from nodefield.experiments.runner import ExperimentConfig, run_experiment, load_run
-from nodefield.experiments.reporting import read_evaluation, latest_run
+from nodefield.study.runner import ExperimentConfig, run_experiment, load_run
+from nodefield.study.reporting import read_evaluation, latest_run
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 
@@ -44,7 +44,7 @@ def test_molecular_sum_and_exact_inventory(tmp_path, root_only, local_from_root,
     from rdkit import Chem
     from nodefield.domains.molecular.study import MolecularStudy, project_integer_counts
     from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.experiments.runner import Corpus, train_experiment
+    from nodefield.study.runner import Corpus, train_experiment
     smiles = ["CCCCCC", "CCCCCO", "CCCCCN", "CCCCCCl", "CCOCNC", "CCCOCC",
               "CCCC(=O)O", "CCNCCC"]
     train = [case_from_mol(Chem.MolFromSmiles(s)) for s in smiles]
@@ -216,7 +216,7 @@ def test_molecular_corpus_counts_are_caps(tmp_path):
 def test_explicit_class_fit_save_load_without_generation(tmp_path):
     pytest.importorskip("nsppk")
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import FittedExperiment
+    from nodefield.study.runner import FittedExperiment
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
     model = FittedExperiment.fit(ArtificialStudy(), corpus, config("explicit-api", "linear"))
     assert len(model.training_history) == 4
@@ -234,7 +234,7 @@ def test_direct_nodefield_fit_save_load_and_progress(tmp_path, capsys):
     pytest.importorskip("nsppk")
     from nodefield import NodeField
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import prepare_experiment, create_run_directory, write_run_metadata
+    from nodefield.study.runner import prepare_experiment, create_run_directory, write_run_metadata
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
     cfg = config("direct", "linear")
     model, batches = prepare_experiment(ArtificialStudy(), corpus, cfg)
@@ -261,7 +261,7 @@ def test_nodefield_restores_best_head_before_node_and_best_node_at_end(monkeypat
     from dataclasses import replace
     pytest.importorskip("nsppk")
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import prepare_experiment, prepare_validation_batches
+    from nodefield.study.runner import prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
     cfg = replace(config("early-stop", "linear"),
                   training=TrainingSettings(head_steps=10, node_steps=10, patience=2,
@@ -401,7 +401,7 @@ def test_nodefield_device_transfer_and_portable_checkpoint(tmp_path):
     import torch
     from nodefield import NodeField
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import prepare_experiment
+    from nodefield.study.runner import prepare_experiment
 
     pytest.importorskip("nsppk")
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
@@ -428,7 +428,7 @@ def test_nodefield_device_transfer_and_portable_checkpoint(tmp_path):
 def test_mps_stochastic_generation_preserves_dropout_on_frozen_model():
     import torch
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import prepare_experiment
+    from nodefield.study.runner import prepare_experiment
 
     if not torch.backends.mps.is_available():
         pytest.skip("Requires Apple Metal")
@@ -481,7 +481,7 @@ def test_artificial_multicycle_grid_keeps_fifth_parameter_through_fit_and_genera
     from nodefield import NodeField
     from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import prepare_experiment, prepare_validation_batches
+    from nodefield.study.runner import prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("custom", split="instance-disjoint", cycle_sizes=4,
         path_lengths=2, branching_factors=2, branch_lengths=1, num_cycles=[1, 2, 3],
         train_per_class=2, evaluation_target=3)
@@ -521,7 +521,7 @@ def test_preparation_progress_for_molecules_and_artificial_graphs(capsys):
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
     from nodefield.domains.molecular.study import MolecularStudy
     from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.experiments.runner import Corpus, prepare_experiment, prepare_validation_batches
+    from nodefield.study.runner import Corpus, prepare_experiment, prepare_validation_batches
 
     artificial = artificial_corpus("simple", train_per_class=2, validation_per_class=1)
     study = ArtificialStudy(node_transformer=AbstractStructureNodeEncoder(workers=2))
@@ -554,7 +554,7 @@ def test_preparation_progress_for_molecules_and_artificial_graphs(capsys):
 def test_generic_artificial_training_never_parses_grammar_and_preserves_learned_counts(monkeypatch):
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
     from nodefield.domains.artificial.grammar import ArtificialCondition, ArtificialGrammar
-    from nodefield.experiments.runner import Corpus, prepare_experiment, prepare_validation_batches
+    from nodefield.study.runner import Corpus, prepare_experiment, prepare_validation_batches
     from nodefield import NodeField
     data=artificial_corpus("custom",split="instance-disjoint",cycle_sizes=[3,4],
         path_lengths=1,branching_factors=2,branch_lengths=1,num_cycles=[1,2],

@@ -5,11 +5,11 @@ import pytest
 import torch
 
 from nodefield import GraphStudy, NSPPKCondition, MetadataCondition, NodeField, FeasibilityDecomposition
-from nodefield.experiments.runner import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches, write_run_metadata
+from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches, write_run_metadata
 from nodefield.pipeline import TrainingSettings, GenerationSettings
 from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
 from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder, labeled_abstract_node_transformer
-from nodefield.experiments.notebook_domains import (
+from nodefield.study.notebook_domains import (
     molecular_graph, molecular_measurements, artificial_condition, artificial_measurements,
 )
 

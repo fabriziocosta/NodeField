@@ -5,7 +5,7 @@ import pytest
 import torch
 
 from nodefield import NodeField, OptimizationSettings
-from nodefield.experiments.runner import Corpus, ExperimentConfig, prepare_experiment
+from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 

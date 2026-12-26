@@ -12,7 +12,7 @@ import json
 import numpy as np
 
 from nodefield import NodeField
-from nodefield.experiments.runner import ExperimentConfig, _batch, _chunks
+from nodefield.study.runner import ExperimentConfig, _batch, _chunks
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 PINNED_RUNS = {

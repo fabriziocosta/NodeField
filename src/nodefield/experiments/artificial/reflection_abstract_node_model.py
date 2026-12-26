@@ -23,7 +23,7 @@ import torch
 from nodefield.domains.artificial.study import ArtificialStudy,_examples
 from nodefield.domains.artificial.grammar import ArtificialCondition,ArtificialGrammar
 from nodefield.domains.artificial.corpus import training_graph
-from nodefield.experiments.runner import (
+from nodefield.study.runner import (
     Corpus,ExperimentConfig,prepare_experiment,prepare_validation_batches,
 )
 from nodefield.pipeline import TrainingSettings,GenerationSettings

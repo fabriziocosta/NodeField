@@ -24,7 +24,7 @@ import torch
 from nodefield import NodeField, AbstractStructureNodeEncoder
 from nodefield.domains.artificial.grammar import ArtificialCondition
 from nodefield.domains.artificial.study import ArtificialStudy, _examples
-from nodefield.experiments.runner import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches
+from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 from nodefield.experiments.shared.reflection_study_evaluation import evaluate_stages, summarize, paired_comparison
 

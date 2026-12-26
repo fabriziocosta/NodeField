@@ -4,7 +4,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from nodefield.experiments.runner import Corpus, ExperimentConfig, prepare_experiment
+from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment
 from nodefield.pipeline import GenerationSettings, TrainingSettings
 
 

@@ -8,7 +8,7 @@ from sklearn.preprocessing import MinMaxScaler
 from nsppk import NodeNSPPK
 from nodefield.context.condition_feedback import ConditionFeedback
 from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
-from nodefield.experiments.runner import Corpus, EncodedGraph
+from nodefield.study.runner import Corpus, EncodedGraph
 from .adapter import ArtificialRequestPlanner, GenericTypedDecoder
 from .corpus import conditions, training_graph, parameter_grid, split_parameter_grid
 from .grammar import ArtificialGrammar, ArtificialCondition

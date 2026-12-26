@@ -34,7 +34,7 @@ def test_artificial_support_fit_save_reload_and_training(tmp_path):
     pytest.importorskip("nsppk")
     from nodefield import NodeField, FeasibilityLearningSettings, TrainingSettings
     from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-    from nodefield.experiments.runner import ExperimentConfig, prepare_experiment, prepare_validation_batches
+    from nodefield.study.runner import ExperimentConfig, prepare_experiment, prepare_validation_batches
     corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1, validation_per_class=1)
     study = ArtificialStudy()
     config = ExperimentConfig("artificial-support", capacity=24, embedding_dim=4, width=16,

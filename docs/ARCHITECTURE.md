@@ -256,7 +256,7 @@ rationale and controlled evaluation.
 | Typed graph head and shared solver | `reconstruction/` |
 | Inference feasibility repair | `generation/feasibility_repair.py`, `training/feasibility_exploration.py` |
 | Feedback and denoising | `context/condition_feedback.py`, `reconstruction/pipeline_feedback.py`, `reconstruction/graph_denoiser.py` |
-| Shared graph study and data/report adapters | `experiments/graph_study.py`, `experiments/notebook_domains.py` |
+| Shared graph study and data/report adapters | `study/graph_study.py`, `study/notebook_domains.py` |
 | Configurable feasibility | `representation/graph_support.py`, `representation/structural_feasibility.py` |
 | Historical domain corpora and evaluations | `domains/` |
 | Experiment entry points and reporting | `experiments/` |

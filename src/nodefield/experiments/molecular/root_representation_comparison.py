@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from nodefield.domains.molecular.study import MolecularStudy, molecular_corpus
-from nodefield.experiments.runner import (
+from nodefield.study.runner import (
     ExperimentConfig, prepare_experiment, prepare_validation_batches, evaluate_candidates,
 )
 from nodefield.pipeline import TrainingSettings, GenerationSettings

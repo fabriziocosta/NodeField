@@ -1,0 +1,180 @@
+"""Shared, notebook-friendly views of the canonical experiment records."""
+import json
+from pathlib import Path
+import networkx as nx
+import pandas as pd
+
+
+def latest_run(root, name):
+    directory = Path(root) / name
+    return directory / json.loads((directory / "latest.json").read_text())["run"]
+
+
+def read_evaluation(path):
+    return json.loads((Path(path) / "evaluation.json").read_text())
+
+
+def evaluation_table(metrics):
+    frame = pd.DataFrame(metrics["rows"])
+    return frame.drop(columns=["condition", "nodes", "edges"], errors="ignore")
+
+
+def training_table(path):
+    return pd.DataFrame(json.loads((Path(path) / "training.json").read_text()))
+
+
+def evaluation_graph(row):
+    if not row["decoded"]:
+        return None
+    graph = nx.Graph()
+    graph.add_nodes_from((u, attrs) for u, attrs in row["nodes"])
+    graph.add_edges_from((u, v, attrs) for u, v, attrs in row["edges"])
+    return graph
+
+
+def _render_artificial(graphs, titles, *, n_cols=4, show_label=True):
+    """Shared rendering for real training graphs and decoded candidates."""
+    import matplotlib.pyplot as plt
+    from nodefield.domains.artificial.datasets import make_artificial_graph_plotter
+    from io import BytesIO
+    from IPython.display import Image
+
+    if not graphs:
+        return None
+    plot = make_artificial_graph_plotter(node_alphabet_size=3)
+    fig = plot(
+        graphs, titles=titles, n_cols=max(1, min(n_cols, len(graphs))),
+        layout="kamada_kawai", show_label=show_label,
+    )
+    stream = BytesIO()
+    fig.savefig(stream, format="png", dpi=130, bbox_inches="tight")
+    plt.close(fig)
+    return Image(data=stream.getvalue())
+
+
+def show_artificial(metrics, limit=8, *, n_cols=4, show_label=True):
+    """Render decoded graphs with the original cycle/path/star palette."""
+    rows = metrics["rows"][:limit]
+    graphs = [evaluation_graph(row) for row in rows]
+    titles = [f'{row["condition"]}\nerror={row["structural_error"]}' for row in rows]
+    return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
+
+
+def show_artificial_training(examples, limit=8, *, n_cols=4, show_label=True):
+    """Preview actual training examples with their structural conditions."""
+    from itertools import islice
+    from nodefield.domains.artificial.grammar import ArtificialCondition
+
+    graphs = list(islice(examples, limit))
+    titles = []
+    for graph in graphs:
+        c = ArtificialCondition.from_vector(graph.graph["training_condition"])
+        titles.append(f"Cycles: {c.num_cycles} × {c.cycle_length} | Path: {c.path_length}\n"
+                      f"Branches: {c.num_rays} × {c.ray_length}")
+    return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
+
+
+def show_molecular_training(examples, limit=14, *, n_cols=7):
+    """Render actual molecular training examples without fitting a model."""
+    from itertools import islice
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+
+    cases = list(islice(examples, limit))
+    if not cases:
+        return None
+    molecules = [Chem.MolFromSmiles(case.smiles) for case in cases]
+    legends = [f"{len(case.atoms)} heavy atoms" for case in cases]
+    return Draw.MolsToGridImage(molecules, molsPerRow=min(n_cols, len(molecules)),
+                                legends=legends, subImgSize=(230, 175))
+
+
+def _molecule_for_report(row):
+    """Draw a raw typed graph even when RDKit reports it as chemically invalid."""
+    from rdkit import Chem
+    from rdkit.Chem import rdDepictor
+    if row.get("smiles"):
+        return Chem.MolFromSmiles(row["smiles"])
+    if not row.get("nodes") or not row.get("edges"):
+        return None
+    bond_types = {"single": Chem.BondType.SINGLE, "double": Chem.BondType.DOUBLE,
+                  "triple": Chem.BondType.TRIPLE, "aromatic": Chem.BondType.AROMATIC}
+    try:
+        molecule = Chem.RWMol()
+        ids = {u: molecule.AddAtom(Chem.Atom(attrs["label"])) for u, attrs in row["nodes"]}
+        for u, v, attrs in row["edges"]:
+            molecule.AddBond(ids[u], ids[v], bond_types[attrs["label"]])
+        result = molecule.GetMol()
+        result.UpdatePropertyCache(strict=False)
+        rdDepictor.Compute2DCoords(result)
+        return result
+    except (RuntimeError, ValueError, KeyError):
+        return None
+
+
+def show_molecular(metrics, limit=12):
+    from rdkit.Chem import Draw
+    rows = metrics["rows"][:limit]
+    mols = [_molecule_for_report(r) for r in rows]
+    labels = [
+        (f'{r["query"]}: L2={r["relative_l2"]:.3f}' if r.get("relative_l2") is not None else str(r["query"]))
+        + ("" if r["valid"] else " | RDKit invalid") for r in rows]
+    return Draw.MolsToGridImage(mols, molsPerRow=min(4, len(rows)), legends=labels, subImgSize=(245, 190))
+
+
+def read_manifest(path):
+    return json.loads((Path(path) / "manifest.json").read_text())
+
+
+
+def show_conditioned_molecules(metrics, *, n_cols=4):
+    """Display the reference and all reconstructed molecules in a configurable grid."""
+    if n_cols < 1:
+        raise ValueError("n_cols must be positive")
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+    def legend(title, count):
+        if count is None:
+            return title
+        status = "Feasible" if count == 0 else "Infeasible"
+        unit = "violation" if count == 1 else "violations"
+        return f"{title}\n{status} | {count} {unit}"
+
+    molecules = [Chem.MolFromSmiles(metrics["reference_smiles"])]
+    labels = [legend(f'Reference · {metrics["reference_nodes"]} nodes',
+                     metrics.get("reference_violations"))]
+    for row in metrics["rows"]:
+        molecules.append(_molecule_for_report(row))
+        distance = f'L2={row["relative_l2"]:.3f}' if row.get("relative_l2") is not None else "No graph"
+        validity = "RDKit valid" if row["valid"] else "RDKit invalid"
+        labels.append(legend(f"{distance} | {validity}", row.get("violations")))
+    return Draw.MolsToGridImage(molecules, molsPerRow=min(n_cols, len(molecules)),
+                               legends=labels, subImgSize=(260, 210))
+
+
+def artificial_inventory_report(model, examples):
+    """Evaluate request-plan counts against observed held-out graphs, not grammar."""
+    import numpy as np
+    graphs = list(examples)
+    plan = model.planner(model.domain_adapter.conditions(graphs))
+    n = np.asarray([len(g) for g in graphs])
+    e = np.asarray([g.number_of_edges() for g in graphs])
+
+    def summary(predicted, observed):
+        error = np.abs(np.asarray(predicted) - observed)
+        exact = error == 0 if error.ndim == 1 else np.all(error == 0, axis=1)
+        return {"mae": float(error.mean()), "exact": float(exact.mean()), "count": len(error)}
+
+    result = {"nodes": summary(plan.node_counts, n), "edges": summary(plan.edge_counts, e)}
+    adapter = model.domain_adapter
+    if plan.inventory is not None and plan.inventory.shape[1] == adapter.n_labels:
+        actual = np.stack([np.bincount([d["label"] for _, d in g.nodes(data=True)],
+                                      minlength=adapter.n_labels) for g in graphs])
+        result["node_label_counts"] = summary(plan.inventory, actual)
+        result["node_label_counts"]["enforced"] = bool(getattr(getattr(model, "decoder", adapter.decoder), "enforce_node_inventory", False))
+    if getattr(plan, "edge_inventory", None) is not None:
+        actual = np.stack([np.bincount([d["label"] for _, _, d in g.edges(data=True)],
+                                      minlength=adapter.n_edge_types) for g in graphs])
+        result["edge_label_counts"] = summary(plan.edge_inventory, actual)
+        result["edge_label_counts"]["enforced"] = bool(getattr(getattr(model, "decoder", adapter.decoder), "enforce_edge_inventory", False))
+    return result

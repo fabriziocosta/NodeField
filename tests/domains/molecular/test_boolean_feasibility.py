@@ -82,7 +82,7 @@ def test_nodefield_owns_feasibility_fit_and_saved_generation_settings(tmp_path):
     from nodefield import NodeField
     from nodefield.domains.molecular.adapter import case_from_mol
     from nodefield.domains.molecular.study import MolecularStudy
-    from nodefield.experiments.runner import Corpus, ExperimentConfig, prepare_experiment
+    from nodefield.study.runner import Corpus, ExperimentConfig, prepare_experiment
     from nodefield.pipeline import GenerationSettings, TrainingSettings
     cases=[case_from_mol(Chem.MolFromSmiles(s)) for s in ["CCCCCC","CCCCCO","CCCCCN","C1CCCCC1"]]
     corpus=Corpus(lambda: iter(cases),lambda:iter(cases[:1]),{"source":"test"})

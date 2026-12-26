@@ -209,7 +209,7 @@ def test_molecular_preview_draws_two_rows_without_materializing_corpus():
     from PIL import Image
     from rdkit import Chem
     from nodefield.domains.molecular.adapter import case_from_mol
-    from nodefield.experiments.reporting import show_molecular_training
+    from nodefield.study.reporting import show_molecular_training
 
     case = case_from_mol(Chem.MolFromSmiles("CCCCCO"))
     seen = []
@@ -232,7 +232,7 @@ def test_conditioned_molecule_grid_columns(n_cols, size):
     pytest.importorskip("rdkit")
     from io import BytesIO
     from PIL import Image
-    from nodefield.experiments.reporting import show_conditioned_molecules
+    from nodefield.study.reporting import show_conditioned_molecules
 
     metrics = {"reference_smiles": "CCO", "reference_nodes": 3, "rows": [
         {"smiles": "CCC", "query": 0, "relative_l2": 0.25, "valid": True},
@@ -267,7 +267,7 @@ def test_generation_notebooks_enable_optional_local_repair():
 
 def test_report_draws_invalid_graph_with_independent_feasibility_status():
     pytest.importorskip("rdkit")
-    from nodefield.experiments.reporting import _molecule_for_report, show_conditioned_molecules
+    from nodefield.study.reporting import _molecule_for_report, show_conditioned_molecules
     row = {"query": 0, "valid": False, "smiles": None, "relative_l2": .3,
            "violations": 0, "nodes": [[0, {"label": "O"}],
            *[[i, {"label": "C"}] for i in range(1, 4)]],
