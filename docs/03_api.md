@@ -371,6 +371,11 @@ endpoint, without a target node assignment. Both weights default to zero;
 see the [learning-curve study](experiments/learning_curve.md) for evidence
 and computation trade-offs.
 
+To investigate field capacity independently from the decoder and context
+readout, `ExperimentConfig(field_width=256, field_layers=6)` overrides
+only the node-field architecture. Leaving either option as `None` uses
+the corresponding shared `width` or `layers` setting.
+
 For direct construction, import `ConditionalFlowSet` from `nodefield`.
 It accepts the same condition/node dimensions, capacity, width, layers,
 attention heads and slot vocabulary as the regression field, plus the flow

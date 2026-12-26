@@ -15,7 +15,8 @@ def arm_table(arms):
         frame=summary(arm.parent)
         item=frame.loc[frame.variant==arm.name].iloc[0].to_dict()
         config=json.loads((arm/'config.json').read_text())
-        item.update(experiment=name,arm=str(arm),width=config['width'],layers=config['layers'],
+        item.update(experiment=name,arm=str(arm),width=config.get('field_width') or config['width'],layers=config.get('field_layers') or config['layers'],
+                    head_width=config['width'],head_layers=max(1,config['layers']-1),
                     reverse_weight=config['training'].get('reverse_weight',0.),
                     restore_best=config['training'].get('restore_best',False),
                     neural_seconds=item['anchor_seconds']+item['flow_seconds']+item['adapt_seconds'],
@@ -178,3 +179,55 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
         train_count=len(train),validation_count=len(val),test_count=len(test)),indent=2))
     pd.DataFrame(test_rows).to_csv(output/'test.csv',index=False)
     return pd.DataFrame(rows),pd.DataFrame(test_rows)
+
+
+def sampling_geometry_sweep(arm,output,*,settings=((4,"euler",1.),(4,"euler",.25),
+        (4,"euler",.5),(4,"euler",.75),(8,"euler",1.),(8,"euler",.5),
+        (4,"heun",1.),(4,"heun",.5),(16,"euler",1.),(8,"heun",.5)),
+        device='cpu',seed=3121,validation_draws=2,fidelity_margin=.025):
+    """Separate integration/numerical error and noise from trained capacity.
+
+    Select only on validation. Hold model, request and seed fixed. The
+    support-first setting is constrained by baseline validation fidelity;
+    the fidelity-first setting cannot reduce validation support. Report
+    diversity and runtime so low temperature is not mistaken for free gain.
+    """
+    from time import perf_counter
+    from nodefield import NodeField
+    from .abstract_anchor_refinement import _study_data
+    from .flow_study import evaluate_draws
+    arm=Path(arm);output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    _,_,_,val,test=_study_data(arm,train_limit=1)
+    model=NodeField.load(arm/'model.pkl',device=device)
+    def measure(config,split,refs,draws):
+        steps,solver,temp=config
+        model.backbone.set_integration(steps=steps,solver=solver,temperature=temp)
+        table,div,t=evaluate_draws(model,refs,draws=draws,seed=seed if split=='validation' else seed+1)
+        label=f'{solver}-{steps}-temp{temp:g}'
+        table.to_csv(output/f'{split}_{label}.csv',index=False)
+        g=table.groupby('query')
+        return dict(label=label,steps=steps,solver=solver,temperature=temp,
+            nfe=steps*(2 if solver=='heun' else 1),**{k:float(g[k].mean().mean()) for k in
+            ('relative_l2','valid','feasible','violations')},unique_typed=float(div.unique_typed.mean()),**t)
+    results=[]
+    for conf in settings:
+        row=measure(conf,'validation',val,validation_draws);results.append(row)
+        pd.DataFrame(results).to_csv(output/'validation.csv',index=False)
+        print(arm.name,row,flush=True)
+    validation=pd.DataFrame(results)
+    baseline=validation.iloc[0]
+    support=validation[validation.relative_l2<=baseline.relative_l2+fidelity_margin].sort_values(
+        ['feasible','violations','relative_l2','nfe'],ascending=[False,True,True,True]).iloc[0]
+    fidelity=validation[validation.feasible>=baseline.feasible].sort_values(
+        ['relative_l2','violations','nfe'],ascending=True).iloc[0]
+    chosen=tuple(dict.fromkeys((baseline.label,support.label,fidelity.label)))
+    tests=[]
+    for label in chosen:
+        setting=validation.loc[validation.label==label].iloc[0]
+        tests.append(measure((int(setting.steps),setting.solver,float(setting.temperature)),'test',test,3))
+    pd.DataFrame(tests).to_csv(output/'test.csv',index=False)
+    model.backbone.set_integration(steps=int(support.steps),solver=support.solver,temperature=float(support.temperature))
+    model.save(output/'selected_model.pkl')
+    (output/'selected.json').write_text(json.dumps(dict(arm=str(arm.resolve()),baseline=baseline.label,
+        support_first=support.label,fidelity_first=fidelity.label,seed=seed,margin=fidelity_margin),indent=2))
+    return validation,pd.DataFrame(tests)

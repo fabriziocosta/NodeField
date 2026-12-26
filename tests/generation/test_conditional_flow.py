@@ -331,3 +331,19 @@ def test_free_running_context_feedback_needs_no_node_target_assignment(monkeypat
     out.rollout_context.backward()
     assert any(p.grad is not None and p.grad.abs().sum()>0 for p in model.parameters())
     assert all(p.grad is None for p in context.parameters())
+
+
+def test_field_only_capacity_configuration_does_not_resize_head():
+    from nodefield.training.prepare import ExperimentConfig,prepare_experiment
+    from nodefield_notebooks.artificial_data import artificial_corpus
+    from nodefield.domains.artificial.study import artificial_condition,artificial_measurements
+    corpus=artificial_corpus("simple",train_per_class=2,heldout_per_class=1,seed=17)
+    domain=GraphAdapter(condition_provider=MetadataCondition(artificial_condition),
+                         node_labels=range(9),edge_labels=range(3),evaluator=artificial_measurements)
+    config=ExperimentConfig("field-capacity",capacity=20,embedding_dim=4,width=16,layers=2,heads=4,
+        field_width=32,field_layers=3,batch_size=4,representation_examples=8,reverse_steps=2,
+        context_mode="linear",field_model="flow",training=TrainingSettings(head_steps=0,node_steps=0))
+    model,_=prepare_experiment(domain,corpus,config)
+    assert model.backbone.config['width']==32 and model.backbone.config['layers']==3
+    assert model.head.node.out_features==16 and len(model.head.transformer.layers)==1
+    with pytest.raises(ValueError):ExperimentConfig("bad",field_width=17)

@@ -58,6 +58,8 @@ class ExperimentConfig:
     bucket_window: int = 0  # number of batches per size-sorting window; zero preserves order
     training: TrainingSettings = field(default_factory=TrainingSettings)
     generation: GenerationSettings = field(default_factory=GenerationSettings)
+    field_width: int | None = None  # optional field-only capacity override
+    field_layers: int | None = None
 
     def __post_init__(self):
         if min(self.capacity,self.embedding_dim,self.batch_size,self.representation_examples)<1:
@@ -65,6 +67,10 @@ class ExperimentConfig:
         if (isinstance(self.bucket_window, bool) or not isinstance(self.bucket_window, int)
                 or self.bucket_window < 0 or (self.bucket_window and not self.cache_encoded)):
             raise ValueError("bucket_window requires cached training batches and a nonnegative integer")
+        if self.field_width is not None and (isinstance(self.field_width,bool) or not isinstance(self.field_width,int) or self.field_width<1 or self.field_width%self.heads):
+            raise ValueError("field_width must be positive and divisible by attention heads")
+        if self.field_layers is not None and (isinstance(self.field_layers,bool) or not isinstance(self.field_layers,int) or self.field_layers<1):
+            raise ValueError("field_layers must be a positive integer")
         if self.field_model not in ("regression","flow"):
             raise ValueError("field_model must be 'regression' or 'flow'")
         ConditionalFlowSet._validate_solver(self.flow_steps,self.flow_solver)
@@ -235,8 +241,9 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         warm_batch=_batch(domain,warmup,config,raw=warm_records)
     context=_fit_context(domain,warm_batch,config,verbose=verbose)
     n_types=warm_batch.inventory.shape[-1]
-    field_args = dict(local_dim=domain.local_dim,capacity=config.capacity,width=config.width,
-        layers=config.layers,heads=config.heads,n_types=n_types,
+    field_args = dict(local_dim=domain.local_dim,capacity=config.capacity,
+        width=config.width if config.field_width is None else config.field_width,
+        layers=config.layers if config.field_layers is None else config.field_layers,heads=config.heads,n_types=n_types,
         context_reconstruction=config.context_mode)
     if config.field_model=="flow":
         backbone=ConditionalFlowSet(domain.condition_dim,domain.node_dim,**field_args,

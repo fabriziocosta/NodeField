@@ -93,7 +93,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             representation_mode="source", context_mode=None, adapter_configurator=None,
             temperature=None, graph_weight=None, node_scaling=None,
             feasibility_learning=None, fit_support=False, pair_distance_weight=0.,
-            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False):
+            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False, model_field_width=None, model_field_layers=None):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -158,6 +158,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
         batch_size=batch_size, representation_examples=min(2048,len(train)),
         reverse_steps=source["reverse_steps"], context_mode=context_mode,
         pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
+        field_width=model_field_width,field_layers=model_field_layers,
         seed=seed, device=device, cache_encoded=True, training=settings,
         generation=replace(base.settings.generation,use_feasibility=False,latent_noise=0.))
     corpus = Corpus(lambda:iter(train), lambda:iter(test), provenance, lambda:iter(validation))
@@ -197,7 +198,8 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
                    node_scaling=adapter.node_scaling, temperature=temp,
                    graph_weight=settings.graph_weight,type_weight=settings.type_weight,reverse_weight=settings.reverse_weight,
                    pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
-                   condition_dim=adapter.condition_dim, model_width=config.width, model_layers=config.layers, restore_best=restore_best, train_count=len(train),
+                   condition_dim=adapter.condition_dim, model_width=config.width, model_layers=config.layers,
+                   field_width=config.field_width or config.width,field_layers=config.field_layers or config.layers,restore_best=restore_best, train_count=len(train),
                    validation_count=len(validation), test_count=len(test),
                    prepare_seconds=prepare_s, anchor_seconds=anchor_s,
                    flow_seconds=flow_s, adapt_seconds=adapt_s,
