@@ -16,7 +16,8 @@ MAINTAINED_NOTEBOOKS = [
     NOTEBOOK_ROOT / "04_generate_artificial.ipynb",
     NOTEBOOK_ROOT / "05_needle_in_haystack.ipynb",
 ]
-EXPERIMENT_NOTEBOOKS = [NOTEBOOK_ROOT / "experiments" / "01_error_sources.ipynb"]
+EXPERIMENT_NOTEBOOKS = [NOTEBOOK_ROOT / "experiments" / "01_error_sources.ipynb",
+                        NOTEBOOK_ROOT / "experiments" / "02_reconstruction_supervision.ipynb"]
 
 
 @pytest.mark.parametrize("folder", ["", "src", "src/nodefield_notebooks", "experiments"])

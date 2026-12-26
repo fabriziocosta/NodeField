@@ -25,3 +25,16 @@ def test_inventory_intervention_replaces_only_available_histograms():
     np.testing.assert_array_equal(result.inventory, [[1,2]])
     assert result.edge_inventory is None
     assert f1_edges(adjacency, adjacency) == 1.
+
+
+def test_supervision_replay_uses_original_artificial_split():
+    from nodefield_notebooks.artificial_data import artificial_corpus
+    from nodefield_notebooks.reconstruction_supervision import saved_split
+    import networkx as nx
+    corpus = artificial_corpus("grid", train_per_class=2, validation_per_class=1,
+                               heldout_per_class=1, seed=211)
+    for name, actual in (("train", list(corpus.train())[:5]),
+                         ("validation", list(corpus.validation())[:5])):
+        replay = saved_split({"dataset":corpus.provenance}, split=name, limit=5)
+        assert len(replay) == len(actual)
+        assert all(nx.utils.graphs_equal(a,b) for a,b in zip(replay,actual))
