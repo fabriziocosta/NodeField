@@ -170,3 +170,51 @@ if __name__=="__main__":
     m=read_manifest(args.run);vs=MOLECULAR if m["dataset"]["domain"]=="molecular" else ARTIFICIAL
     if args.variants is not None:vs=tuple(v for v in vs if v.name in args.variants)
     run_variants(args.run,args.output,variants=vs,workers=args.workers)
+
+
+def write_research_manifest(arm):
+    """Make a completed experimental arm loadable in the standard generate NB.
+
+    Do not alter the production run pointer or imply the selected experiment
+    is a default model. Retain the source's held-out pool and explicitly record
+    the actual fitted training/validation counts and separate test slice.
+    """
+    import hashlib
+    from dataclasses import asdict
+    arm=Path(arm)
+    protocol=json.loads((arm.parent/"protocol.json").read_text())
+    metrics=json.loads((arm/"metrics.json").read_text())
+    model=NodeField.load(arm/"model.pkl",device="cpu")
+    source=read_manifest(protocol["source"])
+    config=json.loads((arm/"config.json").read_text())
+    backbone=model.backbone.config
+    anchored=getattr(model.backbone,"anchor_prior",None) is not None
+    field="anchored_flow" if anchored else "flow"
+    config.update(name=protocol["domain"],field_model=field,
+                  flow_steps=backbone["flow_steps"],flow_solver=backbone["flow_solver"],
+                  flow_temperature=backbone["flow_temperature"],
+                  flow_prior="anchored" if anchored else backbone["prior_mode"],
+                  generation=asdict(model.settings.generation))
+    variant=next((v for v in protocol["variants"] if v["name"]==arm.name),None)
+    data=dict(source["dataset"],train_count=metrics["train_count"],
+        validation_count=metrics["validation_count"],evaluation_test_count=metrics["test_count"],
+        node_representation=metrics["node_representation"],context_reconstruction=metrics["context_mode"],
+        condition_provider=type(model.domain_adapter.condition_provider).__name__,
+        feedback_mode="direct" if model.domain_adapter.condition_provider.observed else "learned",
+        field_model=field,flow_prior=config["flow_prior"],flow_steps=config["flow_steps"],
+        flow_solver=config["flow_solver"],flow_temperature=config["flow_temperature"],
+        feasibility_filter=model.settings.generation.use_feasibility,
+        feasibility_learning=False,feasibility_training_count=model.ensure_feasibility().training_count,
+        head_adaptation=True,head_adaptation_steps=metrics["adaptation_updates"],
+        experiment_checkpoint=True,anchor_variant=variant)
+    digest=hashlib.sha256((arm/"model.pkl").read_bytes()).hexdigest()
+    seconds=sum(metrics[x] for x in ("prepare_seconds","anchor_seconds","flow_seconds","adapt_seconds"))
+    manifest=dict(schema=source["schema"],config=config,dataset=data,model_sha256=digest,
+        training_seconds=seconds,requests=metrics["test_draws"],
+        decoded=int(pd.read_csv(arm/"test_draws.csv").decoded.sum()),
+        generation_seconds=metrics["test_proposal_seconds"]+metrics["test_decode_seconds"],
+        research_study=dict(source=protocol["source"],source_sha256=protocol["source_sha256"],
+                            test_offset=protocol["test_offset"],reference_seed=protocol["reference_seed"],
+                            metrics=metrics))
+    (arm/"manifest.json").write_text(json.dumps(manifest,indent=2))
+    return manifest
