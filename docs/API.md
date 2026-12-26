@@ -4,29 +4,77 @@ Import the maintained pipeline from `nodefield`.
 The public API is domain-independent; no graph grammar, chemistry-specific
 feature, or reference graph is required by its neural backbone.
 
-## Construct a pipeline
+## Configurable GraphStudy and identical notebooks
+
+The [molecular](../notebooks/01_train_mol.ipynb) and [artificial](../notebooks/03_train_artificial.ipynb) training notebooks use a single study class. The data cell
+constructs a `Corpus` and an example-to-graph conversion. Separate settings
+select the external condition, node representation, reverse readout, inventory
+and feasibility decomposition:
 
 ```python
-from nodefield import (
-    NodeField, ConditionalJointSet, TypedGraphHead, PipelineSettings,
-    TrainingSettings, GenerationSettings, ContextReconstruction,
-    ContextReconstructionSettings,
+from nodefield import NodeField, GraphStudy, NSPPKCondition, FeasibilityDecomposition
+from nodefield.experiments.runner import (
+    ExperimentConfig, prepare_experiment, prepare_validation_batches,
 )
-from nodefield.domains.artificial.adapter import (
-    ArtificialRequestPlanner, GenericTypedDecoder,
-)
+from abstractgraph.operators import neighborhood, cycle
+from nodefield.representation.graph_support import labeled_three_edge_paths
 
-pipeline = NodeField(
-    ConditionalJointSet(q_dim=4, node_dim=32, capacity=40),
-    TypedGraphHead(node_dim=32, condition_dim=4, n_labels=9),
-    planner=ArtificialRequestPlanner(),
-    decoder=GenericTypedDecoder(),
-    settings=PipelineSettings(
-        training=TrainingSettings(head_steps=200, node_steps=1000),
-        generation=GenerationSettings(draws=1),
-    ),
+study = GraphStudy(
+    to_graph=to_graph,                  # source example → labeled NetworkX graph
+    condition_provider=NSPPKCondition(), # or MetadataCondition(getter)
+    node_labels=node_labels, edge_labels=edge_labels,
+    node_representation="nsppk",         # or "abstract" plus node_transformer
+    node_scaling="standard",
+    feedback="direct",                   # "auto", "learned", "hybrid"
+    supplied_counts=None,                # optional exact N/E callback
+    learn_node_inventory=True, learn_edge_inventory=True,
+    enforce_node_inventory=None, enforce_edge_inventory=None,  # learn stability
+    inventory_fit_limit=None,            # cap independently of representation fit
+    feasibility_decompositions=[
+        FeasibilityDecomposition("local", neighborhood(radius=1)),
+        FeasibilityDecomposition("rings", cycle()),
+        FeasibilityDecomposition("path3", labeled_three_edge_paths),
+    ],
+    feasibility_unlabeled=False,
+    evaluator=independent_evaluator,
+    training_source=original_training_source,
 )
+# The corpus supplies repeatable train, validation and test factories.
+# Choose context_mode="sum", "linear", or "nonlinear".
+config = ExperimentConfig("example", capacity=max_nodes, context_mode="sum")
+model, batches = prepare_experiment(study, corpus, config, verbose=1)
+validation = prepare_validation_batches(study, corpus, config, verbose=1)
+history = model.fit(batches, validation_batches=validation,
+                    feasibility_examples=corpus.train(), verbose=1)
+model.save("model.pkl")
 ```
+
+`MetadataCondition` reads any external vector from the graph example.
+`NSPPKCondition` is a computable external graph descriptor; its rooted sum is
+verified before using exact-sum context reconstruction. The node representation
+and context mode are independent: either domain can use rooted NSPPK or a
+provided AbstractGraph node transformer with a learned readout.
+
+All feasibility decomposition operators learn positive support, with an
+optional unlabeled transform. The estimator, vocabulary, condition provider,
+inventory and representation are persisted with the model. Reporting does not
+gate the generator. The shared [training and generation workflows](ARCHITECTURE.md#configurable-study-and-notebook-boundary)
+are the recommended starting point for new domains.
+
+For generation, load the saved model and request one or more graphs:
+
+```python
+model = NodeField.load("model.pkl", device="cpu")
+result = model.generate_samples(q, n_samples=12, max_attempts=120,
+                                use_feasibility=True, deduplicate=True,
+                                feasibility_repair_budget=96, verbose=1)
+```
+
+See the [molecular generation notebook](../notebooks/02_generate_mol.ipynb)
+and [artificial generation notebook](../notebooks/04_generate_artificial.ipynb)
+for complete examples. Low-level users may still assemble a `NodeField` from
+a `ConditionalJointSet`, `TypedGraphHead`, planner, decoder and
+`PipelineSettings`, but `GraphStudy` is the maintained preparation interface.
 
 ## Fit and generate
 
@@ -137,7 +185,7 @@ improvement does not prove a meaningful improvement of the student. Always
 evaluate independent held-out actual graphs against the same inference
 budget, including a real-only continuation control. See the
 [experimental learning white paper](EXPERIMENTAL_LEARNING.md) and
-[Notebook 07](../notebooks/07_experimental_learning.ipynb).
+[Notebook 07](../notebooks/archive/07_experimental_learning.ipynb).
 
 ### Feasibility-guided hypothesis exploration
 
@@ -390,8 +438,8 @@ default labeled graph space performs local search; explicit `strategy="global"`
 requires such a map. All the core search mechanics and accounting are shared.
 
 See [Oracle-driven graph optimization](OPTIMIZATION.md) for the algorithm
-and budget allocation, and [Notebook 06: oracle optimization](../notebooks/06_oracle_optimization.ipynb)
-for executable molecular and artificial examples and the policy comparison.
+and budget allocation, and [needle-in-the-haystack notebook](../notebooks/05_needle_in_haystack.ipynb)
+for the executable held-out molecular example. The other oracle examples and policy comparisons are in the [archive](../notebooks/archive/06_oracle_optimization.ipynb).
 
 ## Configuration
 
@@ -405,16 +453,13 @@ One hierarchical `PipelineSettings` object collects the settings.
 
 ## Inject structural priors through the node representation
 
-The neural generator does not require NSPPK node embeddings. A domain expert
-can choose an AbstractGraph decomposition and vectorize its base-node
-memberships with the existing `AbstractGraphNodeTransformer`. The domain
-study accepts a scikit-learn-shaped node transformer
-(`fit(graphs)`, `transform(graphs)` returning one feature row per base node).
+Choose a structural decomposition independently of the external conditioning
+vector. In the shared study, use `node_representation="abstract"` and pass
+a fitted-compatible transformer through `node_transformer`.
 
 ```python
 from abstractgraph.operators import add, degree, neighborhood, cycle, union_of_shortest_paths
-from nodefield import AbstractStructureNodeEncoder
-from nodefield.domains.artificial.study import ArtificialStudy
+from nodefield import AbstractStructureNodeEncoder, MetadataCondition
 
 decomposition = add(
     degree(value=(1, 2)),
@@ -423,62 +468,23 @@ decomposition = add(
     union_of_shortest_paths(length=(1, 4)),
     dedup=False,
 )
-study = ArtificialStudy(
-    node_transformer=AbstractStructureNodeEncoder(
-        decomposition_function=decomposition, nbits=10,
-    )
-)
-# Fit with ExperimentConfig(context_mode="nonlinear") (or "linear").
-# The existing NodeField.fit()/generate()/learn_from_experiments() APIs are unchanged.
+transformer = AbstractStructureNodeEncoder(decomposition_function=decomposition, nbits=10)
+# Set node_transformer=transformer when constructing GraphStudy.
+# For an opaque vector: condition_provider=MetadataCondition(lambda g: g.graph["q"])
+# Choose context_mode="linear" or "nonlinear" in ExperimentConfig.
 ```
 
-`AbstractStructureNodeEncoder` wraps the AbstractGraph node transformer,
-strips semantic labels before decomposition and retains the same base-node
-ordering. Its optional topology cache uses a hash only as a bucket and
-exact isomorphism for row remapping. Custom operators do not cache by
-default. To retain node/edge labels, supply an ordinary
-`abstractgraph.vectorize.AbstractGraphNodeTransformer` directly.
+`AbstractStructureNodeEncoder` removes semantic labels; for labeled structural
+features use `abstractgraph.vectorize.AbstractGraphNodeTransformer` directly.
+Both expose `fit(graphs)` and `transform(graphs)` with one feature row per base
+node. Structural expertise is injected through the decomposition, not a
+domain-specific generator. A learned reverse map relates the resulting node
+set to the opaque or independently computed condition. The same
+`LearnedRequestPlanner` learns size and inventory from paired observations;
+an exact count callback is optional.
 
-```python
-from abstractgraph.vectorize import AbstractGraphNodeTransformer
-from nodefield.domains.molecular.study import MolecularStudy
-
-study = MolecularStudy(node_transformer=AbstractGraphNodeTransformer(
-    nbits=10, decomposition_function=decomposition, return_dense=False,
-))
-# Use linear/nonlinear context mode: the conditioning vector is still the
-# exact molecular NSPPK descriptor, and no additive node-sum law is assumed.
-```
-
-For an opaque condition vector, the artificial study can also accept
-paired graph records with a custom getter, and fit a generic count planner
-rather than assuming the components of q have known meanings:
-
-```python
-opaque = ArtificialStudy(
-    node_transformer=AbstractStructureNodeEncoder(decomposition_function=decomposition),
-    condition_getter=lambda graph: graph.graph["q"],
-    learned_planner=True,
-)
-```
-
-The separate public `LearnedRequestPlanner.fit(q, node_counts, edge_counts,
-inventory=None)` accepts arbitrary paired data and predicts feasible graph
-sizes and optional integer category counts. Its training plan uses observed
-sizes; inference uses predicted sizes. It does not know whether q is a
-sum, a descriptor, or a separate external measurement. Use an independent
-`condition_evaluator` callback when evaluating custom conditions; the
-original artificial grammar checker is not applicable to arbitrary q.
-The artificial optimization adapter preserves continuous opaque condition
-coordinates and clips to observed training bounds instead of rounding four
-structural controls.
-
-The default molecular representation remains its established exact additive
-NSPPK projection. A custom node transform is independent of that graph-level
-target: the fitted reverse map bridges the two feature spaces. Domain
-knowledge is in the decomposition, not in hand-coded generators or edit
-moves. See [observer diagnostics](experiments/shared/reflective_observer_diagnostics/README.md)
-for structural feedback and representation tests.
+See [representation experiments](experiments/shared/reflective_observer_diagnostics/README.md)
+for measured comparisons.
 
 ## Context reconstruction
 
@@ -529,54 +535,6 @@ molecular generation notebook switches automatically. Learned structural
 support alone guides repair and gates acceptance. RDKit validity is measured
 after generation, so a learned false positive is visible rather than excluded.
 
-## Configurable GraphStudy and identical notebooks
-
-The maintained training notebooks use a single study class. The data cell
-constructs a `Corpus` and an example-to-graph conversion. Separate settings
-select the external condition, node representation, reverse readout, inventory
-and feasibility decomposition:
-
-```python
-from nodefield import GraphStudy, NSPPKCondition, FeasibilityDecomposition
-from abstractgraph.operators import neighborhood, cycle
-from nodefield.representation.graph_support import labeled_three_edge_paths
-
-study = GraphStudy(
-    to_graph=to_graph,                  # source example → labeled NetworkX graph
-    condition_provider=NSPPKCondition(), # or MetadataCondition(getter)
-    node_labels=node_labels, edge_labels=edge_labels,
-    node_representation="nsppk",         # or "abstract" plus node_transformer
-    node_scaling="standard",
-    feedback="direct",                   # "auto", "learned", "hybrid"
-    supplied_counts=None,                # optional exact N/E callback
-    learn_node_inventory=True, learn_edge_inventory=True,
-    enforce_node_inventory=None, enforce_edge_inventory=None,  # learn stability
-    inventory_fit_limit=None,            # cap independently of representation fit
-    feasibility_decompositions=[
-        FeasibilityDecomposition("local", neighborhood(radius=1)),
-        FeasibilityDecomposition("rings", cycle()),
-        FeasibilityDecomposition("path3", labeled_three_edge_paths),
-    ],
-    feasibility_unlabeled=False,
-    evaluator=independent_evaluator,
-    training_source=original_training_source,
-)
-# Choose context_mode="sum", "linear", or "nonlinear" in ExperimentConfig.
-model, batches = prepare_experiment(study, corpus, config)
-```
-
-`MetadataCondition` reads any external vector from the graph example.
-`NSPPKCondition` is a computable external graph descriptor; its rooted sum is
-verified before using exact-sum context reconstruction. The node representation
-and context mode are independent: either domain can use rooted NSPPK or a
-provided AbstractGraph node transformer with a learned readout.
-
-All feasibility decomposition operators learn positive support, with an
-optional unlabeled transform. The estimator, vocabulary, condition provider,
-inventory and representation are persisted with the model. Reporting does not
-gate the generator. The shared [training and generation workflows](ARCHITECTURE.md#configurable-study-and-notebook-boundary)
-are the recommended starting point for new domains.
-
 ## Further workflows
 
 The maintained public generation API is `NodeField` with a joint
@@ -593,51 +551,18 @@ present stale outputs as a newly executed configuration.
 
 ## Repeatable studies
 
-`nodefield.experiments.runner` provides the shared high-level training protocol.
-A `Corpus` supplies separate train and held-out factories, a domain adapter
-supplies the representation, planner, decoder and evaluation, and
-`ExperimentConfig` selects the architecture and training budget.
+`Corpus` supplies repeatable train, validation and held-out factories.
+`GraphStudy` fits the representation, context, inventory and feasibility
+decompositions from training examples only. `ExperimentConfig` configures the
+architecture, budgets, batching and device. The current notebooks save the
+model, manifest and training diagnostics in a timestamped run directory.
+Streaming and cached encoding are independent data settings.
 
-```python
-from nodefield.experiments.runner import ExperimentConfig, run_experiment, load_run
-from nodefield.domains.artificial.study import ArtificialStudy, artificial_corpus
-
-fit, metrics, candidates, run = run_experiment(
-    ArtificialStudy(), artificial_corpus(), ExperimentConfig("artificial"),
-    ".artifacts/runs",
-)
-fit = load_run(run)  # only load locally trusted model archives
-graphs = fit.generate([[5, 3, 3, 2]])
-```
-
-The molecular study uses `MolecularStudy` and `molecular_corpus`, with
-`context_mode="sum"` for exact additive NSPPK. Select linear/nonlinear when
-fitting a learned reverse map; enable `hybrid_feedback` to add its score
-to direct molecular descriptor error. The artificial adapter requires linear
-or nonlinear reconstruction. Both have a single training path.
-
-`MolecularStudy(root_only=True)` selects a single additive rooted NSPPK
-projection, with no separate local vector. With sufficient representation
-examples it uses twice `ExperimentConfig.embedding_dim` coordinates, matching
-the total node dimension of the default two-projection representation.
-All coordinates then participate in the exact sum constraint.
-Set `root_graph_weight=0` to fit the additive projection on node rows,
-`1` for graph sums, or `.5` for one joint projection balancing node- and
-graph-descriptor reconstruction. All preserve linear additivity.
-With `root_only=True`, optional `root_projection_steps=500` additionally
-refines the common linear subspace with a temporary graph decoder and tied
-node/graph descriptor reconstruction losses before fitting NodeField.
-
-By default `MolecularStudy()` computes one rooted NSPPK vector per node
-and fits two independent projections of those same features: one on node
-rows and the other on graph sums. Only the latter block is constrained by
-the exact sum. For historical experiment reproduction, `local_from_root=False`
-selects the previous separate local kernel. Existing saved models retain
-their fitted representation.
-The run directory stores a versioned manifest, model checksum, training
-history and actual decoded graphs/metrics. The in-memory option caches encoded
-training examples; streaming reads batches from a repeatable source.
-
+The older `MolecularStudy` and `ArtificialStudy` adapters remain for loading
+historical archives and reproducing original measured experiments; they are
+not the recommended construction API. The two-projection rooted NSPPK design
+is now implemented in the shared study. Earlier projection alternatives and
+their measurements are preserved in the [experiment reports](experiments/README.md).
 
 ### Validation and early stopping
 
@@ -694,10 +619,10 @@ statistics distinguish decoder failures, feasibility rejections, and duplicate
 rejections. The optional request-local deduplicator uses a
 shared exact typed-graph isomorphism index, so relabelled nodes are not counted
 as new samples. This does not collapse chemically equivalent but non-isomorphic
-Kekulé arrangements and does not require RDKit or valid SMILES. Notebook 04 enables `DEDUPLICATE=True` independently of feasibility.
+Kekulé arrangements and does not require RDKit or valid SMILES. Both generation notebooks enable `DEDUPLICATE=True` independently of feasibility.
 
-Notebooks 02 and 04 select this option by default; turn
-`USE_FEASIBILITY=False` to disable it. For older saved models, notebook 04
+Both generation notebooks select this option by default; turn
+`USE_FEASIBILITY=False` to disable it. For older saved molecular models, NodeField
 fits and caches a filter using only the original training split, leaving the
 model archive and checksum untouched. A saved five-level estimator is extended
 with just the new labeled three-edge path support, cached beside that archive.
@@ -713,7 +638,7 @@ Use the same inference API in either domain:
 result = model.generate_samples(
     condition, n_samples=12, max_attempts=120,
     use_feasibility=True, feasibility_repair_budget=24,
-    deduplicate=True,  # molecular domain
+    deduplicate=True,  # both domains
     seed=42, verbose=1,
 )
 print(result.statistics)
@@ -743,8 +668,8 @@ separately as `repair_evaluations` and `repair_edit_attempts`, alongside
 `initially_feasible`, `repair_attempted` and `repaired`.
 No retraining is required. No infeasible fallback is returned.
 
-The [artificial 02](../notebooks/artificial/02_generate.ipynb) and
-[molecular 04](../notebooks/molecular/04_generate.ipynb) generation notebooks
+The [artificial generation](../notebooks/04_generate_artificial.ipynb) and
+[molecular generation](../notebooks/02_generate_mol.ipynb) generation notebooks
 enable it by default with budgets 24 and 96 respectively. The latter is
 higher because unrestricted decoding makes more rejected initial proposals.
 The generation statistics refer to learned support, not RDKit validation.
@@ -756,16 +681,10 @@ feasibility entirely to study the unassisted generator.
 
 ### Opaque artificial conditioning and learned inventory
 
-The current artificial training notebook enables the generic request planner:
-
-```python
-study = ArtificialStudy(
-    node_transformer=transformer,
-    learned_planner=True,
-    learn_node_inventory=True,
-    learn_edge_inventory=True,
-)
-```
+The current artificial training notebook uses `GraphStudy` with
+`MetadataCondition`, `supplied_counts=None`,
+`learn_node_inventory=True` and `learn_edge_inventory=True`. The same
+configuration works for arbitrary opaque conditions in any domain.
 
 The learner reads paired numerical conditioning vectors and actual training
 graphs. It estimates node and edge counts, and optionally node-label and

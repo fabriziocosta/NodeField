@@ -1,6 +1,6 @@
 # Molecular needle search: the cost–accuracy Pareto frontier
 
-[Notebook 08](../../../../notebooks/molecular/08_needle_search_pareto.ipynb) extends [notebook 07](../pca_cma_needle/README.md). It studies larger budgets and more efficient actual-graph edits. The success metric is a **real generated molecule strictly closer in raw NSPPK cosine distance to the hidden needle than the nearest deliberately removed real neighbor**. Exact non-isomeric molecular identity is measured separately.
+[Notebook 08](../../../../notebooks/archive/molecular/08_needle_search_pareto.ipynb) extends [notebook 07](../pca_cma_needle/README.md). It studies larger budgets and more efficient actual-graph edits. The success metric is a **real generated molecule strictly closer in raw NSPPK cosine distance to the hidden needle than the nearest deliberately removed real neighbor**. Exact non-isomeric molecular identity is measured separately.
 
 ## Protocol
 

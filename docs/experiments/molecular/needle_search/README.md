@@ -1,6 +1,6 @@
 # Needle in the haystack: held-out oracle-guided molecular search
 
-[Notebook 06](../../../../notebooks/molecular/06_needle_in_haystack.ipynb) implements a controlled inverse-design benchmark. It loads the trained NodeField with no further training.
+[Notebook 06](../../../../notebooks/archive/molecular/06_needle_in_haystack.ipynb) implements a controlled inverse-design benchmark. It loads the trained NodeField with no further training.
 
 For each uniformly selected scaffold-held-out target, rank the other held-out molecules by raw NSPPK cosine distance (1 − cosine). Exclude the target itself and the closest 5 of its 20 nearest distinct neighbors. The 15 remaining neighbors form the initial population. The generator sees only their average descriptor, with node and edge counts rounded to a connected simple-graph inventory; it never receives the target descriptor or the removed molecules.
 

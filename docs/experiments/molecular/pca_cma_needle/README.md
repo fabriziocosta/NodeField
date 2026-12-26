@@ -1,6 +1,6 @@
 # PCA-constrained CMA-ES for needle search
 
-See [notebook 07](../../../../notebooks/molecular/07_pca_cma_needle_search.ipynb) for executable settings and rendered results. This experiment follows the [original needle benchmark](../needle_search/README.md). It changes the conditioning search, not the trained NodeField.
+See [notebook 07](../../../../notebooks/archive/molecular/07_pca_cma_needle_search.ipynb) for executable settings and rendered results. This experiment follows the [original needle benchmark](../needle_search/README.md). It changes the conditioning search, not the trained NodeField.
 
 ## Protocol
 

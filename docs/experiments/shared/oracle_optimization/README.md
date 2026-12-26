@@ -1,6 +1,6 @@
 # Unified oracle optimization API
 
-[Notebook 06](../../../../notebooks/06_oracle_optimization.ipynb) demonstrates the same fitted-class method in both domains. An oracle evaluates actual NetworkX graphs and returns scalar scores; no unknown target graph, descriptor, or speculative fitness enters the optimizer.
+[Notebook 06](../../../../notebooks/archive/06_oracle_optimization.ipynb) demonstrates the same fitted-class method in both domains. An oracle evaluates actual NetworkX graphs and returns scalar scores; no unknown target graph, descriptor, or speculative fitness enters the optimizer.
 
 ```python
 result = model.optimize(

@@ -1,6 +1,6 @@
 # Feasibility-guided learning from molecular experiments
 
-[Notebook 12](../../../../notebooks/12_feasibility_experimentation.ipynb) ·
+[Notebook 12](../../../../notebooks/archive/12_feasibility_experimentation.ipynb) ·
 [Experimental-learning API](../../../API.md#learn-from-experimentation) ·
 [Conceptual framework](../../../EXPERIMENTAL_LEARNING.md#9-learning-from-feasibility-guided-experiments)
 

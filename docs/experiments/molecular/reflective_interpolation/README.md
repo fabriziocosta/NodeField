@@ -65,7 +65,7 @@ python -m nodefield.experiments.molecular.reflective_arc_study "$CHECKPOINT" "$O
 ```
 
 The primary and supplemental tables and rendered examples are shown in
-[Notebook 07](../../../../notebooks/07_experimental_learning.ipynb).
+[Notebook 07](../../../../notebooks/archive/07_experimental_learning.ipynb).
 
 ## Fixed two-round result
 

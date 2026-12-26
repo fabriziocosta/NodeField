@@ -61,7 +61,7 @@ Do not declare an advantage from the structural substitution for molecules.
 
 ## Reproduce and inspect
 
-[Notebook 09](../../../../notebooks/09_abstractgraph_priority.ipynb) contains
+[Notebook 09](../../../../notebooks/archive/09_abstractgraph_priority.ipynb) contains
 the executed tables and visual examples. The two compressed JSON files
 contain the per-request results, configs, training histories and provenance.
 The executable study modules are

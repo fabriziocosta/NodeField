@@ -67,19 +67,20 @@ best_graph = result.best_graph
 - [Feasibility-guided experimentation](docs/experiments/molecular/feasibility_experimentation/README.md): measured global and node-local search, interpolation/displacement and student-learning controls.
 - [Experiments](docs/experiments/README.md): notebook reading order, data, and measured results.
 
-Start with [Notebook 01](notebooks/01_shared_pipeline.ipynb) for the
-unified API and rendered artificial/molecular graphs. [Notebook 02](notebooks/02_artificial_conditioning.ipynb)
-and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
-give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_abstract_structure_conditioning.ipynb) shows interchangeable AbstractGraph node transformers, learned opaque conditioning, and matched structural-prior results.
+Start with the [five maintained notebooks](notebooks/README.md): train and
+generate molecular graphs, train and generate artificial graphs, and
+[needle-in-the-haystack optimization](notebooks/05_needle_in_haystack.ipynb).
 
-For new training, use [molecular 02](notebooks/molecular/02_train_zinc.ipynb) or
-[artificial 01](notebooks/artificial/01_train.ipynb). They use the same
-`GraphStudy` and identical preparation, fit and save cells. The data,
-conditioning provider, node representation, context reconstruction, inventory
-and feasibility decomposition are explicit parameters. Streaming is a data
-setting in molecular 02. Generation follows the matched
-[artificial 02](notebooks/artificial/02_generate.ipynb) and
-[molecular 04](notebooks/molecular/04_generate.ipynb) notebooks. In artificial 01, `NUM_CYCLES = range(1, 4)` varies the number of fused rings independently of their size; the requested vector is `[cycle_size, path_length, branching_factor, branch_length, num_cycles]`. Older four-coordinate checkpoints remain single-cycle models.
+The two [molecular training](notebooks/01_train_mol.ipynb) and
+[artificial training](notebooks/03_train_artificial.ipynb) workflows use the same
+`GraphStudy` and identical preparation, fit and save cells. Data, conditioning
+provider, node representation, context reconstruction, inventory and
+feasibility decomposition are explicit parameters. Streaming is a data setting
+in molecular training. In artificial training, `NUM_CYCLES = range(1, 4)` varies
+the number of fused rings independently of their size; the requested vector
+is `[cycle_size, path_length, branching_factor, branch_length, num_cycles]`.
+Older four-coordinate checkpoints remain single-cycle models.
+Historical studies and rendered outputs are in the [notebook archive](notebooks/archive/README.md).
 The preferred artificial training notebook uses the structural AbstractGraph
 node representation (47% lower matched grammar error than NSPPK).
 Both generation notebooks enable [node-local feasibility repair](docs/ARCHITECTURE.md#feasibility-aware-decoding).

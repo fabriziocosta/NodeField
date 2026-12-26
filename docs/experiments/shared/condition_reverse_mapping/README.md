@@ -1,6 +1,6 @@
 # General reverse conditioning: joint fields, projection and learned reconstruction
 
-24 December 2026. [Artificial notebook 19](../../../../notebooks/02_artificial_conditioning.ipynb) and [molecular notebook 20](../../../../notebooks/03_molecular_conditioning.ipynb) contain executed numerical results and actual generated graph images.
+24 December 2026. [Artificial notebook 19](../../../../notebooks/archive/02_artificial_conditioning.ipynb) and [molecular notebook 20](../../../../notebooks/archive/03_molecular_conditioning.ipynb) contain executed numerical results and actual generated graph images.
 
 ## The general architecture
 

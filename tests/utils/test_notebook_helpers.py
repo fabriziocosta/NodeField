@@ -10,20 +10,15 @@ from nodefield.utils.notebooks import configure_notebook
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK_ROOT = PROJECT_ROOT / "notebooks"
 MAINTAINED_NOTEBOOKS = [
-    NOTEBOOK_ROOT / "artificial/01_train.ipynb",
-    NOTEBOOK_ROOT / "artificial/04_reconstruct.ipynb",
-    NOTEBOOK_ROOT / "artificial/03_evaluate_conditioning.ipynb",
-    NOTEBOOK_ROOT / "molecular/04_generate.ipynb",
-    NOTEBOOK_ROOT / "molecular/02_train_zinc.ipynb",
-    NOTEBOOK_ROOT / "molecular/03_train_zinc_streaming.ipynb",
-    NOTEBOOK_ROOT / "molecular/05_evaluate_feasibility.ipynb",
-    NOTEBOOK_ROOT / "molecular/06_needle_in_haystack.ipynb",
-    NOTEBOOK_ROOT / "artificial/02_generate.ipynb",
-    NOTEBOOK_ROOT / "molecular/01_prepare_zinc.ipynb",
+    NOTEBOOK_ROOT / "01_train_mol.ipynb",
+    NOTEBOOK_ROOT / "02_generate_mol.ipynb",
+    NOTEBOOK_ROOT / "03_train_artificial.ipynb",
+    NOTEBOOK_ROOT / "04_generate_artificial.ipynb",
+    NOTEBOOK_ROOT / "05_needle_in_haystack.ipynb",
 ]
 
 
-@pytest.mark.parametrize("folder", ["", "artificial", "molecular"])
+@pytest.mark.parametrize("folder", ["", "archive", "archive/artificial", "archive/molecular"])
 def test_configure_notebook_resolves_paths_from_notebooks_cwd(monkeypatch, folder):
     monkeypatch.chdir(NOTEBOOK_ROOT / folder)
 
@@ -54,7 +49,7 @@ def test_maintained_notebooks_use_standardized_bootstrap_and_no_inline_path_prob
 def test_retired_generator_notebooks_are_absent():
     assert not (NOTEBOOK_ROOT / "experiments").exists()
     for name in ("10_component_ablation.ipynb", "11_end_to_end_proposal.ipynb"):
-        notebook = json.loads((NOTEBOOK_ROOT / name).read_text())
+        notebook = json.loads((NOTEBOOK_ROOT / "archive" / name).read_text())
         source = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"]=="code")
         assert "load_report" in source
         assert "subprocess.run" not in source
@@ -76,7 +71,7 @@ def test_maintained_notebooks_are_thin_and_use_named_feasibility_policies():
 
 def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
     import nbformat
-    for path in [NOTEBOOK_ROOT / "00_setup.ipynb", *MAINTAINED_NOTEBOOKS]:
+    for path in MAINTAINED_NOTEBOOKS:
         notebook = json.loads(path.read_text())
         nbformat.validate(nbformat.read(path, as_version=4))
         for index, cell in enumerate(notebook["cells"]):
@@ -94,16 +89,15 @@ def test_notebook_cells_have_valid_python_and_well_formed_saved_outputs():
 
 
 def test_notebook_filenames_follow_reading_order():
-    for folder in [NOTEBOOK_ROOT, *(p for p in NOTEBOOK_ROOT.iterdir() if p.is_dir() and p.name != "datasets")]:
-        paths=sorted(folder.glob("*.ipynb"))
-        if not paths:
-            continue
-        start=0 if folder == NOTEBOOK_ROOT else 1
-        assert [p.name[:3] for p in paths] == [f"{i:02d}_" for i in range(start,start+len(paths))]
+    active = sorted(p for p in NOTEBOOK_ROOT.rglob("*.ipynb")
+                    if "archive" not in p.relative_to(NOTEBOOK_ROOT).parts)
+    assert active == MAINTAINED_NOTEBOOKS
+    assert [p.name[:3] for p in active] == [f"{i:02d}_" for i in range(1, 6)]
+    assert len(list((NOTEBOOK_ROOT / "archive").rglob("*.ipynb"))) == 22
 
 
 def test_primary_molecular_training_keeps_validation_and_best_restoration():
-    notebook = json.loads((NOTEBOOK_ROOT / "molecular/02_train_zinc.ipynb").read_text())
+    notebook = json.loads((NOTEBOOK_ROOT / "01_train_mol.ipynb").read_text())
     source = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"]=="code")
     tree = ast.parse(source)
     def names(call_name):
@@ -122,12 +116,12 @@ def test_primary_molecular_training_keeps_validation_and_best_restoration():
 
 
 def test_molecular_notebooks_enable_optional_boolean_feasibility():
-    for name in ("02_train_zinc.ipynb", "04_generate.ipynb"):
-        path = NOTEBOOK_ROOT/"molecular"/name
+    for name in ("01_train_mol.ipynb", "02_generate_mol.ipynb"):
+        path = NOTEBOOK_ROOT/name
         notebook = json.loads(path.read_text())
         source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
         assert "USE_FEASIBILITY = True" in source
-        if name.startswith("02"):
+        if name.startswith("01"):
             assert "feasibility_examples=corpus.train() if (USE_FEASIBILITY or LEARN_FEASIBILITY) else None" in source
             assert "LEARN_FEASIBILITY = True" in source
             assert "feasibility_learning=FeasibilityLearningSettings(" in source
@@ -163,7 +157,7 @@ def test_select_device_prefers_available_accelerator(monkeypatch):
 
 
 def test_artificial_training_enables_interleaved_feasibility_without_hiding_failures():
-    notebook = json.loads((NOTEBOOK_ROOT/"artificial/01_train.ipynb").read_text())
+    notebook = json.loads((NOTEBOOK_ROOT/"03_train_artificial.ipynb").read_text())
     source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
     assert "LEARN_FEASIBILITY = True" in source
     assert "feasibility_learning=FeasibilityLearningSettings(" in source
@@ -190,8 +184,8 @@ def test_artificial_training_enables_interleaved_feasibility_without_hiding_fail
 
 
 def test_molecular_training_notebooks_preview_training_before_fit():
-    for name in ("02_train_zinc.ipynb", "03_train_zinc_streaming.ipynb"):
-        notebook = json.loads((NOTEBOOK_ROOT/"molecular"/name).read_text())
+    for name in ("01_train_mol.ipynb",):
+        notebook = json.loads((NOTEBOOK_ROOT/name).read_text())
         sources = ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code"]
         # The display size is an editable notebook parameter, not an API invariant.
         def previews_training(source):
@@ -256,7 +250,7 @@ def test_conditioned_molecule_grid_columns(n_cols, size):
 
 
 def test_generation_notebooks_enable_optional_local_repair():
-    for name in ("artificial/02_generate.ipynb", "molecular/04_generate.ipynb"):
+    for name in ("04_generate_artificial.ipynb", "02_generate_mol.ipynb"):
         notebook = json.loads((NOTEBOOK_ROOT/name).read_text())
         source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
         assert "USE_FEASIBILITY = True" in source
@@ -265,7 +259,7 @@ def test_generation_notebooks_enable_optional_local_repair():
                    and any(isinstance(t, ast.Name) and t.id == "FEASIBILITY_REPAIR_BUDGET" for t in node.targets)
                    and isinstance(node.value, ast.Constant) and node.value.value > 0
                    for node in ast.walk(tree))
-        if name.startswith("molecular"):
+        if name == "02_generate_mol.ipynb":
             assert "model.use_generic_decoder()" in source
         assert "feasibility_repair_budget=FEASIBILITY_REPAIR_BUDGET" in source
         assert "model.generate_samples(" in source
@@ -287,7 +281,7 @@ def test_shared_notebooks_differ_only_in_config_and_data_cells():
     def cells(name):
         return ["".join(c["source"]) for c in json.loads((NOTEBOOK_ROOT/name).read_text())["cells"]
                 if c["cell_type"] == "code"]
-    a, m = cells("artificial/01_train.ipynb"), cells("molecular/02_train_zinc.ipynb")
+    a, m = cells("03_train_artificial.ipynb"), cells("01_train_mol.ipynb")
     assert len(a) == len(m) == 8
     # bootstrap, data preview, construction, fitting and saving are identical
     for i in (0, 2, 5, 6, 7):
@@ -296,7 +290,18 @@ def test_shared_notebooks_differ_only_in_config_and_data_cells():
         for name in ("CONDITION_PROVIDER", "NODE_REPRESENTATION", "CONTEXT_RECONSTRUCTION",
                      "NODE_DECOMPOSITION", "FEASIBILITY_DECOMPOSITIONS", "SUPPLIED_COUNTS"):
             assert name in source
-    a, m = cells("artificial/02_generate.ipynb"), cells("molecular/04_generate.ipynb")
+    a, m = cells("04_generate_artificial.ipynb"), cells("02_generate_mol.ipynb")
     assert len(a) == len(m) == 7
     for i in (0, 2, 5, 6):
         assert a[i] == m[i]
+
+
+def test_needle_notebook_uses_public_oracle_api():
+    notebook = json.loads((NOTEBOOK_ROOT / "05_needle_in_haystack.ipynb").read_text())
+    source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
+    assert "NodeField.load(" in source
+    assert "model.optimize(" in source
+    assert "seed_scores=" in source
+    assert "budget=NEEDLE_BUDGET" in source
+    assert "problem.removed[0].distance" in source
+    assert "nx.is_isomorphic(" in source

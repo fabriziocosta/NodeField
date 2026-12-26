@@ -2,7 +2,7 @@
 
 **Result:** full conditioning-only generation was extended from 20 to 38 heavy-atom slots. Exact feature extraction, training and reconstruction-search optimizations make this substantially cheaper. The remaining large-size bottlenecks are the all-pair graph initializer, the quadratic neural interactions, and the cost of finding a good discrete graph under a finite search budget. We measured them separately rather than inferring end-to-end scaling from transformer forward time.
 
-The main rendered view is [Notebook 16 — molecular size scaling](../../../../notebooks/05_molecular_scaling.ipynb). Companion reports: [features](features.md), [training](training.md), [decoder](decoder.md), [learned pair screening](pair_screening.md), [matching](matching.md).
+The main rendered view is [Notebook 16 — molecular size scaling](../../../../notebooks/archive/05_molecular_scaling.ipynb). Companion reports: [features](features.md), [training](training.md), [decoder](decoder.md), [learned pair screening](pair_screening.md), [matching](matching.md).
 
 ## 1. Cohort and actual learned model
 

@@ -131,8 +131,8 @@ beat the ordinary joint field. Allowing the graph, node and reverse-context
 losses to flow through differentiable sequential sampling verified that
 the gradient can teach both components, but still did not establish a
 held-out improvement over joint generation. These experiments are
-preserved in [Notebook 10](../notebooks/10_component_ablation.ipynb) and
-[Notebook 11](../notebooks/11_end_to_end_proposal.ipynb).
+preserved in [Notebook 10](../notebooks/archive/10_component_ablation.ipynb) and
+[Notebook 11](../notebooks/archive/11_end_to_end_proposal.ipynb).
 
 The current architecture therefore generates graph node sets jointly.
 The graph generator does not contain an autoregressive phase or a
@@ -647,8 +647,8 @@ realize a specified intention.
 - [Architecture](ARCHITECTURE.md) — the maintained modules and interfaces.
 - [Learning from experimentation](EXPERIMENTAL_LEARNING.md) — architectural history,
   feedback pathways, optional outer learning and controlled experiments.
-- [Notebook 08](../notebooks/08_abstract_structure_conditioning.ipynb) — domain
+- [Notebook 08](../notebooks/archive/08_abstract_structure_conditioning.ipynb) — domain
   decomposition, interchangeable node transformers and opaque conditioning.
-- [Notebook 09](../notebooks/09_abstractgraph_priority.ipynb) — the executed
+- [Notebook 09](../notebooks/archive/09_abstractgraph_priority.ipynb) — the executed
   artificial and molecular representation comparison.
 - [API](API.md) — imitation, generation, experimental learning and oracle optimization.

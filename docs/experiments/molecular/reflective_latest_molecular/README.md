@@ -51,7 +51,7 @@ improvement. Keep the pretrained baseline as the default.
 
 All validation and test rows, source provenance, configuration, student
 selection and teacher diagnostics are retained in [report.json.gz](report.json.gz).
-[Notebook 07](../../../../notebooks/07_experimental_learning.ipynb) shows the
+[Notebook 07](../../../../notebooks/archive/07_experimental_learning.ipynb) shows the
 measured tables and paired comparisons.
 
 ## Reproduce

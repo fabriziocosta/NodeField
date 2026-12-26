@@ -36,6 +36,18 @@ For consistency, the internal search minimizes a cost: the oracle score
 itself for minimization, and its negative for maximization. The returned
 scores always retain their original signs and units.
 
+### Needle-in-the-haystack example
+
+The maintained [optimization notebook](../notebooks/05_needle_in_haystack.ipynb)
+loads a fitted molecular model, chooses a held-out molecule and ranks its
+test-set neighbors using a simulated scalar distance oracle. It withholds
+the closest `M` of `K` neighbors; the optimizer receives only the remaining
+graphs and their previously measured scores. `NEEDLE_BUDGET` caps new oracle
+evaluations, excluding those supplied scores and the initial pool ranking.
+A strict win has smaller distance than the nearest withheld neighbor.
+Exact labeled isomorphism is reported separately. Neither the hidden target
+nor the withheld scores are supplied to the optimizer.
+
 ## 2. Two complementary search mechanisms
 
 ### Local exploration in graph space
@@ -290,6 +302,6 @@ often less economical than local edits. This motivated the conservative
 adaptive defaults rather than mandating global generation on every round.
 
 See the [API reference](API.md#optimize-an-external-graph-oracle) for all
-parameters, [Notebook 06](../notebooks/06_oracle_optimization.ipynb) for
+parameters, [needle-in-the-haystack notebook](../notebooks/05_needle_in_haystack.ipynb) for
 executed examples, and the [experimental results](experiments/shared/oracle_optimization/README.md)
 for measured trade-offs.

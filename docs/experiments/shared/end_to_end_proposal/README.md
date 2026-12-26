@@ -4,7 +4,7 @@
 > has been retired. Training commands below refer to the [archived source revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c);
 > the linked notebook reads the preserved measurement records.
 
-[Notebook 11](../../../../notebooks/11_end_to_end_proposal.ipynb) investigates
+[Notebook 11](../../../../notebooks/archive/11_end_to_end_proposal.ipynb) investigates
 whether an autoregressive initializer improves after the shared node, graph
 and context losses are allowed to train it. The previous
 [full ablation](../component_ablation/README.md) used a separately fitted

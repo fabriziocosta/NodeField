@@ -9,7 +9,8 @@ or an arbitrary continuous embedding.
 
 ## Configurable study and notebook boundary
 
-The main molecular and artificial training notebooks now instantiate the same
+The [molecular](../notebooks/01_train_mol.ipynb) and
+[artificial](../notebooks/03_train_artificial.ipynb) training notebooks instantiate the same
 `GraphStudy`. Data selection and visualization are separate from model
 configuration. All model preparation, fitting, persistence, generation, repair
 and optimization run through the same code.
@@ -22,7 +23,7 @@ and optimization run through the same code.
 | Node scaling | Standard | Min-max |
 | Reverse context | Exact sum | Nonlinear learned readout |
 | Actual-graph feedback | Direct observed condition | Learned condition readout |
-| Inventory | Supplied N/E plus learned category counts | Learned N/E and category counts |
+| Inventory | Supplied N/E; learned node and edge categories (edge counts not enforced by type) | Learned N/E and category counts |
 | Feasibility decomposition | Explicit labeled neighborhoods, rings and paths | Explicit unlabeled structural fragments |
 | Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
 
@@ -125,8 +126,8 @@ In code this stage is orchestrated immediately after the initial decoder by
 `NodeField`, using `generation/feasibility_repair.py` and the shared
 `training/feasibility_exploration.py` search implementation. It does not modify
 the decoder weights, node field, or fitted estimator. No retraining is required.
-The standard [artificial generation](../notebooks/artificial/02_generate.ipynb)
-and [molecular generation](../notebooks/molecular/04_generate.ipynb) notebooks
+The standard [artificial generation](../notebooks/04_generate_artificial.ipynb)
+and [molecular generation](../notebooks/02_generate_mol.ipynb) notebooks
 enable bounded repair (24 and 96 scored edits per rejected graph respectively).
 Setting the budget to zero gives Boolean
 rejection sampling alone. See the [API and accounting details](API.md#optional-node-local-feasibility-repair-at-generation-time).

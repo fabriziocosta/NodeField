@@ -14,8 +14,8 @@ environment. For the previously retired recurrent-energy and autonomous
 campaign experiments, see [revision ca8f246](https://github.com/fabriziocosta/NodeField/tree/ca8f246).
 
 The archived measurements are retained in this documentation, including
-[Notebook 10](../../notebooks/10_component_ablation.ipynb) and
-[Notebook 11](../../notebooks/11_end_to_end_proposal.ipynb), which display
+[Notebook 10](../../notebooks/archive/10_component_ablation.ipynb) and
+[Notebook 11](../../notebooks/archive/11_end_to_end_proposal.ipynb), which display
 the recorded results without importing or training the retired models.
 Current joint-field models continue to load; old model files are preserved
 locally, but retired generator checkpoints require their archived code.

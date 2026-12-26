@@ -5,6 +5,12 @@
 > below are retired. Their experimental results remain available at
 > [the archived revision](https://github.com/fabriziocosta/NodeField/tree/f1fb5d6a32019cea9908078308c0c64e0637275c).
 > The optional experimental-learning loop still applies to the joint field.
+> The [molecular](../notebooks/01_train_mol.ipynb) and
+> [artificial](../notebooks/03_train_artificial.ipynb) notebooks expose the same
+> interleaved feasibility-learning controls. Learned feasibility can guide
+> bounded inference-time repair without changing model weights; experimental
+> learning changes those weights, and its additional benefit over matched
+> imitation is not yet established.
 
 **Research white paper · 25 December 2026**
 
@@ -672,8 +678,8 @@ supervision. The architecture supports reflection, but it should not
 automatically modify a fitted generator just because its internal
 proxy has improved.
 
-See executed [Notebook 07](../notebooks/07_experimental_learning.ipynb)
-and [Notebook 08](../notebooks/08_abstract_structure_conditioning.ipynb).
+See executed [Notebook 07](../notebooks/archive/07_experimental_learning.ipynb)
+and [Notebook 08](../notebooks/archive/08_abstract_structure_conditioning.ipynb).
 
 ## 8. Where this may lead
 
@@ -863,7 +869,7 @@ An externally observed achieved context is an alternative precise label
 for an experimentally discovered graph.
 
 The full [feasibility experimentation report](experiments/molecular/feasibility_experimentation/README.md)
-and [Notebook 12](../notebooks/12_feasibility_experimentation.ipynb)
+and [Notebook 12](../notebooks/archive/12_feasibility_experimentation.ipynb)
 separate repair improvement, novel discovery, student-only transfer,
 and a differentiable support readout learned from actual localized
 violations. Keep successful graph search distinct from an established
@@ -875,7 +881,7 @@ and neighbor hypothesis utilities.
 
 ### 9.5 Interleaving feasibility learning with ordinary NodeField training
 
-Notebook [02_train_zinc](../notebooks/molecular/02_train_zinc.ipynb) now
+Notebook [02_train_zinc](../notebooks/01_train_mol.ipynb) now
 enables this option by default. Unlike an extra distillation pass, the
 generator and its learned feasibility readout alternate updates during
 the same node-training stage. The general API is:
@@ -937,7 +943,7 @@ budget without this term using independently decoded held-out graphs.
 
 ### 9.6 Artificial graphs: reuse the same training loop
 
-[Notebook 01](../notebooks/artificial/01_train.ipynb) enables the same
+[Artificial training](../notebooks/03_train_artificial.ipynb) enables the same
 `FeasibilityLearningSettings` schedule. Both domains use the shared
 `StructuralFeasibilityEstimator` to measure forbidden feature incidences
 at actual base nodes. The domain determines the decomposition and how to

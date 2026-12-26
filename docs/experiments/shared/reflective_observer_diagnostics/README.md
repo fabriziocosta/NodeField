@@ -240,6 +240,6 @@ python -m nodefield.experiments.artificial.reflection_opaque_condition \
   --manifest "$CHECKPOINT_MANIFEST" --output "$OUT" --device mps
 ```
 
-[Notebook 08](../../../../notebooks/08_abstract_structure_conditioning.ipynb)
+[Notebook 08](../../../../notebooks/archive/08_abstract_structure_conditioning.ipynb)
 shows the direct transformer API, independent observer diagnostics,
 structural prior comparison, opaque conditioning proof and molecular smoke.
