@@ -169,3 +169,38 @@ def test_artificial_training_enables_interleaved_feasibility_without_hiding_fail
     assert "feasibility_learning=FeasibilityLearningSettings(" in source
     assert "feasibility_examples=corpus.train() if (USE_FEASIBILITY or LEARN_FEASIBILITY) else None" in source
     assert "model.generate(conditions, use_feasibility=False)" in source
+
+
+def test_molecular_training_notebooks_preview_training_before_fit():
+    for name in ("02_train_zinc.ipynb", "03_train_zinc_streaming.ipynb"):
+        notebook = json.loads((NOTEBOOK_ROOT/"molecular"/name).read_text())
+        sources = ["".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code"]
+        preview = next(i for i,s in enumerate(sources)
+                       if "show_molecular_training(corpus.train(), limit=14, n_cols=7)" in s)
+        setup = next(i for i,s in enumerate(sources) if "corpus = molecular_corpus(" in s)
+        fit = next(i for i,s in enumerate(sources) if "model.fit(" in s or "run_experiment(study" in s)
+        assert setup < preview < fit
+
+
+def test_molecular_preview_draws_two_rows_without_materializing_corpus():
+    pytest.importorskip("rdkit")
+    from io import BytesIO
+    from PIL import Image
+    from rdkit import Chem
+    from nodefield.domains.molecular.adapter import case_from_mol
+    from nodefield.experiments.reporting import show_molecular_training
+
+    case = case_from_mol(Chem.MolFromSmiles("CCCCCO"))
+    seen = []
+    def stream():
+        for i in range(30):
+            seen.append(i)
+            yield case
+    grid = show_molecular_training(stream())
+    if isinstance(grid, bytes):
+        grid = Image.open(BytesIO(grid))
+    elif hasattr(grid, "data"):
+        grid = Image.open(BytesIO(grid.data))
+    assert grid.size == (7 * 230, 2 * 175)
+    assert len(seen) == 14
+    assert show_molecular_training(iter([])) is None

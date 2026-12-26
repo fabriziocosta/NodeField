@@ -74,6 +74,21 @@ def show_artificial_training(examples, limit=8, *, n_cols=4, show_label=True):
     return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
 
 
+def show_molecular_training(examples, limit=14, *, n_cols=7):
+    """Render actual molecular training examples without fitting a model."""
+    from itertools import islice
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+
+    cases = list(islice(examples, limit))
+    if not cases:
+        return None
+    molecules = [Chem.MolFromSmiles(case.smiles) for case in cases]
+    legends = [f"{len(case.atoms)} heavy atoms" for case in cases]
+    return Draw.MolsToGridImage(molecules, molsPerRow=min(n_cols, len(molecules)),
+                                legends=legends, subImgSize=(230, 175))
+
+
 def show_molecular(metrics, limit=12):
     from rdkit import Chem
     from rdkit.Chem import Draw
