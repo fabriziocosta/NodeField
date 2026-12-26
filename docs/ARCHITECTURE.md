@@ -7,6 +7,38 @@ node representation can be different feature spaces. In particular, the
 conditioning vector may be an NSPPK descriptor, a few structural parameters,
 or an arbitrary continuous embedding.
 
+## Configurable study and notebook boundary
+
+The main molecular and artificial training notebooks now instantiate the same
+`GraphStudy`. Data selection and visualization are separate from model
+configuration. All model preparation, fitting, persistence, generation, repair
+and optimization run through the same code.
+
+| Independent parameter | ZINC example | Artificial example |
+|---|---|---|
+| Data and conversion | ZINC SMILES → labeled graph | Synthetic graph corpus |
+| External condition provider | `NSPPKCondition()` | `MetadataCondition(artificial_condition)` |
+| Node representation | Rooted NSPPK | AbstractGraph structural operator |
+| Node scaling | Standard | Min-max |
+| Reverse context | Exact sum | Nonlinear learned readout |
+| Actual-graph feedback | Direct observed condition | Learned condition readout |
+| Inventory | Supplied N/E plus learned category counts | Learned N/E and category counts |
+| Feasibility decomposition | Explicit labeled neighborhoods, rings and paths | Explicit unlabeled structural fragments |
+| Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
+
+The choices are independent. Either domain can use a supplied
+`AbstractGraphNodeTransformer`, rooted NSPPK, learned linear/nonlinear
+context reconstruction, or arbitrary numeric conditions. Exact sum is allowed
+only when a known additive relation has been verified. The shared inventory
+learner accepts an optional external exact-count function, and the shared
+support estimator accepts a list of named decomposition operators. Neither
+the learned repair nor the optimizer has to understand the semantics of the
+condition vector. Domain evaluators and renderers are external callbacks.
+
+Historical `MolecularStudy` and `ArtificialStudy` remain readable for
+existing run archives and controlled experiments; the active training
+notebooks do not instantiate them.
+
 ## Shared pipeline
 
 ```mermaid
@@ -223,7 +255,9 @@ rationale and controlled evaluation.
 | Typed graph head and shared solver | `reconstruction/` |
 | Inference feasibility repair | `generation/feasibility_repair.py`, `training/feasibility_exploration.py` |
 | Feedback and denoising | `context/condition_feedback.py`, `reconstruction/pipeline_feedback.py`, `reconstruction/graph_denoiser.py` |
-| Domain input and feasibility | `domains/` |
+| Shared graph study and data/report adapters | `experiments/graph_study.py`, `experiments/notebook_domains.py` |
+| Configurable feasibility | `representation/graph_support.py`, `representation/structural_feasibility.py` |
+| Historical domain corpora and evaluations | `domains/` |
 | Experiment entry points and reporting | `experiments/` |
 
 Every stage has explicit inputs and outputs. The generation pipeline does

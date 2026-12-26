@@ -1,0 +1,414 @@
+"""One configurable study for connected labeled graphs with arbitrary conditions."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import replace
+from itertools import islice
+from operator import length_hint
+
+import networkx as nx
+import numpy as np
+from scipy.sparse import csr_matrix, vstack
+from sklearn.decomposition import TruncatedSVD
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
+from nodefield.context.condition_feedback import ConditionFeedback, DirectDescriptorFeedback
+from nodefield.experiments.runner import EncodedGraph
+from nodefield.generation.learned_request import LearnedRequestPlanner
+from nodefield.optimization.spaces import IsomorphicGraphDeduplicator, LabelledGraphSpace
+from nodefield.optimization.types import GraphDescription
+from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
+from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+from nodefield.representation.graph_support import fit_graph_support, unlabeled_graph
+from nodefield.representation.rooted_nsppk import StructuralRootKernel, CombinedRootNodeKernel, GRAPH_KERNEL
+from nodefield.representation.nsppk_features import fast_graph_transform
+
+
+def identity_graph(graph):
+    return graph
+
+
+class MetadataCondition:
+    """Externally computed vectors carried by examples; no inverse formula."""
+    observed = False
+    additive_nsppk = False
+
+    def __init__(self, getter):
+        self.getter = getter
+
+    def fit(self, graphs):
+        return self
+
+    def transform(self, graphs):
+        return np.asarray([self.getter(g) for g in graphs], dtype=np.float32)
+
+
+class NSPPKCondition:
+    """An observed graph descriptor with the verified rooted-sum identity."""
+    observed = True
+    additive_nsppk = True
+
+    def fit(self, graphs):
+        from nsppk import NSPPK
+        self.kernel = NSPPK(**GRAPH_KERNEL).fit(graphs[:1])
+        return self
+
+    def transform(self, graphs):
+        return fast_graph_transform(list(graphs), self.kernel).toarray().astype(np.float32)
+
+
+class GraphRequestPlanner:
+    """One learned planner, with optional externally supplied exact counts and sum map."""
+
+    def __init__(self, learned, supplied_counts=None, additive_goal=None):
+        self.learned = learned
+        self.supplied_counts = supplied_counts
+        self.additive_goal = additive_goal
+        self.minimum_nodes = learned.minimum_nodes
+        self.training_count = learned.training_count
+        self.stable_node_inventory = learned.stable_node_inventory
+        self.stable_edge_inventory = learned.stable_edge_inventory
+
+    def _goal(self, q, plan):
+        if self.additive_goal is None:
+            return plan
+        return replace(plan, additive_goal=self.additive_goal(q, plan.node_counts))
+
+    def __call__(self, conditions):
+        q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
+        if self.supplied_counts is None:
+            p = self.learned(q)
+        else:
+            n, e = self.supplied_counts(q)[:2]
+            p = self.learned.training_plan(q, n, e)
+        return self._goal(q, p)
+
+    def training_plan(self, conditions, node_counts, edge_counts):
+        q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
+        return self._goal(q, self.learned.training_plan(q, node_counts, edge_counts))
+
+
+class GraphStudy:
+    """Data and evaluation are callbacks; all model fitting is graph-family independent.
+
+    `to_graph` converts a source example to a labeled NetworkX graph. A condition
+    provider supplies numeric training targets, optionally computable on generated
+    graphs. Node features, reverse context mode, inventory and support are independent.
+    """
+
+    learned_planner = True
+
+    def __init__(self, *, condition_provider, node_labels, edge_labels,
+                 to_graph=identity_graph, node_representation="nsppk", node_transformer=None,
+                 node_scaling="standard", supplied_counts=None, feedback="auto",
+                 learn_node_inventory=True, learn_edge_inventory=True,
+                 enforce_node_inventory=None, enforce_edge_inventory=None,
+                 inventory_fit_limit=None, inventory_alpha=1e-5, inventory_degree=2,
+                 feasibility_decompositions=(), feasibility_unlabeled=False,
+                 feasibility_cache_unlabeled=False, workers=1,
+                 evaluator=None, training_source=None, condition_repair=None):
+        if node_representation not in ("nsppk", "abstract"):
+            raise ValueError("Choose node_representation='nsppk' or 'abstract'")
+        if node_representation == "abstract" and node_transformer is None:
+            raise ValueError("Specify an AbstractGraph node transformer")
+        if node_scaling not in ("standard", "minmax"):
+            raise ValueError("Choose standard or minmax node scaling")
+        if feedback not in ("auto", "direct", "learned", "hybrid"):
+            raise ValueError("Invalid feedback selection")
+        self.condition_provider, self.to_graph = condition_provider, to_graph
+        self.node_labels, self.edge_labels = tuple(node_labels), tuple(edge_labels)
+        self.n_labels, self.n_edge_types = len(self.node_labels), len(self.edge_labels)
+        if not self.n_labels or not self.n_edge_types:
+            raise ValueError("Explicit node and edge vocabularies are required")
+        self.node_map = {v: i for i, v in enumerate(self.node_labels)}
+        self.edge_map = {v: i+1 for i, v in enumerate(self.edge_labels)}
+        self.node_representation, self.node_transformer = node_representation, node_transformer
+        self.node_scaling, self.supplied_counts, self.feedback = node_scaling, supplied_counts, feedback
+        self.learn_node_inventory, self.learn_edge_inventory = learn_node_inventory, learn_edge_inventory
+        self.enforce_node_inventory, self.enforce_edge_inventory = enforce_node_inventory, enforce_edge_inventory
+        if enforce_node_inventory and not learn_node_inventory or enforce_edge_inventory and not learn_edge_inventory:
+            raise ValueError("Cannot enforce an unfitted inventory")
+        self.inventory_fit_limit, self.inventory_alpha, self.inventory_degree = inventory_fit_limit, inventory_alpha, inventory_degree
+        self.feasibility_decompositions = tuple(feasibility_decompositions)
+        self.feasibility_unlabeled, self.feasibility_cache_unlabeled = feasibility_unlabeled, feasibility_cache_unlabeled
+        self.workers, self.evaluator, self.training_source = workers, evaluator, training_source
+        self.condition_repair = condition_repair
+        self.feasibility_estimator = None
+        self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels)
+
+    def graphs(self, examples):
+        return [self.to_graph(x) for x in examples]
+
+    @contextmanager
+    def preparation_progress(self, verbose=0):
+        from contextlib import nullcontext
+        self._verbose = verbose
+        scope = getattr(self.node_transformer, "preparation_progress", None)
+        with (scope(verbose) if callable(scope) else nullcontext()):
+            yield
+        self._verbose = 0
+
+    def _condition_rows(self, graphs):
+        q = np.asarray(self.condition_provider.transform(graphs), dtype=np.float32)
+        if q.ndim != 2 or len(q) != len(graphs) or not np.isfinite(q).all():
+            raise ValueError("Condition provider must return one finite vector per graph")
+        return q
+
+    def conditions(self, examples):
+        return self._condition_rows(self.graphs(examples))
+
+    def descriptor(self, graphs):
+        if not self.condition_provider.observed:
+            raise ValueError("This condition has no external graph observer")
+        return self._condition_rows(list(graphs))
+
+    def fit(self, examples, config):
+        from tqdm.auto import tqdm
+        graphs = self.graphs(examples)
+        self.condition_provider.fit(graphs)
+        self.context_mode = config.context_mode
+        if self.context_mode == "sum" and (self.node_representation != "nsppk"
+                or not self.condition_provider.additive_nsppk or self.node_scaling != "standard"):
+            raise ValueError("Exact sum requires compatible rooted NSPPK conditions and standard scaling")
+        dim = config.embedding_dim
+        if self.node_representation == "nsppk":
+            root = StructuralRootKernel()
+            # Raw features are identical for both projections. Fit one on nodes,
+            # another on sums, preserving the established exact additive identity.
+            chunks = [graphs[i:i+64] for i in range(0, len(graphs), 64)]
+            from joblib import Parallel, delayed, parallel_config
+            rows = []
+            with parallel_config(backend="loky", inner_max_num_threads=1), tqdm(
+                    total=len(graphs), desc="Embed rooted graph nodes", unit="graph",
+                    disable=not getattr(self, "_verbose", 0)) as progress:
+                for chunk in Parallel(n_jobs=min(self.workers, len(chunks)), return_as="generator")(
+                        delayed(root.transform)(batch) for batch in chunks):
+                    rows.extend(chunk)
+                    progress.update(len(chunk))
+            totals = vstack([csr_matrix(r.sum(0)) for r in rows])
+            if self.context_mode == "sum":
+                idx = np.linspace(0, len(graphs)-1, min(32, len(graphs)), dtype=int)
+                if not np.allclose(totals[idx].toarray(), self._condition_rows([graphs[i] for i in idx])):
+                    raise ValueError("The node-root sum does not reproduce the supplied conditioning")
+            stack = vstack(rows)
+            local = TruncatedSVD(n_components=min(dim, stack.shape[0], stack.shape[1]), random_state=config.seed).fit(stack)
+            graph = TruncatedSVD(n_components=min(dim, totals.shape[0], totals.shape[1]), random_state=config.seed).fit(totals)
+            self.kernel = CombinedRootNodeKernel(root, root, local, graph)
+            self.svd = None
+            projected = [self.kernel.project(a, a).toarray() for a in rows]
+            self.local_dim = projected[0].shape[1] - graph.components_.shape[0]
+        else:
+            self.kernel = self.node_transformer.fit(graphs)
+            rows = [csr_matrix(r) for r in self.kernel.transform(graphs)]
+            if len(rows) != len(graphs) or any(r.shape[0] != len(g) for r, g in zip(rows, graphs)):
+                raise ValueError("Node transformer must retain one row per base node")
+            stack = vstack(rows)
+            self.svd = TruncatedSVD(n_components=min(dim, stack.shape[0], stack.shape[1]), random_state=config.seed).fit(stack)
+            projected = [self.svd.transform(r) for r in rows]
+            self.local_dim = projected[0].shape[1]
+        self.node_dim = projected[0].shape[1]
+        if self.context_mode != "sum":
+            # Two projections are still useful, but no coordinates are constrained
+            # by an exact sum when the chosen context readout is learned.
+            self.local_dim = self.node_dim
+        stack = np.vstack(projected)
+        self.scaler = (StandardScaler().fit(stack) if self.node_scaling == "standard"
+                       else MinMaxScaler().fit(np.vstack([stack, np.zeros((1, self.node_dim))])))
+        self._warm_embeddings = [self.scaler.transform(x).astype(np.float32) for x in projected]
+        self._warm_examples = tuple(id(x) for x in examples)
+        self._warm_conditions = self._condition_rows(graphs)
+        return self
+
+    def _sum_goal(self, q, n):
+        return ((self.kernel.graph_projection(q) - n[:, None]*self.scaler.mean_[self.local_dim:])
+                / self.scaler.scale_[self.local_dim:]).astype(np.float32)
+
+    def fit_request_planner(self, examples, config, *, verbose=0):
+        from tqdm.auto import tqdm
+        source = iter(examples)
+        limit = self.inventory_fit_limit
+        total = length_hint(source) or None
+        if limit is not None:
+            if limit < 2:
+                raise ValueError("Inventory fit limit must be at least two")
+            source = islice(source, limit)
+            total = min(limit, total) if total is not None else None
+        qs, sizes, edges, nodes, bonds = [], [], [], [], []
+        with tqdm(total=total, desc="Fit learned graph inventory", unit="graph", disable=not verbose) as progress:
+            while batch := list(islice(source, 256)):
+                graphs = self.graphs(batch)
+                qs.append(self._condition_rows(graphs))
+                for g in graphs:
+                    sizes.append(len(g)); edges.append(g.number_of_edges())
+                    if self.learn_node_inventory:
+                        nodes.append(np.bincount([self.node_map[d["label"]] for _,d in g.nodes(data=True)], minlength=self.n_labels))
+                    if self.learn_edge_inventory:
+                        bonds.append(np.bincount([self.edge_map[d["label"]]-1 for _,_,d in g.edges(data=True)], minlength=self.n_edge_types))
+                progress.update(len(graphs))
+        q = np.concatenate(qs)
+        self.condition_dim = q.shape[1]
+        self.condition_lower, self.condition_upper = q.min(0), q.max(0)
+        self.q_scale = np.maximum(1, np.max(np.abs(q), axis=0)).astype(np.float32)
+        fitted = LearnedRequestPlanner(config.capacity, degree=self.inventory_degree, alpha=self.inventory_alpha).fit(
+            q, sizes, edges, inventory=np.asarray(nodes) if self.learn_node_inventory else None,
+            edge_inventory=np.asarray(bonds) if self.learn_edge_inventory else None)
+        fitted.training_count = len(q)
+        self.plan = GraphRequestPlanner(fitted, self.supplied_counts,
+                                        self._sum_goal if self.context_mode == "sum" else None)
+        self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels,
+            enforce_node_inventory=self.learn_node_inventory and (fitted.stable_node_inventory if self.enforce_node_inventory is None else self.enforce_node_inventory),
+            enforce_edge_inventory=self.learn_edge_inventory and (fitted.stable_edge_inventory if self.enforce_edge_inventory is None else self.enforce_edge_inventory))
+        return self.plan
+
+    def embeddings(self, graphs):
+        graphs = list(graphs)
+        rows = self.kernel.transform(graphs)
+        x = [self.svd.transform(r) if self.svd is not None else csr_matrix(r).toarray() for r in rows]
+        return [self.scaler.transform(r).astype(np.float32) for r in x]
+
+    def _record(self, g, q, x):
+        ids = {u: i for i,u in enumerate(g)}
+        labels = np.array([self.node_map[d["label"]] for _,d in g.nodes(data=True)])
+        adj = np.zeros((len(g),len(g)),np.int64)
+        for u,v,d in g.edges(data=True):
+            i,j = ids[u],ids[v]
+            adj[i,j] = adj[j,i] = self.edge_map[d["label"]]
+        return EncodedGraph(q, x, labels, adj)
+
+    def encode(self, examples):
+        graphs = self.graphs(examples)
+        if getattr(self, "_warm_examples", None) == tuple(id(x) for x in examples):
+            q, rows = self._warm_conditions, self._warm_embeddings
+            self._warm_examples = self._warm_conditions = self._warm_embeddings = None
+        else:
+            q, rows = self._condition_rows(graphs), self.embeddings(graphs)
+        return [self._record(g,q,x) for g,q,x in zip(graphs,q,rows)]
+
+    def encode_generated(self, graphs, conditions):
+        graphs = list(graphs)
+        if len(graphs) != len(conditions):
+            raise ValueError("Generated graphs and conditions must align")
+        return [self._record(g,q,x) for g,q,x in zip(graphs, conditions, self.embeddings(graphs))]
+
+    def scorer(self, context):
+        direct = self.feedback in ("direct","hybrid") or (self.feedback == "auto" and self.condition_provider.observed)
+        learned = self.feedback in ("learned","hybrid") or (self.feedback == "auto" and not direct)
+        if direct and not self.condition_provider.observed:
+            raise ValueError("Direct feedback requires an observed condition transformer")
+        if learned and context.mode == "sum":
+            raise ValueError("Learned feedback requires linear or nonlinear context reconstruction")
+        def feedback(q,n):
+            terms = [DirectDescriptorFeedback(q)] if direct else []
+            if learned:
+                terms.append(context.feedback_term(q))
+            return ConditionFeedback(terms)
+        return ReembeddingScorer(feedback, descriptor=self.descriptor if direct else None,
+                                 embeddings=self.embeddings if learned else None)
+
+    def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
+        self.feasibility_estimator = fit_graph_support(
+            (self.to_graph(x) for x in examples), self.feasibility_decompositions,
+            graph_transform=unlabeled_graph if self.feasibility_unlabeled else None,
+            deduplicate_unlabeled=self.feasibility_cache_unlabeled,
+            workers=self.workers, batch_size=batch_size, verbose=verbose,
+            total=length_hint(examples) or None)
+        return self.feasibility_estimator
+
+    def ensure_feasibility(self, run, provenance, *, verbose=0):
+        if self.feasibility_estimator is not None:
+            return self.feasibility_estimator
+        if self.training_source is None:
+            raise ValueError("No fitted support or original training-source callback")
+        import json
+        from pathlib import Path
+        import cloudpickle
+        from nodefield.utils.artifact_io import load_trusted_artifact
+        manifest = json.loads((Path(run)/"manifest.json").read_text())
+        cache = Path(run)/f'graph-support-{manifest["model_sha256"]}.pkl'
+        if cache.exists():
+            with cache.open("rb") as stream:
+                self.feasibility_estimator = load_trusted_artifact(stream)
+        else:
+            fitted = self.fit_feasibility(self.training_source(provenance), verbose=verbose)
+            if not provenance.get("streaming") and fitted.training_count != provenance["train_count"]:
+                self.feasibility_estimator = None
+                raise RuntimeError("Original training split is no longer available")
+            from tempfile import NamedTemporaryFile
+            with NamedTemporaryFile(dir=cache.parent, delete=False) as stream:
+                temp = Path(stream.name)
+                cloudpickle.dump(fitted, stream)
+            temp.replace(cache)
+        return self.feasibility_estimator
+
+    def make_generic_decoder(self):
+        return self.decoder
+
+    def make_deduplicator(self):
+        return IsomorphicGraphDeduplicator()
+
+    def optimization_space(self, model, seeds, settings):
+        return GraphStudySearchSpace(model, seeds, settings)
+
+    def evaluate(self, q, candidate):
+        if self.evaluator is None:
+            return {}
+        return self.evaluator(self, q, candidate)
+
+
+class GraphStudySearchSpace(LabelledGraphSpace):
+    """Shared persistent edits, identity and condition-space proposals."""
+    supports_global = True
+
+    def __init__(self, model, seeds, settings):
+        study = model.domain_adapter
+        super().__init__(model, seeds, settings, node_labels=study.node_labels, edge_labels=study.edge_labels)
+        self.supports_global = study.condition_provider.observed or (model.context is not None and model.context.mode != "sum")
+
+    def describe(self, graphs):
+        import torch
+        study = self.model.domain_adapter
+        q = None
+        if study.condition_provider.observed:
+            q = study.descriptor(graphs)
+        elif self.supports_global:
+            rows = study.embeddings(graphs)
+            x = np.zeros((len(rows), max(map(len, rows)), study.node_dim), np.float32)
+            mask = np.zeros(x.shape[:2],bool)
+            for i,r in enumerate(rows):
+                x[i,:len(r)] = r; mask[i,:len(r)] = True
+            with torch.no_grad():
+                q = self.model.context.predict(torch.as_tensor(x,device=self.model.device),
+                    torch.as_tensor(mask,device=self.model.device),target_dim=study.condition_dim).cpu().numpy()
+        if q is not None and self.settings.surrogate != "generic":
+            return GraphDescription(q, q)
+        structure = self.structural_features(graphs)
+        if q is None:
+            return GraphDescription(structure)
+        # Balance the topology and condition blocks.
+        scale = np.linalg.norm(q, axis=1, keepdims=True) / np.maximum(
+            np.linalg.norm(structure, axis=1, keepdims=True), 1e-12)
+        return GraphDescription(np.column_stack((q, .7 * scale * structure)), q)
+
+    def cosine_prior(self, features):
+        study = self.model.domain_adapter
+        return self.repair_condition(np.asarray(features)[:study.condition_dim])
+
+    def perturb_condition(self, condition, rng):
+        study = self.model.domain_adapter
+        q = np.asarray(condition, dtype=np.float32).copy()
+        i = int(rng.integers(len(q)))
+        q[i] += rng.normal(0., .05 * max(study.condition_upper[i] - study.condition_lower[i], 1e-6))
+        return q
+
+    def repair_condition(self, condition):
+        study = self.model.domain_adapter
+        q = np.clip(np.asarray(condition,dtype=np.float32),study.condition_lower,study.condition_upper)
+        if study.condition_repair is not None:
+            q = study.condition_repair(q, self.min_nodes, self.max_nodes)
+            if q is None:
+                return None
+        try:
+            p = study.plan(q[None])
+            return q if self.min_nodes <= p.node_counts[0] <= self.max_nodes else None
+        except ValueError:
+            return None

@@ -208,13 +208,14 @@ class _SeededDeduplicator:
 
     def __init__(self, factory, prior):
         self.index = factory()
-        self.index.fit([p.graph for p in prior])
-        self.prior_index = self.index.index.copy()
+        self.prior_graphs = [p.graph for p in prior]
+        self.index.fit(self.prior_graphs)
 
     def fit(self, graphs):
-        # Only hash the newly accepted graphs of this request again.
-        self.index.fit(graphs)
-        self.index.index.update(self.prior_index)
+        # Use the public deduplicator contract instead of assuming its index
+        # is a set of chemical identities. Exact typed isomorphism uses a
+        # different index representation and must allocate unique keys.
+        self.index.fit([*self.prior_graphs, *graphs])
         return self
 
     def filter(self, graphs):

@@ -257,6 +257,10 @@ class ArtificialStudy:
                 self.plan.stable_edge_inventory if requested_edges is None else requested_edges))
         return self.plan
 
+    def make_deduplicator(self):
+        from nodefield.optimization.spaces import IsomorphicGraphDeduplicator
+        return IsomorphicGraphDeduplicator()
+
     def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
         """Fit positive structural support, independent of conditioning semantics."""
         from .feasibility import fit_artificial_feasibility

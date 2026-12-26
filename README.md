@@ -72,8 +72,14 @@ unified API and rendered artificial/molecular graphs. [Notebook 02](notebooks/02
 and [Notebook 03](notebooks/03_molecular_conditioning.ipynb)
 give the detailed general-conditioning experiments. [Notebook 08](notebooks/08_abstract_structure_conditioning.ipynb) shows interchangeable AbstractGraph node transformers, learned opaque conditioning, and matched structural-prior results.
 
-For new training, use [molecular 02/03](notebooks/molecular/) or
-[artificial 01](notebooks/artificial/01_train.ipynb). Both use the same fitted NodeField pipeline and produce a common run archive. In artificial 01, `NUM_CYCLES = range(1, 4)` varies the number of fused rings independently of their size; the requested vector is `[cycle_size, path_length, branching_factor, branch_length, num_cycles]`. Older four-coordinate checkpoints remain single-cycle models.
+For new training, use [molecular 02](notebooks/molecular/02_train_zinc.ipynb) or
+[artificial 01](notebooks/artificial/01_train.ipynb). They use the same
+`GraphStudy` and identical preparation, fit and save cells. The data,
+conditioning provider, node representation, context reconstruction, inventory
+and feasibility decomposition are explicit parameters. Streaming is a data
+setting in molecular 02. Generation follows the matched
+[artificial 02](notebooks/artificial/02_generate.ipynb) and
+[molecular 04](notebooks/molecular/04_generate.ipynb) notebooks. In artificial 01, `NUM_CYCLES = range(1, 4)` varies the number of fused rings independently of their size; the requested vector is `[cycle_size, path_length, branching_factor, branch_length, num_cycles]`. Older four-coordinate checkpoints remain single-cycle models.
 The preferred artificial training notebook uses the structural AbstractGraph
 node representation (47% lower matched grammar error than NSPPK).
 Both generation notebooks enable [node-local feasibility repair](docs/ARCHITECTURE.md#feasibility-aware-decoding).

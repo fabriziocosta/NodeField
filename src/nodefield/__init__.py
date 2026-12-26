@@ -29,6 +29,8 @@ _EXPORT_GROUPS = {
     ),
     "context.deepsets_cache": ("CachedDeepSetsInference",),
     "reconstruction.typed_reconstruction": ("GenericTypedDecoder",),
+    "experiments.graph_study": ("GraphStudy", "NSPPKCondition", "MetadataCondition"),
+    "representation.graph_support": ("FeasibilityDecomposition",),
     "reconstruction.direct_graph_decoder": ("connected_probability_initialization",),
     "reconstruction.graph_denoiser": ("ConditionalGraphDenoiser",),
     "reconstruction.graph_reencoding": (

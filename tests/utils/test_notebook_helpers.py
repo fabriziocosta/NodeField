@@ -197,7 +197,7 @@ def test_molecular_training_notebooks_preview_training_before_fit():
         def previews_training(source):
             for call in ast.walk(ast.parse(source)):
                 if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
-                        and call.func.id == "show_molecular_training" and call.args):
+                        and call.func.id in ("show_molecular_training", "PREVIEW") and call.args):
                     if ast.unparse(call.args[0]) == "corpus.train()":
                         return True
             return False
@@ -281,3 +281,22 @@ def test_report_draws_invalid_graph_with_independent_feasibility_status():
     assert _molecule_for_report(row).GetNumAtoms() == 4
     assert show_conditioned_molecules({"reference_smiles": "CCO", "reference_nodes": 3,
                                        "rows": [row]}, n_cols=2) is not None
+
+
+def test_shared_notebooks_differ_only_in_config_and_data_cells():
+    def cells(name):
+        return ["".join(c["source"]) for c in json.loads((NOTEBOOK_ROOT/name).read_text())["cells"]
+                if c["cell_type"] == "code"]
+    a, m = cells("artificial/01_train.ipynb"), cells("molecular/02_train_zinc.ipynb")
+    assert len(a) == len(m) == 8
+    # bootstrap, data preview, construction, fitting and saving are identical
+    for i in (0, 2, 5, 6, 7):
+        assert a[i] == m[i]
+    for source in (a[3], m[3]):
+        for name in ("CONDITION_PROVIDER", "NODE_REPRESENTATION", "CONTEXT_RECONSTRUCTION",
+                     "NODE_DECOMPOSITION", "FEASIBILITY_DECOMPOSITIONS", "SUPPLIED_COUNTS"):
+            assert name in source
+    a, m = cells("artificial/02_generate.ipynb"), cells("molecular/04_generate.ipynb")
+    assert len(a) == len(m) == 7
+    for i in (0, 2, 5, 6):
+        assert a[i] == m[i]

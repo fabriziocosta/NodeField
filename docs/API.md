@@ -529,6 +529,54 @@ molecular generation notebook switches automatically. Learned structural
 support alone guides repair and gates acceptance. RDKit validity is measured
 after generation, so a learned false positive is visible rather than excluded.
 
+## Configurable GraphStudy and identical notebooks
+
+The maintained training notebooks use a single study class. The data cell
+constructs a `Corpus` and an example-to-graph conversion. Separate settings
+select the external condition, node representation, reverse readout, inventory
+and feasibility decomposition:
+
+```python
+from nodefield import GraphStudy, NSPPKCondition, FeasibilityDecomposition
+from abstractgraph.operators import neighborhood, cycle
+from nodefield.representation.graph_support import labeled_three_edge_paths
+
+study = GraphStudy(
+    to_graph=to_graph,                  # source example → labeled NetworkX graph
+    condition_provider=NSPPKCondition(), # or MetadataCondition(getter)
+    node_labels=node_labels, edge_labels=edge_labels,
+    node_representation="nsppk",         # or "abstract" plus node_transformer
+    node_scaling="standard",
+    feedback="direct",                   # "auto", "learned", "hybrid"
+    supplied_counts=None,                # optional exact N/E callback
+    learn_node_inventory=True, learn_edge_inventory=True,
+    enforce_node_inventory=None, enforce_edge_inventory=None,  # learn stability
+    inventory_fit_limit=None,            # cap independently of representation fit
+    feasibility_decompositions=[
+        FeasibilityDecomposition("local", neighborhood(radius=1)),
+        FeasibilityDecomposition("rings", cycle()),
+        FeasibilityDecomposition("path3", labeled_three_edge_paths),
+    ],
+    feasibility_unlabeled=False,
+    evaluator=independent_evaluator,
+    training_source=original_training_source,
+)
+# Choose context_mode="sum", "linear", or "nonlinear" in ExperimentConfig.
+model, batches = prepare_experiment(study, corpus, config)
+```
+
+`MetadataCondition` reads any external vector from the graph example.
+`NSPPKCondition` is a computable external graph descriptor; its rooted sum is
+verified before using exact-sum context reconstruction. The node representation
+and context mode are independent: either domain can use rooted NSPPK or a
+provided AbstractGraph node transformer with a learned readout.
+
+All feasibility decomposition operators learn positive support, with an
+optional unlabeled transform. The estimator, vocabulary, condition provider,
+inventory and representation are persisted with the model. Reporting does not
+gate the generator. The shared [training and generation workflows](ARCHITECTURE.md#configurable-study-and-notebook-boundary)
+are the recommended starting point for new domains.
+
 ## Further workflows
 
 The maintained public generation API is `NodeField` with a joint

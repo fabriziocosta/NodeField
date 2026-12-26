@@ -16,20 +16,7 @@ from nodefield.representation.structural_feasibility import StructuralFeasibilit
 PATH_LEVEL = "path3"
 
 
-def three_edge_paths(graph):
-    """Enumerate every unoriented simple three-edge path by its middle edge."""
-    return [[(a, b), (b, c), (c, d)]
-            for b, c in graph.edges()
-            for a in graph.neighbors(b) if a != c
-            for d in graph.neighbors(c) if d != b and d != a]
-
-
-def labeled_three_edge_paths(abstract_graph):
-    """Materialize edge-induced paths, preserving node and edge labels."""
-    from abstractgraph.operators import apply_local_edge_decomposition
-    return apply_local_edge_decomposition(
-        abstract_graph, three_edge_paths, source_operator=labeled_three_edge_paths,
-        params={"number_of_edges": 3}, skip_empty=True)
+from nodefield.representation.graph_support import three_edge_paths, labeled_three_edge_paths
 
 
 class MolecularFeasibilityEstimator(StructuralFeasibilityEstimator):
