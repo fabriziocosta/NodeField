@@ -36,7 +36,79 @@ Molecular relative L2 is computed among decoded candidates, with decode
 coverage reported separately.
 
 The [executed notebook](../../notebooks/experiments/11_embedding_dimension.ipynb)
-will contain the full tables, uncertainty and sampled graphs.
+contains the full tables, query-cluster uncertainty and sampled graphs.
+
+## Initial matched sweep: five widths in both domains
+
+All ten arms completed, decoding every one of 192 held-out proposals per arm.
+
+### Molecular graphs
+
+| SVD width | Actual node dim | Node energy retained | Graph energy retained | True-node L2 ↓ | Generated L2 ↓ | Best-of-three L2 ↓ | Raw RDKit valid | Any valid / 3 | Raw support pass |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 16 | 34.8% | 84.8% | .553 | .591 | .552 | 40.1% | 71.9% | 10.9% |
+| 16 | 32 | 38.0% | 85.9% | .488 | .599 | .566 | 32.3% | 59.4% | 7.8% |
+| 32 | 64 | 41.3% | 86.9% | .473 | .598 | .560 | 30.7% | 59.4% | 8.3% |
+| 64 | 128 | 45.5% | 88.3% | .498 | .606 | .564 | 40.1% | 70.3% | 8.9% |
+| 128 | 256 | 51.4% | 89.8% | .506 | .616 | .573 | 43.8% | 73.4% | 7.8% |
+
+The larger representation retains much more local feature energy, but
+the field does not automatically learn to generate its higher-dimensional
+node states. The true-embedding intervention has its lowest L2 at width 32,
+while the best generated L2 and best-of-three error occur at width 8. Head
+edge average precision on observed versus generated nodes changes from
+.857/.377 at width 32 to .849/.233 at width 128. Increasing width therefore
+does not monotonically improve the downstream condition match.
+
+Compared with width 32, width 128 has +13.0 percentage points RDKit validity
+(95% paired query-bootstrap interval +3.1 to +22.4) and **worse** mean NSPPK
+L2 by .018 (interval +.006 to +.030). Width 8's validity advantage of +9.4
+points has interval −1.6 to +19.8; its L2 difference −.008 has interval
+−.019 to +.003. Do not call the latter a confirmed improvement without
+the larger-data experiment. The shape of this tradeoff also illustrates
+why mere chemical validity is not enough.
+
+### Artificial graphs
+
+| SVD/node width | Node energy retained | True-node grammar error ↓ | Generated grammar error ↓ | Best of three ↓ | Raw exact grammar | Any exact / 3 | Raw support pass |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 98.4% | .703 | 11.964 | 8.609 | 39.6% | 51.6% | 41.1% |
+| 16 | 99.4% | .656 | 9.635 | 6.438 | 45.3% | 57.8% | 45.3% |
+| 32 | 99.8% | .016 | 11.156 | 7.891 | 50.5% | 62.5% | 50.5% |
+| 64 | 100.0% | .656 | 9.615 | 3.891 | 45.3% | 59.4% | 45.3% |
+| 128 | 100.0% | .156 | 8.417 | 4.359 | 46.4% | 57.8% | 46.4% |
+
+Nearly all raw feature energy is already preserved at small widths, which
+does not mean every discriminative structural detail is preserved. Width
+128 reduces mean grammar error by 2.74 versus 32 (95% interval −5.29 to
+−.31); width 32 has the highest exact-match rate. Width 8 loses 10.9
+percentage points exact grammar compared with 32 (−18.8 to −3.1). The
+true-embedding control remains close to perfect across widths, showing
+that the main residual error is the field, not representational compression.
+
+### Efficiency and model selection
+
+| Width | Molecular neural training (s) | Artificial neural training (s) | Molecular neural proposal (s / 192) | Artificial neural proposal (s / 192) |
+|---:|---:|---:|---:|---:|
+| 8 | 73.2 | 89.1 | .650 | 1.026 |
+| 16 | 79.9 | 94.5 | .195 | .893 |
+| 32 | 92.8 | 115.7 | .267 | .602 |
+| 64 | 93.9 | 106.1 | .181 | .774 |
+| 128 | 125.4 | 151.8 | .758 | .996 |
+
+The training time includes anchor, flow and head adaptation; representation
+and context preparation, MILP decoding and feasibility scoring are separate.
+Wall times are approximate under concurrent Mac workloads. The widest
+models require extra training, with no uniform quality advantage. Fixed
+hidden width and update count intentionally control the current architecture;
+a wider hidden network or additional iterations might exploit higher
+dimensional representations better.
+
+Validation mean error selects width 8 for molecules (.568 versus .596 at
+32) and width 16 for artificial graphs (9.266 versus 11.234 at 32), retaining
+roughly comparable validation validity/exactness. The validation set has
+only 32 queries, so use an independent confirmation instead of changing the
+production default from this single sweep.
 
 ## Does NSPPK implicitly encode oxygen rings?
 
