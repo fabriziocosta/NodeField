@@ -24,7 +24,9 @@ import torch
 from nodefield.context.context_reconstruction import ContextReconstruction, ContextReconstructionSettings, LinearContextEstimator
 from nodefield.context.node_set_condition import NodeSetConditionEstimator
 from nodefield.generation.joint_set import ConditionalJointSet, slot_labels
-from nodefield.pipeline import NodeField, PipelineSettings, EncodedBatch, GraphCandidate, TrainingSettings, GenerationSettings
+from nodefield.pipeline import NodeField
+from nodefield.settings import PipelineSettings, TrainingSettings, GenerationSettings
+from nodefield.contracts import EncodedBatch, GraphCandidate
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 from nodefield.utils.artifact_io import load_trusted_artifact
 

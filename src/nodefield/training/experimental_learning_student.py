@@ -8,7 +8,8 @@ import numpy as np
 import torch
 
 from nodefield.generation.joint_set import slot_labels
-from nodefield.pipeline import EncodedBatch, joint_training_loss
+from nodefield.contracts import EncodedBatch
+from nodefield.training.loss import joint_training_loss
 from nodefield.training.early_stopping import EarlyStopping
 from nodefield.training.node_matching import align_node_sets
 from nodefield.training.experimental_learning_types import ExperimentalExample

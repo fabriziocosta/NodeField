@@ -13,7 +13,8 @@ import time
 import numpy as np
 import torch
 
-from nodefield.pipeline import EncodedBatch, joint_training_loss
+from nodefield.contracts import EncodedBatch
+from nodefield.training.loss import joint_training_loss
 from nodefield.training.experimental_learning_types import (
     ExperimentalLearningSettings, ExperimentalExample, ExperimentalRound, ExperimentalLearningResult,
 )

@@ -301,7 +301,7 @@ def typed_prior_search(
 
 
 from dataclasses import dataclass
-from nodefield.pipeline import NodeProposal, GraphCandidate
+from nodefield.contracts import NodeProposal, GraphCandidate
 
 
 @dataclass(frozen=True)

@@ -11,7 +11,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.optimize import Bounds, linear_sum_assignment
 from rdkit import Chem, rdBase
 from nodefield.domains.molecular.features import BONDS, ELEMENTS, MAX_VALENCE, typed_graph
-from nodefield.pipeline import RequestPlan, GraphCandidate, NodeProposal
+from nodefield.contracts import RequestPlan, GraphCandidate, NodeProposal
 
 BOND_TYPES = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE}
 

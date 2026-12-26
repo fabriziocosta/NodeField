@@ -6,7 +6,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler, PolynomialFeatures
 from nodefield.generation.learned_inventory import _round_total
-from nodefield.pipeline import RequestPlan
+from nodefield.contracts import RequestPlan
 
 
 def _stable_category_counts(q, inventory):

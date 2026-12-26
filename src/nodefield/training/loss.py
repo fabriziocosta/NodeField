@@ -1,0 +1,77 @@
+"""Shared permutation-invariant node-field training objectives."""
+from __future__ import annotations
+from dataclasses import dataclass
+import torch
+from nodefield.contracts import EncodedBatch
+from nodefield.settings import TrainingSettings
+from nodefield.generation.joint_set import graph_balanced_mse
+from nodefield.training.node_matching import align_node_sets
+from nodefield.reconstruction.typed_graph_head import typed_loss
+
+@dataclass(frozen=True)
+class TrainingLoss:
+    total: torch.Tensor
+    node: torch.Tensor
+    graph: torch.Tensor
+    context: torch.Tensor
+    nodes: torch.Tensor
+    mask: torch.Tensor
+
+
+
+def joint_training_loss(
+    backbone,
+    head,
+    batch: EncodedBatch,
+    *,
+    settings: TrainingSettings,
+    context=None,
+    head_transform=None,
+    context_mode_override=None,
+):
+    """Shared Hungarian-matched, graph-balanced objective for both domains."""
+    mode = (
+        context_mode_override
+        if context_mode_override is not None
+        else (None if context is None else context.mode)
+    )
+    z, mask = backbone(
+        batch.q,
+        batch.goal,
+        batch.node_counts,
+        batch.edge_counts,
+        batch.inventory,
+        batch.slots,
+        context_reconstruction=mode,
+    )
+    x, l, a = align_node_sets(
+        z,
+        batch.nodes,
+        batch.labels,
+        batch.adjacency,
+        batch.slots,
+        batch.node_counts,
+        settings.type_weight,
+        target_groups=batch.target_groups,
+    )
+    node = graph_balanced_mse(z, x, mask)
+    zero = node.new_zeros(())
+    graph = (
+        typed_loss(head, z if head_transform is None else head_transform(z), batch.q, mask, l, a)
+        if settings.graph_weight
+        else zero
+    )
+    reverse = zero
+    if settings.reverse_weight:
+        if context is None or batch.reverse_target is None:
+            raise ValueError("Reverse loss requires a fitted map and context targets")
+        reverse = context.loss(z, mask, batch.reverse_target)
+    return TrainingLoss(
+        node + settings.graph_weight * graph + settings.reverse_weight * reverse,
+        node,
+        graph,
+        reverse,
+        z,
+        mask,
+    )
+

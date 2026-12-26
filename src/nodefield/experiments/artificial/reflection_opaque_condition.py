@@ -24,7 +24,7 @@ from sklearn.decomposition import TruncatedSVD
 from nodefield.domains.artificial.study import ArtificialStudy
 from nodefield.experiments.artificial.reflection_abstract_node_model import corpus_from_manifest
 from nodefield.study.runner import Corpus,ExperimentConfig,prepare_experiment,prepare_validation_batches
-from nodefield.pipeline import TrainingSettings,GenerationSettings
+from nodefield.settings import TrainingSettings, GenerationSettings
 from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
 
 

@@ -7,7 +7,7 @@ from numbers import Integral
 import math
 import numpy as np
 
-from nodefield.pipeline import GraphCandidate
+from nodefield.contracts import GraphCandidate
 from nodefield.training.feasibility_exploration import FeasibilityGuidance
 
 

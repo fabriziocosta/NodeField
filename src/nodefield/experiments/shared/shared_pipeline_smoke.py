@@ -12,13 +12,9 @@ import torch
 import networkx as nx
 from nodefield.domains.artificial.adapter import ArtificialRequestPlanner, GenericTypedDecoder
 from nodefield.domains.molecular.adapter import make_generic_molecular_decoder, ELEMENTS
-from nodefield.pipeline import (
-    NodeField,
-    PipelineSettings,
-    TrainingSettings,
-    RequestPlan,
-    EncodedBatch,
-)
+from nodefield.pipeline import NodeField
+from nodefield.settings import PipelineSettings, TrainingSettings
+from nodefield.contracts import RequestPlan, EncodedBatch
 from nodefield.generation.joint_set import ConditionalJointSet, slot_labels
 from nodefield.reconstruction.typed_graph_head import TypedGraphHead
 

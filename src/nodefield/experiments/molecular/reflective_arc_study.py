@@ -17,7 +17,8 @@ import torch
 
 from nodefield.domains.molecular.study import molecular_corpus
 from nodefield.study.runner import ExperimentConfig, _batch
-from nodefield.pipeline import GenerationSettings, NodeField, TrainingSettings
+from nodefield.settings import GenerationSettings, TrainingSettings
+from nodefield.pipeline import NodeField
 
 
 def nearby_arcs(conditions, count, seed, *, min_cosine=.55, max_cosine=.97):

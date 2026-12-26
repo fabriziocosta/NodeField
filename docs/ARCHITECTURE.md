@@ -250,7 +250,10 @@ rationale and controlled evaluation.
 
 | Component | Source module |
 |---|---|
-| Public orchestration and typed contracts | `pipeline.py` |
+| Public façade | `pipeline.py` |
+| Contracts and configuration | `contracts.py`, `settings.py` |
+| Train and validate | `training/fit.py`, `training/loss.py` |
+| Bounded sampling and persistence | `generation/sampling.py`, `model_io.py` |
 | Joint node generation and exact matching | `generation/`, `training/node_matching.py` |
 | Reverse context map and correction | `context/` |
 | Typed graph head and shared solver | `reconstruction/` |

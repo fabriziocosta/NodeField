@@ -19,7 +19,7 @@ import numpy as np
 import torch
 
 from nodefield import NodeField, FeasibilityGuidance, ExperimentalLearningSettings, sample_nearby_interpolations
-from nodefield.pipeline import GraphCandidate
+from nodefield.contracts import GraphCandidate
 from nodefield.domains.molecular.features import typed_graph
 from nodefield.training.experimental_learning_types import ExperimentalExample
 from nodefield.training.experimental_learning_teacher import _initialize_worker, _snapshot

@@ -27,7 +27,7 @@ from nodefield.study.runner import (
 from nodefield.experiments.shared.reflection_study_evaluation import (
     evaluate_stages, summarize, paired_comparison,
 )
-from nodefield.pipeline import GenerationSettings, TrainingSettings
+from nodefield.settings import GenerationSettings, TrainingSettings
 from nodefield.representation.abstract_structure_nodes import labeled_abstract_node_transformer
 
 

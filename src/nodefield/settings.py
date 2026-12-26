@@ -1,0 +1,70 @@
+"""Validated configuration for the NodeField pipeline."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+import math
+import numpy as np
+from nodefield.context.context_reconstruction import ContextReconstructionSettings
+from nodefield.training.feasibility_learning import FeasibilityLearningSettings
+
+@dataclass(frozen=True)
+class TrainingSettings:
+    head_steps: int = 200
+    node_steps: int = 1000
+    learning_rate: float = 1e-3
+    graph_weight: float = 0.035
+    reverse_weight: float = 0.0
+    type_weight: float = 0.0
+    gradient_clip: float = 2.0
+    seed: int = 914
+    patience: int | None = None
+    validation_interval: int = 50
+    min_delta: float = 1e-4
+    restore_best: bool = True
+    feasibility_learning: FeasibilityLearningSettings | None = None
+
+    def __post_init__(self):
+        if self.patience is not None and self.patience < 1:
+            raise ValueError("patience must be positive or None")
+        if self.validation_interval < 1 or not math.isfinite(self.min_delta) or self.min_delta < 0:
+            raise ValueError("Invalid validation interval or minimum improvement")
+        if min(self.head_steps, self.node_steps) < 0 or self.learning_rate <= 0:
+            raise ValueError("Invalid training schedule")
+        if (
+            min(self.graph_weight, self.reverse_weight, self.type_weight) < 0
+            or self.gradient_clip <= 0
+        ):
+            raise ValueError("Invalid training loss weight")
+        if isinstance(self.feasibility_learning, dict):
+            object.__setattr__(self, "feasibility_learning",
+                               FeasibilityLearningSettings(**self.feasibility_learning))
+        if self.feasibility_learning is not None and self.feasibility_learning.warmup_steps >= self.node_steps:
+            raise ValueError("Feasibility warm-up must leave at least one node-training step")
+
+
+
+@dataclass(frozen=True)
+class GenerationSettings:
+    draws: int = 1
+    seed: int = 914
+    refine_rounds: int = 0
+    latent_noise: float = 0.0
+    draw_dropout: bool = True
+    use_feasibility: bool = False
+    deduplicate: bool = False
+    feasibility_repair_budget: int = 0
+
+    def __post_init__(self):
+        if self.draws < 1 or self.refine_rounds < 0 or self.latent_noise < 0:
+            raise ValueError("Invalid generation budget")
+        if (isinstance(self.feasibility_repair_budget, bool) or
+                not isinstance(self.feasibility_repair_budget, (int, np.integer)) or self.feasibility_repair_budget < 0):
+            raise ValueError("feasibility_repair_budget must be a nonnegative integer")
+
+
+
+@dataclass(frozen=True)
+class PipelineSettings:
+    context: ContextReconstructionSettings | None = None
+    training: TrainingSettings = field(default_factory=TrainingSettings)
+    generation: GenerationSettings = field(default_factory=GenerationSettings)
+

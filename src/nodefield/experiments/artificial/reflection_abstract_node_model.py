@@ -26,7 +26,7 @@ from nodefield.domains.artificial.corpus import training_graph
 from nodefield.study.runner import (
     Corpus,ExperimentConfig,prepare_experiment,prepare_validation_batches,
 )
-from nodefield.pipeline import TrainingSettings,GenerationSettings
+from nodefield.settings import TrainingSettings, GenerationSettings
 from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
 
 

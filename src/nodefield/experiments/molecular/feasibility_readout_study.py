@@ -17,7 +17,7 @@ import torch
 from torch import nn
 
 from nodefield import NodeField, ExperimentalLearningSettings
-from nodefield.pipeline import joint_training_loss
+from nodefield.training.loss import joint_training_loss
 from nodefield.training.experimental_learning_student import (
     _batch_to, encode_teacher_batch, _fit_student,
 )

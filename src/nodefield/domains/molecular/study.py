@@ -13,7 +13,7 @@ from sklearn.preprocessing import StandardScaler
 from nodefield.context.condition_feedback import ConditionFeedback, DirectDescriptorFeedback
 from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
 from nodefield.study.runner import Corpus, EncodedGraph
-from nodefield.pipeline import RequestPlan
+from nodefield.contracts import RequestPlan
 from nodefield.representation.nsppk_features import fast_graph_transform
 from .adapter import case_from_mol, molecule_from_graph, make_generic_molecular_decoder
 from .features import typed_graph, ELEMENTS

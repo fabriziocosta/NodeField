@@ -9,7 +9,7 @@ import networkx as nx
 import torch
 
 from nodefield.context.condition_feedback import CandidateFeedbackBatch, ConditionFeedback
-from nodefield.pipeline import GraphCandidate, GraphDecoder, CandidateScorer
+from nodefield.contracts import GraphCandidate, GraphDecoder, CandidateScorer
 from nodefield.reconstruction.graph_denoiser import ConditionalGraphDenoiser
 
 

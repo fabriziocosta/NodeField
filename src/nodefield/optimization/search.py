@@ -81,7 +81,7 @@ def optimize_graphs(
         raise TypeError("oracle must be callable")
     seed = _integer("seed", seed, 0)
     rng = np.random.default_rng(seed)
-    from nodefield.pipeline import GraphCandidate
+    from nodefield.contracts import GraphCandidate
 
     if isinstance(seeds, (nx.Graph, GraphCandidate)):
         seeds = [seeds]

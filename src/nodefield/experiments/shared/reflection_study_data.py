@@ -13,7 +13,7 @@ import numpy as np
 
 from nodefield import NodeField
 from nodefield.study.runner import ExperimentConfig, _batch, _chunks
-from nodefield.pipeline import GenerationSettings, TrainingSettings
+from nodefield.settings import GenerationSettings, TrainingSettings
 
 PINNED_RUNS = {
     "artificial": "artificial/20261224T234143-2e6314",

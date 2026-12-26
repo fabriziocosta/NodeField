@@ -12,7 +12,7 @@ from nodefield.domains.molecular.study import MolecularStudy, molecular_corpus
 from nodefield.study.runner import (
     ExperimentConfig, prepare_experiment, prepare_validation_batches, evaluate_candidates,
 )
-from nodefield.pipeline import TrainingSettings, GenerationSettings
+from nodefield.settings import TrainingSettings, GenerationSettings
 
 
 def compare(csv, output, *, train_count=2048, heldout_count=64, validation_count=128,
