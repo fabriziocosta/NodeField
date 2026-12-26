@@ -124,3 +124,52 @@ def refinement_summary(output,*,error,valid):
             row[f"{split}_any_valid"]=float(group[valid].max().mean())
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def compare_repair_budget(arms,output,*,reference_arm,queries=32,budget=24,seed=1394):
+    """One identical-budget raw draw per held-out request; learned repair only.
+
+    The graph-level metrics are measured on the repaired candidate when the
+    hard Boolean support gate passes; otherwise retain the raw graph for error
+    reporting, with accepted=False. No chemistry oracle guides the search.
+    """
+    from nodefield.generation.feasibility_repair import FeasibilityRepair
+    from tqdm.auto import tqdm
+    output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    protocol,_,_,_,references=_study_data(reference_arm,train_limit=1)
+    references=references[:queries]
+    for name,path in arms.items():
+        model=NodeField.load(Path(path)/'model.pkl',device='cpu')
+        adapter=model.domain_adapter
+        adapter.workers=1
+        transformer=adapter.node_transformer
+        while transformer is not None:
+            for attr in ('workers','n_jobs'):
+                if hasattr(transformer,attr):
+                    setattr(transformer,attr,1)
+            transformer=getattr(transformer,'node_transformer',None)
+        cond=adapter.conditions(references)
+        start=perf_counter()
+        proposals=model.propose(cond,seed=seed)
+        with FeasibilityRepair.resolve(model,budget,model.ensure_feasibility().predict,seed,workers=1) as repair:
+            candidates=repair.decode_many(proposals)
+            rows=[]
+            for i,(q,c) in enumerate(tqdm(zip(cond,candidates),total=len(cond),desc=name)):
+                begin=perf_counter()
+                raw=adapter.evaluate(q,c)
+                raw_feasible=c is not None and bool(repair.keep([c])[0])
+                before=repair.evaluations
+                fixed=repair.recover(q,c) if c is not None and not raw_feasible else None
+                final=fixed if fixed is not None else c
+                row=dict(query=i,raw_feasible=raw_feasible,accepted=raw_feasible or fixed is not None,
+                         repaired=fixed is not None,repair_evaluations=repair.evaluations-before,
+                         repair_seconds=perf_counter()-begin)
+                row.update({f'raw_{k}':v for k,v in raw.items()})
+                row.update(adapter.evaluate(q,final))
+                rows.append(row)
+        pd.DataFrame(rows).to_csv(output/f'{name}.csv',index=False)
+        print(name,dict(seconds=perf_counter()-start,accepted=sum(r['accepted'] for r in rows),
+                       attempts=repair.attempted,scored=repair.evaluations),flush=True)
+    (output/'protocol.json').write_text(json.dumps(dict(arms={k:str(v) for k,v in arms.items()},
+        reference_arm=str(reference_arm),queries=len(references),budget=budget,seed=seed,
+        source=protocol['source']),indent=2))

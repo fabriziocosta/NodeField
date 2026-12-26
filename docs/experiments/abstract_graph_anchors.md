@@ -8,7 +8,7 @@ entire graph, rather than only characterizing its immediate neighborhood.
 
 ## Representation and experimental protocol
 
-For every unordered node pair at graph distance (d=1,ldots,6), add an
+For every unordered node pair at graph distance 1–6, add an
 endpoint-pair feature to both node vectors. Use the distance as an explicit
 feature block. This matters because hashing the induced subgraph of two
 nonadjacent vertices alone cannot distinguish distance two from distance six.
@@ -67,4 +67,74 @@ passes. This is a useful direction, but not yet a reliable improvement
 in feasibility.
 
 The [executed research notebook](../../notebooks/experiments/13_abstract_graph_anchors.ipynb)
-will contain the matched comparisons, interval estimates and rendered candidates.
+contains the matched comparisons, interval estimates and rendered candidates.
+
+## The literal AbstractGraph operator and pair-distance learning
+
+The explicit domain prior for each inclusive interval is
+
+```python
+compose(combination(number_of_elements=(2, 2), distance=(lo, hi)), node())
+```
+
+The representation keeps the mapped singleton labels and, at distance one,
+the induced edge (including its label). We concatenate separate hash blocks
+for each interval. For efficiency the implementation materializes the union
+of pairs once, then assigns each pair to every matching interval; unit tests
+verify exact equality to independently applying the operators, including
+overlapping intervals. The public wrapper is independent of the original
+node decomposition:
+
+```python
+from nodefield import DistancePairNodeTransformer
+
+node_transformer = DistancePairNodeTransformer(
+    original_node_transformer,
+    intervals=((1, 1), (2, 2), (3, 3), (4, 4), (5, 7), (8, 12)),
+    endpoint_context="operator",
+    pair_nbits=8,
+    use_labels=True,
+    use_edge_labels=True,
+)
+```
+
+Both this representation and its exact sum can be supplied to the same
+NodeField graph adapter; the conditioning computation can instead remain
+opaque. No cycle or branching parameter is encoded directly.
+
+The pair-distance auxiliary loss predicts the shortest-path class of every
+unordered pair of nodes from the same symmetric pair context used by the
+edge decoder. Classes are exact distances 1–6 and one overflow class.
+This auxiliary objective is trained on real graphs and during node-field
+training; it does not constrain the MILP to realize the predicted distances.
+It is optional, controlled by `pair_distance_weight` (zero disables it).
+The new head uses only 903 additional parameters at the tested model width.
+
+| Molecular, fixed NSPPK condition | RDKit valid | Learned feasible | Unsupported count ↓ | Actual NSPPK L2 ↓ |
+|---|---:|---:|---:|---:|
+| Local feasibility fragments | 24.5% | 3.1% | 39.27 | .617 |
+| Labels at distances 1–6 | 46.4% | 8.9% | 28.03 | .606 |
+| Literal operators, distances 1–6 | 26.0% | 4.7% | 38.59 | .617 |
+| Literal operators + distance head | 59.9% | 9.4% | 25.58 | .625 |
+| NSPPK embeddings, learned context | 46.9% | 10.4% | 24.09 | .598 |
+
+On the 64 common held-out references, adding the distance head to the
+literal operators increases raw RDKit validity by 33.9 percentage points
+(query-cluster bootstrap 95% interval +26.6 to +42.2) and decreases
+unsupported-fragment count by 13.02 (−18.45 to −7.83). Compared with the
+NSPPK embedding baseline, raw validity improves by 13.0 points (+2.6 to
++24.5), but realized NSPPK L2 increases by .027 (+.012 to +.043).
+Thus the structural representation is a promising alternative, not a
+universal replacement: better validity is not better conditioning fidelity.
+
+A separate inference-only experiment uses 64 additional candidate scores
+to rewire the same raw graph, without changing its node or edge-type
+inventory. Each candidate is scored using negative log edge probability,
+degree agreement and optionally the predicted all-pair distance likelihood.
+The distance weight .75 was selected by independent validation support rate.
+On a new sampling repeat, it increases raw learned support slightly
+(10.9% to 12.0%, versus 10.9% for budget-matched edge-only search) but reduces
+RDKit validity (62.5% to 46.9%, versus 63.0% for edge-only). This is evidence
+against optimising the noisy distance head directly at inference. Its
+stronger role is as a training regularizer. The production decoder is
+unchanged.
