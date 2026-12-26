@@ -17,6 +17,7 @@ def arm_table(arms):
         config=json.loads((arm/'config.json').read_text())
         item.update(experiment=name,arm=str(arm),width=config.get('field_width') or config['width'],layers=config.get('field_layers') or config['layers'],
                     head_width=config['width'],head_layers=max(1,config['layers']-1),
+                    condition_projection_dim=config.get('field_condition_dim') or item['condition_dim'],
                     reverse_weight=config['training'].get('reverse_weight',0.),
                     restore_best=config['training'].get('restore_best',False),
                     neural_seconds=item['anchor_seconds']+item['flow_seconds']+item['adapt_seconds'],
@@ -70,7 +71,8 @@ def learning_history(arms, filename, *, stage='node'):
 
 def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
                               rollout_weight=0., seed=2741, device='mps',
-                              fidelity_margin=.025, validation_draws=3, workers=3):
+                              fidelity_margin=.025, validation_draws=3, workers=3,
+                              learning_rate=None,graph_weight=None,cosine_decay=False):
     """Select training duration on actual held-out *validation* graphs.
 
     The decoder head is frozen, so this isolates the node field. Every
@@ -99,7 +101,9 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
     batches=replay_batches(model,manifest,train,batch_size=128)
     settings=replace(model.settings.training,head_steps=0,node_steps=max(checkpoints),
         seed=seed,patience=None,restore_best=False,feasibility_learning=None,
-        rollout_weight=rollout_weight,rollout_steps=2)
+        rollout_weight=rollout_weight,rollout_steps=2,
+        learning_rate=model.settings.training.learning_rate if learning_rate is None else learning_rate,
+        graph_weight=model.settings.training.graph_weight if graph_weight is None else graph_weight)
     model.settings=replace(model.settings,training=settings)
     model.head.eval().requires_grad_(False)
     optimizer=torch.optim.AdamW([p for p in model.backbone.parameters() if p.requires_grad],
@@ -111,6 +115,7 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
     best_key=None
     best_step=0
     baseline_error=None
+    scheduler=(torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,T_max=max(checkpoints),eta_min=settings.learning_rate*.1) if cosine_decay else None)
     rows=[]
     torch.manual_seed(seed)
     rng=np.random.default_rng(seed)
@@ -157,6 +162,7 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
             result.total.backward()
             torch.nn.utils.clip_grad_norm_(model.backbone.parameters(),settings.gradient_clip)
             optimizer.step()
+            if scheduler is not None:scheduler.step()
             if model.device.type=='mps':torch.mps.synchronize()
             train_seconds+=perf_counter()-start
             bar.update()
@@ -176,6 +182,7 @@ def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
     model.save(output/'model.pkl')
     (output/'selected.json').write_text(json.dumps(dict(initial=str(arm.resolve()),selected_step=best_step,
         validation_fidelity_margin=fidelity_margin,rollout_weight=rollout_weight,seed=seed,
+        learning_rate=settings.learning_rate,graph_weight=settings.graph_weight,cosine_decay=cosine_decay,
         train_count=len(train),validation_count=len(val),test_count=len(test)),indent=2))
     pd.DataFrame(test_rows).to_csv(output/'test.csv',index=False)
     return pd.DataFrame(rows),pd.DataFrame(test_rows)
