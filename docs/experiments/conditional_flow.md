@@ -20,11 +20,15 @@ chemically valid candidates. The direct regression with the same mixed-head
 adaptation remains a strong, simpler baseline. For artificial graphs the two
 adapted approaches are comparable on known conditions; the direct regression
 has stronger results on the small bounded-sampling panel. Neither establishes
-reliable generation on unseen parameter combinations. Keep regression as the
-default rather than automatically replacing existing models.
+reliable generation on unseen parameter combinations. Regression therefore
+remains an important comparison baseline. From 26 December, the maintained
+notebooks default to anchored flow plus mixed-head adaptation in both domains,
+as a research workflow choice rather than a claim of universal superiority.
 
 Four loadable research checkpoints are saved on the Mac, separate from
-the existing production latest runs. In either generation notebook choose:
+the existing production latest runs. The generation notebooks now select
+the most recent saved anchored-flow run automatically. To pin one of the
+research checkpoints explicitly, in either generation notebook choose:
 
     RUN_DIRECTORY = RUN_ROOT / RUN_NAME / "flow-anchored-20261226"
 
@@ -39,8 +43,8 @@ updates. Existing latest pointers were not changed. Both generation notebooks
 and both anchored-training + mixed-head workflows were smoke-tested on Apple
 Metal with Python 3.12.
 
-To train from scratch, set FIELD_MODEL="anchored_flow" and
-ADAPT_HEAD_ON_SAMPLES=True in the corresponding training notebook, or use
+To train from scratch, retain the new defaults FIELD_MODEL="anchored_flow"
+and ADAPT_HEAD_ON_SAMPLES=True in the corresponding training notebook, or use
 the direct class calls `model.fit_flow(...)` and `model.fit_head_on_samples(...)`.
 All remaining parameters, including steps, solver, temperature, and budgets,
 are explicit. The experiments below are the evidence for these decisions.
@@ -155,8 +159,8 @@ independent stochastic repeats over the same 64 test queries:
 
 The molecular anchor provides greater node-set diversity at similar fidelity;
 these paired stochastic repeats do not establish a consistent fidelity win.
-The simple regression remains the default until stronger evidence supports
-a replacement. The optional `NodeField.fit_flow` method trains an anchored
+The simple regression remains a comparison baseline. The `NodeField.fit_flow`
+method, now used by default in the workflow notebooks, trains an anchored
 flow with the existing fitted decoder and representation.
 
 ## Matched head adaptation and temperature selection
@@ -275,8 +279,9 @@ In the four-request adapted artificial bounded-sampling panel regression
 returned 16/16 graphs (15 grammar-valid) in 15.9 seconds, with 160 scored
 repair edits. The anchored flow returned 12/16 (10 grammar-valid) in 22.1
 seconds with 416 edits. This small practical test reverses the anchor's
-earlier win over a non-adapted regression head, so there is no basis for
-making the flow the artificial default.
+earlier win over a non-adapted regression head, so the evidence does not
+establish the flow as a superior artificial generator. The new notebook
+default is intended to facilitate further controlled studies.
 
 ### Independent unseen-condition diagnosis and decoder adaptation
 

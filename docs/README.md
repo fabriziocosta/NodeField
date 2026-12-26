@@ -11,6 +11,8 @@ Read the numbered documents in order, or jump to the one relevant to your work.
 | [05 · Optimization](05_optimization.md) | Finding better graphs under a scalar oracle and a finite evaluation budget. |
 
 For executable usage, start with the [five maintained notebooks](../notebooks/README.md).
+The default workflow is a joint regression anchor, conditional equivariant
+flow, and sampled-node graph-head adaptation.
 Current research: [error sources](experiments/error_sources.md),
 [reconstruction supervision](experiments/reconstruction_supervision.md), and
 [conditional flow matching](experiments/conditional_flow.md).

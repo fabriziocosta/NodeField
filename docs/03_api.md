@@ -306,7 +306,7 @@ attention heads and slot vocabulary as the regression field, plus the flow
 integration settings. The Gaussian prior's coordinate statistics are fitted
 on training node embeddings by the standard experiment preparation.
 
-For an experimental anchored source, call `flow.set_anchor(fitted_field.backbone, noise_scale=.5)`
+For an anchored source, call `flow.set_anchor(fitted_field.backbone, noise_scale=.5)`
 on a compatible flow with global prior before training it. The fitted point field is
 frozen, and the particles are independently assigned to its predicted centers
 within categories. This remains a joint flow, not an autoregressive generator.
@@ -347,6 +347,13 @@ and support estimator. Mixed examples are cached once; node-only inference
 does not evaluate the graph head to generate the cache. Only the typed
 head changes. An independent validation mixture can be used for early
 stopping. The normal training notebooks expose these options through
-`FIELD_MODEL="anchored_flow"` and `ADAPT_HEAD_ON_SAMPLES`, with both
-additional stages optional. See [the flow study](experiments/conditional_flow.md)
-for measured outcomes and limitations.
+`FIELD_MODEL="anchored_flow"` and `ADAPT_HEAD_ON_SAMPLES=True`, now the
+defaults in both domains. The initial ExperimentConfig uses a regression
+field because the anchor must first be fitted; the dataset provenance in
+the saved manifest identifies the final field. Four Euler steps, anchor
+noise 0.5 and temperatures 1.0 (molecular) / 0.25 (artificial) are the notebook
+defaults. The standalone API remains explicit: use the calls above to enable
+these stages. Both generation notebooks select the most recent saved
+matching field by default, without silently accepting a regression checkpoint.
+See [the flow study](experiments/conditional_flow.md) for measured outcomes
+and limitations.

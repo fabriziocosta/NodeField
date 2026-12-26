@@ -8,10 +8,24 @@ Use Python 3.12 (the `py312` kernel on the research Mac). The five current noteb
 4. [Generate artificial graphs](04_generate_artificial.ipynb)
 5. [Optimize: needle in the haystack](05_needle_in_haystack.ipynb)
 
-Train a fresh v5 model before generating. Models and manifests are saved in
-`.artifacts/runs/`; ZINC uses `.artifacts/datasets/zinc/zinc.csv`.
-The training notebooks expose the same configuration and fitting cells;
-only data, representation and domain settings differ.
+Models and manifests are saved in `.artifacts/runs/`; ZINC uses
+`.artifacts/datasets/zinc/zinc.csv`. The training notebooks share the same
+configuration and fitting cells. Their default is `FIELD_MODEL = 'anchored_flow'`:
+fit the joint regression anchor, train a four-step Euler flow around it, and
+adapt the typed graph head on a 50/50 mixture of real and sampled embeddings
+(`ADAPT_HEAD_ON_SAMPLES = True`). The sampling temperature is 1.0 for molecules
+and 0.25 for artificial graphs. Both training stages and adaptation budgets
+are explicit. Direct regression and pure flow are comparison options.
+
+The generation notebooks and needle optimization select the most recent
+saved run of the requested `FIELD_MODEL` (anchored flow by default). A fresh
+anchored training run is selected automatically; if the latest registered run
+is a different variant, the matching saved research run can be used instead.
+On a new checkout without a matching checkpoint, train first or specify
+`RUN_DIRECTORY` explicitly. The selected checkpoint's own solver, steps and
+temperature are retained unless overwritten by the generation settings.
+See the [flow experiments](../docs/experiments/conditional_flow.md) for evidence
+and limitations.
 
 Current research diagnostics (separate from the five main workflow notebooks):
 

@@ -2,7 +2,7 @@
 
 ## NodeField as an architecture of constructive intelligence
 
-**Research white paper · 25 December 2026**
+**Research white paper · 25 December 2026, revised 26 December 2026**
 
 ### Abstract
 
@@ -30,8 +30,12 @@ agnostic about how its conditioning vector was computed.
 This paper develops these principles as a coherent philosophy, using
 artificial and molecular graph generation as test beds. It distinguishes the
 architecture we aspire to from the mechanisms already established empirically.
-In particular, the evidence currently favors better structural representations
-over self-distillation of partially corrected examples.
+The latest realization is a stochastic, permutation-equivariant conditional
+vector field learned by flow matching. It treats an intention as a constraint
+on a distribution of possible configurations rather than a demand for a single
+average configuration. The evidence favors better structural representations
+over self-distillation of partially corrected examples; stochastic refinement
+and decoder adaptation offer an additional route to improvement.
 
 ## 1. Generation as the realization of an intention
 
@@ -160,19 +164,35 @@ They are not yet the vertices and edges of a realized graph. A field
 operates on the entire collection, allowing each embedding to change in
 light of the others and the original condition.
 
-For a hypothetical iterative field, this can be expressed schematically as
+A conditioning vector commonly admits more than one realization. A point
+regressor may predict an average of incompatible structures: in a simple
+example, the average of two distinct two-node arrangements may lie between
+both valid arrangements. More examples can help estimate the conditional
+distribution, but cannot remove intrinsic ambiguity in the intention.
+The constructive task is therefore to sample a coherent configuration, not
+necessarily to predict its conditional mean.
+
+The current stochastic realization is a conditional vector field:
 
 ```text
-Z(t+1) = F(Z(t), q)
+dZ/dt = V(Z(t), t, q)
 ```
 
-with a shared rule that processes the collection jointly. A field respecting
-the symmetry of the problem should have a corresponding equivariance:
-permuting the input nodes should permute the output nodes, without changing
-the meaning of the resulting configuration. The current joint Transformer
-uses attention to permit interaction between candidate nodes; permutation
-matching against targets avoids requiring a meaningful ordering of the
-training vertices.
+The velocity of each candidate node depends on the entire current set, the
+conditioning vector and the integration time. The shared Transformer
+processes the collection with no absolute particle positions. Permuting the
+particles, their categories and masks permutes the predicted velocities
+in the same way. Thus the construction respects the absence of an intrinsic
+graph order. Flow matching learns the velocity from matched source and
+observed node sets; it does not require sequential generation.
+
+In the anchored variant, the initial uncertainty is placed around a fitted
+joint regression proposal. Fresh noise permits alternative realizations; the
+learned field progressively organizes the set. The decoder is trained on
+both observed node states and those actually produced by the field. These
+stages distinguish a useful initial hypothesis, the dynamics of collective
+organization, and the construction of a discrete object. The condition and
+reverse interpretation remain independent of how the field is implemented.
 
 There is a conceptual difference between a sequential proposal and such a
 field. Autoregression models conditional dependencies in an order; the
@@ -186,12 +206,22 @@ requires coordination of a junction and its arms. A molecular ring
 requires compatible atom and bond environments distributed across the entire
 ring. These are not properties of individual nodes in isolation.
 
-The word *field* describes this computational role. It does not imply that
-the implementation integrates a physical energy, reaches a unique
-equilibrium, or is necessarily recurrent. A parallel set generator and a recurrent collective field are possible
-realizations of this principle. Their value must be determined by realized
-quality, diversity and computation; the maintained implementation is the
-parallel joint set Transformer.
+The word *field* now has both a conceptual and a mathematical meaning:
+an interaction rule that acts collectively, and a velocity field over the
+space of candidate node configurations. It does not imply a physical energy,
+a unique equilibrium or a claim about human cognition. The Transformer is
+the parametrization of that field; flow matching is its training objective;
+numerical integration is the mechanism by which a candidate set evolves.
+The earlier joint point predictor is still useful as an anchor and as an
+experimental baseline.
+
+The [conditional flow experiments](experiments/conditional_flow.md) show
+that flow with an adapted graph head improves raw molecular validity at
+comparable conditioning fidelity. The improvement on novel artificial
+parameter combinations is not established. A field that produces diverse
+hypotheses is not necessarily a field that has learned the right structural
+relations; realized quality, diversity and computation remain independent
+criteria.
 
 ## 5. Domain expertise: choosing the language of parts
 

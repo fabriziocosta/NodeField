@@ -20,8 +20,10 @@ through a domain-specific generator.
 ```mermaid
 flowchart LR
     Q[Condition vector] --> P[Inventory planner]
-    Q --> F[Joint node field]
-    P --> F
+    Q --> A[Joint regression anchor + noise]
+    P --> A
+    A --> F[Equivariant conditional flow]
+    Q --> F
     F --> R[Context reconstruction]
     R --> H[Typed graph head]
     H --> D[Connected decoder]
@@ -33,12 +35,15 @@ flowchart LR
 1. **Represent** each training graph with node embeddings and a conditioning
    vector. Their feature spaces can be different.
 2. **Plan** graph size and optional node and edge inventories from the condition.
-3. **Generate jointly** an unordered set of node embeddings with a conditional
-   Transformer.
+3. **Generate jointly** a stochastic set of node embeddings. The default
+   notebook workflow perturbs a learned regression anchor and integrates a
+   permutation-equivariant conditional vector field, learned by flow matching,
+   for four Euler steps.
 4. **Reconstruct context** from the set using an exact sum or a learned
    linear/nonlinear readout. Correct the proposed vectors when appropriate.
 5. **Decode** predicted node labels, degrees and typed edges into a connected
-   graph using a generic mixed-integer solver.
+   graph using a generic mixed-integer solver. The graph head is adapted during
+   training to a mixture of real and flow-generated node embeddings.
 6. **Evaluate and repair** actual graphs with independently recomputed
    descriptors or learned context feedback, plus a positive-support
    feasibility estimator. Structural violations identify where repairs
@@ -79,7 +84,13 @@ The two training notebooks expose an identical training workflow; their
 data, condition, node representation, feasibility decomposition and settings
 are parameters. The molecular workflow expects the ZINC CSV at
 `.artifacts/datasets/zinc/zinc.csv` (see the [notebook guide](notebooks/README.md)).
-Fitted runs are local to `.artifacts/runs/`.
+Fitted runs are local to `.artifacts/runs/`. Both training notebooks default
+to anchored flow with mixed-head adaptation, and both generation notebooks
+select the latest saved anchored-flow run. Direct regression and pure flow
+remain explicit comparison settings. On the Mac, the available research
+checkpoints can be used immediately; a fresh training run takes precedence.
+See [the flow study](docs/experiments/conditional_flow.md) for evidence and
+limitations, particularly generalization to unseen artificial parameters.
 
 ## Public API: a self-contained example
 
@@ -146,6 +157,11 @@ model, train_batches = prepare_experiment(study, corpus, config)
 validation_batches = prepare_validation_batches(study, corpus, config)
 model.fit(train_batches, validation_batches=validation_batches,
           feasibility_examples=corpus.train())
+# Learn a stochastic refinement around the fitted joint point field.
+model.fit_flow(train_batches, validation_batches=validation_batches,
+               node_steps=30, flow_steps=4, anchor_noise=.5)
+model.fit_head_on_samples(train_batches, validation_batches=validation_batches,
+                          steps=20, generated_fraction=.5, max_examples=6)
 model.save("model.pkl")
 
 # Load and generate from a reference descriptor (not a reference graph).

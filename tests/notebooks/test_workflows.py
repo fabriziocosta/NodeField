@@ -352,3 +352,37 @@ def test_size_bucketed_batches_keep_all_examples_and_reduce_padding():
     def padded(batches):
         return sum(len(b)*max(len(r.nodes) for r in b)**2 for b in batches)
     assert padded(grouped) < padded(ordinary)
+
+
+def test_latest_run_selects_requested_field_without_overwriting_pointer(tmp_path):
+    import json
+    import os
+
+    directory = tmp_path / "artificial"
+    directory.mkdir()
+
+    def make_run(name, field, timestamp, *, dataset=True):
+        run = directory / name
+        run.mkdir()
+        (run / "model.pkl").write_bytes(b"model")
+        manifest = run / "manifest.json"
+        manifest.write_text(json.dumps({
+            "dataset": {"field_model": field} if dataset else {},
+            "config": {"field_model": "regression" if dataset else field},
+        }))
+        os.utime(manifest, (timestamp, timestamp))
+        return run
+
+    older = make_run("flow-old", "anchored_flow", 1)
+    newer = make_run("flow-new", "anchored_flow", 2)
+    regression = make_run("latest-regression", "regression", 3, dataset=False)
+    pointer = directory / "latest.json"
+    pointer.write_text(json.dumps({"run": regression.name}))
+    assert latest_run(tmp_path, "artificial") == regression
+    assert latest_run(tmp_path, "artificial", field_model="anchored_flow") == newer
+    assert latest_run(tmp_path, "artificial", field_model="regression") == regression
+    assert json.loads(pointer.read_text())["run"] == regression.name
+    with pytest.raises(FileNotFoundError, match="No saved 'flow'"):
+        latest_run(tmp_path, "artificial", field_model="flow")
+    pointer.write_text(json.dumps({"run": older.name}))
+    assert latest_run(tmp_path, "artificial", field_model="anchored_flow") == older

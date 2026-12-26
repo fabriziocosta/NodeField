@@ -30,7 +30,10 @@ reference graph is neither needed nor consulted.
 ```mermaid
 flowchart TD
     Q[Requested condition] --> I[Request planner]
-    Q --> F[Joint node field]
+    Q --> A[Joint regression anchor + noise]
+    I --> A
+    A --> F[Equivariant conditional flow]
+    Q --> F
     I --> F
     F --> R[Context reconstruction / correction]
     Q --> R
@@ -89,6 +92,8 @@ choices and in the training budget:
 | Inventory | Supplied total node/edge counts; learned categories | Learned totals and categories |
 | Feasibility | Labeled neighborhoods, rings and paths | Unlabeled structural fragments |
 | Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
+| Default field | Anchored flow (Euler 4, temperature 1.0) | Anchored flow (Euler 4, temperature 0.25) |
+| Graph head adaptation | Half real, half sampled embeddings | Half real, half sampled embeddings |
 
 **Implementation:** [graph study](../src/nodefield/graph_adapter.py),
 [preparation](../src/nodefield/training/prepare.py), and
@@ -189,7 +194,8 @@ depend on an arbitrary serialization.
 
 - **Inputs:** the scaled condition, total node/edge counts, optional category
   inventory and active-node mask. The regression field also has learned
-  slot coordinates; the flow field starts from independent noise particles.
+  slot coordinates; the default anchored flow starts from a random assignment
+  of those fitted centers plus exchangeable noise.
 - **Outputs:** an unordered matrix of proposed node embeddings, one row per
   requested node.
 - In the **regression** field, a condition MLP combines the condition with normalized inventory, size
@@ -207,7 +213,7 @@ depend on an arbitrary serialization.
 
 ### Conditional flow matching: stochastic joint node generation
 
-The alternative field learns a transport from a random node set to a
+The default notebook field learns a transport from a random node set to a
 distribution of jointly coherent node sets. A condition can specify several
 valid graphs; a squared-error point predictor may average incompatible
 solutions while still satisfying their shared context. Flow matching learns
@@ -220,7 +226,7 @@ target sets.
   estimates residual scales. Both are exchangeable particle sources; neither
   sees reference nodes during generation. A typed conditional source can
   add exchangeable category-specific offsets and noise scales when
-  category inventories are informative. An experimental anchored source
+  category inventories are informative. The default anchored source
   instead perturbs a frozen fitted joint field and randomly assigns its
   centers to particles within each slot category, using independent
   assignment keys. The initial set has the requested population and
@@ -256,6 +262,28 @@ representation, inventory adapter, graph head and decoder are identical
 to the regression field. Training may still fail to learn a useful
 distribution; compare the two using matched held-out tests, not latent
 conditioning error alone.
+
+### Default three-stage fitting schedule
+
+1. Fit the ordinary joint point field and typed graph head on real graphs
+   (`model.fit`).
+2. Freeze the fitted point field as the conditional anchor. Fit only the
+   equivariant flow (`model.fit_flow`); the default adds up to 1,600 field
+   updates with anchor noise 0.5, and uses four Euler evaluations at inference.
+   Experimental feasibility learning is not refreshed in this stage.
+3. Freeze the field and adapt the typed graph head
+   (`model.fit_head_on_samples`), up to 800 updates on a balanced mixture of
+   real and inference-style sampled node states. Hungarian alignment provides
+   the supervised node and edge targets in the same representation. This
+   is ordinary imitation on perturbed inputs, not experimental learning
+   from oracle scores.
+
+The two training notebooks select this schedule by default. Generation
+loads the fitted field and head together; it does not train again. Compared
+with equally adapted direct regression, the molecular version improved raw
+RDKit validity; the artificial comparison is mixed and novel conditions
+remain difficult. See [the matched flow study](experiments/conditional_flow.md).
+The direct and pure-flow variants remain available for controlled comparisons.
 
 This module follows the simulation-free conditional velocity regression idea
 of [Lipman et al., Flow Matching for Generative Modeling](https://arxiv.org/abs/2210.02747)

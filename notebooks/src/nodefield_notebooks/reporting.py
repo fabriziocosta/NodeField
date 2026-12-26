@@ -5,9 +5,38 @@ import networkx as nx
 import pandas as pd
 
 
-def latest_run(root, name):
+def latest_run(root, name, *, field_model=None):
+    """Prefer the latest registered run, optionally requiring a fitted field variant.
+
+    Older research checkpoints can be selected without rewriting latest.json.
+    Never silently use a different field when a variant is requested.
+    """
     directory = Path(root) / name
-    return directory / json.loads((directory / "latest.json").read_text())["run"]
+    pointer = directory / "latest.json"
+    if field_model is None:
+        return directory / json.loads(pointer.read_text())["run"]
+
+    def matches(run):
+        if not (run / "model.pkl").is_file() or not (run / "manifest.json").is_file():
+            return False
+        meta = read_manifest(run)
+        variant = meta.get("dataset", {}).get("field_model",
+                    meta.get("config", {}).get("field_model", "regression"))
+        return variant == field_model
+
+    if pointer.is_file():
+        run = directory / json.loads(pointer.read_text())["run"]
+        if matches(run):
+            return run
+    manifests = sorted(directory.glob("*/manifest.json"),
+                       key=lambda p: (p.stat().st_mtime_ns, p.parent.name), reverse=True)
+    for manifest in manifests:
+        if matches(manifest.parent):
+            return manifest.parent
+    raise FileNotFoundError(
+        f"No saved {field_model!r} model for {name!r}. "
+        "Run the corresponding training notebook or specify RUN_DIRECTORY."
+    )
 
 
 def read_evaluation(path):
