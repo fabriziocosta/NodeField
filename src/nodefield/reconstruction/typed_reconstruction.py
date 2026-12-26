@@ -6,7 +6,36 @@ import time
 import numpy as np
 import networkx as nx
 from scipy.optimize import Bounds, linear_sum_assignment
+from scipy.special import expit
 from nodefield.reconstruction.direct_graph_decoder import connected_probability_initialization
+
+
+def _screen_pairs(i, j, n, edge_cost, degree, e, weight):
+    """Remove pairs provably unable to improve a connected incumbent.
+
+    The cheapest e-1 other edges plus a candidate's cost lower-bounds
+    every solution using that pair, even before enforcing connectivity.
+    The node-degree penalty is at least weight * |2e - sum(target degrees)|.
+    This is objective-bound screening, not a fixed k-nearest-edge heuristic.
+    """
+    scores = np.zeros((n,n))
+    scores[i,j] = scores[j,i] = expit(-edge_cost)
+    incumbent = connected_probability_initialization(scores, int(e))
+    chosen = incumbent[i,j] > 0
+    residual = incumbent.sum(1)-degree
+    upper = edge_cost[chosen].sum() + weight * np.abs(residual).sum()
+    def bound(cost, constant):
+        order = np.sort(cost)
+        return np.maximum(order[:e].sum(), order[:e-1].sum()+cost) + constant
+    lower = bound(edge_cost, weight * abs(2*e-degree.sum()))
+    # A subgradient of the degree penalty at the incumbent is a valid
+    # supporting hyperplane: w*|d-target| >= price*(d-target).
+    # The resulting edge costs give a stronger bound when the decoder is
+    # confident about a topology, even for much larger graph sizes.
+    price = weight * np.sign(residual)
+    lower = np.maximum(lower, bound(edge_cost+price[i]+price[j], -price@degree))
+    tolerance = 1e-9 * (1 + abs(upper) + np.abs(edge_cost).sum())
+    return (lower <= upper+tolerance) | chosen
 
 
 def solve_generic(
@@ -19,6 +48,7 @@ def solve_generic(
     *,
     pair_groups=None,
     pair_counts=None,
+    edge_screening=True,
 ):
     """Connected fixed-count typed graph selected from learned probabilities."""
     prob = np.asarray(prob, float)
@@ -46,6 +76,15 @@ def solve_generic(
     )
     if not typed:
         best = np.ones_like(best)
+    # Keep full pair arrays for the connected fallback. On small graphs the
+    # screening overhead rarely pays off. Exact typed pair inventories use
+    # the unrestricted model because the simple incumbent ignores them.
+    full_i, full_j, full_best = i, j, best
+    full_pairs = m
+    if edge_screening and n >= 32 and pair_counts is None and degree_weight >= 0:
+        keep = _screen_pairs(i,j,n,-odds,degree,int(e),degree_weight)
+        i,j,best,odds = i[keep],j[keep],best[keep],odds[keep]
+        m = len(i)
     cost = np.r_[-odds, np.full(n, degree_weight)]
     rows = []
 
@@ -87,15 +126,16 @@ def solve_generic(
         validity=lambda a: np.count_nonzero(a[i, j]) == e,
     )
     calls = result.calls
+    diagnostics = dict(milp_calls=calls, full_pairs=full_pairs, candidate_pairs=m)
     if result.adjacency is not None:
-        return result.adjacency, dict(milp_calls=calls, fallback=False)
+        return result.adjacency, dict(diagnostics, fallback=False)
     # Generic edge-only connected initialization, not a grammar construction.
     matrix = np.zeros((n, n))
-    matrix[i, j] = matrix[j, i] = edge_p
+    matrix[full_i, full_j] = matrix[full_j, full_i] = edge_p
     a = connected_probability_initialization(matrix, int(e)).astype(np.int8)
-    a[i, j] *= best.astype(np.int8)
-    a[j, i] = a[i, j]
-    return a, dict(milp_calls=calls, fallback=True)
+    a[full_i, full_j] *= full_best.astype(np.int8)
+    a[full_j, full_i] = a[full_i, full_j]
+    return a, dict(diagnostics, fallback=True)
 
 
 def graph_from_typed(a, labels, edge_labeler=None):
