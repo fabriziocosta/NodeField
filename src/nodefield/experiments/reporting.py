@@ -103,8 +103,10 @@ def read_manifest(path):
 
 
 
-def show_conditioned_molecules(metrics):
-    """Display the reference and all reconstructed molecules side by side."""
+def show_conditioned_molecules(metrics, *, n_cols=4):
+    """Display the reference and all reconstructed molecules in a configurable grid."""
+    if n_cols < 1:
+        raise ValueError("n_cols must be positive")
     from rdkit import Chem
     from rdkit.Chem import Draw
     molecules = [Chem.MolFromSmiles(metrics["reference_smiles"])]
@@ -113,7 +115,7 @@ def show_conditioned_molecules(metrics):
         molecules.append(Chem.MolFromSmiles(row["smiles"]) if row.get("smiles") else None)
         labels.append(f'Output {row["query"]+1} · L2={row["relative_l2"]:.3f}' if row["valid"] else
                       f'Output {row["query"]+1} · invalid')
-    return Draw.MolsToGridImage(molecules, molsPerRow=min(4, len(molecules)),
+    return Draw.MolsToGridImage(molecules, molsPerRow=min(n_cols, len(molecules)),
                                legends=labels, subImgSize=(260, 210))
 
 

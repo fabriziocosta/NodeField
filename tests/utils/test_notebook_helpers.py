@@ -204,3 +204,25 @@ def test_molecular_preview_draws_two_rows_without_materializing_corpus():
     assert grid.size == (7 * 230, 2 * 175)
     assert len(seen) == 14
     assert show_molecular_training(iter([])) is None
+
+
+@pytest.mark.parametrize("n_cols, size", [(1, (260, 4 * 210)), (2, (2 * 260, 2 * 210)), (7, (4 * 260, 210))])
+def test_conditioned_molecule_grid_columns(n_cols, size):
+    pytest.importorskip("rdkit")
+    from io import BytesIO
+    from PIL import Image
+    from nodefield.experiments.reporting import show_conditioned_molecules
+
+    metrics = {"reference_smiles": "CCO", "reference_nodes": 3, "rows": [
+        {"smiles": "CCC", "query": 0, "relative_l2": 0.25, "valid": True},
+        {"smiles": "CCN", "query": 1, "relative_l2": 0.30, "valid": True},
+        {"smiles": None, "query": 2, "valid": False},
+    ]}
+    grid = show_conditioned_molecules(metrics, n_cols=n_cols)
+    if isinstance(grid, bytes):
+        grid = Image.open(BytesIO(grid))
+    elif hasattr(grid, "data"):
+        grid = Image.open(BytesIO(grid.data))
+    assert grid.size == size
+    with pytest.raises(ValueError, match="n_cols"):
+        show_conditioned_molecules(metrics, n_cols=0)
