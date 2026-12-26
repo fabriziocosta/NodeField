@@ -150,3 +150,67 @@ seconds for separate passes (27% less elapsed time under concurrent
 experiment load), producing exactly equal sparse feature matrices.
 Other supplied transformers retain their own batched transformation
 semantics. This change does not alter any feature or trained model.
+
+## Are the anchors actually distinguishing nodes?
+
+We checked exact typed rooted isomorphism on every pair in 64 held-out
+molecules and 38 held-out artificial graphs. An ambiguous pair is a pair
+of non-equivalent node roles with equal features. The projected check
+uses an absolute Euclidean tolerance of 1e-5. These are diagnostics on
+actual graphs, not on the generated candidates.
+
+| Domain / representation | Non-equivalent pairs | Equal raw rows | Equal projected rows | Near-ties in projected space |
+|---|---:|---:|---:|---:|
+| Molecules, local fragments | 8,355 | 4 | 4 | 4 |
+| Molecules, exact label pairs | 8,355 | 0 | 0 | 1 |
+| Molecules, literal operator | 8,355 | 0 | 0 | 1 |
+| Molecules, multiscale operator | 8,355 | 1 | 1 | 2 |
+| Artificial, unlabeled structural baseline | 7,059 | 566 | 566 | 574 |
+| Artificial, unlabeled neighborhood pairs | 7,059 | 565 | 565 | 565 |
+| Artificial, unlabeled literal operator | 7,059 | 565 | 565 | 565 |
+| Artificial, labeled literal operator | 7,059 | 0 | 0 | 22 |
+
+Near-ties are distances below one tenth of the within-graph median distance
+between distinct roles. None of these features split an automorphic typed
+node pair. Of the 566 unresolved artificial pairs in the structural
+baseline, 161 have the same node label; merely adding each node's own
+label cannot resolve those. This verifies that distance-indexed pair
+labels inject useful structural distinctions. In molecules, the local
+decomposition already distinguishes nearly all exact roles, so the
+improvement from pair anchors is better global relational information,
+not primarily the elimination of exact feature collisions.
+
+### Where the predicted geometry is lost
+
+| Pair-distance auxiliary head | Actual node inputs: exact distance class | Generated node inputs: reference-aligned class |
+|---|---:|---:|
+| Molecular exact operators | 86.8% | 23.3% |
+| Molecular multiscale operators | 83.9% | 23.9% |
+| Artificial neighborhood pairs | 93.3% | 64.7% |
+
+The generated node sets are aligned to the particular held-out reference by
+Hungarian matching, for diagnostics only, and all these requests had the
+correct size. Exact distances 1–6 and an overflow class are measured.
+The reference alignment is not part of generation. It can penalize
+legitimate alternative graphs when a condition is non-identifying. Even
+with that caveat, the gap alongside raw graph violations identifies the
+conditional generation of a coherent node set as the bottleneck, rather
+than the ability of the head to interpret actual embeddings.
+
+### Practical learned-feasibility filtering and repair
+
+On 32 common held-out molecular requests (a fresh raw draw on each),
+the generic decoder tries at most 24 scored repairs on each unsupported
+graph. The feasibility estimator never sees a chemical validity oracle.
+
+| Raw representation | Raw valid | Raw supported | Supported after repair | RDKit-valid after repair or raw | All-request NSPPK L2 |
+|---|---:|---:|---:|---:|---:|
+| NSPPK | 16/32 | 3/32 | 14/32 | 20/32 | .590 |
+| Local feasibility fragments | 10/32 | 1/32 | 11/32 | 13/32 | .596 |
+| Manual exact label pairs | 13/32 | 4/32 | 9/32 | 13/32 | .608 |
+| Literal exact pairs + distance head | 23/32 | 3/32 | 17/32 | 26/32 | .590 |
+
+All supported endpoints in this sample were RDKit-valid. This is an
+illustrative practical comparison, not conclusive evidence of a higher
+support pass rate than NSPPK; 32 queries give substantial uncertainty.
+Failures retain the raw candidate for all-request error reporting.

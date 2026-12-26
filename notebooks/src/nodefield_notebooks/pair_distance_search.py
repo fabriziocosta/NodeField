@@ -167,3 +167,43 @@ def sweep_pair_distance_search(arm, output, *, weights=(0.,.25,.75,1.5), budget=
         budget=budget,seed=seed,weights=list(weights),selected=selected,valid=valid,error=error),indent=2))
     print(validation.to_string(index=False),result.to_string(index=False),sep='\n',flush=True)
     return validation,result
+
+
+def distance_prediction_audit(arm, output, *, seed=1432):
+    """Held-out pair geometry accuracy on actual and generated node embeddings.
+
+    Generated node sets are Hungarian-aligned to the reference purely for
+    diagnostics. No reference assignment is used during ordinary generation.
+    Requests whose generated size differs are reported as unaligned.
+    """
+    from .error_sources import proposal_from_truth, match_nodes
+    arm=Path(arm)
+    _,_,_,_,refs=_study_data(arm,train_limit=1)
+    model=NodeField.load(arm/'model.pkl',device='cpu')
+    adapter=model.domain_adapter
+    records=adapter.encode(refs)
+    conditions=np.stack([r.condition for r in records])
+    plan=model.planner.training_plan(conditions,[len(r.nodes) for r in records],
+                                     [int(np.count_nonzero(np.triu(r.adjacency,1))) for r in records])
+    actual=[proposal_from_truth(model,r,plan,i) for i,r in enumerate(records)]
+    generated=model.propose(conditions,seed=seed)
+    rows=[]
+    for stage,proposals in (('true',actual),('generated',generated)):
+        d=predict_distances(model,proposals)
+        for i,(r,p,logp) in enumerate(zip(records,proposals,d)):
+            alignment=np.arange(len(r.nodes)) if stage=='true' else match_nodes(r.nodes,p.nodes)[0]
+            row=dict(query=i,stage=stage,aligned=alignment is not None)
+            if alignment is not None:
+                n=len(alignment);u,v=np.triu_indices(n,1)
+                matrix=np.zeros((n,n,logp.shape[-1]))
+                matrix[u,v]=matrix[v,u]=logp
+                scores=matrix[alignment[u],alignment[v]]
+                cap=logp.shape[-1]-1
+                target=_distance_classes(r.adjacency,cap)[0][u,v]
+                pred=scores.argmax(-1)
+                row.update(pair_accuracy=float((pred==target).mean()),
+                           pair_mae=float(np.abs(pred-target).mean()),
+                           pair_nll=float(-scores[np.arange(len(target)),target].mean()))
+            rows.append(row)
+    table=pd.DataFrame(rows);Path(output).parent.mkdir(parents=True,exist_ok=True);table.to_csv(output,index=False)
+    return table
