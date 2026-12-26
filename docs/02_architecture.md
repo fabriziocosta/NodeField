@@ -283,9 +283,13 @@ target sets.
   Shared per-node projections and self-attention have **no absolute position
   embeddings**. Permuting particles, their categories and mask permutes their
   velocities identically.
-- Each training update evaluates the velocity network once; there is no
-  numerical ODE unrolling through training. The shared typed-graph and
-  reverse-context losses can supervise the one-step terminal estimate.
+- By default each training update evaluates the velocity network once,
+  without numerical ODE unrolling. The shared typed-graph and reverse-context
+  losses supervise the one-step terminal estimate. Optional differentiable
+  rollout supervision instead also starts from the inference prior and
+  integrates a short trajectory; it can supervise the resulting node set
+  or just its reconstructed conditioning vector. The ordinary flow-matching
+  objective remains active. Both rollout weights default to zero.
 - At generation, integrate the learned velocities jointly with configurable
   Euler (one evaluation per step) or Heun (two). All graphs of the same active
   size are sampled in parallel tensor batches; adjacent sizes may share

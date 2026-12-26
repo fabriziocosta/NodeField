@@ -16,6 +16,8 @@ def arm_table(arms):
         item=frame.loc[frame.variant==arm.name].iloc[0].to_dict()
         config=json.loads((arm/'config.json').read_text())
         item.update(experiment=name,arm=str(arm),width=config['width'],layers=config['layers'],
+                    reverse_weight=config['training'].get('reverse_weight',0.),
+                    restore_best=config['training'].get('restore_best',False),
                     neural_seconds=item['anchor_seconds']+item['flow_seconds']+item['adapt_seconds'],
                     flow_batch_passes=item['flow_updates']*config['batch_size']/item['train_count'],
                     point_batch_passes=item['anchor_updates']*config['batch_size']/item['train_count'])
@@ -63,3 +65,116 @@ def learning_history(arms, filename, *, stage='node'):
         data['experiment']=name
         records.append(data)
     return pd.concat(records,ignore_index=True) if records else pd.DataFrame()
+
+
+def generate_checkpoint_curve(arm, output, *, checkpoints=(0,400,800,1600,2400),
+                              rollout_weight=0., seed=2741, device='mps',
+                              fidelity_margin=.025, validation_draws=3, workers=3):
+    """Select training duration on actual held-out *validation* graphs.
+
+    The decoder head is frozen, so this isolates the node field. Every
+    checkpoint has fixed random validation proposals; RDKit is reported
+    only. Select by Boolean learned support, then unsupported count, then
+    realized condition error, subject to the starting validation fidelity
+    plus a predeclared margin. Report baseline, selected and final test
+    checkpoints on separate references exactly once.
+    """
+    from dataclasses import replace
+    from time import perf_counter
+    import torch
+    from tqdm.auto import tqdm
+    from nodefield import NodeField
+    from nodefield.training.loss import joint_training_loss
+    from .abstract_anchor_refinement import _study_data
+    from .reconstruction_supervision import replay_batches
+    from .flow_study import evaluate_draws
+
+    arm=Path(arm);output=Path(output);output.mkdir(parents=True,exist_ok=True)
+    protocol,manifest,train,val,test=_study_data(arm)
+    if protocol['domain']!='molecular':
+        raise ValueError('This study uses an independently observable molecular condition')
+    model=NodeField.load(arm/'model.pkl',device=device)
+    model.domain_adapter.workers=workers
+    batches=replay_batches(model,manifest,train,batch_size=128)
+    settings=replace(model.settings.training,head_steps=0,node_steps=max(checkpoints),
+        seed=seed,patience=None,restore_best=False,feasibility_learning=None,
+        rollout_weight=rollout_weight,rollout_steps=2)
+    model.settings=replace(model.settings,training=settings)
+    model.head.eval().requires_grad_(False)
+    optimizer=torch.optim.AdamW([p for p in model.backbone.parameters() if p.requires_grad],
+                                lr=settings.learning_rate)
+    def copy_weights():
+        return {k:v.detach().cpu().clone() for k,v in model.backbone.state_dict().items()}
+    initial=copy_weights()
+    best=initial
+    best_key=None
+    best_step=0
+    baseline_error=None
+    rows=[]
+    torch.manual_seed(seed)
+    rng=np.random.default_rng(seed)
+    order=iter(rng.permutation(len(batches)))
+    train_seconds=0.
+    def inspect(step):
+        nonlocal best,best_step,best_key,baseline_error
+        # Proposal generation seeds the Torch RNG; it must not change
+        # subsequent training draws or make the interval alter the objective.
+        cpu_rng=torch.get_rng_state()
+        accelerator_rng=torch.mps.get_rng_state() if model.device.type=='mps' else None
+        start=perf_counter()
+        try:
+            table,div,timing=evaluate_draws(model,val,draws=validation_draws,seed=seed+20)
+        finally:
+            torch.set_rng_state(cpu_rng)
+            if accelerator_rng is not None:torch.mps.set_rng_state(accelerator_rng)
+        group=table.groupby('query')
+        row=dict(step=step,train_seconds=train_seconds,validation_seconds=perf_counter()-start,
+            relative_l2=float(group.relative_l2.mean().mean()),valid=float(group.valid.mean().mean()),
+            feasible=float(group.feasible.mean().mean()),violations=float(group.violations.mean().mean()),
+            unique_typed=float(div.unique_typed.mean()),**timing)
+        if step==0:baseline_error=row['relative_l2']
+        row['eligible']=bool(row['relative_l2']<=baseline_error+fidelity_margin)
+        key=(-row['feasible'],row['violations'],row['relative_l2'])
+        if row['eligible'] and (best_key is None or key<best_key):
+            best=copy_weights();best_key=key;best_step=step
+        rows.append(row)
+        table.to_csv(output/f'validation_step{step}.csv',index=False)
+        pd.DataFrame(rows).to_csv(output/'curve.csv',index=False)
+        print('Validation generation',row,flush=True)
+        model.backbone.train();model.head.eval()
+    inspect(0)
+    with tqdm(total=max(checkpoints),desc=f'Free-running field curve {rollout_weight:g}',unit='step') as bar:
+        for step in range(1,max(checkpoints)+1):
+            try:i=next(order)
+            except StopIteration:
+                order=iter(rng.permutation(len(batches)));i=next(order)
+            start=perf_counter()
+            batch=batches[i].to(device)
+            optimizer.zero_grad(set_to_none=True)
+            result=joint_training_loss(model.backbone,model.head,batch,settings=settings,
+                                       context=model.context,head_transform=model.head_transform)
+            result.total.backward()
+            torch.nn.utils.clip_grad_norm_(model.backbone.parameters(),settings.gradient_clip)
+            optimizer.step()
+            if model.device.type=='mps':torch.mps.synchronize()
+            train_seconds+=perf_counter()-start
+            bar.update()
+            if step%50==0:bar.set_postfix(loss=f'{float(result.total.detach()):.4f}')
+            if step in checkpoints:inspect(step)
+    final=copy_weights()
+    test_rows=[]
+    for name,weights,step in (('initial',initial,0),('selected',best,best_step),('final',final,max(checkpoints))):
+        model.backbone.load_state_dict(weights)
+        table,div,timing=evaluate_draws(model,test,draws=3,seed=seed+40)
+        table.to_csv(output/f'test_{name}.csv',index=False)
+        group=table.groupby('query')
+        test_rows.append(dict(checkpoint=name,step=step,**{k:float(group[k].mean().mean())
+                  for k in ('relative_l2','valid','feasible','violations')},unique_typed=float(div.unique_typed.mean())))
+    model.backbone.load_state_dict(best)
+    model.head.requires_grad_(True)
+    model.save(output/'model.pkl')
+    (output/'selected.json').write_text(json.dumps(dict(initial=str(arm.resolve()),selected_step=best_step,
+        validation_fidelity_margin=fidelity_margin,rollout_weight=rollout_weight,seed=seed,
+        train_count=len(train),validation_count=len(val),test_count=len(test)),indent=2))
+    pd.DataFrame(test_rows).to_csv(output/'test.csv',index=False)
+    return pd.DataFrame(rows),pd.DataFrame(test_rows)

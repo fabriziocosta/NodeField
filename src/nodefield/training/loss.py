@@ -17,6 +17,7 @@ class TrainingLoss:
     nodes: torch.Tensor
     mask: torch.Tensor
     rollout: torch.Tensor | None = None
+    rollout_context: torch.Tensor | None = None
 
 
 
@@ -69,8 +70,10 @@ def joint_training_loss(
     # It receives only permutation-matched supervision after generation.
     # Keep the proper flow-matching objective; the rollout is auxiliary.
     rollout = zero
+    rollout_context = zero
     rollout_weight = getattr(settings, "rollout_weight", 0.)
-    if callable(flow_match) and rollout_weight:
+    rollout_context_weight = getattr(settings, "rollout_context_weight", 0.)
+    if callable(flow_match) and (rollout_weight or rollout_context_weight):
         noise = None
         if not backbone.training:
             rng = torch.Generator(device="cpu").manual_seed(6197)
@@ -81,26 +84,30 @@ def joint_training_loss(
             batch.inventory, batch.slots, steps=getattr(settings, "rollout_steps", 2),
             solver="euler", noise=noise, context_reconstruction=mode,
         )
-        target, labels, adjacency = align_node_sets(
-            sampled, batch.nodes, batch.labels, batch.adjacency, batch.slots,
-            batch.node_counts, settings.type_weight, target_groups=batch.target_groups,
-        )
-        rollout = graph_balanced_mse(sampled, target, sampled_mask)
-        if settings.graph_weight:
-            rollout = rollout + settings.graph_weight * typed_loss(
-                head, sampled if head_transform is None else head_transform(sampled),
-                batch.q, sampled_mask, labels, adjacency)
-        if settings.reverse_weight:
-            rollout = rollout + settings.reverse_weight * context.loss(
-                sampled, sampled_mask, batch.reverse_target)
+        if rollout_weight:
+            target, labels, adjacency = align_node_sets(
+                sampled, batch.nodes, batch.labels, batch.adjacency, batch.slots,
+                batch.node_counts, settings.type_weight, target_groups=batch.target_groups,
+            )
+            rollout = graph_balanced_mse(sampled, target, sampled_mask)
+            if settings.graph_weight:
+                rollout = rollout + settings.graph_weight * typed_loss(
+                    head, sampled if head_transform is None else head_transform(sampled),
+                    batch.q, sampled_mask, labels, adjacency)
+        if (settings.reverse_weight and rollout_weight) or rollout_context_weight:
+            if context is None or batch.reverse_target is None:
+                raise ValueError("Rollout context feedback needs a fitted reverse map and target")
+            rollout_context = context.loss(sampled, sampled_mask, batch.reverse_target)
+            rollout = rollout + settings.reverse_weight * rollout_context
     return TrainingLoss(
         node + settings.graph_weight * graph + settings.reverse_weight * reverse
-        + rollout_weight * rollout,
+        + rollout_weight * rollout + rollout_context_weight * rollout_context,
         node,
         graph,
         reverse,
         z,
         mask,
         rollout,
+        rollout_context,
     )
 

@@ -303,3 +303,31 @@ def test_on_policy_rollout_supervision_is_differentiable_and_deterministic_on_va
         torch.testing.assert_close(a.total-no.total,.3*a.rollout)
     with pytest.raises(ValueError):TrainingSettings(rollout_weight=-1)
     with pytest.raises(ValueError):TrainingSettings(rollout_steps=0)
+
+
+def test_free_running_context_feedback_needs_no_node_target_assignment(monkeypatch):
+    from nodefield.context.context_reconstruction import ContextReconstruction,ContextReconstructionSettings
+    from nodefield.context.node_set_condition import NodeSetConditionEstimator
+    q,goal,n,e,counts,slots=inputs(False)
+    model=ConditionalFlowSet(2,4,capacity=5,width=16,layers=1,heads=4,n_types=2,
+                             context_reconstruction="nonlinear")
+    x,mask=model.prior(q,goal,n,slots)
+    adjacency=torch.zeros(2,5,5,dtype=torch.long)
+    for i,k in enumerate(n.tolist()):
+        for j in range(k-1):adjacency[i,j,j+1]=adjacency[i,j+1,j]=1
+    batch=EncodedBatch(q,x,slots,adjacency,n,e,counts,slots,reverse_target=q)
+    model.fit_prior(x,mask)
+    head=TypedGraphHead(4,2,hidden_dim=16,layers=1,heads=4,n_labels=2,n_edge_types=1)
+    estimator=NodeSetConditionEstimator(4,2,width=16,layers=1,heads=4).fit_normalizers(x,mask,q)
+    context=ContextReconstruction(ContextReconstructionSettings("nonlinear"),estimator)
+    def reject_assignment(*args,**kwargs):
+        raise AssertionError("Context-only rollout should not align a target graph")
+    # The ordinary flow matcher has its own assignment; no extra assignment
+    # is allowed at the free-running endpoint.
+    monkeypatch.setattr("nodefield.training.loss.align_node_sets",reject_assignment)
+    out=joint_training_loss(model,head,batch,
+        settings=TrainingSettings(graph_weight=0.,rollout_context_weight=.5),context=context)
+    assert out.rollout_context.item()>0
+    out.rollout_context.backward()
+    assert any(p.grad is not None and p.grad.abs().sum()>0 for p in model.parameters())
+    assert all(p.grad is None for p in context.parameters())

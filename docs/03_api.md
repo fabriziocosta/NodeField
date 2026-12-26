@@ -363,6 +363,14 @@ temperature on a fitted flow via
 training notebooks expose the field and prior settings, and the generation
 notebooks expose optional integration overrides.
 
+For experimental free-running supervision, set
+`TrainingSettings(rollout_weight=.3, rollout_steps=2)` to add node, graph
+and context losses at a differentiably generated endpoint. Alternatively,
+`rollout_context_weight=.5` adds only the context discrepancy on that
+endpoint, without a target node assignment. Both weights default to zero;
+see the [learning-curve study](experiments/learning_curve.md) for evidence
+and computation trade-offs.
+
 For direct construction, import `ConditionalFlowSet` from `nodefield`.
 It accepts the same condition/node dimensions, capacity, width, layers,
 attention heads and slot vocabulary as the regression field, plus the flow

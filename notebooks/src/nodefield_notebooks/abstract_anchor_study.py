@@ -27,6 +27,7 @@ class AnchorVariant:
     dimension: int | None = None
     node_scaling: str | None = None
     graph_weight: float | None = None
+    reverse_weight: float | None = None
     temperature: float | None = None
     pair_distance_weight: float = 0.
     projection: str = "joint"
@@ -37,6 +38,8 @@ class AnchorVariant:
     model_width: int | None = None
     model_layers: int | None = None
     longer_training: bool = False
+    restore_best: bool = False
+    stage_steps: tuple[int,int,int,int] | None = None
 
 
 MOLECULAR = (
@@ -108,14 +111,17 @@ def run_variants(run, output, *, variants=None, seed=None, workers=3, device="mp
         else:
             if v.condition_sum: raise ValueError("Opaque artificial conditions are held fixed")
             mode="source";context="nonlinear";dim=v.dimension or 32
+        schedule=(dict(zip(("head_steps","node_steps","flow_steps","adapt_steps"),v.stage_steps))
+                  if v.stage_steps is not None else dict(head_steps=800,node_steps=1600,flow_steps=1600,adapt_steps=600)
+                  if v.longer_training else steps)
         print("Starting",domain,v,flush=True)
         run_arm(base,manifest,train,val,test,dimension=dim,output=path,seed=seed,
                 device=device,workers=workers,representation_mode=mode,context_mode=context,
                 adapter_configurator=lambda a:configure_anchors(a,v,domain=domain),
                 temperature=v.temperature,graph_weight=v.graph_weight,node_scaling=v.node_scaling,
                 pair_distance_weight=v.pair_distance_weight,type_weight=v.type_weight,
-                model_width=v.model_width,model_layers=v.model_layers,
-                **(dict(head_steps=800,node_steps=1600,flow_steps=1600,adapt_steps=600) if v.longer_training else steps))
+                model_width=v.model_width,model_layers=v.model_layers,reverse_weight=v.reverse_weight,restore_best=v.restore_best,
+                **schedule)
         if device=="mps":torch.mps.empty_cache()
 
 

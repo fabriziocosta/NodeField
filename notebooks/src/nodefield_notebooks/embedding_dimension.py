@@ -93,7 +93,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
             representation_mode="source", context_mode=None, adapter_configurator=None,
             temperature=None, graph_weight=None, node_scaling=None,
             feasibility_learning=None, fit_support=False, pair_distance_weight=0.,
-            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None):
+            max_pair_distance=6, type_weight=None, model_width=None, model_layers=None, reverse_weight=None, restore_best=False):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -146,11 +146,11 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     temp = (1. if provenance["domain"] == "molecular" else .25) if temperature is None else temperature
     context_mode=source["context_mode"] if context_mode is None else context_mode
     settings = replace(base.settings.training, head_steps=head_steps,
-        node_steps=node_steps, seed=seed, patience=None, restore_best=False,
+        node_steps=node_steps, seed=seed, patience=None, restore_best=restore_best,
         validation_interval=200, feasibility_learning=feasibility_learning,
         graph_weight=base.settings.training.graph_weight if graph_weight is None else graph_weight,
         type_weight=base.settings.training.type_weight if type_weight is None else type_weight,
-        reverse_weight=.005 if context_mode!="sum" else 0.)
+        reverse_weight=(.005 if context_mode!="sum" else 0.) if reverse_weight is None else reverse_weight)
     config = ExperimentConfig(
         "embedding-dimension", capacity=source["capacity"], embedding_dim=dimension,
         width=source["width"] if model_width is None else model_width,
@@ -195,9 +195,9 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     timings = dict(dimension=dimension, node_dim=adapter.node_dim,
                    node_representation=adapter.node_representation, context_mode=context_mode,
                    node_scaling=adapter.node_scaling, temperature=temp,
-                   graph_weight=settings.graph_weight,type_weight=settings.type_weight,
+                   graph_weight=settings.graph_weight,type_weight=settings.type_weight,reverse_weight=settings.reverse_weight,
                    pair_distance_weight=pair_distance_weight,max_pair_distance=max_pair_distance,
-                   condition_dim=adapter.condition_dim, model_width=config.width, model_layers=config.layers, train_count=len(train),
+                   condition_dim=adapter.condition_dim, model_width=config.width, model_layers=config.layers, restore_best=restore_best, train_count=len(train),
                    validation_count=len(validation), test_count=len(test),
                    prepare_seconds=prepare_s, anchor_seconds=anchor_s,
                    flow_seconds=flow_s, adapt_seconds=adapt_s,
