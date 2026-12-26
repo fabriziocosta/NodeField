@@ -46,6 +46,25 @@ class FeasibilityRepair:
         candidate = raw(proposal) if self.budget and callable(raw) else decoder(proposal)
         return self.model._validate_candidate(candidate, proposal)
 
+    def decode_many(self, proposals):
+        """Decode large independent batches in ordered CPU worker processes.
+
+        Neural proposals and validation stay in the caller. Small batches and
+        user-supplied decoders remain serial; HiGHS is single-threaded inside
+        each independent worker. No changes to request order or repair budget.
+        """
+        from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+        proposals = list(proposals)
+        decoder = self.model.decoder
+        workers = min(4, getattr(getattr(self.model, "domain_adapter", None), "workers", 1))
+        if len(proposals) < 64 or workers < 2 or type(decoder) is not GenericTypedDecoder:
+            return [self.decode(p) for p in proposals]
+        from joblib import Parallel, delayed, parallel_config
+        decode = decoder.decode_raw if self.budget else decoder
+        with parallel_config(backend="loky", inner_max_num_threads=1):
+            decoded = Parallel(n_jobs=workers)(delayed(decode)(p) for p in proposals)
+        return [self.model._validate_candidate(c, p) for c,p in zip(decoded,proposals)]
+
     def keep(self, candidates):
         """Learned Boolean support is the only optional feasibility gate."""
         return self.model._accepted(candidates, self.filter)

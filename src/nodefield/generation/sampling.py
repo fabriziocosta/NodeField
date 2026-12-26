@@ -16,15 +16,13 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
                                        settings.seed if seed is None else seed)
     candidates = [[] for _ in q]
     for draw in range(settings.draws):
-        for i, proposal in enumerate(
-            self.propose(
-                q,
-                seed=(settings.seed if seed is None else seed) + draw
-                if seed is not None or settings.draws > 1 or settings.latent_noise
-                else None,
-            )
-        ):
-            candidate = repair.decode(proposal)
+        proposals = self.propose(
+            q,
+            seed=(settings.seed if seed is None else seed) + draw
+            if seed is not None or settings.draws > 1 or settings.latent_noise
+            else None,
+        )
+        for i, candidate in enumerate(repair.decode_many(proposals)):
             if candidate is not None:
                 candidates[i].append(candidate)
     if candidate_filter is not None:
@@ -90,8 +88,8 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
             missing = n_samples - len(result)
             count = min(batch_size, max_attempts-attempts, missing*draws)
             pool = []
-            for proposal in self.propose(np.repeat(q, count, axis=0), seed=seed+attempts):
-                candidate = repair.decode(proposal)
+            proposals = self.propose(np.repeat(q, count, axis=0), seed=seed+attempts)
+            for candidate in repair.decode_many(proposals):
                 if candidate is not None:
                     pool.append(candidate)
             attempts += count
@@ -158,8 +156,7 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
             ids = slots[start:start+batch_size]
             proposals = self.propose(q[ids], seed=seed+int(attempts.sum()))
             np.add.at(attempts, ids, 1)
-            pairs = [(i, repair.decode(p))
-                     for i, p in zip(ids, proposals)]
+            pairs = list(zip(ids, repair.decode_many(proposals)))
             pairs = [(i, c) for i, c in pairs if c is not None]
             decoded += len(pairs)
             keep = repair.keep([c for _, c in pairs])

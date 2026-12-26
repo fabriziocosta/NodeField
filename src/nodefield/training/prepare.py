@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import nullcontext
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from itertools import islice
 from pathlib import Path
 from typing import Any, Protocol
@@ -46,12 +46,16 @@ class ExperimentConfig:
     seed: int = 914
     device: str = "cpu"
     cache_encoded: bool = False
+    bucket_window: int = 0  # number of batches per size-sorting window; zero preserves order
     training: TrainingSettings = field(default_factory=TrainingSettings)
     generation: GenerationSettings = field(default_factory=GenerationSettings)
 
     def __post_init__(self):
         if min(self.capacity,self.embedding_dim,self.batch_size,self.representation_examples)<1:
             raise ValueError("Invalid experiment capacity or batch size")
+        if (isinstance(self.bucket_window, bool) or not isinstance(self.bucket_window, int)
+                or self.bucket_window < 0 or (self.bucket_window and not self.cache_encoded)):
+            raise ValueError("bucket_window requires cached training batches and a nonnegative integer")
         if self.context_mode not in ("sum","linear","nonlinear"):
             raise ValueError("Choose sum, linear, or nonlinear context reconstruction")
 
@@ -95,6 +99,14 @@ def _chunks(values, size):
     iterator=iter(values)
     while batch:=list(islice(iterator,size)):
         yield batch
+
+
+def _size_bucketed_batches(records, batch_size, window):
+    """Stable size grouping inside bounded windows; no examples are dropped."""
+    for block in _chunks(records, batch_size * max(1, window)):
+        if window:
+            block.sort(key=lambda row: len(row.nodes))
+        yield from _chunks(block, batch_size)
 
 
 def _batch(domain: Domain, examples, config: ExperimentConfig, *, raw=None):
@@ -222,6 +234,7 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
     encoded = None
     if config.cache_encoded:
         encoded = []
+        host_config = replace(config, device="cpu")
         # The stream is the same one that supplied the representation-fit
         # examples. Reuse these already encoded rows instead of vectorizing
         # them a third time, preserving original order and batch boundaries.
@@ -230,15 +243,18 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
             for examples in _chunks(train_stream, config.batch_size):
                 yield from domain.encode(examples)
 
-        with tqdm(total=corpus.provenance.get("train_count"), desc="Encode training graphs",
+        with tqdm(total=corpus.provenance.get("train_count"), desc="Encode and prepare training batches",
                   unit="graph", disable=not verbose) as progress:
-            for records in _chunks(encoded_records(), config.batch_size):
-                encoded.append(records)
+            for records in _size_bucketed_batches(encoded_records(), config.batch_size, config.bucket_window):
+                # Keep only the already-padded CPU tensors, not both encoded
+                # records and tensors. Planning and padding are deterministic
+                # after fitting; they need not be repeated every epoch.
+                encoded.append(_batch(domain, None, host_config, raw=records))
                 progress.update(len(records))
     def batches():
         if encoded is not None:
-            for records in encoded:
-                yield _batch(domain, None, config, raw=records)
+            for batch in encoded:
+                yield batch.to(config.device)
         else:
             for examples in _chunks(corpus.train(),config.batch_size):
                 yield _batch(domain,examples,config)

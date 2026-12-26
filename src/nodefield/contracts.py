@@ -1,6 +1,6 @@
 """Shared graph, proposal, batch and pipeline component contracts."""
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, replace
 from collections.abc import Sequence
 from typing import Protocol
 import networkx as nx
@@ -174,6 +174,14 @@ class EncodedBatch:
     reverse_target: torch.Tensor | None = None
     target_groups: torch.Tensor | None = None
     raw_condition: torch.Tensor | None = None  # preserve count coordinates exactly
+
+    def to(self, device):
+        """Transfer the already-padded batch, reusing tensors on the same device."""
+        if self.q.device == torch.device(device):
+            return self
+        return replace(self, **{f.name: value.to(device)
+                                for f in fields(self)
+                                if torch.is_tensor(value := getattr(self, f.name))})
 
     @property
     def mask(self):

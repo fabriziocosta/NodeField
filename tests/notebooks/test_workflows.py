@@ -312,3 +312,39 @@ def test_generic_artificial_training_never_parses_grammar_and_preserves_learned_
                 plan.edge_inventory[i])
     # The exact grammar remains available for independent post-training reporting.
     assert "structural_error" in study.evaluate(q[0],candidates[0])
+
+
+def test_cached_training_batches_are_prepared_once(monkeypatch):
+    import torch
+    from nodefield_notebooks.artificial_data import artificial_corpus
+    from nodefield.training import prepare
+    from tests._study_fixtures import artificial_study
+
+    torch.set_num_threads(1)
+    config = ExperimentConfig("cache-test", capacity=30, embedding_dim=4, width=8,
+        layers=1, heads=1, batch_size=4, representation_examples=4,
+        reverse_steps=1, context_mode="linear", cache_encoded=True)
+    corpus = artificial_corpus("simple", train_per_class=2, heldout_per_class=1)
+    _, batches = prepare.prepare_experiment(artificial_study(), corpus, config)
+    original = prepare._batch
+    def unexpected(*args, **kwargs):
+        raise AssertionError("A cached batch should not be padded or planned again")
+    monkeypatch.setattr(prepare, "_batch", unexpected)
+    first, second = list(batches()), list(batches())
+    assert len(first) == len(second) > 0
+    assert all(a is b for a,b in zip(first,second))
+    monkeypatch.setattr(prepare, "_batch", original)
+
+
+def test_size_bucketed_batches_keep_all_examples_and_reduce_padding():
+    from types import SimpleNamespace
+    from nodefield.training.prepare import _size_bucketed_batches
+    sizes = [3, 9, 4, 8, 3, 9, 4, 8, 2, 8, 2]
+    records = [SimpleNamespace(nodes=range(n), key=i) for i,n in enumerate(sizes)]
+    ordinary=list(_size_bucketed_batches(iter(records),2,0))
+    grouped=list(_size_bucketed_batches(iter(records),2,4))
+    assert [r.key for b in ordinary for r in b] == list(range(len(records)))
+    assert sorted(r.key for b in grouped for r in b) == list(range(len(records)))
+    def padded(batches):
+        return sum(len(b)*max(len(r.nodes) for r in b)**2 for b in batches)
+    assert padded(grouped) < padded(ordinary)

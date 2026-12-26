@@ -4,12 +4,14 @@ import contextlib
 import numpy as np
 
 
-def _project_fragment_violations(abstract, forbidden, label_function):
+def _project_fragment_violations(abstract, forbidden, label_function, *, graph_presence=False):
     """Compute vectorize(abstract) @ forbidden without allocating its sparse matrix.
 
     Each interpretation contributes its attribute to every mapped base node.
     Columns zero and one are overwritten by the vectorizer's bias and degree.
     Scalar fragments are the common case; vector attributes remain supported.
+    For Boolean support, sum each forbidden feature separately across nodes;
+    signed attributes must not cancel distinct forbidden buckets.
     """
     from abstractgraph.graphs import get_mapped_subgraph
 
@@ -19,7 +21,7 @@ def _project_fragment_violations(abstract, forbidden, label_function):
     base = abstract.base_graph
     index = {u: row for row, u in enumerate(base)}
     forbidden = np.asarray(forbidden)
-    result = np.zeros(len(base), dtype=float)
+    result = {} if graph_presence else np.zeros(len(base), dtype=float)
     bins = 1 << label_function.nbits
     width = None
     for _, attrs in abstract.interpretation_graph.nodes(data=True):
@@ -28,6 +30,14 @@ def _project_fragment_violations(abstract, forbidden, label_function):
             value = value.reshape(1)
         if value.ndim != 1:
             raise TypeError("Interpretation attributes must be scalar or one-dimensional")
+        if graph_presence and (not np.isfinite(value).all() or np.any(value < 0)):
+            # Signed/nonfinite custom attributes can exhibit cancellation or
+            # rounding-order effects at the Boolean threshold. Preserve the
+            # upstream accumulation order in that uncommon case.
+            from abstractgraph.vectorize import vectorize
+            x = vectorize(abstract, nbits=label_function.nbits, return_dense=False,
+                          label_function=label_function)
+            return bool(np.any(np.asarray(x.sum(axis=0)).ravel()[forbidden.astype(bool)] != 0))
         if width is None:
             width = len(value)
             if forbidden.shape != (bins * width,):
@@ -42,6 +52,18 @@ def _project_fragment_violations(abstract, forbidden, label_function):
         skip = max(0, 2 - start)
         if skip >= width:
             continue
+        if graph_presence:
+            # The upstream Boolean gate thresholds the graph-level feature
+            # sum, not the sum of all forbidden features. Preserve that even
+            # for signed custom fragment attributes.
+            active = np.flatnonzero(forbidden[start+skip:start+width])
+            if len(active):
+                members = sum(u in index for u in mapped)
+                if members:
+                    for offset in active:
+                        col = start + skip + int(offset)
+                        result[col] = result.get(col, 0.) + members * value[skip+offset]
+            continue
         if width == 1:
             amount = value[0] if forbidden[start] else 0.
         else:
@@ -52,6 +74,10 @@ def _project_fragment_violations(abstract, forbidden, label_function):
                     result[index[u]] += amount
     if width is None and forbidden.shape != (bins,):
         raise ValueError("Feasibility mask does not match fragment attribute width")
+    if graph_presence:
+        if len(base) and (forbidden[0] or (forbidden[1] and base.number_of_edges())):
+            return True
+        return any(value != 0 for value in result.values())
     if len(base):
         if forbidden[0]:
             result += 1.
@@ -100,6 +126,25 @@ class StructuralFeasibilityEstimator:
         if hasattr(feasibility_estimator, "predict_masked"):
             return np.asarray(feasibility_estimator.predict_masked(graphs, indices))
         selected_graphs = [graphs[idx] for idx in indices]
+        from abstractgraph_ml.feasibility import FeasibilityEstimatorFeatureCannotExist
+        # Preserve the behavior of externally supplied estimators and custom
+        # subclasses. Only accelerate the known positive-support estimator.
+        if type(feasibility_estimator) is FeasibilityEstimatorFeatureCannotExist:
+            from abstractgraph.graphs import AbstractGraph
+            from abstractgraph.vectorize import graph_hash_label_function_factory
+            child = feasibility_estimator
+            if child.cannot_exist_features_vec is None:
+                raise ValueError("Fit feasibility before predicting")
+            label = graph_hash_label_function_factory(nbits=child.nbits)
+            result = []
+            for graph in selected_graphs:
+                abstract = AbstractGraph(graph=graph, label_function=label)
+                abstract.create_default_interpretation_node()
+                if child.decomposition_function is not None:
+                    abstract = child.decomposition_function(abstract)
+                result.append(not _project_fragment_violations(
+                    abstract, child.cannot_exist_features_vec, label, graph_presence=True))
+            return np.asarray(result,dtype=bool)
         return np.asarray(feasibility_estimator.predict(selected_graphs))
 
     def set_parallel(self, parallel):

@@ -628,6 +628,73 @@ construction algorithm. Historical experiment implementations and their tests
 are preserved in [the archived Git revision](https://github.com/fabriziocosta/NodeField/tree/bcc8eb0bc608b22aef18fd51e9e5ddf20b688829);
 measured records are archived in [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 
+## Computational efficiency
+
+NodeField batches neural proposals, caches fitted features when requested,
+and uses an undirected upper triangle rather than scoring each pair twice.
+When `cache_encoded=True`, training batches are now prepared once on CPU
+and transferred to the requested device per iteration. This avoids repeated
+inventory planning and padding, while keeping the streaming option available
+for corpora that do not fit in memory. The optional `bucket_window=4` sorts
+within windows of four batches by node count, reducing the number of padded
+pairs without dropping examples. It is disabled by default pending a
+matched training-quality comparison, because grouping changes minibatches.
+In the current corpora, four-batch windows reduced padded pair slots by
+8% for molecular graphs (15–18 nodes) and 33% for artificial graphs
+(14–25 nodes).
+
+For large proposal batches (64 or more), the generic decoder uses up to
+four of the adapter's configured CPU workers. Neural inference and graph
+validation stay in the caller, and results preserve proposal order. Small
+batches and externally supplied decoders remain serial.
+
+Structural feasibility does not need to allocate a high-dimensional feature
+matrix merely to test forbidden fragments. Node-local diagnostics accumulate
+the masked fragment contributions directly. The Boolean gate separately
+sums each forbidden bucket before checking presence, preserving the exact
+Boolean semantics; signed/nonfinite custom attributes use the reference
+accumulation order. The built-in AbstractGraph
+node encoder also constructs sparse COO rows in one pass; arbitrary
+user-provided transformers retain their own semantics.
+
+For graphs of at least 32 nodes, the generic MILP screens pairs using a
+certified objective lower bound. A connected incumbent gives an upper
+bound. The cost of a proposed pair plus the cheapest remaining edges,
+together with a supporting hyperplane of the degree penalty, lower-bounds
+any solution containing that pair. A pair is removed only when that bound
+exceeds the incumbent objective. All incumbent edges are retained. Exact
+pair-inventory constraints bypass screening, and the solver's existing
+connected fallback is unchanged. This preserves the optimal objective
+rather than imposing a nearest-neighbor cutoff; the usual solver time
+limit and relative gap still apply.
+
+### Measured effects (Mac, Python 3.12, December 2026)
+
+| Operation | Before | After | Comparison |
+|---|---:|---:|---|
+| Molecular sample/repair profile, same 12 raw proposals | 18.18 s | 6.08 s | 3.0×; same accepted count |
+| Artificial sample/repair profile, same 12 raw proposals | 36.92 s | 19.07 s | 1.9×; same accepted count |
+| Boolean support, 100 molecular graphs | 2.47 s | 0.42 s | 5.9×; identical decisions |
+| Boolean support, 100 artificial graphs | 5.98 s | 1.68 s | 3.6×; identical decisions |
+| AbstractGraph node features, 10–80 nodes | — | — | 2.7–5.3×; identical feature matrices |
+| 128-graph molecular batch preparation (MPS) | 9.57 ms | 1.75 ms | 5.5×; identical tensors |
+| 128-graph artificial batch preparation (MPS) | 8.92 ms | 1.57 ms | 5.7×; identical tensors |
+| MILP, 160-node confident synthetic graphs (3 runs) | 0.195 s | 0.0061 s | 32×; ~198 of 12,720 pairs, same objective |
+| Generate 100 raw molecular graphs, CPU, warm workers | 1.12 s | 0.59 s | 1.9×; identical graphs |
+| Generate 100 raw artificial graphs, CPU, warm workers | 0.76 s | 0.57 s | 1.3×; identical graphs |
+| Needle optimizer, 384 oracle calls | 29.67 s | 7.54 s | 3.9×; same best score 0.060801 and proposal counts |
+
+The MILP result is for confident synthetic edge probabilities, not a claim
+of universal speedup or extrapolation to full molecular generation.
+The batch figures measure preparation, not total training time. The raw
+generation benchmark omits feasibility filtering and deduplication; cold
+worker startup took 1.70 s for the molecular 100-graph request, so the
+parallel advantage is chiefly in repeated or larger requests. The
+paired repair checks returned precisely the same labeled graphs and
+attempt counts on eight held-out queries (including failed requests).
+The needle result is a repeated run on the same hidden molecule and
+budget, not a population-level estimate of optimization quality.
+
 ## Reproducibility
 
 Install the dependency revisions specified in `requirements/research.txt`.
