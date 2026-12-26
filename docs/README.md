@@ -15,6 +15,7 @@ The default workflow is a joint regression anchor, conditional equivariant
 flow, and sampled-node graph-head adaptation.
 Current research: [error sources](experiments/error_sources.md),
 [reconstruction supervision](experiments/reconstruction_supervision.md), and
-[conditional flow matching](experiments/conditional_flow.md).
+[conditional flow matching](experiments/conditional_flow.md), and
+[embedding dimension](experiments/embedding_dimension.md).
 For historical evidence, protocols and measured results, see [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 Historical notebooks and their original outputs are in the [notebook archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/README.md).

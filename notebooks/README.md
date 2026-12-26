@@ -39,6 +39,7 @@ Current research diagnostics (separate from the five main workflow notebooks):
 - [Unseen structural conditions](experiments/08_flow_condition_disjoint.ipynb): larger condition-disjoint artificial corpus.
 - [Robust graph head](experiments/09_flow_head_adaptation.ipynb): matched head-only adaptation on generated states.
 - [Accepted sampling](experiments/10_flow_sampling.ipynb): bounded end-to-end generation, including rendered graphs.
+- [Embedding dimension](experiments/11_embedding_dimension.ipynb): matched SVD width sweep, representation/head versus field quality, and oxygen-ring diagnostic.
 
 The earlier research notebooks and scientific results are at the
 [pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).

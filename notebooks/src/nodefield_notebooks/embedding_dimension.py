@@ -156,17 +156,20 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
 
 def run_sweep(run, output, *, dimensions=(32,8,64,16,128), seed=291,
               device="mps", workers=3, train_limit=2048, validation_limit=32,
-              test_limit=64, **kwargs):
+              test_limit=64, reference_seed=291, test_offset=0, **kwargs):
     manifest=read_manifest(run)
     base=NodeField.load(run,device="cpu")
     train=saved_split(manifest,split="train",limit=train_limit)
     validation=saved_split(manifest,split="validation",limit=validation_limit)
-    test=heldout_references(manifest,limit=test_limit,seed=seed)
+    test=heldout_references(manifest,limit=test_limit+test_offset,seed=reference_seed)[test_offset:]
+    if not test:
+        raise ValueError("The selected test slice is empty")
     output=Path(output)
     output.mkdir(parents=True,exist_ok=True)
     (output/"protocol.json").write_text(json.dumps(dict(
-        source=str(run), source_sha256=manifest.get("model_sha256"),
-        dimensions=list(dimensions),seed=seed,device=device,workers=workers,
+        source=str(Path(run).resolve()), source_sha256=manifest.get("model_sha256"),
+        dimensions=list(dimensions),seed=seed,reference_seed=reference_seed,test_offset=test_offset,
+        device=device,workers=workers,
         train_count=len(train),validation_count=len(validation),test_count=len(test),
         **kwargs),indent=2))
     for dimension in dimensions:
@@ -242,7 +245,8 @@ def sample_panel(run_dir, *, requests=3, seed=291, device="cpu"):
     from .paths import resolve_repo_root
     source=Path(meta["source"])
     manifest=read_manifest(source if source.is_absolute() else resolve_repo_root(run_dir)/source)
-    refs=heldout_references(manifest,limit=requests,seed=seed)
+    offset=meta.get("test_offset",0)
+    refs=heldout_references(manifest,limit=requests+offset,seed=meta.get("reference_seed",seed))[offset:]
     model=NodeField.load(run_dir/"model.pkl",device=device)
     q=model.domain_adapter.conditions(refs)
     proposals=model.propose(q,seed=seed+10)
@@ -276,7 +280,9 @@ def oxygen_ring_summary(output):
     from .paths import resolve_repo_root
     source=Path(protocol["source"])
     manifest=read_manifest(source if source.is_absolute() else resolve_repo_root(directory)/source)
-    refs=heldout_references(manifest,limit=protocol["test_count"],seed=protocol["seed"])
+    offset=protocol.get("test_offset",0)
+    refs=heldout_references(manifest,limit=protocol["test_count"]+offset,
+                           seed=protocol.get("reference_seed",protocol["seed"]))[offset:]
     reference=pd.DataFrame([properties(r.smiles) for r in refs])
     result=[]
     for path in sorted(directory.glob("d*/test_draws.csv")):
@@ -312,7 +318,20 @@ if __name__=="__main__":
     p.add_argument("--dims",nargs="+",type=int,default=[32,8,64,16,128])
     p.add_argument("--device",default="mps");p.add_argument("--workers",type=int,default=3)
     p.add_argument("--train-limit",type=int,default=2048)
+    p.add_argument("--validation-limit",type=int,default=32)
+    p.add_argument("--test-limit",type=int,default=64)
+    p.add_argument("--seed",type=int,default=291)
+    p.add_argument("--reference-seed",type=int,default=291)
+    p.add_argument("--test-offset",type=int,default=0)
+    p.add_argument("--head-steps",type=int,default=600)
+    p.add_argument("--node-steps",type=int,default=1000)
+    p.add_argument("--flow-updates",type=int,default=800)
+    p.add_argument("--adapt-steps",type=int,default=400)
     args=p.parse_args()
     torch.set_num_threads(2)
     run_sweep(args.run,args.output,dimensions=args.dims,device=args.device,
-              workers=args.workers,train_limit=args.train_limit)
+              workers=args.workers,train_limit=args.train_limit,
+              validation_limit=args.validation_limit,test_limit=args.test_limit,
+              seed=args.seed,reference_seed=args.reference_seed,test_offset=args.test_offset,
+              head_steps=args.head_steps,node_steps=args.node_steps,flow_steps=args.flow_updates,
+              adapt_steps=args.adapt_steps)
