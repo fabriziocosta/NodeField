@@ -32,6 +32,7 @@ class AnchorVariant:
     projection: str = "joint"
     pair_enabled: bool = True
     use_labels: bool | None = None
+    use_edge_labels: bool = True
     type_weight: float | None = None
 
 
@@ -54,7 +55,7 @@ def configure_anchors(adapter, variant, *, domain):
     wrapper = DistancePairNodeTransformer(original, max_distance=variant.max_distance,
         intervals=variant.intervals,pair_nbits=variant.pair_nbits, endpoint_context=variant.endpoint_context,
         use_labels=(domain=="molecular" if variant.use_labels is None else variant.use_labels),
-        pair_weight=variant.pair_weight)
+        use_edge_labels=variant.use_edge_labels,pair_weight=variant.pair_weight)
     adapter.node_transformer = wrapper
     if variant.projection=="block":
         from functools import partial

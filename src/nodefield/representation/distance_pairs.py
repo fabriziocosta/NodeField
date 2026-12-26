@@ -117,7 +117,8 @@ def _operator_pair_decomposition(min_distance,max_distance):
     return abstractgraph_pair_operators(((min_distance,max_distance),))[0]
 
 
-def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals=None,use_labels=True):
+def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals=None,
+                                    use_labels=True,use_edge_labels=True):
     """Use AbstractGraph's combination-of-singletons operator explicitly.
 
     Preserve the mapped pair's node labels, and the bond label for distance-one
@@ -128,7 +129,7 @@ def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals
     decompositions.
     """
     from abstractgraph.graphs import AbstractGraph, get_mapped_subgraph
-    from abstractgraph.vectorize import graph_hash_label_function_factory
+    from abstractgraph.vectorize import graph_hash_label_function_factory,hash_graph
     bands=distance_bands(max_distance,intervals)
     lookup=_band_lookup(bands)
     cutoff=max(hi for _,hi in bands)
@@ -154,7 +155,14 @@ def operator_distance_pair_features(graph, *, max_distance=6, nbits=8, intervals
             raise ValueError("Unexpected distance in AbstractGraph pair decomposition")
         if d not in lookup:
             continue
-        bucket=label(attrs)
+        if use_edge_labels:
+            bucket=label(attrs)
+        else:
+            # Keep the actual singleton combination and its endpoint labels,
+            # optionally coarsening only the induced edge label at distance 1.
+            mapped=mapped.copy()
+            nx.set_edge_attributes(mapped,"-","label")
+            bucket=hash_graph(mapped,nbits=nbits,hash_mode="fast")
         for band in lookup[d]:
             col=band*width+bucket
             rr.extend((index[u],index[v]));cc.extend((col,col))
@@ -209,7 +217,8 @@ class DistancePairNodeTransformer:
     """
 
     def __init__(self, node_transformer, *, max_distance=6, pair_nbits=8,
-                 endpoint_context="operator", use_labels=True, pair_weight=1.,intervals=None):
+                 endpoint_context="operator", use_labels=True, pair_weight=1.,intervals=None,
+                 use_edge_labels=True):
         if not np.isfinite(pair_weight) or pair_weight <= 0:
             raise ValueError("pair_weight must be finite and positive")
         bands=distance_bands(max_distance,intervals)
@@ -223,6 +232,7 @@ class DistancePairNodeTransformer:
         self.pair_nbits = pair_nbits
         self.endpoint_context = endpoint_context
         self.use_labels = use_labels
+        self.use_edge_labels = use_edge_labels
         self.pair_weight = float(pair_weight)
 
     @property
@@ -240,7 +250,8 @@ class DistancePairNodeTransformer:
     def pair_rows(self, graph, base_rows=None):
         if self.endpoint_context=="operator":
             return operator_distance_pair_features(graph,max_distance=self.max_distance,
-                nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None))
+                nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None),
+                use_edge_labels=getattr(self,"use_edge_labels",True))
         if self.endpoint_context=="fragments":
             if base_rows is None:
                 base_rows=self.node_transformer.transform([graph])[0]
@@ -264,7 +275,8 @@ class DistancePairNodeTransformer:
             with parallel_config(backend="loky",inner_max_num_threads=1):
                 operator_rows=Parallel(n_jobs=max(1,workers))(
                     delayed(operator_distance_pair_features)(g,max_distance=self.max_distance,
-                        nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None)) for g in graphs)
+                        nbits=self.pair_nbits,use_labels=self.use_labels,intervals=getattr(self,"intervals",None),
+                use_edge_labels=getattr(self,"use_edge_labels",True)) for g in graphs)
         for index,(graph, rows) in enumerate(zip(graphs, base)):
             if rows.shape[0] != len(graph):
                 raise ValueError("Base transformer must return one row per node")

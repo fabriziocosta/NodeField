@@ -114,3 +114,16 @@ def test_single_operator_range_matches_explicit_compositions_per_interval():
             for u in get_mapped_subgraph(attrs):expected[u,col]+=1
     np.testing.assert_array_equal(expected,
         operator_distance_pair_features(g,nbits=bits,intervals=intervals).toarray())
+
+
+def test_operator_can_coarsen_bond_labels_but_preserve_node_labels():
+    from nodefield import operator_distance_pair_features
+    g=nx.path_graph(5);nx.set_node_attributes(g,"C","label");nx.set_edge_attributes(g,"single","label")
+    h=g.copy();h.edges[0,1]["label"]="double"
+    x=operator_distance_pair_features(g,nbits=12)
+    assert (x!=operator_distance_pair_features(h,nbits=12)).nnz>0
+    a=operator_distance_pair_features(g,nbits=12,use_edge_labels=False)
+    b=operator_distance_pair_features(h,nbits=12,use_edge_labels=False)
+    np.testing.assert_array_equal(a.toarray(),b.toarray())
+    h.nodes[0]["label"]="O"
+    assert (a!=operator_distance_pair_features(h,nbits=12,use_edge_labels=False)).nnz>0
