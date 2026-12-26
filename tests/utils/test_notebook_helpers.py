@@ -287,8 +287,8 @@ def test_shared_notebooks_differ_only_in_config_and_data_cells():
                      "NODE_DECOMPOSITION", "FEASIBILITY_DECOMPOSITIONS", "SUPPLIED_COUNTS"):
             assert name in source
     a, m = cells("04_generate_artificial.ipynb"), cells("02_generate_mol.ipynb")
-    assert len(a) == len(m) == 7
-    for i in (0, 2, 5, 6):
+    assert len(a) == len(m) == 6
+    for i in (0, 2, 5):
         assert a[i] == m[i]
 
 
@@ -301,3 +301,14 @@ def test_needle_notebook_uses_public_oracle_api():
     assert "budget=NEEDLE_BUDGET" in source
     assert "problem.removed[0].distance" in source
     assert "nx.is_isomorphic(" in source
+
+
+def test_artificial_generation_resamples_condition_without_fixed_seed():
+    from nodefield_notebooks.artificial_data import sample_artificial_condition
+    import numpy as np
+    manifest = {"dataset": {"heldout_classes": [[3, 2, 2, 1], [4, 2, 2, 1]]}}
+    _, previous = sample_artificial_condition(None, manifest, seed=17)
+    _, following = sample_artificial_condition(None, manifest, previous_condition=previous)
+    assert not np.array_equal(previous, following)
+    _, fixed = sample_artificial_condition(None, manifest, seed=17, previous_condition=previous)
+    np.testing.assert_array_equal(fixed, previous)

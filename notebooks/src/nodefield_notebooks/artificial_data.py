@@ -137,3 +137,17 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
                   partial(_examples, test, heldout_per_class, seed + 1, condition_width),
                   metadata,
                   partial(_examples, validation, validation_per_class, seed+3, condition_width) if validation else None)
+
+
+def sample_artificial_condition(model, manifest, *, condition=None, seed=None,
+                                previous_reference=None, previous_condition=None):
+    """Resolve a fixed or freshly sampled artificial conditioning request."""
+    if condition is not None:
+        return None, np.asarray(condition, dtype=np.float32)
+    pool = manifest["dataset"]["heldout_classes"]
+    if seed is None and previous_condition is not None:
+        alternatives = [row for row in pool if not np.array_equal(row, previous_condition)]
+        if alternatives:
+            pool = alternatives
+    rng = np.random.default_rng(seed)
+    return None, np.asarray(pool[int(rng.integers(len(pool)))], dtype=np.float32)

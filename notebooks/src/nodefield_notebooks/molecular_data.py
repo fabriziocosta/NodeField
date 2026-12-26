@@ -124,3 +124,13 @@ def reference_metrics(reference, metrics, seed):
     for row in metrics["rows"]:
         row["exact_smiles"] = row["valid"] and row["smiles"] == reference.smiles
     return metrics
+
+
+def sample_molecular_condition(model, manifest, *, condition=None, seed=None, pool_size=None,
+                               previous_reference=None, previous_condition=None):
+    """Resolve a fixed or freshly sampled molecular conditioning request."""
+    if condition is not None:
+        return None, np.asarray(condition, dtype=np.float32)
+    reference = sample_heldout_reference(manifest["dataset"], seed=seed, pool_size=pool_size,
+                                         previous_smiles=getattr(previous_reference, "smiles", None))
+    return reference, model.domain_adapter.conditions([reference])[0]
