@@ -143,6 +143,48 @@ def temperature_sweep(output, *, variants=("abstract_feasibility","nsppk_learned
         print(variant, table.to_string(index=False), flush=True)
 
 
+def cross_condition_audit(run_dir, *, seed=321, draws=3, device="cpu"):
+    """Score AbstractGraph-sum outputs in both feature spaces, on the original requests."""
+    from nodefield.generation.feasibility_repair import FeasibilityRepair
+    from .error_sources import proposal_from_truth
+
+    run_dir=Path(run_dir)
+    meta=json.loads((run_dir.parent/"protocol.json").read_text())
+    manifest=read_manifest(meta["source"])
+    refs=heldout_references(manifest,limit=meta["test_count"],seed=meta["seed"])
+    original=NodeField.load(meta["source"],device="cpu")
+    model=NodeField.load(run_dir/"model.pkl",device=device)
+    a=model.domain_adapter
+    orig=original.domain_adapter
+    graph_refs=a.graphs(refs)
+    ref_q=orig.descriptor(graph_refs)
+    records=a.encode(refs)
+    q=np.stack([r.condition for r in records])
+    plan=model.planner.training_plan(q,[len(g) for g in graph_refs],[g.number_of_edges() for g in graph_refs])
+    truth=[proposal_from_truth(model,r,plan,i) for i,r in enumerate(records)]
+    raw=model.propose(np.repeat(q,draws,axis=0),seed=seed)
+    decoder=FeasibilityRepair.resolve(model,0,None,seed,workers=1)
+    rows=[]
+    for stage,proposals,index in (("true",truth,np.arange(len(q))),
+                                   ("generated",raw,np.repeat(np.arange(len(q)),draws))):
+        candidates=decoder.decode_many(proposals)
+        valid_indices=[j for j,c in enumerate(candidates) if c is not None]
+        actual=orig.descriptor([candidates[j].graph for j in valid_indices])
+        lookup=dict(zip(valid_indices,actual))
+        for j,(c,i) in enumerate(zip(candidates,index)):
+            evaluation=a.evaluate(q[i],c)
+            row=dict(stage=stage,query=int(i),decoded=c is not None,
+                     native_relative_l2=evaluation.get("relative_l2"),valid=evaluation.get("valid",False),
+                     feasible=False,nsppk_relative_l2=np.nan)
+            if c is not None:
+                row["feasible"]=bool(model.ensure_feasibility().predict([c.graph])[0])
+                row["nsppk_relative_l2"]=float(np.linalg.norm(lookup[j]-ref_q[i])/max(np.linalg.norm(ref_q[i]),1e-12))
+            rows.append(row)
+    table=pd.DataFrame(rows)
+    table.to_csv(run_dir/"cross_condition.csv",index=False)
+    return table
+
+
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("run",type=Path);p.add_argument("output",type=Path)
