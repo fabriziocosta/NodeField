@@ -67,7 +67,8 @@ def true_embedding_rows(model, references, *, seed):
 
 def run_arm(base, manifest, train, validation, test, *, dimension, output,
             seed=291, device="mps", workers=3, batch_size=128, head_steps=600,
-            node_steps=1000, flow_steps=800, adapt_steps=400):
+            node_steps=1000, flow_steps=800, adapt_steps=400,
+            representation_mode="source", context_mode=None):
     """Re-fit all trainable components; vary only the requested SVD width."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -84,19 +85,30 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     # representation, scaler, planner, context, head and field within each arm.
     adapter = deepcopy(base.domain_adapter)
     adapter.workers = workers
+    if representation_mode=="feasibility_abstract":
+        from abstractgraph.operators import add
+        from nodefield.representation.abstract_structure_nodes import labeled_abstract_node_transformer
+        decomposition=add(*(spec.operator for spec in adapter.feasibility_decompositions),dedup=False)
+        adapter.node_representation="abstract"
+        adapter.node_transformer=labeled_abstract_node_transformer(nbits=12,workers=workers,
+                                                                   decomposition_function=decomposition)
+    elif representation_mode!="source":
+        raise ValueError("Unknown representation comparison mode")
     if hasattr(adapter.node_transformer, "workers"):
         adapter.node_transformer.workers = workers
     support = adapter.feasibility_estimator
     adapter.feasibility_estimator = None
     temp = 1. if provenance["domain"] == "molecular" else .25
+    context_mode=source["context_mode"] if context_mode is None else context_mode
     settings = replace(base.settings.training, head_steps=head_steps,
         node_steps=node_steps, seed=seed, patience=None, restore_best=False,
-        validation_interval=200, feasibility_learning=None)
+        validation_interval=200, feasibility_learning=None,
+        reverse_weight=.005 if context_mode!="sum" else 0.)
     config = ExperimentConfig(
         "embedding-dimension", capacity=source["capacity"], embedding_dim=dimension,
         width=source["width"], layers=source["layers"], heads=source.get("heads",4),
         batch_size=batch_size, representation_examples=min(2048,len(train)),
-        reverse_steps=source["reverse_steps"], context_mode=source["context_mode"],
+        reverse_steps=source["reverse_steps"], context_mode=context_mode,
         seed=seed, device=device, cache_encoded=True, training=settings,
         generation=replace(base.settings.generation,use_feasibility=False,latent_noise=0.))
     corpus = Corpus(lambda:iter(train), lambda:iter(test), provenance, lambda:iter(validation))
@@ -129,6 +141,7 @@ def run_arm(base, manifest, train, validation, test, *, dimension, output,
     adapter.feasibility_estimator = support
     progress("evaluate", adapt_seconds=adapt_s)
     timings = dict(dimension=dimension, node_dim=adapter.node_dim,
+                   node_representation=adapter.node_representation, context_mode=context_mode,
                    condition_dim=adapter.condition_dim, train_count=len(train),
                    validation_count=len(validation), test_count=len(test),
                    prepare_seconds=prepare_s, anchor_seconds=anchor_s,
