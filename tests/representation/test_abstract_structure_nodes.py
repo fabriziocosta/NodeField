@@ -84,7 +84,12 @@ def test_direct_abstractgraph_transformer_with_opaque_condition_and_learned_coun
     study=artificial_study(node_transformer=direct,condition_getter=lambda g:g.graph["q"])
     cfg=ExperimentConfig("opaque",capacity=20,embedding_dim=4,context_mode="linear")
     study.fit(graphs,cfg)
-    study.fit_request_planner(graphs,cfg)
+    # Streaming corpora expose their size through provenance, not the generator.
+    from unittest.mock import patch
+    with patch("tqdm.auto.tqdm") as progress:
+        study.fit_request_planner((g for g in graphs), cfg, total=len(graphs), verbose=1)
+        assert progress.call_args.kwargs["total"] == len(graphs)
+        progress.return_value.__enter__.return_value.update.assert_called_once_with(len(graphs))
     batch=_batch(study,graphs,cfg)
     assert study.condition_dim==3
     assert batch.q.shape==(6,3)

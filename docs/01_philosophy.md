@@ -17,8 +17,6 @@ provides feedback about the extent to which the intention has been fulfilled.
 Learning proceeds along two complementary paths: imitation of observed
 structures and experimentation with new intentions. The latter uses independent
 evaluation of generated alternatives to select discoveries for further learning.
-Self-distillation is the mechanism that assimilates verified outcomes, not
-the purpose of the outer loop.
 
 The other central principle is that domain knowledge should enter through an
 explicit representation of structure, rather than through a proliferation of
@@ -70,23 +68,25 @@ signals to identify which requirement a construction fails to meet, direct
 additional computation toward that failure, and learn from the outcome to
 improve future constructions.
 
-The architecture consequently treats generation as a process of reciprocal
-constraint satisfaction. A global intention influences the parts; the parts
-constrain each other; the resulting whole is interpreted; and the
-interpretation is compared with the original intention. The direction of
-information is not exclusively from the condition to the output.
+Information flows in three directions during generation. From the whole
+to the parts, the target properties guide which node neighborhoods the
+model proposes. Between parts, each proposed neighborhood constrains
+which others can fit alongside it. From the parts back to the whole, the
+model estimates the global properties implied by the proposed neighborhoods.
+It then compares those estimates with the target and uses the discrepancy
+to guide the next round of refinement or sampling.
 
 ## 2. Conditioning: a description of a desired state
 
-Let a vector q describe the state that we want to realize. The system is not
-required to understand how q was produced. It learns from paired examples of
+Let a vector $q$ describe the state that we want to realize. The system is not
+required to understand how $q$ was produced. It learns from paired examples of
 objects and conditioning vectors.
 
-The word *intention* is used here in an operational sense. It denotes the
-target state supplied to the system, not a claim that the system possesses
-desires or conscious awareness. The target may be a molecular descriptor,
-four explicit structural parameters, a vector supplied by another model,
-or a representation obtained by combining several measurements.
+We use *intention* to mean the target state that the generated object
+should realize. The conditioning vector $q$ encodes this intention. It may
+contain a molecular descriptor, four parameters describing the desired
+graph structure, or a combination of several measurements. Another model
+may also supply $q$ directly.
 
 This separation is fundamental. The conditioning representation is chosen
 for its ability to describe **what we want**. The node representation is
@@ -94,11 +94,21 @@ chosen for its ability to describe **what we can construct with**. There is
 no reason for these two representations to have the same dimension or
 meaning, or even to be computed by the same process.
 
-An abstract intention generally specifies a class of satisfactory objects,
-not a unique object. Many molecules can have similar descriptors; many
-graph realizations can share the same structural parameters. Formally, the
-goal is conditional synthesis of plausible members of the set of objects
-compatible with q, rather than inversion to a single canonical solution.
+An abstract intention generally specifies a class of satisfactory objects.
+For example, suppose $q$ specifies a six-node cycle with two branches, each
+one edge long, attached to distinct nodes on the cycle. The branches could
+attach to adjacent nodes or to opposite nodes. These graphs are structurally
+distinct, yet both satisfy $q$ exactly because $q$ leaves the spacing between
+the attachment points unspecified.
+
+The same ambiguity arises in molecular generation. If $q$ specifies only
+the molecular formula $\mathrm{C_2H_6O}$, both ethanol ($\mathrm{CH_3{-}CH_2{-}OH}$) and dimethyl ether
+($\mathrm{CH_3{-}O{-}CH_3}$) satisfy it. The formula fixes the number of atoms of each
+element but leaves their connectivity open.
+
+In both examples, even a perfect match to $q$ leaves room for variation.
+The goal of conditional synthesis is to generate plausible objects that
+satisfy $q$ while preserving the diversity of valid solutions.
 
 This distinction has several implications:
 
@@ -112,7 +122,7 @@ This distinction has several implications:
 
 We should therefore retain uncertainty and diversity rather than treating
 all nonidentical reconstructions as failures. The appropriate fidelity
-criterion depends on what q was intended to specify.
+criterion depends on what $q$ was intended to specify.
 
 ## 3. The symmetry of the object determines how we construct it
 
@@ -160,7 +170,7 @@ left to future investigation; it is not part of the graph implementation.
 The central idea of a node field is that the meaning and suitability of a
 part depend on the other parts with which it must coexist.
 
-In a graph, let Z be a collection of node embeddings. These embeddings
+In a graph, let $Z$ be a collection of node embeddings. These embeddings
 describe candidate local environments, roles or structural memberships.
 They are not yet the vertices and edges of a realized graph. A field
 operates on the entire collection, allowing each embedding to change in
@@ -174,27 +184,45 @@ distribution, but cannot remove intrinsic ambiguity in the intention.
 The constructive task is therefore to sample a coherent configuration, not
 necessarily to predict its conditional mean.
 
-The current stochastic realization is a conditional vector field:
+NodeField uses an **anchored flow** to sample a graph in three stages.
 
-```text
-dZ/dt = V(Z(t), t, q)
-```
+1. **Predict a starting point.** Given the condition $q$, the requested
+   graph size and any specified node categories, a trained regression
+   model predicts the entire set of node embeddings jointly. This
+   prediction is the *anchor*. The model's weights stay fixed while the
+   flow learns to refine its predictions.
+2. **Sample and refine the node embeddings.** For each new sample, NodeField
+   randomly assigns the predicted embeddings to nodes within each category
+   and adds fresh noise. This gives the flow a different starting set
+   $Z(0)$ each time, even for the same request. The flow then updates all
+   embeddings together according to the learned velocity field $V$.
 
-The velocity of each candidate node depends on the entire current set, the
-conditioning vector and the integration time. The shared Transformer
-processes the collection with no absolute particle positions. Permuting the
-particles, their categories and masks permutes the predicted velocities
-in the same way. Thus the construction respects the absence of an intrinsic
-graph order. Flow matching learns the velocity from matched source and
-observed node sets; it does not require sequential generation.
+   $\frac{dZ}{dt} = V(Z(t), t, q)$
 
-In the anchored variant, the initial uncertainty is placed around a fitted
-joint regression proposal. Fresh noise permits alternative realizations; the
-learned field progressively organizes the set. The decoder is trained on
-both observed node states and those actually produced by the field. These
-stages distinguish a useful initial hypothesis, the dynamics of collective
-organization, and the construction of a discrete object. The condition and
-reverse interpretation remain independent of how the field is implemented.
+   At each step, $V$ determines how each embedding should change given the
+   current set $Z(t)$, the time $t$ and the original condition $q$. A change
+   to one embedding can therefore influence how the others move at the
+   next step.
+3. **Construct the graph.** The decoder uses the final embeddings to
+   predict node labels and edges. It first learns from embeddings extracted
+   from real graphs. Once the flow is trained, we freeze it and continue
+   training the decoder on an equal mix of real and flow-generated
+   embeddings. This lets the decoder learn to handle the kinds of inputs
+   it will receive during generation.
+
+The order in which we list the nodes is arbitrary. The Transformer that
+computes $V$ therefore ignores each node's position in the list. Suppose
+we swap the first and third entries, moving each node's embedding, category
+and mask together. The first and third velocity predictions swap places
+too. Each node still receives exactly the same update.
+
+During training, **flow matching** teaches the Transformer how to move
+the entire set of embeddings toward a configuration observed in a real
+graph. We first pair each noisy starting embedding with a distinct target
+embedding from that graph. Each pair defines a straight path from start
+to target. At a randomly chosen time $t$, we show the Transformer the
+whole set of embeddings along those paths and train it to predict the
+direction and speed of motion for every embedding at once.
 
 There is a conceptual difference between a sequential proposal and such a
 field. Autoregression models conditional dependencies in an order; the
@@ -208,14 +236,17 @@ requires coordination of a junction and its arms. A molecular ring
 requires compatible atom and bond environments distributed across the entire
 ring. These are not properties of individual nodes in isolation.
 
-The word *field* now has both a conceptual and a mathematical meaning:
-an interaction rule that acts collectively, and a velocity field over the
-space of candidate node configurations. It does not imply a physical energy,
-a unique equilibrium or a claim about human cognition. The Transformer is
-the parametrization of that field; flow matching is its training objective;
-numerical integration is the mechanism by which a candidate set evolves.
-The earlier joint point predictor is still useful as an anchor and as an
-experimental baseline.
+We call this rule a *field* because the entire configuration determines
+how each node embedding changes. Mathematically, the field $V(Z(t), t, q)$
+assigns a velocity to every embedding in the set. Flow matching trains
+the Transformer to predict these velocities.
+
+During generation, NodeField starts with a noisy copy of the anchor
+predicted by the joint regression model. At each step, the Transformer
+predicts velocities for all embeddings, and NodeField uses them to move
+the embeddings forward by a small time step. The Transformer then computes
+new velocities from the updated configuration. Repeating this process
+is how NodeField numerically integrates the field.
 
 The [conditional flow experiments](experiments/conditional_flow.md) show
 that flow with an adapted graph head improves raw molecular validity at
@@ -290,10 +321,10 @@ A set of node embeddings can be locally coherent and still be wrong for the
 requested condition. We therefore need a mechanism that interprets the
 configuration in the space of the intention.
 
-Write E(G) for the collection of embeddings extracted from a real graph G,
-and R(Z) for a permutation-invariant network that predicts the conditioning
+Write $E(G)$ for the collection of embeddings extracted from a real graph $G$,
+and $R(Z)$ for a permutation-invariant network that predicts the conditioning
 vector from a collection of node embeddings. This network is trained on
-pairs of the form (E(G), q).
+pairs of the form $(E(G), q)$.
 
 One simple case is the sum of node embeddings. If an externally supplied
 count descriptor is exactly the sum of rooted node contributions, a shared
@@ -310,13 +341,11 @@ provide a related mathematical framework for permutation-invariant
 functions. Attention-based readouts can also allow collective dependencies
 to influence the prediction.
 
-Once trained, R can be applied to a proposed configuration Z, even before
-a discrete graph has been constructed. The discrepancy between R(Z) and q
+Once trained, $R$ can be applied to a proposed configuration $Z$, even before
+a discrete graph has been constructed. The discrepancy between $R(Z)$ and $q$
 gives a differentiable signal:
 
-```text
-latent discrepancy = distance(R(Z), q)
-```
+$d_{\mathrm{latent}} = \mathrm{distance}(R(Z), q)$
 
 This signal can be used in two places. During training it augments the
 proposal's other objectives and changes the network weights. During
@@ -341,9 +370,7 @@ discrete act and may discard information from the continuous proposal.
 
 We can then re-encode the actual graph and ask a second question:
 
-```text
-realized discrepancy = distance(R(E(G)), q)
-```
+$d_{\mathrm{realized}} = \mathrm{distance}(R(E(G)), q)$
 
 A second interpretation path can work directly on the realized graph,
 without passing through the compressed node-set representation. The same
@@ -355,7 +382,7 @@ set-to-context network remains useful for differentiable refinement before
 decoding; the graph observer supports ranking and editing actual discrete
 graphs. The two estimates should be compared, not presumed interchangeable.
 
-If the true condition calculation C(G) is available, it can replace or
+If the true condition calculation $C(G)$ is available, it can replace or
 supplement the learned interpretation in this second comparison. Thus the
 actual graph can be evaluated using either a known external descriptor or
 a learned estimate when the condition calculation is opaque. These
@@ -368,22 +395,58 @@ object. The important design property is that expensive corrections are
 accepted on the basis of improved actual outcomes, using independent
 measurements whenever possible.
 
-The realization stage can also use structural knowledge actively. Rather than
-discarding a graph because the feasibility estimator rejects it, identify the
-nodes participating in unsupported structures and preferentially explore
-local edits around them. The estimator identifies where the difficulty lies;
-the conditioning discrepancy determines whether a proposed correction still
-expresses the intention. A correction is returned only if the Boolean support
-check passes and the hard graph inventory and connectivity constraints are
-preserved. Independent domain validity is reported rather than enforced in
-this generic generation pipeline. This is optional
-inference-time repair, not learning: no model weights change. The same policy
-works with molecular or artificial structural decompositions. See
-[feasibility-aware decoding](02_architecture.md#feasibility-aware-decoding).
+#### How NodeField repairs a decoded graph
 
-Latent consistency, graph feasibility and realized condition fidelity are
-three separate measurements. A correction that improves one but harms
-another must not silently be counted as progress.
+Suppose the decoder produces a connected graph with the requested numbers
+of nodes and edges, but one branch attaches to a ring in a way the model
+has never seen in training. Moving the attachment point might resolve the
+problem. How does NodeField decide where to try an edit and whether to
+keep the result?
+
+1. **Check the decoded graphs first.** The feasibility estimator breaks
+   each graph into structural fragments and checks them against the
+   fragments observed during training. NodeField keeps the graphs that
+   pass. If it still needs more graphs and repair is enabled, it tries
+   to repair rejected graphs one at a time or in parallel.
+2. **Locate the problem and record the starting error.** For each rejected
+   graph, the estimator counts how many unsupported fragments involve
+   each node. In the example, several such fragments might overlap at
+   the junction between the branch and the ring. NodeField also scores
+   how closely the decoded graph matches the requested condition $q$.
+   This error is the baseline for judging every edit to that graph.
+3. **Try local edits.** NodeField gives priority to edits involving nodes
+   with many violations, while occasionally exploring other locations.
+   For example, it can detach the branch from one ring node and reconnect
+   it to another. It can also swap edge endpoints or change edge labels.
+   The edits preserve the nodes, their labels and the number of edges.
+   NodeField skips duplicate or disconnected graphs and enforces any
+   required counts of each edge type.
+4. **Decide where to search next.** NodeField measures the condition error
+   and counts the violations again for each new graph. It favors graphs
+   with low condition error and few violations per node. A graph that
+   still has an unsupported fragment can serve as the starting point for
+   another edit. For example, moving the branch might resolve the problem
+   at the old junction but leave one at the new junction.
+5. **Decide whether to return a repair.** NodeField stops after the first
+   batch of edits that yields an acceptable graph. A repair must have
+   zero recorded violations, pass the estimator's final yes-or-no support
+   check and have a condition error at most $0.025$ above the original
+   graph's error. Among qualifying graphs it chooses the one with the
+   lowest error. If the search runs out of edits or reaches its budget
+   without a qualifying graph, that rejected graph contributes no result.
+
+For example, if the original error is $0.100$, a supported repair with
+error $0.120$ qualifies, while one with error $0.130$ exceeds the limit
+of $0.125$. The first repair improves structural support at a small cost
+in fidelity. The original node embeddings are unchanged, so their latent
+consistency score stays the same. Reporting all three measurements makes
+that trade-off visible.
+
+Repair changes only the decoded graph. The model weights stay fixed.
+The same procedure uses the structural fragments chosen for molecular
+or artificial graphs. Independent checks such as chemical validity are
+reported separately and do not determine which edits the search accepts.
+See [feasibility-aware decoding](02_architecture.md#feasibility-aware-decoding).
 
 ### 6.3 Why learned interpretation is not an oracle
 
@@ -394,7 +457,7 @@ interpret every valid training graph and nonetheless be a poor guide
 for interpreting malformed generated graphs.
 
 There are two reasons. First, the set representation may lose a
-distinction essential to q. Second, the generator may eventually discover
+distinction essential to $q$. Second, the generator may eventually discover
 configurations on which the observer is confidently wrong. Optimization
 of the observer's prediction can then appear successful without making
 the object any better.
@@ -407,7 +470,7 @@ acknowledgment that the objective is a fallible proxy.
 
 The experience with artificial graphs makes this more than a theoretical
 concern. Increasing clean observer-training data to 30,720 graphs enabled
-exact parameter recovery on 204/204 valid test graphs, yet optimization
+exact parameter recovery on $204/204$ valid test graphs, yet optimization
 using that observer increased independently measured structural error.
 Training on generated and perturbed graphs with independently labeled
 errors instead improved the real structural objective. This is why
@@ -447,12 +510,20 @@ sense: vary the intention, generate possible realizations and test them.
 It does not imply causal identification or that an intervention on an
 arbitrary descriptor corresponds to a physical causal intervention.
 
-The distinction explains an important negative result. If q came from an
-observed graph G, a corrected synthetic graph may be better than the original
-proposal but worse than G as a realization of q. Distilling that graph adds
-no necessarily superior supervision. Our teachers improved actual training
-proposals, but the resulting students did not show reliable improvement on
-independent held-out graphs. This limits the case for correction-only replay.
+Suppose we measure the properties of a training graph $G$ and use those
+values as the target $q$. We already have an example that matches $q$
+exactly, namely $G$ itself. Now suppose the generator produces a graph
+that misses the target. A correction may bring it closer to $q$ while
+still leaving some error. The correction improves the generated graph,
+but the original training graph remains a better example of what we asked
+the model to produce.
+
+In our experiments, the correction procedure improved the graphs the
+model generated during training. We then trained the model to imitate
+those corrected graphs. When we tested it on targets from graphs held
+out of training, it showed no consistent improvement. Fixing individual
+examples did not reliably teach the model to make better proposals for
+new targets.
 
 A more compelling use is to explore new, training-side conditioning states,
 for example interpolations, deliberately varied structural parameters, or
@@ -468,20 +539,27 @@ sampling, but does not yet autonomously select a curriculum or establish
 a benefit for general experimental learning. The new interpretation motivates that
 research direction, not a claim that the prior experiments demonstrated it.
 
-A particularly natural source of experimental evidence is structural
-feasibility. Interpolate between nearby observed intentions, or transfer a local neighbor
-displacement as in MIMIC, and inspect the
-realized graph against a frozen estimator of structural support, and use
-the location of forbidden fragments to target repairs. The global score
-answers whether a structure is supported; the per-node attribution offers
-a clue about where to intervene. This constitutes external evidence
-relative to the generator, although support learned from positive examples
-is not the same thing as independently established physical feasibility.
-The fidelity to the original intention must still be measured separately.
-A verified discovery whose achieved state differs from the hypothesis can
-also be learned under its independently observed achieved conditioning.
-This distinguishes testing a hypothesis from incorrectly treating the
-hypothesis as a ground-truth description of its outcome.
+One way to run an experiment is to choose a new target and ask NodeField
+to generate a graph that matches it. We can choose a target halfway
+between two nearby examples. We can also take the difference between
+two nearby conditioning vectors and add it to a third, as in MIMIC.
+
+We then ask two separate questions about the generated graph.
+
+1. **Does the graph contain unfamiliar structures?** A separate estimator
+   checks whether the graph's fragments appeared in the training data.
+   We keep the estimator fixed throughout the experiment. If it finds an
+   unfamiliar fragment, it identifies the nodes involved so we know where
+   to try a repair. Passing this check tells us that the fragments are
+   familiar. Establishing physical feasibility requires independent evidence.
+2. **Did the graph match the target?** We measure the properties of the
+   final graph independently and compare them with the values we requested.
+
+Suppose we ask for a graph with four branches and the model produces one
+with three. If the graph passes the other checks, we can still use it as
+a training example. We label it with the properties we measured, including
+a branch count of three. Using the original target of four would reward
+the model for the very mistake we want it to correct.
 
 ### The scientific process and surrogate-guided optimization
 

@@ -277,11 +277,12 @@ class GraphAdapter:
         return ((self.kernel.graph_projection(q) - n[:, None]*self.scaler.mean_[self.local_dim:])
                 / self.scaler.scale_[self.local_dim:]).astype(np.float32)
 
-    def fit_request_planner(self, examples, config, *, verbose=0):
+    def fit_request_planner(self, examples, config, *, verbose=0, total=None):
         from tqdm.auto import tqdm
         source = iter(examples)
         limit = self.inventory_fit_limit
-        total = length_hint(source) or None
+        if total is None:
+            total = length_hint(examples) or length_hint(source) or None
         if limit is not None:
             if limit < 2:
                 raise ValueError("Inventory fit limit must be at least two")
