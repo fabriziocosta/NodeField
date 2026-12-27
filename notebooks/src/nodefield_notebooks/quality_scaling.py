@@ -163,3 +163,36 @@ def quality_response(root, *, workers=8, device="mps", queries_per_region=12,
     result=pd.concat(summaries,ignore_index=True)
     result.to_csv(out/"responses.csv",index=False)
     return result
+
+
+def quality_response_summary(table, *, seed=291, bootstrap=10000):
+    """Paired query-bootstrap contrasts at the highest and lowest quality requests."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for region, frame in table.groupby("region"):
+        mean = frame.groupby(["method", "query", "level"])[["quality", "grammar"]].mean()
+        levels = sorted(frame.level.unique())
+        low, high = levels[0], levels[-1]
+        for metric in ("quality", "grammar"):
+            pivot = mean[metric].unstack("level")
+            clean = pivot.loc["quality_clean"]
+            mixed = pivot.loc["quality_mixed"]
+            if not clean.index.equals(mixed.index) or clean.isna().any().any() or mixed.isna().any().any():
+                raise ValueError("Quality interventions require matched complete queries")
+            if len(levels) < 2:
+                raise ValueError("Quality interventions need two or more levels")
+            change_clean = clean[high] - clean[low]
+            change_mixed = mixed[high] - mixed[low]
+            contrasts = {
+                "clean high-low": change_clean,
+                "mixed high-low": change_mixed,
+                "mixed-clean change": change_mixed - change_clean,
+                "mixed-clean at high": mixed[high] - clean[high],
+            }
+            for contrast, values in contrasts.items():
+                x = values.to_numpy()
+                ids = rng.integers(0, len(x), (bootstrap, len(x)))
+                lo, hi = np.quantile(x[ids].mean(axis=1), [.025, .975])
+                rows.append(dict(region=region, metric=metric, contrast=contrast, queries=len(x),
+                                 effect=float(x.mean()), ci95_low=float(lo), ci95_high=float(hi)))
+    return pd.DataFrame(rows)

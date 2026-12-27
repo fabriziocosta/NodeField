@@ -43,3 +43,18 @@ def test_paired_summary_rejects_unmatched_queries(tmp_path):
     _arm(new,[(4,1,2,1,1)],[0,1])
     with pytest.raises(ValueError,match="identical requested"):
         paired_summary({"ref":ref,"new":new},"test",reference="ref")
+
+
+def test_response_contrasts_pair_by_query():
+    from nodefield_notebooks.quality_scaling import quality_response_summary
+
+    rows = []
+    for method, shift in (("quality_clean", 0.), ("quality_mixed", .1)):
+        for query in (0, 1):
+            for level in (.25, 1.):
+                rows.append(dict(region="unseen", method=method, query=query, level=level,
+                                 quality=level/2+shift, grammar=10-level-10*shift))
+    result = quality_response_summary(pd.DataFrame(rows), bootstrap=20)
+    q = result.query('metric == "quality"').set_index("contrast")
+    assert q.loc["mixed-clean change", "effect"] == pytest.approx(0.)
+    assert q.loc["mixed-clean at high", "effect"] == pytest.approx(.1)
