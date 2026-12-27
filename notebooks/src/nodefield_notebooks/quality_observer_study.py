@@ -114,8 +114,13 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
                     adapt_examples=1024,
                     perturbations=("edge_relocate","node_label_swap","edge_label_change"),
                     max_swap_distance=4, methods=("baseline","quality_clean","quality_mixed"),
-                    exclude_heldout_base=False):
-    """Matched generation experiment: clean vs grade-aware vs graded counterexamples."""
+                    exclude_heldout_base=False, match_pristine_exposure=False):
+    """Matched generation experiment: clean vs grade-aware vs graded counterexamples.
+
+    With matched_total=False, retain the full pristine corpus, then add graded
+    perturbations. Optionally scale updates and representation fitting with the
+    larger corpus to approximately match the number of passes over pristine data.
+    """
     from dataclasses import replace
     from nodefield import GraphAdapter,MetadataCondition,TrainingSettings,GenerationSettings
     from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
@@ -142,6 +147,8 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
     source=Corpus(lambda:iter(train),lambda:iter(test),
         dict(manifest["dataset"],train_count=len(train),validation_count=len(val),heldout_count=len(test)),
         lambda:iter(val))
+    if matched_total and match_pristine_exposure:
+        raise ValueError("Pristine exposure matching requires retaining all pristine examples")
     pristine_count = int(len(train)/(1+degraded_to_pristine)) if matched_total else len(train)
     positive=train[:pristine_count]
     mixed_source=Corpus(lambda:iter(positive),source.heldout,
@@ -154,6 +161,7 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
         mixed_total=mixed.provenance["train_count"],mixed_pristine=len(positive),
         degraded_to_pristine=degraded_to_pristine,perturbations=list(perturbations),
         max_swap_distance=max_swap_distance,exclude_heldout_base=exclude_heldout_base,
+        matched_total=matched_total,match_pristine_exposure=match_pristine_exposure,
         head_steps=head_steps,node_steps=node_steps,
         flow_updates=flow_updates,adapt_steps=adapt_steps,adapt_examples=adapt_examples,
         representation_examples=representation_examples,seed=seed,draws=draws,
@@ -177,23 +185,30 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
             feasibility_decompositions=orig.feasibility_decompositions,
             feasibility_unlabeled=True,feasibility_cache_unlabeled=True,
             evaluator=artificial_measurements,workers=workers)
+        # Match approximate pristine exposures, rather than the total number
+        # of updates, when the augmented dataset retains all pristine graphs.
+        exposure_scale = corpus.provenance["train_count"]/len(positive) if match_pristine_exposure else 1.
+        scaled = lambda value: max(1, round(value*exposure_scale)) if value else 0
         cfg=ExperimentConfig(name,capacity=base.backbone.capacity,embedding_dim=32,width=96,layers=3,heads=4,
-            batch_size=128,representation_examples=representation_examples,reverse_steps=300,context_mode="nonlinear",
+            batch_size=128,representation_examples=scaled(representation_examples),reverse_steps=scaled(300),context_mode="nonlinear",
             seed=seed,device=device,cache_encoded=True,pair_distance_weight=.7,
-            training=TrainingSettings(head_steps=head_steps,node_steps=node_steps,graph_weight=.14,reverse_weight=.005,
+            training=TrainingSettings(head_steps=scaled(head_steps),node_steps=scaled(node_steps),graph_weight=.14,reverse_weight=.005,
                                       learning_rate=2e-4,seed=seed),
             generation=GenerationSettings(draws=draws,latent_noise=.0,seed=seed))
         t=perf_counter();model,batches=prepare_experiment(adapter,corpus,cfg,verbose=1)
         vb=prepare_validation_batches(adapter,corpus,cfg,verbose=0)
         model.fit(batches,validation_batches=vb,feasibility_examples=iter(positive),verbose=1)
-        model.fit_flow(batches,node_steps=flow_updates,flow_steps=4,temperature=.25,anchor_noise=.5,
+        model.fit_flow(batches,node_steps=scaled(flow_updates),flow_steps=4,temperature=.25,anchor_noise=.5,
                        graph_weight=.14,validation_batches=vb,verbose=1)
-        model.fit_head_on_samples(batches,steps=adapt_steps,generated_fraction=.5,max_examples=adapt_examples,
+        model.fit_head_on_samples(batches,steps=scaled(adapt_steps),generated_fraction=.5,max_examples=adapt_examples,
                                   sample_refresh_interval=100,verbose=1)
         training_seconds=perf_counter()-t
         model.save(arm/"model.pkl")
         result=dict(method=name,training_count=corpus.provenance["train_count"],
-                    training_seconds=training_seconds,pristine_count=corpus.provenance.get("real_train_count",corpus.provenance["train_count"]),
+                    training_seconds=training_seconds,exposure_scale=exposure_scale,
+                    head_steps=scaled(head_steps),node_steps=scaled(node_steps),flow_updates=scaled(flow_updates),
+                    adapt_steps=scaled(adapt_steps),representation_examples=scaled(representation_examples),
+                    pristine_count=corpus.provenance.get("real_train_count",corpus.provenance["train_count"]),
                     degraded_count=corpus.provenance.get("degraded_train_count",0))
         for split,examples in (("validation",val),("test",test)):
             # All methods receive base grammar parameters from the same query
