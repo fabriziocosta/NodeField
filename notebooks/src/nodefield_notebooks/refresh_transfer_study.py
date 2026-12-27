@@ -63,3 +63,45 @@ def refresh_transfer_study(arm, output, *, train_limit=2048, steps=400,
             pd.DataFrame(records).to_csv(output/"summary.csv",index=False)
             print(row,flush=True)
     return pd.DataFrame(records)
+
+
+def matched_schedule_repeat(arm, replay_path, output, *, seed=5279, device="mps",
+                            validation_seed=3971, test_seed=3972,
+                            complement_seed=4972):
+    """Same four synthetic snapshots, fixed updates, two different schedules.
+
+    Run a prespecified training-seed repeat on the same fitted checkpoint and
+    two held-out query panels. Compare all four draws upfront with four
+    sequential 100-update refreshes. This is not test-based model selection.
+    """
+    from .decoder_fidelity_study import evaluate, fingerprint, register_decoder_checkpoint
+    from .error_sources import heldout_references
+    arm,output=Path(arm),Path(output)
+    output.mkdir(parents=True,exist_ok=True)
+    replay=torch.load(replay_path,map_location="cpu",weights_only=False)
+    complement=heldout_references(replay["manifest"],limit=64,
+                          seed=replay["protocol"].get("reference_seed",291))
+    results=[]
+    for name,draws,refresh in (("repeated",1,100),("static_four",4,400)):
+        model=NodeField.load(arm/"model.pkl",device=device)
+        model.domain_adapter.workers=2
+        before=fingerprint(model.backbone);start=perf_counter()
+        h=model.fit_head_on_samples(lambda:iter(replay["batches"]),steps=400,
+            generated_fraction=.5,max_examples=2048,learning_rate=2e-4,seed=seed,
+            sample_draws=draws,sample_refresh_interval=refresh,verbose=1)
+        elapsed=perf_counter()-start
+        path=output/name;path.mkdir(exist_ok=True)
+        pd.DataFrame(h).to_csv(path/"history.csv",index=False)
+        assert fingerprint(model.backbone)==before
+        model.save(path/"model.pkl")
+        for label,refs,s in (("panel36",replay["test"],test_seed),
+                             ("panel64",complement,complement_seed)):
+            row=evaluate(model,refs,path,label,"test",seed=s,draws=3)
+            results.append(dict(arm=name,panel=label,training_seconds=elapsed,**row))
+        register_decoder_checkpoint(path/"model.pkl",arm,path,experiment=
+            f"four-snapshot schedule confirmation seed {seed}: {name}")
+        pd.DataFrame(results).to_csv(output/"test.csv",index=False)
+    (output/"protocol.json").write_text(json.dumps(dict(source=str(arm.resolve()),
+        training_seed=seed,steps=400,generated_fraction=.5,examples=2048,
+        same_four_draws=True,test_seeds=[test_seed,complement_seed]),indent=2))
+    return pd.DataFrame(results)
