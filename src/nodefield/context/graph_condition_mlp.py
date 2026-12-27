@@ -144,6 +144,7 @@ class ResidualMLPRegressor(RegressorMixin, BaseEstimator):
         cuda_devices = [device.index or torch.cuda.current_device()] if device.type == "cuda" else []
         self.history_ = []
         best = math.inf
+        patience_best = math.inf
         best_state = None
         stagnant = 0
         with torch.random.fork_rng(devices=cuda_devices):
@@ -189,7 +190,7 @@ class ResidualMLPRegressor(RegressorMixin, BaseEstimator):
                         best = score
                         best_state = {k:v.detach().cpu().clone() for k,v in model.state_dict().items()}
                         self.best_epoch_ = epoch+1
-                    if epoch == 0 or score < patience_best-self.min_delta:
+                    if score < patience_best-self.min_delta:
                         patience_best = score
                         stagnant = 0
                     else:
