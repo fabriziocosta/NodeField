@@ -89,3 +89,24 @@ Per-parameter scores combine learned support with a component-shape/presence
 gate; no degraded example is admitted to the positive feasibility fit.
 The requested value (e.g. arm length 3) and the achieved quality (e.g. a
 malformed collection of arms) are separate coordinates.
+
+### Per-parameter learned quality on generated graphs
+
+The support-based observer targeted ten coordinates (five observed
+parameters, five qualities). Positive support was fit on 3,696 real graphs;
+all five mean qualities were exactly 1 on that training set. The 924 generated
+training examples had mean qualities 0.494 / 0.592 / 0.992 / 0.382 / 0.888
+for cycle length, path length, branch count, arm length and cycle count.
+
+| Training | Actual parameter MAE | Actual quality MAE |
+|---|---:|---:|
+| Pristine only | 1.520 | 0.458 |
+| Pristine + measured experiments | 1.231 | 0.249 |
+
+Validation selected quality weight 4. On the independent 51-condition test
+pool, ranking with the mixed observer reduced grammar error from 30.82
+(original neural observer) or 31.86 (pristine forest) to 28.49; mean violations
+fell from 38.35 or 31.90 to 29.69. The paired grammar difference versus the
+neural observer was -2.33 (95% CI -6.06 to +0.98), and versus the pristine
+forest -3.37 (95% CI -7.37 to +0.29). Quality observation improves; graph
+selection remains promising rather than conclusive.
