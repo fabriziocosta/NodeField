@@ -266,20 +266,32 @@ def test_conditioned_molecule_grid_columns(n_cols, size):
         show_conditioned_molecules(metrics, n_cols=0)
 
 
-def test_generation_notebooks_enable_optional_local_repair():
+def test_generation_notebooks_expose_optional_local_repair():
     for name in ("04_generate_artificial.ipynb", "02_generate_mol.ipynb"):
         notebook = json.loads((NOTEBOOK_ROOT/name).read_text())
         source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
-        assert "USE_FEASIBILITY = True" in source
         tree = ast.parse(source)
+        # A notebook is an interactive configuration: either Boolean setting
+        # is valid. Check that the choice reaches generation and gates repair.
+        assert any(isinstance(node, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == "USE_FEASIBILITY" for t in node.targets)
+                   and isinstance(node.value, ast.Constant) and isinstance(node.value.value, bool)
+                   for node in ast.walk(tree))
         assert any(isinstance(node, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == "FEASIBILITY_REPAIR_BUDGET" for t in node.targets)
                    and isinstance(node.value, ast.Constant) and node.value.value > 0
                    for node in ast.walk(tree))
         if name == "02_generate_mol.ipynb":
             assert "model.use_generic_decoder()" not in source
-        assert "feasibility_repair_budget=FEASIBILITY_REPAIR_BUDGET" in source
-        assert "model.generate_samples(" in source
+        calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                 and ast.unparse(node.func) == "model.generate_samples"]
+        assert calls
+        for call in calls:
+            kwargs = {kw.arg: ast.unparse(kw.value) for kw in call.keywords}
+            assert kwargs["use_feasibility"] == "USE_FEASIBILITY"
+            assert kwargs["feasibility_repair_budget"] == (
+                "FEASIBILITY_REPAIR_BUDGET if USE_FEASIBILITY else 0"
+            )
 
 
 def test_report_draws_invalid_graph_with_independent_feasibility_status():
