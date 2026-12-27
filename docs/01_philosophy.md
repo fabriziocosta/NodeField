@@ -64,9 +64,11 @@ These examples suggest three distinct requirements:
    global properties that motivated its construction?
 
 A single generative network might learn all three implicitly. NodeField's
-design hypothesis is that making the distinctions explicit allows us to
-identify where a construction fails, direct additional computation toward
-that failure, and learn from the result.
+design hypothesis is that making these distinctions explicit gives the
+model separate feedback signals during training. The model can use these
+signals to identify which requirement a construction fails to meet, direct
+additional computation toward that failure, and learn from the outcome to
+improve future constructions.
 
 The architecture consequently treats generation as a process of reciprocal
 constraint satisfaction. A global intention influences the parts; the parts
