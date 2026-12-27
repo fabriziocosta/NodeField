@@ -161,7 +161,7 @@ learned plausibility scores, not exact grammar or physical-validity oracles.
 The artificial notebook exposes `QUALITY_MODE="support"` (one quality
 coordinate per parameter), `"intrinsic"` (three component-quality
 coordinates), and `"off"` (original metadata condition). The default
-support mode uses a 25% fraction of graded counterexamples, with configurable
+support mode exposes `DEGRADED_TO_PRISTINE = 3.0` (three degraded examples per pristine graph, 75% of the mixed training set), with configurable
 edit counts. Correct and deliberately degraded graphs train the conditional
 field, the set-to-context observer and graph-to-condition regressor; the
 positive feasibility estimator sees only the original pristine corpus.

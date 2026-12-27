@@ -1,6 +1,6 @@
 """Graded counterexamples for artificial conditioning experiments."""
 from dataclasses import replace
-from math import floor
+from math import floor, isfinite
 import networkx as nx
 import numpy as np
 
@@ -55,17 +55,26 @@ def _counterexample(g,rng,max_edits):
     return h
 
 
-def augmented_artificial_corpus(corpus, *, degraded_fraction=.25, max_edits=3, seed=914):
+def augmented_artificial_corpus(corpus, *, degraded_to_pristine=None, degraded_fraction=None, max_edits=3, seed=914):
     """Return repeatable mixed training stream; leave validation/test real.
 
     The original corpus is retained separately by callers for positive-support
     fitting. No requested metadata is copied to a degraded graph.
     """
-    if not 0<=degraded_fraction<1 or type(max_edits) is not int or max_edits<1:
+    if degraded_to_pristine is not None and degraded_fraction is not None:
+        raise ValueError("Specify either the degraded-to-pristine ratio or fraction")
+    if degraded_to_pristine is None:
+        fraction=.25 if degraded_fraction is None else degraded_fraction
+        if not 0<=fraction<1:
+            raise ValueError("Invalid degraded fraction")
+        ratio=fraction/(1-fraction)
+    else:
+        ratio=float(degraded_to_pristine)
+    if not isfinite(ratio) or ratio<0 or type(max_edits) is not int or max_edits<1:
         raise ValueError("Invalid negative-example schedule")
     if corpus.provenance["condition_width"] not in (4,5):
         raise ValueError("Quality conditioning currently supports one-unit grammars")
-    ratio=degraded_fraction/(1-degraded_fraction)
+    degraded_fraction=ratio/(1+ratio)
     def train():
         rng=np.random.default_rng(seed)
         n=0;added=0
@@ -80,6 +89,7 @@ def augmented_artificial_corpus(corpus, *, degraded_fraction=.25, max_edits=3, s
     negative=floor(count*ratio+1e-9)
     provenance=dict(corpus.provenance,train_count=count+negative,real_train_count=count,
                     degraded_train_count=negative,degraded_fraction=degraded_fraction,
+                    degraded_to_pristine=ratio,
                     quality_conditioning=True,quality_max_edits=max_edits)
     return Corpus(train,corpus.heldout,provenance,corpus.validation)
 

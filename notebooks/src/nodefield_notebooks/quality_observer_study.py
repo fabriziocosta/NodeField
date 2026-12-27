@@ -108,7 +108,10 @@ def study(model_path,manifest_path,shared_pool,output,*,workers=6,seed=5421):
 
 
 def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",seed=291,
-                    train_count=1024,query_count=36,draws=4):
+                    train_count=1024,query_count=36,draws=4, degraded_to_pristine=1/3,
+                    matched_total=False, extend_train=False, representation_examples=1024,
+                    head_steps=400, node_steps=800, flow_updates=800, adapt_steps=400,
+                    adapt_examples=1024):
     """Matched generation experiment: clean vs grade-aware vs graded counterexamples."""
     from dataclasses import replace
     from nodefield import GraphAdapter,MetadataCondition,TrainingSettings,GenerationSettings
@@ -127,15 +130,28 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
     manifest=json.loads(Path(manifest_path).read_text())
     base=NodeField.load(model_path,device="cpu")
     orig=base.domain_adapter
+    if extend_train:
+        # Extend the original balanced stream, not the held-out class set.
+        manifest["dataset"]["train_count"]=train_count
     train=saved_split(manifest,split="train",limit=train_count)
     val=saved_split(manifest,split="validation",limit=query_count)
     test=heldout_references(manifest,limit=query_count,seed=seed)
     source=Corpus(lambda:iter(train),lambda:iter(test),
         dict(manifest["dataset"],train_count=len(train),validation_count=len(val),heldout_count=len(test)),
         lambda:iter(val))
-    mixed=augmented_artificial_corpus(source,degraded_fraction=.25,seed=seed)
+    pristine_count = int(len(train)/(1+degraded_to_pristine)) if matched_total else len(train)
+    positive=train[:pristine_count]
+    mixed_source=Corpus(lambda:iter(positive),source.heldout,
+        dict(source.provenance,train_count=len(positive)),source.validation)
+    mixed=augmented_artificial_corpus(mixed_source,degraded_to_pristine=degraded_to_pristine,seed=seed)
     support=artificial_parameter_support(5,workers=workers)
-    start=perf_counter();support.fit(train,verbose=1)
+    start=perf_counter();support.fit(positive,verbose=1,total=len(positive))
+    (out/"protocol.json").write_text(json.dumps(dict(train_count=len(train),
+        mixed_total=mixed.provenance["train_count"],mixed_pristine=len(positive),
+        degraded_to_pristine=degraded_to_pristine,head_steps=head_steps,node_steps=node_steps,
+        flow_updates=flow_updates,adapt_steps=adapt_steps,adapt_examples=adapt_examples,
+        representation_examples=representation_examples,seed=seed,draws=draws,
+        queries=query_count,split=manifest["dataset"]),indent=2))
     print("PARAM_SUPPORT_FIT",perf_counter()-start,flush=True)
     results=[]
     for name, corpus, graded in (("baseline",source,False),("quality_clean",source,True),("quality_mixed",mixed,True)):
@@ -154,22 +170,23 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
             feasibility_unlabeled=True,feasibility_cache_unlabeled=True,
             evaluator=artificial_measurements,workers=workers)
         cfg=ExperimentConfig(name,capacity=base.backbone.capacity,embedding_dim=32,width=96,layers=3,heads=4,
-            batch_size=128,representation_examples=1024,reverse_steps=300,context_mode="nonlinear",
+            batch_size=128,representation_examples=representation_examples,reverse_steps=300,context_mode="nonlinear",
             seed=seed,device=device,cache_encoded=True,pair_distance_weight=.7,
-            training=TrainingSettings(head_steps=400,node_steps=800,graph_weight=.14,reverse_weight=.005,
+            training=TrainingSettings(head_steps=head_steps,node_steps=node_steps,graph_weight=.14,reverse_weight=.005,
                                       learning_rate=2e-4,seed=seed),
             generation=GenerationSettings(draws=draws,latent_noise=.0,seed=seed))
         t=perf_counter();model,batches=prepare_experiment(adapter,corpus,cfg,verbose=1)
         vb=prepare_validation_batches(adapter,corpus,cfg,verbose=0)
-        model.fit(batches,validation_batches=vb,feasibility_examples=source.train(),verbose=1)
-        model.fit_flow(batches,node_steps=800,flow_steps=4,temperature=.25,anchor_noise=.5,
+        model.fit(batches,validation_batches=vb,feasibility_examples=iter(positive),verbose=1)
+        model.fit_flow(batches,node_steps=flow_updates,flow_steps=4,temperature=.25,anchor_noise=.5,
                        graph_weight=.14,validation_batches=vb,verbose=1)
-        model.fit_head_on_samples(batches,steps=400,generated_fraction=.5,max_examples=1024,
+        model.fit_head_on_samples(batches,steps=adapt_steps,generated_fraction=.5,max_examples=adapt_examples,
                                   sample_refresh_interval=100,verbose=1)
         training_seconds=perf_counter()-t
         model.save(arm/"model.pkl")
         result=dict(method=name,training_count=corpus.provenance["train_count"],
-                    training_seconds=training_seconds)
+                    training_seconds=training_seconds,pristine_count=corpus.provenance.get("real_train_count",corpus.provenance["train_count"]),
+                    degraded_count=corpus.provenance.get("degraded_train_count",0))
         for split,examples in (("validation",val),("test",test)):
             # All methods receive base grammar parameters from the same query
             # set; grade-aware methods request ideal unit qualities.
@@ -189,6 +206,9 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
             tab=pd.DataFrame(dict(query=np.asarray(qid)[valid],draw=np.asarray(did)[valid],
                                   grammar=actual,violations=violations))
             tab.to_csv(arm/f"{split}.csv",index=False)
+            with (arm/f"{split}_graphs.pkl").open("wb") as f:
+                cloudpickle.dump(dict(graphs=graphs,requested=np.asarray(targets)[valid],
+                    query=np.asarray(qid)[valid],draw=np.asarray(did)[valid]),f)
             first=tab.groupby("query").first();best=tab.loc[tab.groupby("query").grammar.idxmin()]
             result[split]=dict(raw_error=float(tab.grammar.mean()),first_error=float(first.grammar.mean()),
                 best_error=float(best.grammar.mean()),exact=float((tab.grammar==0).mean()),

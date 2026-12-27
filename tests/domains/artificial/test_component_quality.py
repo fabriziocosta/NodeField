@@ -73,3 +73,15 @@ def test_parameter_support_detects_unequal_components_and_localizes():
     local=support.estimator.node_violations(graphs)
     np.testing.assert_allclose(np.stack([v.sum(0) for v in local]),counts)
     np.testing.assert_array_equal(support.estimator.predict(graphs),[True,False,True,False])
+
+
+def test_three_degraded_per_pristine():
+    corpus=artificial_corpus("custom",train_per_class=4,evaluation_target=2,split="instance-disjoint",
+        cycle_sizes=[3,4],path_lengths=[2],branching_factors=[3],branch_lengths=[2],num_cycles=[1])
+    mixed=augmented_artificial_corpus(corpus,degraded_to_pristine=3,seed=19)
+    real=list(corpus.train());both=list(mixed.train())
+    assert len(both)==4*len(real)==mixed.provenance["train_count"]
+    assert mixed.provenance["degraded_train_count"]==3*len(real)
+    assert mixed.provenance["degraded_to_pristine"]==3
+    assert sum("training_condition" in g.graph for g in both)==len(real)
+    assert len(list(mixed.validation()))==len(list(corpus.validation()))
