@@ -110,3 +110,14 @@ fell from 38.35 or 31.90 to 29.69. The paired grammar difference versus the
 neural observer was -2.33 (95% CI -6.06 to +0.98), and versus the pristine
 forest -3.37 (95% CI -7.37 to +0.29). Quality observation improves; graph
 selection remains promising rather than conclusive.
+
+## Matched generator comparison
+
+A short matched training schedule uses 1,024 pristine examples and, in the mixed arm, an additional 341 deterministic degraded instances. Each arm has identical neural update budgets: 400 initial head, 800 point field, 800 anchored flow and 400 refreshed decoder updates. Both graded arms use the same experimental support/shape mapping (before the final branch-count/arm-length gate refinement). Exact grammar reporting is independent of these choices. No production checkpoint was overwritten.
+
+| Method | Train graphs | Test raw grammar error | Best-of-four error | Exact draws | Violations | Train time (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 1024 | 53.31 | 42.67 | 0.7% | 89.94 | 115 |
+| quality_clean | 1024 | 54.19 | 42.53 | 0.7% | 100.10 | 209 |
+
+The graded-counterexample arm was not finished at the report cutoff. No comparison with it is claimed.
