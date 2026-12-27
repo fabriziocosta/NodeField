@@ -477,7 +477,8 @@ For repeated-sampling adaptation, the experimental molecular recipe is:
     )
 
 This samples four independent snapshots over one persistent optimizer
-run. Each refresh holds only the current snapshot in memory; validation
+run. On the reported molecular panel, sequential refresh improved
+conditioning fidelity versus exposing the same four draws upfront. Each refresh holds only the current snapshot in memory; validation
 uses its own fixed snapshot. The default interval is None (the original
 fixed-snapshot schedule). With validation, ordinary patience and
 best-checkpoint restoration still apply; the matched research result
