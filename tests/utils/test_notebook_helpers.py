@@ -332,3 +332,26 @@ def test_artificial_generation_resamples_condition_without_fixed_seed():
     assert not np.array_equal(previous, following)
     _, fixed = sample_artificial_condition(None, manifest, seed=17, previous_condition=previous)
     np.testing.assert_array_equal(fixed, previous)
+
+
+def test_artificial_preview_separates_pristine_and_perturbed(monkeypatch):
+    from nodefield_notebooks import reporting
+    from nodefield_notebooks.artificial_data import artificial_corpus
+    from nodefield_notebooks.artificial_quality import augmented_artificial_corpus
+
+    original=artificial_corpus("custom",train_per_class=20,split="instance-disjoint",
+        cycle_sizes=[3,4],path_lengths=[2],branching_factors=[3],branch_lengths=[2],num_cycles=[1])
+    mixed=augmented_artificial_corpus(original,degraded_to_pristine=3,seed=19)
+    read=[]
+    def stream():
+        for graph in mixed.train():
+            read.append(graph)
+            yield graph
+    monkeypatch.setattr(reporting,"_render_artificial",lambda graphs,titles,**kwargs:(graphs,titles,kwargs))
+    graphs,titles,kwargs=reporting.show_artificial_training(stream(),limit=14,n_cols=7,separate_degraded=True)
+    assert len(graphs)==28
+    assert all("training_condition" in graph.graph for graph in graphs[:14])
+    assert all("training_condition" not in graph.graph for graph in graphs[14:])
+    assert all("Pristine" in title for title in titles[:14])
+    assert all("Shape quality" in title for title in titles[14:])
+    assert kwargs["n_cols"]==7 and len(read)<=56

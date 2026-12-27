@@ -96,22 +96,38 @@ def show_artificial(metrics, limit=8, *, n_cols=4, show_label=True):
     return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
 
 
-def show_artificial_training(examples, limit=8, *, n_cols=4, show_label=True):
-    """Preview actual training examples with their structural conditions."""
+def show_artificial_training(examples, limit=8, *, n_cols=4, show_label=True,
+                             separate_degraded=False):
+    """Preview actual training examples, optionally filling two separate groups.
+
+    With separate_degraded, limit applies independently to pristine and
+    degraded examples. Shape grades are measured before support fitting,
+    so these are intrinsic C/P/B grades, not learned support predictions.
+    """
     from itertools import islice
     from nodefield.domains.artificial.grammar import ArtificialCondition
 
-    graphs = list(islice(examples, limit))
+    if separate_degraded:
+        pristine, degraded = [], []
+        for graph in examples:
+            group = pristine if "training_condition" in graph.graph else degraded
+            if len(group) < limit:
+                group.append(graph)
+            if len(pristine) == len(degraded) == limit:
+                break
+        graphs = pristine + degraded
+    else:
+        graphs = list(islice(examples, limit))
     titles = []
     for graph in graphs:
         if "training_condition" in graph.graph:
             c = ArtificialCondition.from_vector(graph.graph["training_condition"])
-            titles.append(f"Cycles: {c.num_cycles} × {c.cycle_length} | Path: {c.path_length}\n"
+            titles.append(f"{'Pristine | ' if separate_degraded else ''}Cycles: {c.num_cycles} × {c.cycle_length} | Path: {c.path_length}\n"
                           f"Branches: {c.num_rays} × {c.ray_length}")
         else:
             from nodefield.domains.artificial.component_quality import observe_artificial_components
             q=observe_artificial_components(graph).vector()
-            titles.append(f"Degraded C/P/B/L: {q[0]:.1f}/{q[1]:.1f}/{q[2]:.1f}/{q[3]:.1f}\n"
+            titles.append(f"Degraded C/P/B/L/N: {q[0]:.1f}/{q[1]:.1f}/{q[2]:.1f}/{q[3]:.1f}/{q[4]:.1f}\n"
                           f"Shape quality: {q[-3]:.2f}/{q[-2]:.2f}/{q[-1]:.2f}")
     return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
 
