@@ -13,3 +13,13 @@ def artificial_measurements(study, q, candidate):
     error = ArtificialGrammar(ArtificialCondition.from_vector(q)).error(
         None if candidate is None else candidate.graph)
     return dict(exact=error.valid, structural_error=error.total, error_vector=list(error.vector))
+
+def artificial_condition_error(conditions, graphs):
+    """Independent lower-is-better experimental score of realized grammar.
+
+    No metadata, reference graphs, or learned readout is used.
+    """
+    return np.asarray([
+        ArtificialGrammar(ArtificialCondition.from_vector(q)).error(g).total
+        for q, g in zip(conditions, graphs, strict=True)
+    ], dtype=float)

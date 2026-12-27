@@ -93,7 +93,8 @@ choices and in the training budget:
 | Feasibility | Labeled neighborhoods, rings and paths | Unlabeled structural fragments |
 | Independent reporting | RDKit and actual descriptor discrepancy | Artificial grammar error |
 | Default field | Anchored flow (Euler 4, temperature 1.0) | Anchored flow (Euler 4, temperature 0.25) |
-| Graph head adaptation | Half real, half sampled embeddings | Half real, half sampled embeddings |
+| Graph head adaptation | Half real, half fresh sampled embeddings | Half real, half fresh sampled embeddings |
+| Independent preference verifier | Actual descriptor error | Actual structural grammar error |
 
 **Implementation:** [graph study](../src/nodefield/graph_adapter.py),
 [preparation](../src/nodefield/training/prepare.py), and
@@ -313,7 +314,7 @@ to the regression field. Training may still fail to learn a useful
 distribution; compare the two using matched held-out tests, not latent
 conditioning error alone.
 
-### Default three-stage fitting schedule
+### Default fitting schedule
 
 1. Fit the ordinary joint point field and typed graph head on real graphs
    (`model.fit`).
@@ -321,14 +322,20 @@ conditioning error alone.
    equivariant flow (`model.fit_flow`); the default adds up to 1,600 field
    updates with anchor noise 0.5, and uses four Euler evaluations at inference.
    Experimental feasibility learning is not refreshed in this stage.
-3. Freeze the field and adapt the typed graph head
-   (`model.fit_head_on_samples`), up to 800 updates on a balanced mixture of
-   real and inference-style sampled node states. Hungarian alignment provides
-   the supervised node and edge targets in the same representation. This
-   is ordinary imitation on perturbed inputs, not experimental learning
-   from oracle scores. Optional repeated snapshots refresh the generated
-   training examples after a fixed number of head updates while preserving
-   optimizer state and the frozen field.
+3. Freeze the field and adapt the typed graph head with
+   `model.fit_decoder`: 400 updates on a balanced mixture of real and
+   inference-style sampled node states, refreshing up to 2,048 training
+   examples every 100 updates without resetting the optimizer. Hungarian
+   alignment supplies imitation targets.
+4. Generate bounded counterfactual node states and decode them. Evaluate
+   their actual graph-level condition error and retain improvements without
+   increasing learned support violations. Learn a soft preference between
+   the original and improved graph at the same original node state, alongside
+   imitation and a trust penalty. The default adds up to 200 decoder updates.
+   This is learning from experimentation, not differentiating through the MILP.
+   Independent validation can retain the pre-preference head if no improvement
+   is observed. For opaque conditions supply an independent error callback;
+   without one, skip verified preferences.
 
 The two training notebooks select this schedule by default. Generation
 loads the fitted field and head together; it does not train again. Compared

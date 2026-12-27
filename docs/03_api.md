@@ -432,36 +432,62 @@ The refinement uses imitation with graph/context supervision; it does not
 refresh the experimental-learning feasibility readout. Sampling supports the
 same NodeField generation API, feasibility repair, and deduplication.
 
-### Adapt the graph head to sampled node sets
+### Adapt the graph head and learn verified preferences
 
-After either field is fitted, optionally train just the typed graph head on
-a balanced mixture of actual real node embeddings and inference-style
-samples:
+After fitting the final field (including anchored flow when used), the standard
+training notebooks call:
 
-    model.fit_head_on_samples(train_batches, steps=800,
-                              generated_fraction=.5, max_examples=4096,
-                              validation_batches=validation_batches, verbose=1)
+    from nodefield import DecoderPreferenceSettings
 
-Sampled training node sets use observed graph population sizes and estimated
-inventory inputs, with the same final context correction as generation.
-Hungarian matching aligns each sample to the actual training labels and
-adjacency. This stage freezes the field, context, planner, representation
-and support estimator. Mixed examples are cached once; node-only inference
-does not evaluate the graph head to generate the cache. Only the typed
-head changes. With the optional sample refresh interval the training snapshot
-is replaced after a fixed number of optimizer updates, without resetting
-the optimizer. An independent validation mixture can be used for early
-stopping. The normal training notebooks expose these options through
-`FIELD_MODEL="anchored_flow"` and `ADAPT_HEAD_ON_SAMPLES=True`, now the
-defaults in both domains. The initial ExperimentConfig uses a regression
-field because the anchor must first be fitted; the dataset provenance in
-the saved manifest identifies the final field. Four Euler steps, anchor
-noise 0.5 and temperatures 1.0 (molecular) / 0.25 (artificial) are the notebook
-defaults. The standalone API remains explicit: use the calls above to enable
-these stages. Both generation notebooks select the most recent saved
-matching field by default, without silently accepting a regression checkpoint.
-See [the flow study](experiments/conditional_flow.md) for measured outcomes
-and limitations.
+    history = model.fit_decoder(
+        train_batches, validation_batches=validation_batches,
+        steps=400, generated_fraction=.5, max_examples=2048,
+        sample_refresh_interval=100,
+        preference_settings=DecoderPreferenceSettings(
+            steps=200, max_examples=1024, validation_examples=64,
+            radii=(.05, .15, .3), gradient_ratio=.3,
+        ),
+        condition_error=None, verbose=1,
+    )
+
+This is the default schedule of the high-level decoder training method.
+The field, representation, planner and context estimator remain fixed.
+The first phase refreshes generated-node snapshots and aligns them to real
+targets with Hungarian matching. Then the second phase decodes small
+perturbations of the sampled embeddings and selects graphs with independently
+verified lower condition error and no increase in learned feasibility
+violations (when support is fitted). A preference loss increases the
+relative score of the verified graph over the original at identical latent
+coordinates. Real/aligned imitation and KL trust regularization remain active.
+Validation uses fixed independent sampled node sets and actual measured error,
+with baseline checkpoint selection and a support non-regression penalty.
+
+For observed descriptors such as NSPPK, `condition_error=None` selects relative
+L2 between the requested vector and actual graph embedding. For arbitrary
+parameters supply a callable `condition_error(conditions, graphs)` returning
+one nonnegative error per graph in paired order. Artificial graphs use:
+
+    from nodefield.domains.artificial.study import artificial_condition_error
+    model.fit_decoder(train_batches, validation_batches=validation_batches,
+                      condition_error=artificial_condition_error, verbose=1)
+
+The callback measures the actual graph against the requested grammar, without
+reference graphs or metadata. NodeField does not know the motif definitions.
+If no independent score is available, `fit_decoder` reports that preferences
+were skipped; explicit `fit_decoder_preferences` requires a verifier.
+Set `preference_settings=None` to disable preference learning or
+`sample_refresh_interval=None` for fixed snapshots. The default preference
+budget is up to nine decodes per training example, plus validation; reduce
+`max_examples` and `validation_examples` in DecoderPreferenceSettings for
+faster iterations. The molecular evidence supports the approach but not
+unconditional superiority across domains; artificial efficacy remains to
+be established. The production probes rely on the existing context direction
+and random perturbations rather than requiring a separately calibrated
+research observer.
+
+The lower-level `fit_head_on_samples` and `fit_decoder_preferences` methods
+also remain independently callable for ablations. The former retains its
+fixed-snapshot default for controlled historical comparisons.
 
 For experimental head-only adaptation, `model.fit_head_on_samples(..., sample_draws=4)`
 can use several independent node-set draws from each training request, with

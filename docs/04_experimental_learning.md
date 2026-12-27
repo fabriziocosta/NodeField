@@ -82,7 +82,7 @@ The ordinary interleaved loop uses training conditions; new interpolation
 and displacement hypotheses are supplied through the distinct explicit
 experimental-learning interface.
 
-## Research extension: verified graph preferences
+## Verified graph preferences
 
 A discrete decoder can change several graph relationships when the
 continuous node embeddings move only slightly. Consequently, improving
@@ -100,8 +100,12 @@ The [conditioning fidelity experiments](experiments/conditioning_fidelity.md)
 compare hard distillation, learned-proxy feedback and actual verified
 preference training. The latter improves conditioning fidelity against
 matched imitation and trust-only controls on both tested molecular
-panels. It is currently a research procedure, not a default training
-objective. The method requires an independently observable quality
+panels. It is now enabled in the standard post-field decoder training schedule
+through `model.fit_decoder`. Both training notebooks expose the budget and
+independent verifier; the artificial notebook uses the actual grammar error.
+The molecular study provides evidence for the approach; the general-purpose
+production probe schedule and artificial results still require matched
+quality evaluations. The method requires an independently observable quality
 score; opaque conditions need a supplied verifier. Establishing useful
 preferences can cost many graph decodes, so measure that budget separately
 from neural optimizer updates.

@@ -85,7 +85,7 @@ data, condition, node representation, feasibility decomposition and settings
 are parameters. The molecular workflow expects the ZINC CSV at
 `.artifacts/datasets/zinc/zinc.csv` (see the [notebook guide](notebooks/README.md)).
 Fitted runs are local to `.artifacts/runs/`. Both training notebooks default
-to anchored flow with mixed-head adaptation, and both generation notebooks
+to anchored flow with refreshed decoder adaptation and verified preferences, and both generation notebooks
 select the latest saved anchored-flow run. Direct regression and pure flow
 remain explicit comparison settings. On the Mac, the available research
 checkpoints can be used immediately; a fresh training run takes precedence.
@@ -161,8 +161,12 @@ model.fit(train_batches, validation_batches=validation_batches,
 # Learn a stochastic refinement around the fitted joint point field.
 model.fit_flow(train_batches, validation_batches=validation_batches,
                node_steps=30, flow_steps=4, anchor_noise=.5)
-model.fit_head_on_samples(train_batches, validation_batches=validation_batches,
-                          steps=20, generated_fraction=.5, max_examples=6)
+from nodefield import DecoderPreferenceSettings
+model.fit_decoder(train_batches, validation_batches=validation_batches,
+                  steps=20, generated_fraction=.5, max_examples=6,
+                  sample_refresh_interval=5,
+                  preference_settings=DecoderPreferenceSettings(
+                      steps=10, max_examples=6, validation_examples=2))
 model.save("model.pkl")
 
 # Load and generate from a reference descriptor (not a reference graph).

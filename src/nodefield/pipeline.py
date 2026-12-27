@@ -20,6 +20,7 @@ from nodefield.optimization.types import OptimizationSettings, OptimizationResul
 from nodefield.training import fit as _fit
 from nodefield.training.flow import fit_flow as _fit_flow
 from nodefield.training.head_adaptation import fit_head_on_samples as _fit_head_on_samples
+from nodefield.training.decoder_preferences import fit_decoder, fit_decoder_preferences
 from nodefield.generation import sampling as _sampling
 from nodefield import model_io as _model_io
 
@@ -132,6 +133,10 @@ class NodeField:
     fit_flow = _fit_flow
 
     fit_head_on_samples = _fit_head_on_samples
+
+    fit_decoder = fit_decoder
+
+    fit_decoder_preferences = fit_decoder_preferences
 
     _stage_loss = _fit._stage_loss
 

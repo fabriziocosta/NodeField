@@ -15,6 +15,7 @@ _EXPORT_GROUPS = {'context.context_reconstruction': ('ContextReconstruction', 'C
  'representation.structural_feasibility': ('StructuralFeasibilityEstimator',),
  'training.condition_exploration': ('sample_nearby_interpolations', 'sample_neighbor_displacements'),
  'training.feasibility_exploration': ('FeasibilityGuidance',),
+ 'training.decoder_preferences': ('DecoderPreferenceSettings',),
  'training.feasibility_learning': ('FeasibilityLearningSettings',),
  'training.experimental_learning': ('ExperimentalLearningSettings',
                                     'ExperimentalLearningResult',
