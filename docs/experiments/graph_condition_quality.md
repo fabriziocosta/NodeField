@@ -119,5 +119,13 @@ A short matched training schedule uses 1,024 pristine examples and, in the mixed
 |---|---:|---:|---:|---:|---:|---:|
 | baseline | 1024 | 53.31 | 42.67 | 0.7% | 89.94 | 115 |
 | quality_clean | 1024 | 54.19 | 42.53 | 0.7% | 100.10 | 209 |
+| quality_mixed | 1365 | 54.10 | 40.78 | 0.0% | 88.99 | 224 |
 
-The graded-counterexample arm was not finished at the report cutoff. No comparison with it is claimed.
+The mixed arm changes raw error by +0.78 relative to the original conditioning and -0.09 relative to graded conditioning without counterexamples. This is a single-seed short training study; it does not establish a scaling law or universal effect.
+
+Paired bootstrap across the 36 conditions: mixed minus baseline +0.78
+(95% CI -4.66 to +6.59); mixed minus graded pristine-only -0.09
+(95% CI -3.63 to +3.51). The mixed arm improves best-of-four by about
+1.9 points relative to baseline, but the raw result does not establish
+improved conditional generation. Learning to interpret degraded graphs
+is more clearly supported than learning to generate better graphs.
