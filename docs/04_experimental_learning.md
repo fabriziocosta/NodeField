@@ -51,6 +51,28 @@ condition, or with its independently observed achieved condition using the
 optional condition observer. These alternatives correspond to different
 hypotheses about how to retain experimental information.
 
+## Where experimental learning changes the model
+
+| Mechanism | What is evaluated | Weights updated |
+|---|---|---|
+| Interleaved feasibility | Node-local unsupported fragments of actual decoded graphs | Feasibility readout, then point field |
+| Sampled-node decoder adaptation | Real graph targets aligned to generated node embeddings | Graph head only |
+| Verified decoder preferences | Actual conditioning error of counterfactual reconstructions, with a feasibility guard | Graph head only |
+| Explicit discovery and assimilation | Independently verified generated or repaired graphs | Node field, with real replay |
+| Graded counterexamples | Remeasured parameters and quality of deliberately degraded graphs | Ordinary field, graph head and configured context learners |
+
+The first three are enabled in the maintained molecular training notebook.
+With the default warm-up of 500 steps, the first mechanism explores 32
+training conditions with two draws every 250 point-field updates. Its readout
+is not refreshed during anchored flow training. The final decoder preference
+stage keeps the field frozen: its expensive **Decode / score experimental
+alternatives** progress bar measures real discrete graph proposals before
+the preference updates. It does not yet teach the field which embedding
+perturbations produced better reconstructions. Explicit experimental
+assimilation is a separate callable, not automatically run by that stage.
+Molecular training currently uses the real corpus, not a graded degraded
+augmentation corpus. Artificial training includes such augmentation.
+
 ## Interleaving learned feasibility with ordinary training
 
 The structural support estimator learns which fragments appear in real
@@ -179,3 +201,24 @@ field, the set-to-context observer and graph-to-condition regressor; the
 positive feasibility estimator sees only the original pristine corpus.
 All degraded targets are remeasured, never copied from the original
 graph's condition. Generation requests ideal qualities by default.
+
+### Evidence at scale
+
+In the [matched-pristine augmentation study](experiments/quality_scaling.md),
+both arms retained the same 10,000 pristine training examples. Adding 30,000
+local perturbations, with fourfold configured update budgets to approximately
+match exposure to pristine graphs, improved independent best-of-eight grammar
+error on 102 strictly unseen conditions from **34.20 to 28.43** (−16.9%;
+paired 95% CI for the difference [−9.33, −2.07]). Exact grammar recoveries
+increased from 3 to 6; mean unsupported fragments fell from 74.76 to 55.15.
+The prior fixed-total comparison, replacing 7,500 positives with degraded
+graphs, worsened average error. Keep the pristine corpus and add experiments.
+
+At fixed unseen base parameters, raising the requested quality from 0.25 to
+1.00 raised mean realized quality from 0.329 to 0.603 in the augmented model.
+Both clean and augmented models showed a response, however, and the difference
+in their response slopes was not significant. Training time was 14.4 versus
+66.7 minutes; a compute-matched clean control is still necessary to isolate
+the value of augmentation from the benefit of extra training. This evidence
+is for graded imitation on measured counterexamples, not field assimilation
+from verified decoder preferences. The latter remains a separate question.

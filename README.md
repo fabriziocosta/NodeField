@@ -53,8 +53,11 @@ The same construction pipeline serves artificial and molecular graphs.
 Dataset selection, sampling, visualization and notebook setup live under
 `notebooks/src/nodefield_notebooks/`; the installed library retains only the
 representation, generation, reconstruction, optimization and runtime callbacks.
-Its optional experimental-learning mechanism turns measured feasibility
-information or verified discoveries into further training signals.
+Experimental learning separates field supervision from decoder supervision:
+measured local feasibility informs the point field, while verified
+counterfactual preferences refine the frozen field's graph head. Explicit
+discovery assimilation can additionally train the field. Artificial training
+also learns from graded perturbations alongside pristine graphs.
 The independent oracle optimizer searches for better graphs without changing
 model weights.
 
@@ -91,6 +94,10 @@ remain explicit comparison settings. On the Mac, the available research
 checkpoints can be used immediately; a fresh training run takes precedence.
 See [the flow study](docs/experiments/conditional_flow.md) for evidence and
 limitations, particularly generalization to unseen artificial parameters.
+The [graded augmentation study](docs/experiments/quality_scaling.md) shows
+that adding 30K perturbations to the same 10K pristine graphs improves
+held-out best-of-eight grammar error by 17%, with increased training compute.
+Replacing pristine examples under a fixed total budget instead worsens error.
 
 ## Public API: a self-contained example
 

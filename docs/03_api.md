@@ -452,6 +452,11 @@ training notebooks call:
 
 This is the default schedule of the high-level decoder training method.
 The field, representation, planner and context estimator remain fixed.
+In particular the **Decode / score experimental alternatives** phase gathers
+measured graph preferences; its subsequent optimizer updates only the graph
+head. To train the field on verified discoveries use the separately exposed
+`learn_from_experiments` API. Ordinary interleaved feasibility learning is
+another field-training signal, distinct from the decoder preferences.
 The first phase refreshes generated-node snapshots and aligns them to real
 targets with Hungarian matching. Then the second phase decodes small
 perturbations of the sampled embeddings and selects graphs with independently
@@ -570,6 +575,12 @@ artificial training notebook configures this automatically. A five-parameter
 request becomes ten coordinates; a plain five-vector in the generation
 notebook automatically appends ideal qualities. The full augmented condition
 may also be supplied. The mode is independent from the generator architecture.
+In the artificial notebook `MAX_TRAIN_COUNT` caps the pristine count; at
+`DEGRADED_TO_PRISTINE=3.0`, 10,000 actual pristine examples yield 40,000 total
+training examples. Keep the positive-support fit pristine-only. See the
+[matched-pristine experiment](experiments/quality_scaling.md) for the benefit,
+compute cost and held-out split audit. Molecular training does not yet use
+graded augmentation.
 See [experimental learning](04_experimental_learning.md#graded-counterexamples-and-per-parameter-structural-support).
 
 For graph observation, the optional `pooling="moments"` retains raw counts,

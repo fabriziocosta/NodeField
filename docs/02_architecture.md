@@ -316,8 +316,12 @@ conditioning error alone.
 
 ### Default fitting schedule
 
-1. Fit the ordinary joint point field and typed graph head on real graphs
-   (`model.fit`).
+1. Fit the ordinary joint point field and typed graph head (`model.fit`).
+   Molecular training uses real graphs. Artificial training can additionally
+   use measured graded perturbations, retaining all pristine examples. The
+   optional interleaved feasibility readout is trained on actual decoded
+   alternatives during the point-field stage, and its predicted risk supplies
+   a differentiable penalty on field updates.
 2. Freeze the fitted point field as the conditional anchor. Fit only the
    equivariant flow (`model.fit_flow`); the default adds up to 1,600 field
    updates with anchor noise 0.5, and uses four Euler evaluations at inference.
@@ -332,7 +336,10 @@ conditioning error alone.
    increasing learned support violations. Learn a soft preference between
    the original and improved graph at the same original node state, alongside
    imitation and a trust penalty. The default adds up to 200 decoder updates.
-   This is learning from experimentation, not differentiating through the MILP.
+   The field remains frozen throughout steps 3–4: preference gradients update
+   only the typed graph head. This is learning from experimentation, not
+   differentiating through the MILP or assimilating corrected node sets into
+   the field.
    Independent validation can retain the pre-preference head if no improvement
    is observed. For opaque conditions supply an independent error callback;
    without one, skip verified preferences.
@@ -650,7 +657,11 @@ system may improve future proposals instead of repeating the same correction.
 
 **Details.**
 
-There are two different optional learning mechanisms.
+There are several complementary mechanisms. Interleaved feasibility
+supervision updates the point field; decoder adaptation and verified
+preferences update the head after the field is frozen. Explicit experimental
+assimilation is another, optional field-learning procedure. These mechanisms
+have different targets and should be evaluated separately.
 
 ### Experimental discovery and assimilation
 
@@ -694,6 +705,20 @@ require learning the differentiable readout.
 **Implementation:** [feasibility learning](../src/nodefield/training/feasibility_learning.py).
 See [experimental learning](04_experimental_learning.md) for hypotheses,
 controlled results and limitations.
+
+### Graded counterexamples
+
+Artificial training can extend the pristine corpus with locally perturbed
+graphs, each remeasured in the same conditioning vocabulary and given
+per-parameter structural quality scores. The positive-support estimator
+still sees only pristine graphs. Unlike post-field preferences, this alters
+the data used to fit the field and decoder themselves. The [10K + 30K
+study](experiments/quality_scaling.md) found a 17% lower held-out best-of-eight
+grammar error when keeping the same positives and increasing the training
+budget; replacing positives under a fixed-total budget was detrimental.
+The quality-control effect is measurable, but a stronger response attributable
+to augmentation is not established. Molecular training currently does not use
+this graded perturbation corpus.
 
 ## Oracle-driven optimization
 

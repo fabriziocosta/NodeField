@@ -524,6 +524,16 @@ estimator continues to learn exclusively from pristine observations.
 Requesting a high-quality condition is no longer equivalent to assuming
 that every training realization is perfect.
 
+The [matched-pristine experiment](experiments/quality_scaling.md) provides
+evidence for this principle: adding 30,000 graded perturbations to the same
+10,000 pristine examples reduced held-out best-of-eight grammar error by 17%
+over 102 strictly unseen parameter combinations. Replacing positives with
+perturbations under a fixed total budget hurt performance. In both models
+the realized quality responded to the requested score; the augmented model
+did not demonstrably improve the response slope. The larger corpus received
+more training updates, so a compute-matched comparison remains necessary.
+Experimentation should complement, not displace, observation.
+
 This establishes an important separation: a hypothesis can be proposed
 and screened by a learned model, but the same model cannot validate its
 own prediction as ground truth. A scientific loop closes only when the
@@ -581,7 +591,12 @@ measurement. Optional experimental learning adjusts the existing joint
 proposer using verified outcomes and imitation replay. There is no separate sequential generator in the maintained
 graph pipeline. The historical end-to-end experiment did not establish a
 benefit over joint generation, and the sequential components have been
-retired. Experimental learning remains a separate, optional research loop.
+retired. Explicit field assimilation remains an optional research loop.
+The maintained fitting schedule instead interleaves measured feasibility with
+point-field imitation and then learns verified preferences in the graph head.
+During this latter stage the field is frozen. Closing the feedback loop
+all the way back into the field from those preferred reconstructions is a
+distinct research question.
 
 A separate outer *search* loop can optimize an external oracle over
 generated objects: explore conditioning vectors, realize candidates,
@@ -647,7 +662,8 @@ protocols; they are not interchangeable.
 | Should we use the same decomposition for every domain? | On 4,096 ZINC training molecules, final ungated cosine was .8346 for exact-sum NSPPK, .8488 for learned-context NSPPK, and .8375 for learned-context labeled AbstractGraph. | Retain the established molecular NSPPK default and test the promising nonlinear alternative at larger scale. No universal win for the alternative decomposition. |
 | Must the system know how the condition was calculated? | With 1,536 artificial graphs and an externally supplied 24-dimensional condition, the learned planner predicted both counts for 50/51 held-out requests. On real held-out objects, the linear observer reconstructed the external vector with 0.63% mean relative error; actual four-draw graph error was 0.245. | Opaque conditioning is operationally possible. Interpreting an existing graph is much easier than generating one. |
 | Is a learned feedback score sufficient? | Better prediction on clean graphs did not guarantee better feedback on generated graphs; training with independently scored imperfect examples improved the search. | Preserve an independent verifier where available and evaluate under the learner's induced distribution. |
-| Can we learn from our own corrections? | In the held-out artificial reflection study, baseline grammar error was 56.83 versus 59.13 for the validation-selected reflective student. In the molecular study, 133/200 requests passed feasibility for the baseline versus 120/200 for the selected reflective variant. | Keep experimental learning optional. The correction-only distillation results did not transfer reliably to the generator. |
+| Can we learn from our own corrections? | Earlier correction-only field distillation did not improve generalization reliably. Later verified decoder preferences with repeated refresh reduced molecular NSPPK error .625→.605 and raised validity 54.7%→60.3% on 100 held-out molecules. | Distinguish a successful decoder preference from learning better node proposals. The field-level transfer remains open. |
+| Can counterexamples complement imitation? | Adding 30K measured perturbations to the same 10K pristine graphs reduced artificial best-of-eight error 34.20→28.43 and exact grammar recovery rose 3→6 of 102 unseen conditions. Replacing pristine data hurt. | Preserve all positives; separately control compute and test independent component quality control. |
 
 These findings do not establish that each architectural module is individually
 necessary. Nor do they justify comparative claims about training speed when
