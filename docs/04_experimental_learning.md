@@ -162,7 +162,14 @@ The artificial notebook exposes `QUALITY_MODE="support"` (one quality
 coordinate per parameter), `"intrinsic"` (three component-quality
 coordinates), and `"off"` (original metadata condition). The default
 support mode exposes `DEGRADED_TO_PRISTINE = 3.0` (three degraded examples per pristine graph, 75% of the mixed training set), with configurable
-edit counts. Correct and deliberately degraded graphs train the conditional
+edit counts. `QUALITY_PERTURBATIONS = ("edge_swap", "node_delete")` selects
+local endpoint exchange and connected node deletion. `QUALITY_MAX_SWAP_DISTANCE = 4`
+requires **both** new edges to span at most four hops in the original graph of
+that edit. The exchange preserves degrees and the node/edge inventory; deletion
+removes a non-articulation vertex and its incident edges, retaining connectivity
+and at least two vertices. Neither operation changes surviving labels. Other
+selectable moves are edge relocation, node-label exchange and edge-label change.
+Correct and deliberately degraded graphs train the conditional
 field, the set-to-context observer and graph-to-condition regressor; the
 positive feasibility estimator sees only the original pristine corpus.
 All degraded targets are remeasured, never copied from the original

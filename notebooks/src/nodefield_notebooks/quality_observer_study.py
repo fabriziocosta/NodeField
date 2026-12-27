@@ -111,7 +111,9 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
                     train_count=1024,query_count=36,draws=4, degraded_to_pristine=1/3,
                     matched_total=False, extend_train=False, representation_examples=1024,
                     head_steps=400, node_steps=800, flow_updates=800, adapt_steps=400,
-                    adapt_examples=1024):
+                    adapt_examples=1024,
+                    perturbations=("edge_relocate","node_label_swap","edge_label_change"),
+                    max_swap_distance=4, methods=("baseline","quality_clean","quality_mixed")):
     """Matched generation experiment: clean vs grade-aware vs graded counterexamples."""
     from dataclasses import replace
     from nodefield import GraphAdapter,MetadataCondition,TrainingSettings,GenerationSettings
@@ -143,18 +145,22 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
     positive=train[:pristine_count]
     mixed_source=Corpus(lambda:iter(positive),source.heldout,
         dict(source.provenance,train_count=len(positive)),source.validation)
-    mixed=augmented_artificial_corpus(mixed_source,degraded_to_pristine=degraded_to_pristine,seed=seed)
+    mixed=augmented_artificial_corpus(mixed_source,degraded_to_pristine=degraded_to_pristine,seed=seed,
+        perturbations=perturbations,max_swap_distance=max_swap_distance)
     support=artificial_parameter_support(5,workers=workers)
     start=perf_counter();support.fit(positive,verbose=1,total=len(positive))
     (out/"protocol.json").write_text(json.dumps(dict(train_count=len(train),
         mixed_total=mixed.provenance["train_count"],mixed_pristine=len(positive),
-        degraded_to_pristine=degraded_to_pristine,head_steps=head_steps,node_steps=node_steps,
+        degraded_to_pristine=degraded_to_pristine,perturbations=list(perturbations),
+        max_swap_distance=max_swap_distance,head_steps=head_steps,node_steps=node_steps,
         flow_updates=flow_updates,adapt_steps=adapt_steps,adapt_examples=adapt_examples,
         representation_examples=representation_examples,seed=seed,draws=draws,
         queries=query_count,split=manifest["dataset"]),indent=2))
     print("PARAM_SUPPORT_FIT",perf_counter()-start,flush=True)
     results=[]
     for name, corpus, graded in (("baseline",source,False),("quality_clean",source,True),("quality_mixed",mixed,True)):
+        if name not in methods:
+            continue
         arm=out/name;arm.mkdir(exist_ok=True)
         if (arm/"results.json").exists():
             results.append(json.loads((arm/"results.json").read_text()));continue

@@ -85,3 +85,44 @@ def test_three_degraded_per_pristine():
     assert mixed.provenance["degraded_to_pristine"]==3
     assert sum("training_condition" in g.graph for g in both)==len(real)
     assert len(list(mixed.validation()))==len(list(corpus.validation()))
+
+
+def test_local_endpoint_swap_preserves_degree_labels_and_connectivity():
+    from nodefield_notebooks.artificial_quality import degrade_graph
+    from collections import Counter
+    graph=nx.cycle_graph(12)
+    nx.set_node_attributes(graph,{i:i%3 for i in graph},"label")
+    nx.set_edge_attributes(graph,{edge:i%3 for i,edge in enumerate(graph.edges)},"label")
+    original=set(map(frozenset,graph.edges))
+    rng=np.random.default_rng(412)
+    changed=0
+    for _ in range(20):
+        edited=degrade_graph(graph,rng,1,perturbations=("edge_swap",),max_swap_distance=4)
+        assert nx.is_connected(edited)
+        assert dict(edited.degree())==dict(graph.degree())
+        assert dict(edited.nodes(data=True))==dict(graph.nodes(data=True))
+        assert Counter(nx.get_edge_attributes(edited,"label").values())==Counter(nx.get_edge_attributes(graph,"label").values())
+        added=set(map(frozenset,edited.edges))-original
+        if added:
+            changed+=1
+            assert len(added)==2
+            assert all(nx.shortest_path_length(graph,*edge)<=4 for edge in added)
+    assert changed==20
+    # With distance one, no non-existing original edge is eligible.
+    impossible=degrade_graph(graph,rng,1,perturbations=("edge_swap",),max_swap_distance=1)
+    assert set(map(frozenset,impossible.edges))==original
+
+
+def test_node_deletion_preserves_connectivity_and_labels():
+    from nodefield_notebooks.artificial_quality import degrade_graph
+    graph=nx.path_graph(7)
+    nx.set_node_attributes(graph,{i:i%3 for i in graph},"label")
+    nx.set_edge_attributes(graph,0,"label")
+    rng=np.random.default_rng(8)
+    for _ in range(15):
+        edited=degrade_graph(graph,rng,1,perturbations=("node_delete",))
+        assert len(edited)==6 and nx.is_connected(edited)
+        assert set(graph)-set(edited) in ({0},{6})
+        assert all(edited.nodes[v]==graph.nodes[v] for v in edited)
+    tiny=degrade_graph(nx.path_graph(2),rng,4,perturbations=("node_delete",))
+    assert len(tiny)==2
