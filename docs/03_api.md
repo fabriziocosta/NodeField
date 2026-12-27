@@ -569,3 +569,10 @@ request becomes ten coordinates; a plain five-vector in the generation
 notebook automatically appends ideal qualities. The full augmented condition
 may also be supplied. The mode is independent from the generator architecture.
 See [experimental learning](04_experimental_learning.md#graded-counterexamples-and-per-parameter-structural-support).
+
+For graph observation, the optional `pooling="moments"` retains raw counts,
+mean, standard deviation, maximum and occupancy of each node feature under
+the same decomposition. The default artificial observer uses this pooling,
+which is permutation invariant and does not pass through node SVD. Moment
+pooling currently uses fast node hashing; choose `pooling="counts"` with
+`hash_mode="canonical"` if full canonical graph-fragment hashing is desired.

@@ -75,3 +75,17 @@ def test_graph_observer_is_used_by_matching_pipeline(tmp_path):
     model.fit_graph_condition(train,adapter.conditions(train))
     assert model.graph_condition_regressor.training_count==len(train)
     assert all(torch.equal(v,model.backbone.state_dict()[k]) for k,v in state.items())
+
+
+def test_graph_moment_pooling_uses_actual_same_decomposition():
+    pytest.importorskip("abstractgraph_ml")
+    from nodefield_notebooks.graph_condition_study import node_moment_features
+    graphs=[nx.path_graph(n) for n in range(3,8)]
+    q=np.array([[len(g),g.number_of_edges()] for g in graphs])
+    transformer=AbstractStructureNodeEncoder()
+    expected=node_moment_features(transformer,graphs)
+    observer=GraphConditionRegressor.from_node_transformer(transformer,
+        pooling="moments",n_estimators=8,workers=1).fit(graphs,q)
+    got=observer.model.transformer_.transform(observer._graphs(graphs))
+    np.testing.assert_allclose(got.toarray(),expected.toarray())
+    assert observer.predict(graphs).shape==q.shape

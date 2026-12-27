@@ -31,7 +31,8 @@ EXPERIMENT_NOTEBOOKS = [NOTEBOOK_ROOT / "experiments" / "01_error_sources.ipynb"
                         NOTEBOOK_ROOT / "experiments" / "13_abstract_graph_anchors.ipynb",
                         NOTEBOOK_ROOT / "experiments" / "14_learning_curve.ipynb",
                         NOTEBOOK_ROOT / "experiments" / "15_shortest_path_unions.ipynb",
-                        NOTEBOOK_ROOT / "experiments" / "16_conditioning_fidelity.ipynb"]
+                        NOTEBOOK_ROOT / "experiments" / "16_conditioning_fidelity.ipynb",
+                        NOTEBOOK_ROOT / "experiments" / "17_graph_condition_quality.ipynb"]
 
 
 @pytest.mark.parametrize("folder", ["", "src", "src/nodefield_notebooks", "experiments"])

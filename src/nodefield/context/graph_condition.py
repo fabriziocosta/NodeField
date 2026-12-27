@@ -15,7 +15,7 @@ class GraphConditionRegressor:
 
     def __init__(self, decomposition_function, *, nbits=10, unlabeled=False,
                  workers=1, n_estimators=128, min_samples_leaf=2, seed=914,
-                 estimator=None, hash_mode="fast"):
+                 estimator=None, hash_mode="fast", pooling="counts"):
         if not callable(decomposition_function):
             raise TypeError("Specify a callable AbstractGraph decomposition")
         for name, value in (("nbits", nbits), ("workers", workers),
@@ -26,6 +26,11 @@ class GraphConditionRegressor:
             raise ValueError("unlabeled must be boolean")
         if hash_mode not in ("fast","canonical"):
             raise ValueError("Invalid graph observer hash mode")
+        if pooling not in ("counts","moments"):
+            raise ValueError("Graph observer pooling must be counts or moments")
+        if pooling=="moments" and hash_mode!="fast":
+            raise ValueError("Node moment pooling currently uses the node transformer's fast hashing")
+        self.pooling=pooling
         self.hash_mode = hash_mode
         self.decomposition_function = decomposition_function
         self.nbits, self.unlabeled, self.workers = nbits, unlabeled, workers
@@ -68,15 +73,20 @@ class GraphConditionRegressor:
         if (q.ndim != 2 or not q.shape[1] or len(q) != len(graphs)
                 or len(q) < 2 or not np.isfinite(q).all()):
             raise ValueError("Graph observer needs at least two aligned finite condition vectors")
-        if verbose:
-            from nodefield.representation.graph_condition_features import ProgressGraphTransformer
-            transformer_class = ProgressGraphTransformer
+        if getattr(self,"pooling","counts")=="moments":
+            from nodefield.representation.graph_condition_features import GraphMomentTransformer
+            transformer=GraphMomentTransformer(decomposition_function=self.decomposition_function,
+                nbits=self.nbits,unlabeled=self.unlabeled,n_jobs=self.workers,verbose=verbose)
         else:
-            transformer_class = AbstractGraphTransformer
-        transformer = transformer_class(
-            nbits=self.nbits, decomposition_function=self.decomposition_function,
-            return_dense=False, n_jobs=self.workers, hash_mode=self.hash_mode,
-        )
+            if verbose:
+                from nodefield.representation.graph_condition_features import ProgressGraphTransformer
+                transformer_class = ProgressGraphTransformer
+            else:
+                transformer_class = AbstractGraphTransformer
+            transformer = transformer_class(
+                nbits=self.nbits, decomposition_function=self.decomposition_function,
+                return_dense=False, n_jobs=self.workers, hash_mode=getattr(self,"hash_mode","fast"),
+            )
         regressor = self.estimator
         if regressor is None:
             regressor = RandomForestRegressor(
