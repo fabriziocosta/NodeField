@@ -1,0 +1,91 @@
+# Graph-to-condition observers and graded structural quality
+
+27 December 2026. The generator is held fixed for the observer comparisons.
+All methods select from matched candidate pools; actual artificial grammar
+error and actual molecular NSPPK relative L2 are independent reporting metrics.
+A clean-graph prediction score is not sufficient evidence of useful search.
+
+## Direct graph observer
+
+The upstream AbstractGraph ML class is named `GraphEstimator`. The implemented
+`GraphConditionRegressor` uses its AbstractGraphTransformer and a multi-output
+RandomForestRegressor, sharing the same node decomposition and label policy.
+Neither projected embeddings nor conditioning metadata enter the forest.
+
+### Instance-disjoint artificial, 32 queries × 8 candidates
+
+Clean parameter MAE: neural 0.0007071, forest 0.
+
+| Selection | Actual grammar error | Exact | Violations |
+|---|---:|---:|---:|
+| first | 9.062 | 50.0% | 28.16 |
+| node | 5.406 | 81.2% | 15.19 |
+| forest | 5.531 | 81.2% | 15.59 |
+| hybrid | 5.406 | 81.2% | 15.19 |
+| oracle | 3.406 | 81.2% | 9.31 |
+
+Forest minus neural error: 0.125, paired 95% CI 0.000 to 0.375.
+
+### Condition-disjoint artificial, 51 queries × 8 candidates
+
+Clean parameter MAE: neural 0.04693, forest 0.2985.
+
+| Selection | Actual grammar error | Exact | Violations |
+|---|---:|---:|---:|
+| first | 38.275 | 5.9% | 39.20 |
+| node | 31.098 | 17.6% | 37.47 |
+| forest | 32.745 | 13.7% | 34.53 |
+| hybrid | 29.922 | 15.7% | 34.41 |
+| oracle | 20.804 | 19.6% | 23.92 |
+
+Forest minus neural error: 1.647, paired 95% CI -2.431 to 5.784.
+
+### Molecular, 36 requests × 6 candidates
+
+| Selection | Actual relative NSPPK L2 | Violations |
+|---|---:|---:|
+| first | 0.6050 | 42.56 |
+| node | 0.5925 | 40.17 |
+| forest | 0.5975 | 40.14 |
+| hybrid | 0.5804 | 41.72 |
+| oracle | 0.5460 | 34.83 |
+
+
+Direct NSPPK re-embedding is both a stronger fidelity signal and faster than
+these learned observers on this molecular panel. The learned forest is an
+option for opaque conditions, not a replacement for a known exact observer.
+
+## Experiment-trained critics and quality coordinates
+
+The scalar critic, trained on 924 actual decoded training graphs with measured
+grammar error, is different from a graph-to-vector regressor. For moment
+pooling of the same raw node decomposition, validation selected the critic.
+The held-out grammar reduction versus the neural observer was 3.24 points
+(95% CI -7.33 to +0.63). In contrast, the graph forests trained on pristine
+examples alone did not establish an improvement.
+
+Graded component targets are computed on actual graphs, not inherited from
+the requested vectors. On 408 generated graphs from 51 held-out artificial
+conditions, the multi-output forest trained on 3,696 real and 924 measured
+generated graphs estimated the three interface-aware component qualities
+with MAE 0.347 versus 0.682 for the clean-only forest (49% lower). Base parameter
+MAE also fell from 1.518 to 1.232. The chosen quality-aware ranking did not
+establish a reliable improvement in actual grammar error (paired intervals
+include zero). This is evidence for learning a better observer, not yet
+proof of better generation.
+
+## Learned per-parameter support
+
+The same-positive-support rule can be expressed by a decomposition rather
+than a hard-coded equality test. Connected cycle pairs and terminal arm
+pairs (with a third hub stub preserving the branching center) are generic
+structural fragments. The default fast hash conflated 3+5 with 4+4 fused
+cycles, and 1+3 with 2+2 arms. In the controlled comparison canonical hashing
+distinguished every unequal pair: 10/10 cycle pairs and 10/10 arm pairs
+rejected, with all ten equal controls accepted. Fast hashing detected 6/10
+in each family. Canonical mode is enabled selectively.
+
+Per-parameter scores combine learned support with a component-shape/presence
+gate; no degraded example is admitted to the positive feasibility fit.
+The requested value (e.g. arm length 3) and the achieved quality (e.g. a
+malformed collection of arms) are separate coordinates.

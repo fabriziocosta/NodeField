@@ -384,7 +384,14 @@ class GraphAdapter:
         if graph and (observer is None or observer.model is None):
             raise ValueError("Fit the graph-to-condition observer first")
         def feedback(q,n):
-            terms = [DirectDescriptorFeedback(q)] if direct else []
+            terms = []
+            if direct:
+                scale = getattr(self.condition_provider, "feedback_scale", None)
+                if callable(scale):
+                    terms.append(PredictedConditionFeedback(q,lambda batch: batch.actual_descriptor,
+                        scale(q),name="measured_condition"))
+                else:
+                    terms.append(DirectDescriptorFeedback(q))
             if learned:
                 terms.append(context.feedback_term(q))
             if graph:

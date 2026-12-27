@@ -251,7 +251,7 @@ class StructuralFeasibilityEstimator:
             forbidden = child.cannot_exist_features_vec
             if forbidden is None:
                 raise ValueError("Fit feasibility before requesting diagnostics")
-            label_function = graph_hash_label_function_factory(nbits=child.nbits)
+            label_function = graph_hash_label_function_factory(nbits=child.nbits,hash_mode=getattr(child,"hash_mode","fast"))
             for graph, matrix in zip(graphs, result):
                 abstract = AbstractGraph(graph=graph, label_function=label_function)
                 abstract.create_default_interpretation_node()

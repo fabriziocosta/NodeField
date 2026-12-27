@@ -545,3 +545,27 @@ The feedback settings are independent of the latent context readout:
 direct descriptor error when the descriptor is observable. Verified preference
 learning still requires the actual condition-error callback: the graph
 regressor is a surrogate, not ground truth.
+
+### Per-parameter quality and graded negative examples
+
+Use `FeasibilityDecomposition(name, operator, hash_mode="canonical")` when
+the arrangement of fragments matters. Fast hashing summarizes local signatures,
+whereas canonical hashing includes rooted structure and a canonical DFS
+certificate; both remain bounded hashes, not exact graph identity. Defaults
+remain fast for other decompositions.
+
+`ParameterQualityEstimator(decompositions, parameter_groups)` fits positive
+support and returns one bounded quality coordinate per named parameter.
+The mapping can assign several decompositions to a parameter. For example,
+connected cycle pairs and elementary cycles measure cycle-length plausibility;
+terminal arm pairs with a preserved junction marker measure arm uniformity.
+Canonical hashing distinguishes equal-total but differently arranged pairs.
+
+The artificial condition provider `ArtificialParameterQualityCondition`
+appends these scores to its measured base parameters. It requires a fitted
+support estimator on real positives before fitting mixed examples. The
+artificial training notebook configures this automatically. A five-parameter
+request becomes ten coordinates; a plain five-vector in the generation
+notebook automatically appends ideal qualities. The full augmented condition
+may also be supplied. The mode is independent from the generator architecture.
+See [experimental learning](04_experimental_learning.md#graded-counterexamples-and-per-parameter-structural-support).

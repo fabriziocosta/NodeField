@@ -136,3 +136,34 @@ variants or their checkpoints.
 
 See [the API](03_api.md#learn-from-experimentation), [architecture](02_architecture.md#learning-from-imitation-and-experimentation),
 and [oracle optimization](05_optimization.md).
+
+## Graded counterexamples and per-parameter structural support
+
+A graph with a damaged cycle or unequal-length arms is informative, rather
+than simply a negative example to reject. A domain can measure its achieved
+structural parameters and supply a quality score for each parameter. In the
+one-unit artificial graph case, the observed parameters are mean cycle length,
+path length, branching factor, mean arm length and optionally number of cycles.
+Intrinsic scores assess elementary cycles, simple chains, and branching
+uniformity (one minus normalized entropy of arm lengths). Requested count
+and length deviations are separate from intrinsic quality: the same realized
+graph must have the same observed conditioning vector regardless of the
+hypothesis that produced it.
+
+The optional `ParameterQualityEstimator` assigns named AbstractGraph
+decompositions to individual condition coordinates. Fit each decomposition's
+positive support **only on pristine training graphs**. Its score is
+`1 / (1 + violations / graph_size)`, so new unsupported fragments lower the
+quality estimate. A missing fragment need not produce a violation, so the
+artificial observer also has an optional shape/presence gate. These are
+learned plausibility scores, not exact grammar or physical-validity oracles.
+
+The artificial notebook exposes `QUALITY_MODE="support"` (one quality
+coordinate per parameter), `"intrinsic"` (three component-quality
+coordinates), and `"off"` (original metadata condition). The default
+support mode uses a 25% fraction of graded counterexamples, with configurable
+edit counts. Correct and deliberately degraded graphs train the conditional
+field, the set-to-context observer and graph-to-condition regressor; the
+positive feasibility estimator sees only the original pristine corpus.
+All degraded targets are remeasured, never copied from the original
+graph's condition. Generation requests ideal qualities by default.

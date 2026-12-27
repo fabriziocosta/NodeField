@@ -85,7 +85,14 @@ def show_artificial(metrics, limit=8, *, n_cols=4, show_label=True):
     """Render decoded graphs with the original cycle/path/star palette."""
     rows = metrics["rows"][:limit]
     graphs = [evaluation_graph(row) for row in rows]
-    titles = [f'{row["condition"]}\nerror={row["structural_error"]}' for row in rows]
+    titles = []
+    for row in rows:
+        if "observed_condition" in row:
+            qualities=row.get("component_quality",[])
+            text=" / ".join(f"{x:.2f}" for x in qualities)
+            titles.append(f'Grammar error={row["structural_error"]:.3g}\nC/P/B quality: {text}')
+        else:
+            titles.append(f'{row["condition"]}\nerror={row["structural_error"]}')
     return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
 
 
@@ -97,9 +104,15 @@ def show_artificial_training(examples, limit=8, *, n_cols=4, show_label=True):
     graphs = list(islice(examples, limit))
     titles = []
     for graph in graphs:
-        c = ArtificialCondition.from_vector(graph.graph["training_condition"])
-        titles.append(f"Cycles: {c.num_cycles} × {c.cycle_length} | Path: {c.path_length}\n"
-                      f"Branches: {c.num_rays} × {c.ray_length}")
+        if "training_condition" in graph.graph:
+            c = ArtificialCondition.from_vector(graph.graph["training_condition"])
+            titles.append(f"Cycles: {c.num_cycles} × {c.cycle_length} | Path: {c.path_length}\n"
+                          f"Branches: {c.num_rays} × {c.ray_length}")
+        else:
+            from nodefield.domains.artificial.component_quality import observe_artificial_components
+            q=observe_artificial_components(graph).vector()
+            titles.append(f"Degraded C/P/B/L: {q[0]:.1f}/{q[1]:.1f}/{q[2]:.1f}/{q[3]:.1f}\n"
+                          f"Shape quality: {q[-3]:.2f}/{q[-2]:.2f}/{q[-1]:.2f}")
     return _render_artificial(graphs, titles, n_cols=n_cols, show_label=show_label)
 
 

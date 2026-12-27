@@ -15,7 +15,7 @@ class GraphConditionRegressor:
 
     def __init__(self, decomposition_function, *, nbits=10, unlabeled=False,
                  workers=1, n_estimators=128, min_samples_leaf=2, seed=914,
-                 estimator=None):
+                 estimator=None, hash_mode="fast"):
         if not callable(decomposition_function):
             raise TypeError("Specify a callable AbstractGraph decomposition")
         for name, value in (("nbits", nbits), ("workers", workers),
@@ -24,6 +24,9 @@ class GraphConditionRegressor:
                 raise ValueError(f"{name} must be a positive integer")
         if not isinstance(unlabeled, bool):
             raise ValueError("unlabeled must be boolean")
+        if hash_mode not in ("fast","canonical"):
+            raise ValueError("Invalid graph observer hash mode")
+        self.hash_mode = hash_mode
         self.decomposition_function = decomposition_function
         self.nbits, self.unlabeled, self.workers = nbits, unlabeled, workers
         self.n_estimators, self.min_samples_leaf, self.seed = n_estimators, min_samples_leaf, seed
@@ -72,7 +75,7 @@ class GraphConditionRegressor:
             transformer_class = AbstractGraphTransformer
         transformer = transformer_class(
             nbits=self.nbits, decomposition_function=self.decomposition_function,
-            return_dense=False, n_jobs=self.workers,
+            return_dense=False, n_jobs=self.workers, hash_mode=self.hash_mode,
         )
         regressor = self.estimator
         if regressor is None:

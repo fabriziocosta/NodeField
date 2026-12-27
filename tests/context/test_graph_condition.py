@@ -25,6 +25,10 @@ def test_graph_regressor_uses_shared_decomposition_and_ignores_metadata():
     assert observer.decomposition_function is decomposition
     assert observer.unlabeled
     pred=observer.predict(graphs)
+    from scipy.sparse import vstack,csr_matrix
+    direct=observer.model.transformer_.transform(observer._graphs(graphs))
+    summed=vstack([csr_matrix(x.sum(0)) for x in node_transformer.transform(graphs)])
+    np.testing.assert_allclose(direct.toarray(),summed.toarray())
     for g in graphs:
         g.graph["training_condition"]=[1000,1000]
     np.testing.assert_array_equal(observer.predict(graphs),pred)

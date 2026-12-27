@@ -142,9 +142,17 @@ def artificial_corpus(protocol="wide", train_per_class=64, heldout_per_class=Non
 def sample_artificial_condition(model, manifest, *, condition=None, seed=None,
                                 previous_reference=None, previous_condition=None):
     """Resolve a fixed or freshly sampled artificial conditioning request."""
+    quality = manifest["dataset"].get("quality_conditioning", False)
+    from nodefield.domains.artificial.component_quality import ideal_artificial_condition,ideal_parameter_quality
+    ideal = ideal_parameter_quality if manifest["dataset"].get("quality_mode")=="support" else ideal_artificial_condition
     if condition is not None:
-        return None, np.asarray(condition, dtype=np.float32)
+        q = np.asarray(condition, dtype=np.float32)
+        if quality and len(q) == manifest["dataset"]["condition_width"]:
+            q = ideal(q)
+        return None, q
     pool = manifest["dataset"]["heldout_classes"]
+    if quality:
+        pool = [ideal(row) for row in pool]
     if seed is None and previous_condition is not None:
         alternatives = [row for row in pool if not np.array_equal(row, previous_condition)]
         if alternatives:
