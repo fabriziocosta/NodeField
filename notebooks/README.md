@@ -44,6 +44,7 @@ Current research diagnostics (separate from the five main workflow notebooks):
 - [Long-range AbstractGraph anchors](experiments/13_abstract_graph_anchors.ipynb): distance-indexed node features, pair-distance supervision and field refinement.
 - [Learning curve](experiments/14_learning_curve.ipynb): matched data size, model width, optimization effort and on-policy trajectory supervision.
 - [Unlabeled shortest-path unions](experiments/15_shortest_path_unions.ipynb): independent operator blocks for global structural localization.
+- [Conditioning fidelity](experiments/16_conditioning_fidelity.ipynb): gradient balance, decoder synchronization and the discrete feedback bottleneck.
 
 The earlier research notebooks and scientific results are at the
 [pre-clean-break Git tag](https://github.com/fabriziocosta/NodeField/tree/pre-clean-break-20261226/notebooks).

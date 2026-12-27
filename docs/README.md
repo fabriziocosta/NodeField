@@ -23,6 +23,7 @@ flow, and sampled-node graph-head adaptation.
 - [Long-range AbstractGraph anchors](experiments/abstract_graph_anchors.md)
 - [Learning curve and model capacity](experiments/learning_curve.md)
 - [Unlabeled shortest-path unions](experiments/shortest_path_unions.md)
+- [Conditioning fidelity and decoder synchronization](experiments/conditioning_fidelity.md)
 
 For historical evidence, protocols and measured results, see [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 Historical notebooks and their original outputs are in the [notebook archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/README.md).
