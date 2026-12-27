@@ -90,6 +90,31 @@ class NodeField:
         """The fitted domain-specific Boolean feasibility estimator, if any."""
         return getattr(getattr(self, "domain_adapter", None), "feasibility_estimator", None)
 
+    @property
+    def graph_condition_regressor(self):
+        """Optional fitted observer of actual decoded graphs, not latent node states."""
+        return getattr(getattr(self, "domain_adapter", None), "graph_condition_regressor", None)
+
+    def predict_graph_condition(self, graphs):
+        """Estimate the realized condition of graphs using the fitted graph observer."""
+        observer = self.graph_condition_regressor
+        if observer is None:
+            raise ValueError("No graph-to-condition observer configured")
+        return observer.predict(graphs)
+
+    def fit_graph_condition(self, graphs, conditions):
+        """Refit the graph observer from independently measured graph/condition pairs.
+
+        Include real examples with verified experimental outcomes. Requested
+        conditions are not labels for failed experiments.
+        """
+        observer = self.graph_condition_regressor
+        if observer is None:
+            raise ValueError("Configure a graph-to-condition observer first")
+        observer.fit(graphs, conditions)
+        self.scorer = self.domain_adapter.scorer(self.context)
+        return observer
+
     def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
         """Fit the optional domain support estimator on real training examples."""
         adapter = getattr(self, "domain_adapter", None)

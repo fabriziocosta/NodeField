@@ -12,7 +12,8 @@ from scipy.sparse import csr_matrix, vstack
 from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
-from nodefield.context.condition_feedback import ConditionFeedback, DirectDescriptorFeedback
+from nodefield.context.condition_feedback import ConditionFeedback, DirectDescriptorFeedback, PredictedConditionFeedback
+from nodefield.context.graph_condition import GraphConditionRegressor
 from nodefield.training.prepare import EncodedGraph
 from nodefield.generation.learned_request import LearnedRequestPlanner
 from nodefield.optimization.spaces import IsomorphicGraphDeduplicator, LabelledGraphSpace
@@ -127,14 +128,15 @@ class GraphAdapter:
                  inventory_fit_limit=None, inventory_alpha=1e-5, inventory_degree=2,
                  feasibility_decompositions=(), feasibility_unlabeled=False,
                  feasibility_cache_unlabeled=False, workers=1,
-                 evaluator=None, condition_repair=None, projection_factory=None):
+                 evaluator=None, condition_repair=None, projection_factory=None,
+                 graph_condition_regressor=None, graph_condition_fit_limit=4096):
         if node_representation not in ("nsppk", "abstract"):
             raise ValueError("Choose node_representation='nsppk' or 'abstract'")
         if node_representation == "abstract" and node_transformer is None:
             raise ValueError("Specify an AbstractGraph node transformer")
         if node_scaling not in ("standard", "minmax"):
             raise ValueError("Choose standard or minmax node scaling")
-        if feedback not in ("auto", "direct", "learned", "hybrid"):
+        if feedback not in ("auto", "direct", "learned", "hybrid", "graph", "graph_hybrid"):
             raise ValueError("Invalid feedback selection")
         self.condition_provider, self.to_graph = condition_provider, to_graph
         self.node_labels, self.edge_labels = tuple(node_labels), tuple(edge_labels)
@@ -157,6 +159,14 @@ class GraphAdapter:
         self.workers, self.evaluator = workers, evaluator
         self.condition_repair = condition_repair
         self.projection_factory = projection_factory
+        if graph_condition_fit_limit is not None and (type(graph_condition_fit_limit) is not int or graph_condition_fit_limit < 2):
+            raise ValueError("graph_condition_fit_limit must be at least two or None")
+        self.graph_condition_fit_limit = graph_condition_fit_limit
+        if graph_condition_regressor is None and feedback in ("graph", "graph_hybrid"):
+            if node_representation != "abstract":
+                raise ValueError("Specify graph_condition_regressor for a non-AbstractGraph node representation")
+            graph_condition_regressor = GraphConditionRegressor.from_node_transformer(node_transformer, workers=workers)
+        self.graph_condition_regressor = graph_condition_regressor
         self.feasibility_estimator = None
         self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels)
 
@@ -339,20 +349,51 @@ class GraphAdapter:
             raise ValueError("Generated graphs and conditions must align")
         return [self._record(g,q,x) for g,q,x in zip(graphs, conditions, self.embeddings(graphs))]
 
+    def fit_graph_condition(self, examples, *, verbose=0):
+        """Fit the graph observer on training-only real graph/condition pairs."""
+        observer = getattr(self, "graph_condition_regressor", None)
+        if observer is None:
+            return None
+        from tqdm.auto import tqdm
+        limit = self.graph_condition_fit_limit
+        source = iter(examples)
+        total = length_hint(examples) or None
+        if limit is not None:
+            source = islice(source, limit)
+            total = min(limit, total) if total is not None else limit
+        graphs = [self.to_graph(x) for x in tqdm(source, total=total,
+                  desc="Collect graph observer training examples", unit="graph", disable=not verbose)]
+        conditions = self._condition_rows(graphs)
+        if verbose:
+            tqdm.write(f"Fit AbstractGraph graph-to-condition regressor on {len(graphs):,} graphs")
+        observer.fit(graphs, conditions, verbose=verbose)
+        return observer
+
+    def graph_condition_prediction(self, graphs):
+        return self.graph_condition_regressor.predict(graphs)
+
     def scorer(self, context):
-        direct = self.feedback in ("direct","hybrid") or (self.feedback == "auto" and self.condition_provider.observed)
+        direct = self.feedback in ("direct","hybrid","graph_hybrid") or (self.feedback == "auto" and self.condition_provider.observed)
         learned = self.feedback in ("learned","hybrid") or (self.feedback == "auto" and not direct)
+        graph = self.feedback in ("graph","graph_hybrid")
         if direct and not self.condition_provider.observed:
             raise ValueError("Direct feedback requires an observed condition transformer")
         if learned and context.mode == "sum":
             raise ValueError("Learned feedback requires linear or nonlinear context reconstruction")
+        observer = getattr(self, "graph_condition_regressor", None)
+        if graph and (observer is None or observer.model is None):
+            raise ValueError("Fit the graph-to-condition observer first")
         def feedback(q,n):
             terms = [DirectDescriptorFeedback(q)] if direct else []
             if learned:
                 terms.append(context.feedback_term(q))
+            if graph:
+                terms.append(PredictedConditionFeedback(q, lambda batch: batch.extras["graph_prediction"],
+                    observer.scale, name="graph_condition"))
             return ConditionFeedback(terms)
         return ReembeddingScorer(feedback, descriptor=self.descriptor if direct else None,
-                                 embeddings=self.embeddings if learned else None)
+                                 embeddings=self.embeddings if learned else None,
+                                 graph_prediction=self.graph_condition_prediction if graph else None)
 
     def fit_feasibility(self, examples, *, batch_size=2048, verbose=0):
         self.feasibility_estimator = fit_graph_support(
@@ -384,7 +425,9 @@ class GraphAdapterSearchSpace(LabelledGraphSpace):
     def __init__(self, model, seeds, settings):
         study = model.domain_adapter
         super().__init__(model, seeds, settings, node_labels=study.node_labels, edge_labels=study.edge_labels)
-        self.supports_global = study.condition_provider.observed or (model.context is not None and model.context.mode != "sum")
+        self.supports_global = (study.condition_provider.observed or
+            getattr(study, "graph_condition_regressor", None) is not None or
+            (model.context is not None and model.context.mode != "sum"))
 
     def describe(self, graphs):
         import torch
@@ -392,6 +435,8 @@ class GraphAdapterSearchSpace(LabelledGraphSpace):
         q = None
         if study.condition_provider.observed:
             q = study.descriptor(graphs)
+        elif getattr(study, "graph_condition_regressor", None) is not None:
+            q = study.graph_condition_prediction(graphs)
         elif self.supports_global:
             rows = study.embeddings(graphs)
             x = np.zeros((len(rows), max(map(len, rows)), study.node_dim), np.float32)

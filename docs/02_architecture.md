@@ -859,3 +859,22 @@ The artifact-free smoke test and CI exercise fit and generation in both
 domains. Models and validation provenance remain separate from the held-out
 evaluation data. See the [API](03_api.md) for configuration and the
 [notebooks](../notebooks/README.md) for current execution workflows.
+
+
+### Graph-to-condition observer
+
+An optional non-differentiable observer estimates the realized condition from
+the **actual decoded graph**. `GraphConditionRegressor` uses AbstractGraph ML's
+`GraphEstimator`, with an `AbstractGraphTransformer` sharing the decomposition
+and hash width of the node transformer, and a multi-output random forest.
+The graph features are not compressed by the field's node SVD. For an unlabeled
+node encoder the observer also ignores labels and graph metadata.
+
+`GraphAdapter(feedback="graph")` uses the trained observer's standardized
+condition discrepancy for candidate ranking/repair. `feedback="graph_hybrid"`
+combines it with an independently observed descriptor where available.
+The differentiable context readout still acts on latent node sets; it is not
+replaced by the random forest. The graph observer is fitted on a bounded
+training-only sample and is stored in the model checkpoint. It may later be
+refitted from independently measured actual graph/condition pairs. It is not
+an independent oracle merely because it sees an actual decoded graph.

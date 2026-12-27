@@ -267,6 +267,11 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
         layers=max(1,config.layers-1),heads=config.heads,n_labels=domain.n_labels,
         n_edge_types=domain.n_edge_types,max_degree=min(config.capacity-1,12),
         pair_distance_weight=config.pair_distance_weight,max_pair_distance=config.max_pair_distance)
+    fit_observer = getattr(domain, "fit_graph_condition", None)
+    if callable(fit_observer):
+        observer = fit_observer(corpus.train(), verbose=verbose)
+        if observer is not None:
+            corpus.provenance["graph_condition_training_count"] = observer.training_count
     scorer=domain.scorer(context)
     field=NodeField(backbone,head,planner=domain.plan,decoder=domain.decoder,
         settings=PipelineSettings(training=config.training,generation=config.generation),

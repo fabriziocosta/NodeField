@@ -2,7 +2,7 @@
 
 ## NodeField as an architecture of constructive intelligence
 
-**Research white paper · 25 December 2026, revised 26 December 2026**
+**Research white paper · 25 December 2026, revised 27 December 2026**
 
 ### Abstract
 
@@ -343,6 +343,17 @@ We can then re-encode the actual graph and ask a second question:
 realized discrepancy = distance(R(E(G)), q)
 ```
 
+A second interpretation path can work directly on the realized graph,
+without passing through the compressed node-set representation. The same
+domain-expert AbstractGraph decomposition yields whole-graph fragment
+features. An AbstractGraph ML GraphEstimator, with a multi-output random
+forest regressor, learns the mapping from these features to the conditioning
+vector. It is a separate predictive model of realized structure and can use
+features that were lost in the low-dimensional node projection. The neural
+set-to-context network remains useful for differentiable refinement before
+decoding; the graph observer supports ranking and editing actual discrete
+graphs. The two estimates should be compared, not presumed interchangeable.
+
 If the true condition calculation C(G) is available, it can replace or
 supplement the learned interpretation in this second comparison. Thus the
 actual graph can be evaluated using either a known external descriptor or
@@ -470,6 +481,39 @@ A verified discovery whose achieved state differs from the hypothesis can
 also be learned under its independently observed achieved conditioning.
 This distinguishes testing a hypothesis from incorrectly treating the
 hypothesis as a ground-truth description of its outcome.
+
+### The scientific process and surrogate-guided optimization
+
+The distinction between imitation and experimentation is a version of the
+scientific process. Imitation learns regularities from what has already been
+observed. An experiment tests whether that understanding extends beyond the
+observations. A predictive model proposes a hypothesis about an interesting
+state; the generative mechanism constructs an instance of that hypothesis;
+an independent observation establishes what was actually realized.
+The discrepancy between prediction and measurement supplies evidence for
+revising the model. An inaccurate prediction is therefore valuable
+information, not simply a failed generation.
+
+This is the same logic as surrogate-guided optimization. A surrogate
+estimates an expensive objective, directs the next evaluation toward a
+promising or uncertain region, and is updated with the measured result.
+In NodeField the learned reverse map plays the role of a predictive theory,
+the conditional generator proposes the experiment, and a graph measurement
+or external oracle tests it. The learned structural feasibility estimator
+supplies a distinct source of evidence about support. The oracle can both
+identify a better realization for the decoder to prefer and supply the
+achieved conditioning vector to improve the graph observer, when such a
+vector is independently measurable. A scalar error alone can supervise a
+scalar critic or preference, but does not uniquely identify a new condition
+vector.
+
+This establishes an important separation: a hypothesis can be proposed
+and screened by a learned model, but the same model cannot validate its
+own prediction as ground truth. A scientific loop closes only when the
+constructed instance is measured independently and the new evidence is
+used to update the theory. Where no independent measurement is available,
+the system can still optimize a learned surrogate, but the result remains
+a hypothesis rather than a verified discovery.
 
 The on-policy aspect is related to [DAgger](https://proceedings.mlr.press/v15/ross11a.html),
 but its expert-action setting and guarantees do not transfer directly.

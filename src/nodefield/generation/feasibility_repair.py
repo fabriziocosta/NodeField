@@ -30,10 +30,13 @@ class _RepairModel:
         buffer.seek(0)
         self.scorer = torch.load(buffer, map_location="cpu", weights_only=False)
         from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
-        for callback in (self.scorer.descriptor, self.scorer.embeddings):
+        for callback in (self.scorer.descriptor, self.scorer.embeddings, getattr(self.scorer, "graph_prediction", None)):
             adapter = getattr(callback, "__self__", None)
             if adapter is not None:
                 adapter.workers = 1
+                observer = getattr(adapter, "graph_condition_regressor", None)
+                if observer is not None:
+                    observer.set_workers(1)
                 if type(getattr(adapter, "kernel", None)) is AbstractStructureNodeEncoder:
                     adapter.kernel.workers = 1
 
@@ -204,7 +207,7 @@ class FeasibilityRepair:
                 and type(self.model.domain_adapter) is GraphAdapter
                 and type(scorer) is ReembeddingScorer
                 and all(callback is None or getattr(callback, "__self__", None) is self.model.domain_adapter
-                        for callback in (scorer.descriptor, scorer.embeddings)))
+                        for callback in (scorer.descriptor, scorer.embeddings, getattr(scorer, "graph_prediction", None))))
 
     def _recover_wave(self, condition, candidates):
         """Ordered independent repairs; measure every launched search."""

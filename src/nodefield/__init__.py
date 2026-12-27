@@ -1,7 +1,8 @@
 """Public interfaces of the current conditional graph generator."""
 from importlib import import_module
 
-_EXPORT_GROUPS = {'context.context_reconstruction': ('ContextReconstruction', 'ContextReconstructionSettings'),
+_EXPORT_GROUPS = {'context.graph_condition': ('GraphConditionRegressor',),
+ 'context.context_reconstruction': ('ContextReconstruction', 'ContextReconstructionSettings'),
  'reconstruction.typed_reconstruction': ('GenericTypedDecoder',),
  'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition', 'NodeSumCondition'),
  'representation.distance_pairs': ('DistancePairNodeTransformer', 'distance_pair_features', 'distance_fragment_shells', 'operator_distance_pair_features', 'abstractgraph_pair_operators'),
