@@ -507,6 +507,22 @@ vector is independently measurable. A scalar error alone can supervise a
 scalar critic or preference, but does not uniquely identify a new condition
 vector.
 
+A graded counterexample is especially valuable when the intention describes
+several structural properties. A generated object may realize the desired
+number of branches but not their uniform length. Instead of discarding it
+as a binary failure, record the observed parameter values and give each a
+quality coordinate. A decomposition-specific feasibility estimator can
+supply learned evidence about the plausibility of that component: for
+example, positive support over pairs of connected cycles recognizes
+unobserved combinations of cycle sizes. A separate quality score for
+each parameter expresses partial success. Shape statistics, such as the
+entropy of branch lengths, supply independently measurable complementary
+evidence. The field can then be trained on a spectrum of conditions,
+including systematically degraded examples, while the positive-support
+estimator continues to learn exclusively from pristine observations.
+Requesting a high-quality condition is no longer equivalent to assuming
+that every training realization is perfect.
+
 This establishes an important separation: a hypothesis can be proposed
 and screened by a learned model, but the same model cannot validate its
 own prediction as ground truth. A scientific loop closes only when the
