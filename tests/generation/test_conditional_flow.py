@@ -402,3 +402,44 @@ def test_multiple_head_draw_snapshots_alternate_real_sample_membership():
     first=next(mixed_head_batches([real],[synthetic],.5,offset=0))
     second=next(mixed_head_batches([real],[synthetic],.5,offset=1))
     torch.testing.assert_close(first.nodes+second.nodes,torch.ones_like(x))
+
+
+def test_sampled_head_refresh_keeps_optimizer_and_fixed_validation(monkeypatch):
+    from nodefield import ConditionalJointSet
+    from nodefield.contracts import RequestPlan
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+    import nodefield.training.head_adaptation as adaptation
+    q=torch.tensor([[.1],[.3],[.5],[.7]])
+    n=torch.full((4,),3,dtype=torch.long)
+    e=torch.full((4,),2.)
+    counts=torch.full((4,1),3.)
+    slots=torch.zeros((4,3),dtype=torch.long)
+    x=torch.randn(4,3,2)
+    adj=torch.tensor([[0,1,0],[1,0,1],[0,1,0]],dtype=torch.long).expand(4,-1,-1)
+    b=EncodedBatch(q,x,slots,adj,n,e,counts,slots,raw_condition=q)
+    planner=lambda q: RequestPlan(np.full(len(q),3),np.full(len(q),2),np.full((len(q),1),3))
+    backbone=ConditionalFlowSet(1,2,capacity=3,width=16,layers=1,heads=4,flow_steps=2)
+    head=TypedGraphHead(2,1,hidden_dim=16,layers=1,heads=4,n_edge_types=1)
+    model=NodeField(backbone,head,planner=planner,decoder=GenericTypedDecoder())
+    snapshot={k:v.detach().clone() for k,v in backbone.state_dict().items()}
+    settings=model.settings
+    real_sampler=adaptation.sampled_head_batches
+    seed_calls=[]
+    def record(*args,seed,**kwargs):
+        seed_calls.append(seed)
+        return real_sampler(*args,seed=seed,**kwargs)
+    monkeypatch.setattr(adaptation,"sampled_head_batches",record)
+    real_optimizer=torch.optim.AdamW
+    optimizers=[]
+    def record_optimizer(*args,**kwargs):
+        opt=real_optimizer(*args,**kwargs);optimizers.append(opt);return opt
+    monkeypatch.setattr(torch.optim,"AdamW",record_optimizer)
+    history=model.fit_head_on_samples(lambda:iter([b]),steps=5,generated_fraction=.5,
+        max_examples=4,seed=13,sample_refresh_interval=2,validation_batches=lambda:iter([b]))
+    assert len(history)==5 and len(optimizers)==1
+    assert seed_calls==[100016,13,13+7919,13+2*7919]
+    assert model.settings==settings
+    assert all(torch.equal(v,backbone.state_dict()[k]) for k,v in snapshot.items())
+    assert len(model.propose(q.numpy(),seed=11))==4
+    with pytest.raises(ValueError,match="sample_refresh_interval"):
+        model.fit_head_on_samples(lambda:iter([b]),steps=1,sample_refresh_interval=0)

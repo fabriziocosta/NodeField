@@ -78,7 +78,8 @@ def mixed_head_batches(real,sampled,fraction,*,offset=0):
 
 
 def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examples=4096,
-                        learning_rate=2e-4,seed=None,validation_batches=None,verbose=0,sample_draws=1):
+                        learning_rate=2e-4,seed=None,validation_batches=None,verbose=0,sample_draws=1,
+                        sample_refresh_interval=None):
     """Make a fitted graph head robust to the node field's actual predictions.
 
     Train only the typed graph head on a mixture of original encoded graphs
@@ -87,6 +88,11 @@ def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examp
     snapshot of training batches avoids re-sampling the field every epoch.
     Multiple independent draws per request enlarge the synthetic snapshot
     without changing the fraction or population of each optimizer batch.
+    Set sample_refresh_interval to refresh the sampled training snapshot
+    every that many optimizer updates, keeping the same optimizer and
+    bounding memory to the current snapshot. Validation always remains
+    a separate fixed snapshot. None retains the existing fixed-snapshot
+    schedule.
     If a validation factory is supplied, calibrate a separate frozen mixture
     for validation; never fit the representation or generator on it.
     """
@@ -95,6 +101,9 @@ def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examp
     for name,value in (("steps",steps),("max_examples",max_examples),("sample_draws",sample_draws)):
         if isinstance(value,bool) or not isinstance(value,Integral) or value<1:
             raise ValueError(f"{name} must be a positive integer")
+    if sample_refresh_interval is not None and (isinstance(sample_refresh_interval,bool)
+            or not isinstance(sample_refresh_interval,Integral) or sample_refresh_interval<1):
+        raise ValueError("sample_refresh_interval must be a positive integer or None")
     if not 0<=generated_fraction<=1:
         raise ValueError("generated_fraction must be between zero and one")
     if learning_rate<=0:
@@ -102,7 +111,8 @@ def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examp
     prior_settings=self.settings
     seed=prior_settings.training.seed if seed is None else int(seed)
     real=_bounded_batches(batches,max_examples)
-    if generated_fraction:
+    refresh=sample_refresh_interval if generated_fraction else None
+    if generated_fraction and refresh is None:
         # Preserve the historical first draw and use independent stable seeds
         # for additional draws. Each one is aligned to its real target.
         synthetic=[b for i in range(sample_draws) for b in sampled_head_batches(
@@ -110,9 +120,37 @@ def fit_head_on_samples(self,batches,*,steps=800,generated_fraction=.5,max_examp
     else:
         synthetic=real
     def mixture():
-        for i in range(sample_draws if generated_fraction else 1):
-            part=synthetic[i*len(real):(i+1)*len(real)]
-            yield from mixed_head_batches(real,part,generated_fraction,offset=i)
+        if refresh is None:
+            for i in range(sample_draws if generated_fraction else 1):
+                part=synthetic[i*len(real):(i+1)*len(real)]
+                yield from mixed_head_batches(real,part,generated_fraction,offset=i)
+            return
+        # Keep one optimizer across successive snapshots. Generation seeds
+        # must not overwrite the training RNG when sampling inside fit().
+        for chunk,start in enumerate(range(0,steps,refresh)):
+            cpu_rng=torch.get_rng_state()
+            mps_rng=torch.mps.get_rng_state() if self.device.type=="mps" else None
+            cuda_rng=torch.cuda.get_rng_state(self.device) if self.device.type=="cuda" else None
+            try:
+                snapshot=[]
+                for i in range(sample_draws):
+                    sampled=sampled_head_batches(self,real,
+                        seed=seed+(chunk*sample_draws+i)*7919,verbose=verbose)
+                    snapshot.extend(mixed_head_batches(real,sampled,generated_fraction,offset=chunk+i))
+            finally:
+                torch.set_rng_state(cpu_rng)
+                if mps_rng is not None:torch.mps.set_rng_state(mps_rng)
+                if cuda_rng is not None:torch.cuda.set_rng_state(cuda_rng,self.device)
+            rng=np.random.default_rng(seed+chunk*7919)
+            order=iter(rng.permutation(len(snapshot)))
+            for offset in range(min(refresh,steps-start)):
+                try:index=next(order)
+                except StopIteration:
+                    order=iter(rng.permutation(len(snapshot)));index=next(order)
+                # Step-specific seeds separate dropout from sampling even
+                # when the refresh schedule changes.
+                torch.manual_seed(seed+2_000_000+start+offset+1)
+                yield snapshot[index]
     validation=None
     if validation_batches is not None:
         valreal=_bounded_batches(validation_batches,max_examples)

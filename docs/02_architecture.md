@@ -326,7 +326,9 @@ conditioning error alone.
    real and inference-style sampled node states. Hungarian alignment provides
    the supervised node and edge targets in the same representation. This
    is ordinary imitation on perturbed inputs, not experimental learning
-   from oracle scores.
+   from oracle scores. Optional repeated snapshots refresh the generated
+   training examples after a fixed number of head updates while preserving
+   optimizer state and the frozen field.
 
 The two training notebooks select this schedule by default. Generation
 loads the fitted field and head together; it does not train again. Compared

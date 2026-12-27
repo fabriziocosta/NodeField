@@ -448,7 +448,9 @@ Hungarian matching aligns each sample to the actual training labels and
 adjacency. This stage freezes the field, context, planner, representation
 and support estimator. Mixed examples are cached once; node-only inference
 does not evaluate the graph head to generate the cache. Only the typed
-head changes. An independent validation mixture can be used for early
+head changes. With the optional sample refresh interval the training snapshot
+is replaced after a fixed number of optimizer updates, without resetting
+the optimizer. An independent validation mixture can be used for early
 stopping. The normal training notebooks expose these options through
 `FIELD_MODEL="anchored_flow"` and `ADAPT_HEAD_ON_SAMPLES=True`, now the
 defaults in both domains. The initial ExperimentConfig uses a regression
@@ -465,3 +467,19 @@ For experimental head-only adaptation, `model.fit_head_on_samples(..., sample_dr
 can use several independent node-set draws from each training request, with
 the same real/generated mixture per optimizer update. The default remains
 one draw; the field is frozen and validation uses a separate single draw.
+
+For repeated-sampling adaptation, the experimental molecular recipe is:
+
+    model.fit_head_on_samples(
+        train_batches, steps=400, generated_fraction=.5, max_examples=2048,
+        sample_refresh_interval=100, sample_draws=1, seed=3951,
+        validation_batches=validation_batches, verbose=1,
+    )
+
+This samples four independent snapshots over one persistent optimizer
+run. Each refresh holds only the current snapshot in memory; validation
+uses its own fixed snapshot. The default interval is None (the original
+fixed-snapshot schedule). With validation, ordinary patience and
+best-checkpoint restoration still apply; the matched research result
+reports the prespecified terminal checkpoint. See the
+[conditioning fidelity study](experiments/conditioning_fidelity.md).
