@@ -360,3 +360,39 @@ def neural_observer_study(model_path, manifest_path, shared_pool, output, *,
         (out/"results.json").write_text(json.dumps(summary,indent=2))
         print(split, json.dumps(summary[split]), flush=True)
     return summary
+
+
+def audit_neural_observer_split(manifest_path, shared_pool, output, *, seed=5421):
+    """Audit requested test classes against realized training base conditions."""
+    manifest = json.loads(Path(manifest_path).read_text())
+    seen = {tuple(np.asarray(q, dtype=np.float32)) for q in manifest["dataset"]["train_classes"]}
+    for graph in _load(shared_pool, "train")["graphs"]:
+        seen.add(tuple(np.asarray(observe_artificial_components(graph).vector(5)[:5], dtype=np.float32)))
+    out = Path(output)
+    summary = {}
+    for split in ("validation", "test"):
+        predictions = np.load(out/f"{split}_predictions.npz")
+        table = pd.read_csv(out/f"{split}_scores.csv")
+        if len(table) != len(predictions["requested"]):
+            raise ValueError("Predictions and candidate scores must align")
+        keep = np.array([tuple(q[:5]) not in seen for q in predictions["requested"]])
+        strict = table[keep]
+        # All draws for a given query must agree on whether its request was seen.
+        if table.assign(keep=keep).groupby("query").keep.nunique().max() != 1:
+            raise ValueError("Requested conditions disagree within a query")
+        result = dict(requests=int(strict["query"].nunique()),
+                      total_requests=int(table["query"].nunique()), prediction={})
+        for method in ("forest", "residual_mlp"):
+            d = np.abs(predictions[method][keep] - predictions["observed"][keep])
+            result["prediction"][method] = dict(parameter_mae=float(d[:,:5].mean()),
+                                                grade_mae=float(d[:,5:].mean()))
+        result["ranking"] = _score_table(strict, ["forest","residual_mlp","node","oracle"]).to_dict(orient="records")
+        old = strict.loc[strict.groupby("query").forest.idxmin()].sort_values("query").grammar.to_numpy()
+        new = strict.loc[strict.groupby("query").residual_mlp.idxmin()].sort_values("query").grammar.to_numpy()
+        delta = new-old
+        rng = np.random.default_rng(seed)
+        result["paired_delta"] = dict(mean=float(delta.mean()),
+            ci95=np.quantile(delta[rng.integers(0,len(delta),(10000,len(delta)))].mean(1),[.025,.975]).tolist())
+        summary[split] = result
+    (out/"strict_split_audit.json").write_text(json.dumps(summary,indent=2))
+    return summary
