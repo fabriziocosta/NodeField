@@ -11,6 +11,7 @@ from scipy.stats import spearmanr
 from tqdm.auto import tqdm
 
 from nodefield import NodeField, GraphConditionRegressor
+from sklearn.ensemble import RandomForestRegressor
 from nodefield.domains.artificial.study import artificial_condition_error
 from nodefield.generation.feasibility_repair import FeasibilityRepair
 from .error_sources import heldout_references
@@ -80,7 +81,7 @@ def benchmark(model_path, manifest_path, output, *, train_limit=4096, query_limi
     val=saved_split(manifest,split="validation",limit=10000)
     test=heldout_references(manifest,limit=10000,seed=seed)
     forest=GraphConditionRegressor.from_node_transformer(adapter.node_transformer,
-        workers=workers,n_estimators=forest_size,seed=seed)
+        workers=workers,seed=seed, estimator=RandomForestRegressor(n_estimators=forest_size,min_samples_leaf=2,n_jobs=workers,random_state=seed))
     started=perf_counter()
     forest.fit(adapter.graphs(train),adapter.conditions(train))
     fit_seconds=perf_counter()-started
@@ -248,7 +249,8 @@ def refinement_study(model_path,manifest_path,output,*,workers=6,device="mps",se
     train=saved_split(manifest,split="train",limit=4096)
     validation=saved_split(manifest,split="validation",limit=10000)
     test=heldout_references(manifest,limit=10000,seed=seed)
-    raw=GraphConditionRegressor.from_node_transformer(a.node_transformer,workers=workers,seed=seed)
+    raw=GraphConditionRegressor.from_node_transformer(a.node_transformer,workers=workers,seed=seed,
+        estimator=RandomForestRegressor(n_estimators=128,min_samples_leaf=2,n_jobs=workers,random_state=seed))
     raw.fit(a.graphs(train),a.conditions(train))
     # Reuse full unprojected graph features across all candidate regressors.
     start=perf_counter()
@@ -435,7 +437,7 @@ def molecular_study(model_path,manifest_path,output,*,workers=6,device="mps",see
     train=saved_split(manifest,split="train",limit=train_limit)
     test=heldout_references(manifest,limit=query_limit,seed=seed)
     observer=GraphConditionRegressor.from_node_transformer(a.node_transformer,workers=workers,
-                  n_estimators=64,min_samples_leaf=4,seed=seed)
+                  seed=seed,estimator=RandomForestRegressor(n_estimators=64,min_samples_leaf=4,n_jobs=workers,random_state=seed))
     t=perf_counter();observer.fit(a.graphs(train),a.conditions(train))
     fitted=perf_counter()-t
     print("MOL_FOREST_FIT",len(train),fitted,flush=True)
@@ -492,7 +494,8 @@ def repair_study(model_path,manifest_path,shared_pool,output,*,workers=6,seed=91
     test=heldout_references(manifest,limit=10000,seed=seed)
     # Different deterministic subset of test classes; same starting graph per method.
     examples,q=_unique_conditions(test,a,queries)
-    observer=GraphConditionRegressor.from_node_transformer(a.node_transformer,workers=workers,seed=seed)
+    observer=GraphConditionRegressor.from_node_transformer(a.node_transformer,workers=workers,seed=seed,
+        estimator=RandomForestRegressor(n_estimators=128,min_samples_leaf=2,n_jobs=workers,random_state=seed))
     observer.fit(a.graphs(train),a.conditions(train))
     old_scorer=model.scorer
     valpath=Path(shared_pool)/"validation_candidates.csv"

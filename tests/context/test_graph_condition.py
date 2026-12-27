@@ -1,9 +1,9 @@
-"""The graph-level observer uses the AbstractGraph ML forest with no metadata leakage."""
+"""Neural graph observer with shared decomposition and no metadata leakage."""
 import networkx as nx
 import numpy as np
 import pytest
 
-from nodefield import GraphConditionRegressor, GraphAdapter, MetadataCondition, NodeField, TrainingSettings
+from nodefield import GraphConditionRegressor, ResidualMLPRegressor, GraphAdapter, MetadataCondition, NodeField, TrainingSettings
 from nodefield.representation.abstract_structure_nodes import AbstractStructureNodeEncoder
 from nodefield.training.prepare import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches
 
@@ -11,17 +11,18 @@ from nodefield.training.prepare import Corpus, ExperimentConfig, prepare_experim
 def test_graph_regressor_uses_shared_decomposition_and_ignores_metadata():
     pytest.importorskip("abstractgraph_ml")
     from abstractgraph_ml.estimators import GraphEstimator
+    import torch
+    torch.set_num_threads(1)
     from abstractgraph.operators import neighborhood, cycle, add
-    from sklearn.ensemble import RandomForestRegressor
     decomposition=add(neighborhood(radius=1),cycle(),dedup=False)
     node_transformer=AbstractStructureNodeEncoder(decomposition_function=decomposition)
-    observer=GraphConditionRegressor.from_node_transformer(node_transformer,n_estimators=16,
-        min_samples_leaf=1,workers=1)
+    observer=GraphConditionRegressor.from_node_transformer(node_transformer,workers=1,
+        estimator=ResidualMLPRegressor(width=32,epochs=150,device="cpu",dropout=.0))
     graphs=[nx.path_graph(n) for n in range(3,8)]+[nx.cycle_graph(n) for n in range(3,8)]
     q=np.array([[len(g),g.number_of_edges()-len(g)+1] for g in graphs])
     observer.fit(graphs,q)
     assert isinstance(observer.model,GraphEstimator)
-    assert isinstance(observer.model.estimator_,RandomForestRegressor)
+    assert isinstance(observer.model.estimator_,ResidualMLPRegressor)
     assert observer.decomposition_function is decomposition
     assert observer.unlabeled
     pred=observer.predict(graphs)
@@ -48,7 +49,7 @@ def test_graph_observer_is_used_by_matching_pipeline(tmp_path):
         split="instance-disjoint",cycle_sizes=[3,4],path_lengths=[1],
         branching_factors=[2],branch_lengths=[1],num_cycles=[1])
     transformer=AbstractStructureNodeEncoder()
-    observer=GraphConditionRegressor.from_node_transformer(transformer,n_estimators=8)
+    observer=GraphConditionRegressor.from_node_transformer(transformer,estimator=ResidualMLPRegressor(width=16,epochs=10,device="cpu"))
     adapter=GraphAdapter(condition_provider=MetadataCondition(artificial_condition),
         node_labels=range(9),edge_labels=range(3),node_representation="abstract",
         node_transformer=transformer,feedback="graph",graph_condition_regressor=observer,
@@ -85,7 +86,7 @@ def test_graph_moment_pooling_uses_actual_same_decomposition():
     transformer=AbstractStructureNodeEncoder()
     expected=node_moment_features(transformer,graphs)
     observer=GraphConditionRegressor.from_node_transformer(transformer,
-        pooling="moments",n_estimators=8,workers=1).fit(graphs,q)
+        pooling="moments",workers=1,estimator=ResidualMLPRegressor(width=16,epochs=10,device="cpu")).fit(graphs,q)
     got=observer.model.transformer_.transform(observer._graphs(graphs))
     np.testing.assert_allclose(got.toarray(),expected.toarray())
     assert observer.predict(graphs).shape==q.shape

@@ -2,6 +2,7 @@
 from importlib import import_module
 
 _EXPORT_GROUPS = {'context.graph_condition': ('GraphConditionRegressor',),
+                  'context.graph_condition_mlp': ('ResidualMLPRegressor',),
  'context.context_reconstruction': ('ContextReconstruction', 'ContextReconstructionSettings'),
  'reconstruction.typed_reconstruction': ('GenericTypedDecoder',),
  'graph_adapter': ('GraphAdapter', 'NSPPKCondition', 'MetadataCondition', 'NodeSumCondition'),

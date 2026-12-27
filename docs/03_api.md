@@ -515,12 +515,14 @@ reports the prespecified terminal checkpoint. See the
 ### Graph-to-condition observer
 
 For an opaque conditioning vector, train an optional direct interpreter of
-actual graphs with AbstractGraph ML's `GraphEstimator` (random forest by
-default), using the same decomposition as the node representation:
+actual graphs with NodeField's residual MLP, using the same AbstractGraph
+decomposition as the node representation:
 
-    from nodefield import GraphConditionRegressor, GraphAdapter
+    from nodefield import GraphConditionRegressor, ResidualMLPRegressor, GraphAdapter
     observer = GraphConditionRegressor.from_node_transformer(
-        node_transformer, n_estimators=128, workers=4,
+        node_transformer, workers=4,
+        estimator=ResidualMLPRegressor(width=256, dropout=.1, epochs=200,
+                                      patience=20, device="auto"),
     )
     study = GraphAdapter(
         condition_provider=condition_provider,
@@ -533,15 +535,15 @@ default), using the same decomposition as the node representation:
 `prepare_experiment` automatically fits the observer from real training
 pairs. `model.predict_graph_condition(graphs)` returns one predicted vector
 per actual graph. `model.fit_graph_condition(graphs, measured_conditions)`
-refits the observer on a caller-provided dataset, without updating neural
-weights. Keep the observed examples when adding experimental outcomes;
+refits the observer on a caller-provided dataset, without updating the
+NodeField backbone or decoder weights. Keep the observed examples when adding experimental outcomes;
 never use a requested vector as the target for an unsuccessful realization.
 For a node encoder with several distinct decomposition blocks, explicitly
 supply an observer decomposition instead of assuming a single shared operator.
 
 The feedback settings are independent of the latent context readout:
 `learned` uses the original set-to-context interpreter on re-encoded graphs,
-`graph` uses the graph forest, and `graph_hybrid` adds the graph estimate to
+`graph` uses the neural graph observer, and `graph_hybrid` adds the graph estimate to
 direct descriptor error when the descriptor is observable. Verified preference
 learning still requires the actual condition-error callback: the graph
 regressor is a surrogate, not ground truth.

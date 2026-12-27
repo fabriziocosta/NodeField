@@ -866,7 +866,16 @@ evaluation data. See the [API](03_api.md) for configuration and the
 An optional non-differentiable observer estimates the realized condition from
 the **actual decoded graph**. `GraphConditionRegressor` uses AbstractGraph ML's
 `GraphEstimator`, with an `AbstractGraphTransformer` sharing the decomposition
-and hash width of the node transformer, and a multi-output random forest.
+and hash width of the node transformer, and NodeField's native residual MLP.
+The default readout has four hidden layers of width 256: a projection followed
+by three residual updates with LayerNorm, GELU and 0.1 dropout, then a linear
+multi-output head. Feature scaling and target standardization are fitted only
+on the internal training partition; equal conditions stay together in the
+internal validation split. AdamW minimizes standardized squared error with
+patience and restoration of the best validation checkpoint. Sparse features
+are only densified per mini-batch. Training can use Metal/CUDA; inference is
+CPU-based for portability and parallel repair. A caller may explicitly inject
+another estimator for controlled comparisons.
 The graph features are not compressed by the field's node SVD. For an unlabeled
 node encoder the observer also ignores labels and graph metadata.
 
@@ -874,7 +883,7 @@ node encoder the observer also ignores labels and graph metadata.
 condition discrepancy for candidate ranking/repair. `feedback="graph_hybrid"`
 combines it with an independently observed descriptor where available.
 The differentiable context readout still acts on latent node sets; it is not
-replaced by the random forest. The graph observer is fitted on a bounded
+replaced by the graph-level MLP. The graph observer is fitted on a bounded
 training-only sample and is stored in the model checkpoint. It may later be
 refitted from independently measured actual graph/condition pairs. It is not
 an independent oracle merely because it sees an actual decoded graph.

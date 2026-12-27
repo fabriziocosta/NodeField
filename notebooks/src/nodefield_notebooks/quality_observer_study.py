@@ -289,3 +289,74 @@ def parameter_support_study(model_path,manifest_path,shared_pool,output,*,worker
         print(split,"PARAMETER_QUALITY_PREDICTION",json.dumps(prediction),flush=True)
         print(split,"PARAMETER_QUALITY_RANK",result.sort_values("grammar").to_string(index=False),flush=True)
     return summary
+
+
+def neural_observer_study(model_path, manifest_path, shared_pool, output, *,
+                          workers=4, seed=5421, device="cpu", epochs=200):
+    """Compare native residual MLP and RF on identical graph features and targets."""
+    import torch
+    from nodefield import ResidualMLPRegressor
+    from nodefield.domains.artificial.component_quality import (
+        ArtificialParameterQualityCondition, artificial_parameter_support, ideal_parameter_quality)
+    out = Path(output)
+    out.mkdir(parents=True, exist_ok=True)
+    torch.set_num_threads(max(1, workers))
+    model = NodeField.load(model_path, device="cpu")
+    adapter = model.domain_adapter
+    adapter.workers = workers
+    adapter.node_transformer.workers = workers
+    manifest = json.loads(Path(manifest_path).read_text())
+    train = saved_split(manifest, split="train", limit=4096)
+    real = adapter.graphs(train)
+    support = artificial_parameter_support(5, workers=workers).fit(real, verbose=1)
+    provider = ArtificialParameterQualityCondition(5, support=support)
+    tr = _load(shared_pool, "train")
+    graphs = real + list(tr["graphs"])
+    q = provider.transform(graphs)
+    print("MEASURED CONDITIONS", len(real), len(tr["graphs"]), flush=True)
+    X = node_moment_features(adapter.node_transformer, graphs)
+    models = {
+        "forest": RandomForestRegressor(n_estimators=128, min_samples_leaf=2,
+                                        n_jobs=workers, random_state=seed),
+        "residual_mlp": ResidualMLPRegressor(seed=seed, device=device, epochs=epochs, verbose=1),
+    }
+    summary = dict(pristine=len(real), degraded=len(tr["graphs"]), features=X.shape[1], fit_seconds={})
+    for name, estimator in models.items():
+        started = perf_counter()
+        estimator.fit(X, q)
+        summary["fit_seconds"][name] = perf_counter()-started
+        print("FITTED", name, summary["fit_seconds"][name], flush=True)
+    summary["mlp_best_epoch"] = models["residual_mlp"].best_epoch_
+    summary["mlp_epochs"] = models["residual_mlp"].n_epochs_
+    scale = np.maximum(q.std(0), 1e-6)
+    for split in ("validation", "test"):
+        pool = _load(shared_pool, split)
+        observed = provider.transform(pool["graphs"])
+        requested = np.stack([ideal_parameter_quality(q0) for q0 in pool["targets"]])
+        features = node_moment_features(adapter.node_transformer, pool["graphs"])
+        table = pd.DataFrame({k:pool[k] for k in ("query","draw","grammar","violations","node")})
+        table["oracle"] = table.grammar
+        table["first"] = table.draw
+        summary[split] = {}
+        pred = {}
+        for name, estimator in models.items():
+            t = perf_counter()
+            p = estimator.predict(features)
+            pred[name] = p
+            summary[split][name] = dict(parameter_mae=float(np.abs(p[:,:5]-observed[:,:5]).mean()),
+                grade_mae=float(np.abs(p[:,5:]-observed[:,5:]).mean()),
+                prediction_seconds=perf_counter()-t)
+            table[name] = np.mean(((p-requested)/scale)**2, axis=1)
+        results = _score_table(table, ["first", "node", "forest", "residual_mlp", "oracle"])
+        summary[split]["ranking"] = results.to_dict(orient="records")
+        old = table.loc[table.groupby("query").forest.idxmin()].sort_values("query").grammar.to_numpy()
+        new = table.loc[table.groupby("query").residual_mlp.idxmin()].sort_values("query").grammar.to_numpy()
+        delta = new-old
+        rng = np.random.default_rng(seed)
+        summary[split]["paired_delta"] = dict(mean=float(delta.mean()),
+            ci95=np.quantile(delta[rng.integers(0,len(delta),(10000,len(delta)))].mean(1),[.025,.975]).tolist())
+        table.to_csv(out/f"{split}_scores.csv",index=False)
+        np.savez_compressed(out/f"{split}_predictions.npz", observed=observed, requested=requested, **pred)
+        (out/"results.json").write_text(json.dumps(summary,indent=2))
+        print(split, json.dumps(summary[split]), flush=True)
+    return summary

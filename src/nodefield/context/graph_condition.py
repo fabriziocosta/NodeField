@@ -6,7 +6,7 @@ import numpy as np
 
 
 class GraphConditionRegressor:
-    """Fit AbstractGraph ML's GraphEstimator on actual graph/condition pairs.
+    """Fit a residual neural readout on actual graph/condition pairs.
 
     This is a learned observer, not an oracle. Its supervision must be the
     measured condition of each graph, not the requested condition of an
@@ -14,12 +14,11 @@ class GraphConditionRegressor:
     """
 
     def __init__(self, decomposition_function, *, nbits=10, unlabeled=False,
-                 workers=1, n_estimators=128, min_samples_leaf=2, seed=914,
+                 workers=1, seed=914,
                  estimator=None, hash_mode="fast", pooling="counts"):
         if not callable(decomposition_function):
             raise TypeError("Specify a callable AbstractGraph decomposition")
-        for name, value in (("nbits", nbits), ("workers", workers),
-                            ("n_estimators", n_estimators), ("min_samples_leaf", min_samples_leaf)):
+        for name, value in (("nbits", nbits), ("workers", workers)):
             if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
         if not isinstance(unlabeled, bool):
@@ -34,7 +33,7 @@ class GraphConditionRegressor:
         self.hash_mode = hash_mode
         self.decomposition_function = decomposition_function
         self.nbits, self.unlabeled, self.workers = nbits, unlabeled, workers
-        self.n_estimators, self.min_samples_leaf, self.seed = n_estimators, min_samples_leaf, seed
+        self.seed = seed
         self.estimator = estimator
         self.model = None
 
@@ -65,7 +64,7 @@ class GraphConditionRegressor:
     def fit(self, graphs, conditions, *, verbose=0):
         from abstractgraph.vectorize import AbstractGraphTransformer
         from abstractgraph_ml.estimators import GraphEstimator
-        from sklearn.ensemble import RandomForestRegressor
+        from nodefield.context.graph_condition_mlp import ResidualMLPRegressor
         from sklearn.preprocessing import FunctionTransformer
 
         graphs = self._graphs(graphs)
@@ -89,12 +88,9 @@ class GraphConditionRegressor:
             )
         regressor = self.estimator
         if regressor is None:
-            regressor = RandomForestRegressor(
-                n_estimators=self.n_estimators, min_samples_leaf=self.min_samples_leaf,
-                n_jobs=self.workers, random_state=self.seed,
-            )
+            regressor = ResidualMLPRegressor(seed=self.seed, verbose=verbose)
         # The GraphEstimator's default postprocessor is visualization SVD.
-        # Identity keeps the fitted RF on the original sparse count features.
+        # Identity keeps the fitted readout on the original sparse features.
         model = GraphEstimator(transformer=transformer, estimator=regressor,
                                postprocessor=FunctionTransformer())
         model.fit(graphs, q[:, 0] if q.shape[1] == 1 else q)

@@ -346,9 +346,8 @@ realized discrepancy = distance(R(E(G)), q)
 A second interpretation path can work directly on the realized graph,
 without passing through the compressed node-set representation. The same
 domain-expert AbstractGraph decomposition yields whole-graph fragment
-features. An AbstractGraph ML GraphEstimator, with a multi-output random
-forest regressor, learns the mapping from these features to the conditioning
-vector. It is a separate predictive model of realized structure and can use
+features. A residual multi-output neural regressor learns the mapping from these
+features to the conditioning vector. It is a separate predictive model of realized structure and can use
 features that were lost in the low-dimensional node projection. The neural
 set-to-context network remains useful for differentiable refinement before
 decoding; the graph observer supports ranking and editing actual discrete
