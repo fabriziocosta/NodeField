@@ -126,3 +126,44 @@ def test_node_deletion_preserves_connectivity_and_labels():
         assert all(edited.nodes[v]==graph.nodes[v] for v in edited)
     tiny=degrade_graph(nx.path_graph(2),rng,4,perturbations=("node_delete",))
     assert len(tiny)==2
+
+
+def test_quality_split_audit_counts_realized_heldout_classes(tmp_path,monkeypatch):
+    import json
+    from nodefield_notebooks import quality_split_audit as audit
+    q=[4,3,3,2,1]
+    g=training_graph(ArtificialCondition(*q),np.random.default_rng(5),condition_width=5)
+    # A counterexample deliberately realizes a held-out base class.
+    changed=training_graph(ArtificialCondition(4,3,3,1,1),np.random.default_rng(6),condition_width=5)
+    changed.graph.clear()
+    from nodefield.training.prepare import Corpus
+    monkeypatch.setattr(audit,"saved_split",lambda *a,**kw:[g])
+    monkeypatch.setattr(audit,"augmented_artificial_corpus",
+        lambda *a,**kw:Corpus(lambda:iter([g,changed]),lambda:iter(()),{"train_count":2}))
+    protocol=dict(mixed_pristine=1,degraded_to_pristine=1,seed=1,split=dict(
+        train_classes=[q],validation_classes=[[4,3,3,1,1]],heldout_classes=[[3,3,3,2,1]],
+        train_count=1,condition_width=5,split="condition-disjoint"))
+    path=tmp_path/"protocol.json";path.write_text(json.dumps(protocol))
+    r=audit.audit_heldout_overlap(path,tmp_path/"result.json",perturbations=("node_delete",))
+    assert r["validation"]["base_overlap_count"]==1
+    assert r["validation"]["potentially_ideal_classes"]==1
+    assert r["validation"]["strict_unseen_classes"]==0
+    assert r["heldout"]["strict_unseen_classes"]==1
+
+
+def test_condition_disjoint_augmentation_rejects_reserved_base(monkeypatch):
+    from nodefield_notebooks import artificial_quality as quality
+    from nodefield.training.prepare import Corpus
+    rng=np.random.default_rng(5)
+    q=[4,3,3,2,1];reserved=[4,3,3,1,1]
+    real=training_graph(ArtificialCondition(*q),rng,condition_width=5)
+    forbidden=training_graph(ArtificialCondition(*reserved),rng,condition_width=5)
+    allowed=training_graph(ArtificialCondition(5,3,3,2,1),rng,condition_width=5)
+    forbidden.graph.clear();allowed.graph.clear()
+    candidates=iter([forbidden,allowed])
+    monkeypatch.setattr(quality,"_counterexample",lambda *args:next(candidates))
+    corpus=Corpus(lambda:iter([real]),lambda:iter(()),dict(train_count=1,condition_width=5,
+                  split="condition-disjoint",heldout_classes=[reserved],validation_classes=[]))
+    mixed=quality.augmented_artificial_corpus(corpus,degraded_to_pristine=1,exclude_heldout_base=True)
+    assert list(mixed.train())[1] is allowed
+    assert mixed.provenance["quality_exclude_heldout_base"]

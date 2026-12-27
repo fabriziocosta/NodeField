@@ -169,6 +169,11 @@ that edit. The exchange preserves degrees and the node/edge inventory; deletion
 removes a non-articulation vertex and its incident edges, retaining connectivity
 and at least two vertices. Neither operation changes surviving labels. Other
 selectable moves are edge relocation, node-label exchange and edge-label change.
+For condition-disjoint splits, `QUALITY_EXCLUDE_HELDOUT_BASE = True` rejects
+and resamples any counterexample whose measured base parameter tuple is in the
+reserved validation or test class set. This preserves the separation of
+conditions even when a perturbation happens to produce a different pristine
+class; instance-disjoint experiments intentionally do not apply this filter.
 Correct and deliberately degraded graphs train the conditional
 field, the set-to-context observer and graph-to-condition regressor; the
 positive feasibility estimator sees only the original pristine corpus.

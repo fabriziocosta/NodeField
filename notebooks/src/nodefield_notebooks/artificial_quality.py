@@ -135,11 +135,14 @@ def _counterexample(g,rng,max_edits,perturbations,max_swap_distance):
 
 def augmented_artificial_corpus(corpus, *, degraded_to_pristine=None, degraded_fraction=None,
                                 max_edits=3, seed=914, perturbations=DEFAULT_PERTURBATIONS,
-                                max_swap_distance=4):
+                                max_swap_distance=4, exclude_heldout_base=True):
     """Return repeatable mixed training stream; leave validation/test real.
 
     The original corpus is retained separately by callers for positive-support
     fitting. No requested metadata is copied to a degraded graph.
+    In a condition-disjoint split, reject perturbations whose measured base
+    parameters equal a reserved validation/test combination. This depends
+    only on the predefined split, not on held-out graph instances.
     """
     if degraded_to_pristine is not None and degraded_fraction is not None:
         raise ValueError("Specify either the degraded-to-pristine ratio or fraction")
@@ -155,6 +158,11 @@ def augmented_artificial_corpus(corpus, *, degraded_to_pristine=None, degraded_f
     if corpus.provenance["condition_width"] not in (4,5):
         raise ValueError("Quality conditioning currently supports one-unit grammars")
     moves=_validate_moves(perturbations,max_swap_distance)
+    width=corpus.provenance["condition_width"]
+    forbidden=set()
+    if exclude_heldout_base and corpus.provenance.get("split")=="condition-disjoint":
+        forbidden.update(map(tuple,corpus.provenance.get("validation_classes",())))
+        forbidden.update(map(tuple,corpus.provenance.get("heldout_classes",())))
     degraded_fraction=ratio/(1+ratio)
     def train():
         rng=np.random.default_rng(seed)
@@ -164,7 +172,13 @@ def augmented_artificial_corpus(corpus, *, degraded_to_pristine=None, degraded_f
             n+=1
             target=floor(n*ratio+1e-9)
             while added<target:
-                yield _counterexample(g,rng,max_edits,moves,max_swap_distance)
+                for _ in range(64):
+                    candidate=_counterexample(g,rng,max_edits,moves,max_swap_distance)
+                    if not forbidden or tuple(observe_artificial_components(candidate).vector(width)[:width]) not in forbidden:
+                        break
+                else:
+                    raise ValueError("Could not perturb without entering a reserved condition class")
+                yield candidate
                 added+=1
     count=corpus.provenance["train_count"]
     negative=floor(count*ratio+1e-9)
@@ -172,7 +186,8 @@ def augmented_artificial_corpus(corpus, *, degraded_to_pristine=None, degraded_f
                     degraded_train_count=negative,degraded_fraction=degraded_fraction,
                     degraded_to_pristine=ratio,
                     quality_conditioning=True,quality_max_edits=max_edits,
-                    quality_perturbations=list(moves),quality_max_swap_distance=max_swap_distance)
+                    quality_perturbations=list(moves),quality_max_swap_distance=max_swap_distance,
+                    quality_exclude_heldout_base=bool(exclude_heldout_base and forbidden))
     return Corpus(train,corpus.heldout,provenance,corpus.validation)
 
 
