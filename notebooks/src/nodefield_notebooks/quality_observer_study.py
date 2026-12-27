@@ -114,7 +114,7 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
                     adapt_examples=1024,
                     perturbations=("edge_relocate","node_label_swap","edge_label_change"),
                     max_swap_distance=4, methods=("baseline","quality_clean","quality_mixed"),
-                    exclude_heldout_base=False, match_pristine_exposure=False):
+                    exclude_heldout_base=False, match_pristine_exposure=False, checkpoint_stages=False):
     """Matched generation experiment: clean vs grade-aware vs graded counterexamples.
 
     With matched_total=False, retain the full pristine corpus, then add graded
@@ -195,14 +195,56 @@ def generator_study(model_path,manifest_path,output,*,workers=6,device="mps",see
             training=TrainingSettings(head_steps=scaled(head_steps),node_steps=scaled(node_steps),graph_weight=.14,reverse_weight=.005,
                                       learning_rate=2e-4,seed=seed),
             generation=GenerationSettings(draws=draws,latent_noise=.0,seed=seed))
-        t=perf_counter();model,batches=prepare_experiment(adapter,corpus,cfg,verbose=1)
-        vb=prepare_validation_batches(adapter,corpus,cfg,verbose=0)
-        model.fit(batches,validation_batches=vb,feasibility_examples=iter(positive),verbose=1)
-        model.fit_flow(batches,node_steps=scaled(flow_updates),flow_steps=4,temperature=.25,anchor_noise=.5,
-                       graph_weight=.14,validation_batches=vb,verbose=1)
-        model.fit_head_on_samples(batches,steps=scaled(adapt_steps),generated_fraction=.5,max_examples=adapt_examples,
-                                  sample_refresh_interval=100,verbose=1)
-        training_seconds=perf_counter()-t
+        t=perf_counter()
+        checkpoint=arm/"stages"
+        stage_file=checkpoint/"stage.json"
+        stage=0
+        prior_seconds=0.
+        if checkpoint_stages and stage_file.exists():
+            state=json.loads(stage_file.read_text())
+            stage=state["stage"]
+            prior_seconds=state["training_seconds"]
+            model=NodeField.load(checkpoint/f"stage_{stage}.pkl",device=device)
+            train_cache,val_cache=torch.load(checkpoint/"batches.pt",map_location="cpu",weights_only=False)
+            batches=lambda: (batch.to(device) for batch in train_cache)
+            vb=lambda: (batch.to(device) for batch in val_cache)
+            print("RESUME_STAGE",stage,flush=True)
+        else:
+            model,batches=prepare_experiment(adapter,corpus,cfg,verbose=1)
+            vb=prepare_validation_batches(adapter,corpus,cfg,verbose=0)
+
+        def save_stage(number):
+            if checkpoint_stages:
+                checkpoint.mkdir(exist_ok=True)
+                model.save(checkpoint/f"stage_{number}.pkl")
+                pending=stage_file.with_suffix(".tmp")
+                pending.write_text(json.dumps(dict(stage=number,training_seconds=prior_seconds+perf_counter()-t)))
+                pending.replace(stage_file)
+                print("SAVED_STAGE",number,flush=True)
+
+        if stage==0 and checkpoint_stages:
+            checkpoint.mkdir(exist_ok=True)
+            if not stage_file.exists():
+                train_cache=[batch.to("cpu") for batch in batches()]
+                val_cache=[batch.to("cpu") for batch in vb()]
+                pending=checkpoint/"batches.tmp"
+                torch.save((train_cache,val_cache),pending)
+                pending.replace(checkpoint/"batches.pt")
+                batches=lambda: (batch.to(device) for batch in train_cache)
+                vb=lambda: (batch.to(device) for batch in val_cache)
+                save_stage(0)
+        if stage<1:
+            model.fit(batches,validation_batches=vb,feasibility_examples=iter(positive),verbose=1)
+            save_stage(1)
+        if stage<2:
+            model.fit_flow(batches,node_steps=scaled(flow_updates),flow_steps=4,temperature=.25,anchor_noise=.5,
+                           graph_weight=.14,validation_batches=vb,verbose=1)
+            save_stage(2)
+        if stage<3:
+            model.fit_head_on_samples(batches,steps=scaled(adapt_steps),generated_fraction=.5,max_examples=adapt_examples,
+                                      sample_refresh_interval=100,verbose=1)
+            save_stage(3)
+        training_seconds=prior_seconds+perf_counter()-t
         model.save(arm/"model.pkl")
         result=dict(method=name,training_count=corpus.provenance["train_count"],
                     training_seconds=training_seconds,exposure_scale=exposure_scale,
