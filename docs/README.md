@@ -28,6 +28,7 @@ flow, and sampled-node graph-head adaptation.
 - [Artificial graph quality augmentation](experiments/quality_scaling.md)
 - [Component ablation](experiments/component_ablation.md)
 - [Minimum fragment support](experiments/support_threshold.md)
+- [Experimental learning: larger factorial and sequential scaling](experiments/experimental_learning_factorial.md)
 
 For historical evidence, protocols and measured results, see [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 Historical notebooks and their original outputs are in the [notebook archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/README.md).
