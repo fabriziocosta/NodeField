@@ -111,3 +111,71 @@ Use the `experimental_learning_factorial` and `experimental_learning_summary` mo
 
 - [All completed arms](experimental_learning_factorial_arms.csv)
 - [All paired bootstrap contrasts](experimental_learning_factorial_contrasts.csv)
+
+## Four-hour follow-up (14:50–18:50 UTC, 28 December)
+
+This extension, requested after the initial conclusions, continues doubling.
+It does not alter the first-window observations above. At 17:30 the full
+16K molecular rung and field-width pilot were complete; the artificial
+rung and decoder-width pilot were still running.
+
+### Molecular rung 2: 16,384 graphs
+
+| Field feasibility | Decoder | Mean relative L2 | Best-of-4 L2 | Raw support | RDKit valid | Mean violations | Training time (s) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Off | No preference | .5261 | .4876 | 4.0% | 21.4% | 54.76 | 819 |
+| Off | Preference | .5175 | .4779 | 3.5% | 24.2% | 51.95 | 2738 |
+| Off | Matched imitation | .5216 | .4830 | 2.6% | 19.2% | 53.86 | 864 |
+| On | No preference | .5287 | .4907 | 2.9% | 24.8% | 52.44 | 1187 |
+| On | Preference | .5230 | .4863 | 2.3% | 25.3% | 52.51 | 3882 |
+| On | Matched imitation | .5277 | .4886 | 3.5% | 22.9% | 55.68 | 1245 |
+
+256 held-out queries × four draws, all decoded; four distinct typed graphs
+per query and no exact typed recovery. Representation 4,096, head 2,400,
+anchor 6,400, flow 4,800, adaptation 1,200; preferences collected from 1,536
+examples, 800 fixed updates for both preference and matched imitation.
+Preference branch f=0 collected 1,149 verified pairs (mean gain .04290);
+f=1 collected 1,183 (mean gain .04708). Both chose a validation-best step
+of 400 but fixed-update comparison evaluated step 800. Total concurrent
+elapsed 139.4 minutes.
+
+Preference versus the unchanged decoder: f=0 best error −.0097
+[−.0132,−.0062], violations −2.81 [−5.20,−.35], RDKit +2.83 pp
+[+.10,+5.66]. For f=1 best error −.0044 [−.0074,−.0015],
+violations +.06 [−2.56,2.63] and RDKit +.49 pp [−2.15,3.22].
+The best-error gains are still below the 5% practical margin.
+Relative to matched imitation, best error −.0051 [−.0084,−.0017]
+and −.0022 [−.0055,.0011]; violations −1.91 [−4.35,.59] and
+−3.17 [−5.62,−.84]; RDKit +4.98 pp [2.15,7.81] and
++2.44 pp [−.10,5.27]. The consistent structural gains compared with
+extra imitation do not translate to a comparably strong gain relative
+to unchanged, and come with higher experimental cost.
+
+Interleaved feasibility vs off for unchanged decoder: best error
++.0031 [−.0004,.0066], violations −2.31 [−4.88,.32], raw support
+−1.07 pp [−2.64,.39], RDKit +3.42 pp [.10,6.74].
+Mixed evidence, no material conditioning or support improvement.
+
+### Isolated field-capacity pilot
+
+Use the original 4,096-molecule cohort, 64 held-out queries, original
+width-96 decoder initialization, identical update budgets, and f=0
+only. Widen anchor and flow field from 96 to 192 while keeping the
+decoder width 96. This is separate from the doubling ladder.
+
+| Field width | Decoder branch | Best-of-4 L2 | Raw support | RDKit valid | Violations | Training (s) |
+|---|---|---:|---:|---:|---:|---:|
+| 96 | Unchanged | .4896 | .78% | 24.22% | 63.85 | 261 |
+| 192 | Unchanged | .4897 | 1.17% | 25.00% | 67.39 | 1025 |
+| 96 | Preference | .4898 | 1.17% | 26.17% | 62.43 | 724 |
+| 192 | Preference | .4869 | .39% | 25.39% | 67.00 | 1667 |
+| 96 | Matched imitation | .4878 | 1.17% | 19.14% | 68.65 | 275 |
+| 192 | Matched imitation | .4909 | 0% | 19.14% | 70.38 | 1039 |
+
+Against the original unchanged decoder, widening changes best error
++.00010 [−.00676,.00666], violations +3.54 [−3.71,10.93],
+and RDKit +.78 pp [−6.64,7.81]. With preference the paired best
+error delta −.00291 [−.01024,.00395]; no practical gain. It costs
+approximately four times as much to train the unchanged variant,
+although wall-clock timings reflect concurrent loads. Field width alone
+is not demonstrated to address the bottleneck.
