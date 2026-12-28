@@ -137,7 +137,8 @@ def test_molecular_notebooks_enable_optional_boolean_feasibility():
         source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
         assert "USE_FEASIBILITY = True" in source
         if name.startswith("01"):
-            assert "feasibility_examples=positive_corpus.train() if fit_support else None" in source
+            assert "feasibility_examples=positive_corpus.train() if fit_support and model.feasibility_estimator is None else None" in source
+            assert "augment_training=AUGMENT_TRAINING" in source
             assert "positive_corpus = corpus" in source
             assert "LEARN_FEASIBILITY = True" in source
             assert "feasibility_learning=FeasibilityLearningSettings(" in source
@@ -177,7 +178,8 @@ def test_artificial_training_enables_interleaved_feasibility_without_hiding_fail
     source = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"]=="code")
     assert "LEARN_FEASIBILITY = True" in source
     assert "feasibility_learning=FeasibilityLearningSettings(" in source
-    assert "feasibility_examples=positive_corpus.train() if fit_support else None" in source
+    assert "feasibility_examples=positive_corpus.train() if fit_support and model.feasibility_estimator is None else None" in source
+    assert "augment_training=AUGMENT_TRAINING" in source
     assert "positive_corpus = real_corpus" in source
     assert "augmented_artificial_corpus(real_corpus" in source
     # Training and generation are separate notebooks. Preserve the unfiltered
