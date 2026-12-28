@@ -24,8 +24,13 @@ def query_metrics(folder, domain):
     return out.join(div[["unique_typed", "unique_feasible_typed"]])
 
 
-def paired(values, *, seed=28734, n_boot=5000):
-    """Bootstrap the held-out query, not an individual generated graph."""
+def paired(values, *, groups=None, seed=28734, n_boot=5000):
+    """Bootstrap held-out conditions, not draws or repeated condition instances.
+
+    For repeated artificial conditions, average their paired differences first.
+    """
+    if groups is not None:
+        values = values.groupby(groups.reindex(values.index)).mean()
     x = np.asarray(values, dtype=float)
     x = x[np.isfinite(x)]
     if not len(x):
@@ -42,6 +47,8 @@ def summarize(root):
     for domain in ("molecular","artificial"):
         for seedpath in sorted((root/domain).glob("seed_*")):
             seed=int(seedpath.name.split("_")[1]); arms={}
+            group_path = seedpath/"query_groups.csv"
+            groups = pd.read_csv(group_path).set_index("query")["group"] if group_path.exists() else None
             for f in (0,1):
                 for stage in ("anchor","no_preference","preference","matched_imitation"):
                     path=seedpath/f"feasibility_{f}"/stage
@@ -63,12 +70,12 @@ def summarize(root):
                 if a not in arms or b not in arms:continue
                 d=arms[a]-arms[b]
                 for metric in d:
-                    contrasts.append(dict(domain=domain,seed=seed,contrast=name,metric=metric,**paired(d[metric])))
+                    contrasts.append(dict(domain=domain,seed=seed,contrast=name,metric=metric,**paired(d[metric],groups=groups)))
             for control in ("no_preference","matched_imitation"):
                 if all((f,s) in arms for f in (0,1) for s in ("preference",control)):
                     d=(arms[1,"preference"]-arms[1,control])-(arms[0,"preference"]-arms[0,control])
                     for metric in d:
-                        contrasts.append(dict(domain=domain,seed=seed,contrast=f"interaction_vs_{control}",metric=metric,**paired(d[metric])))
+                        contrasts.append(dict(domain=domain,seed=seed,contrast=f"interaction_vs_{control}",metric=metric,**paired(d[metric],groups=groups)))
     return pd.DataFrame(summaries),pd.DataFrame(contrasts)
 
 

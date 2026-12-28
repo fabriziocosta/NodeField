@@ -34,14 +34,27 @@ from .flow_study import evaluate_draws
 from .reporting import read_manifest
 
 
-def dataset(domain, source, *, train_count, workers):
+def dataset(domain, source, *, train_count, workers, test_count=64, validation_count=64):
     manifest = read_manifest(source)
     source_adapter = NodeField.load(source, device="cpu").domain_adapter
     if domain == "molecular":
         train = saved_split(manifest, split="train", limit=train_count)
-        val = saved_split(manifest, split="validation", limit=64)
-        test = heldout_references(manifest, limit=64, seed=28733)
-        if len(train) < train_count or len(test) < 32 or len(val) < 32:
+        val = saved_split(manifest, split="validation", limit=validation_count)
+        # Keep the original 64 references and append disjoint references from
+        # the same scaffold-held-out partition for a larger evaluation.
+        test = heldout_references(manifest, limit=min(64,test_count), seed=28733)
+        if test_count > len(test):
+            from .molecular_data import heldout_molecules
+            pool = heldout_molecules(manifest["dataset"], pool_size=max(
+                manifest["dataset"]["heldout_count"], 2*test_count))
+            seen = {r.smiles for r in test}
+            for j in np.random.default_rng(28735).permutation(len(pool)):
+                candidate = pool[j]
+                if candidate.smiles not in seen:
+                    test.append(candidate); seen.add(candidate.smiles)
+                if len(test) == test_count:
+                    break
+        if len(train) < train_count or len(test) < min(32,test_count) or len(val) < min(32,validation_count):
             raise ValueError("Insufficient molecular split size")
         provenance = dict(manifest["dataset"], train_count=len(train),
                           validation_count=len(val), heldout_count=len(test))
@@ -53,9 +66,13 @@ def dataset(domain, source, *, train_count, workers):
         return adapter, corpus, corpus, test, len(train), 32, "sum", 1.
     clean = artificial_corpus("custom", split="condition-disjoint", seed=721,
         cycle_sizes=range(3,7), path_lengths=range(1,5), branching_factors=range(2,6),
-        branch_lengths=range(1,5), num_cycles=(1,2), train_per_class=20,
-        max_train_count=train_count, evaluation_target=64)
+        branch_lengths=range(1,5), num_cycles=(1,2), train_per_class=max(20,train_count),
+        max_train_count=train_count, evaluation_target=max(test_count,validation_count))
     pos, val, test = map(list, (clean.train(), clean.validation(), clean.heldout()))
+    if len(pos) != train_count:
+        raise ValueError("Artificial train count was not met")
+    # Preserve every unseen parameter class even at the first rung.
+    # Higher rungs repeat conditions, not assumptions of independence.
     positive = Corpus(lambda: iter(pos), lambda: iter(test), clean.provenance, lambda: iter(val))
     mixed = augmented_artificial_corpus(positive, degraded_to_pristine=3.,
         perturbations=("edge_swap","node_delete"), max_swap_distance=4, seed=758)
@@ -86,7 +103,8 @@ def evaluate(model, refs, out, *, draws, seed, training_times, stage):
 
 
 def run(out, *, domain, source, seed, train_count, workers, device, deadline,
-        head_steps, anchor_steps, flow_updates, adaptation_steps, preference_steps, preference_examples):
+        head_steps, anchor_steps, flow_updates, adaptation_steps, preference_steps, preference_examples,
+        test_count=64, validation_count=64, representation_examples=1024):
     out.mkdir(parents=True, exist_ok=True)
     t = perf_counter()
     def status(stage, **rest):
@@ -95,13 +113,14 @@ def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         print(stage, rest, flush=True)
     status("prepare")
     adapter, corpus, positive, refs, positives, capacity, mode, temp = dataset(
-        domain, source, train_count=train_count, workers=workers)
+        domain, source, train_count=train_count, workers=workers,
+        test_count=test_count, validation_count=validation_count)
     settings=TrainingSettings(head_steps=head_steps, node_steps=anchor_steps, seed=seed,
         graph_weight=.035, reverse_weight=0. if mode=="sum" else .005,
         patience=None, restore_best=False, validation_interval=400, learning_rate=.001)
     cfg=ExperimentConfig("experimental-learning-factorial", capacity=capacity,
         embedding_dim=32, width=96, layers=3, heads=4, batch_size=64,
-        representation_examples=1024, reverse_steps=400, context_mode=mode,
+        representation_examples=representation_examples, reverse_steps=400, context_mode=mode,
         pair_distance_weight=.7, seed=seed, device=device, cache_encoded=True,
         training=settings, generation=GenerationSettings(draws=4, seed=seed))
     torch.manual_seed(seed)
@@ -117,6 +136,10 @@ def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         preference_examples=preference_examples, test_draws=4, test_queries=len(refs),
         seed=seed, fixed_updates=True, test_seed=28734))
     del initial
+    if domain == "artificial":
+        pd.DataFrame({"query": range(len(refs)),
+            "group": [str(tuple(g.graph["training_condition"][:5])) for g in refs]
+        }).to_csv(out/"query_groups.csv",index=False)
     fcfg=FeasibilityLearningSettings(weight=.2,warmup_steps=200,refresh_interval=200,
         conditions_per_refresh=48,draws=2,readout_steps=80,validation_conditions=32,workers=workers)
     for f in (0,1):
@@ -191,6 +214,8 @@ def main():
     p.add_argument("--head-steps",type=int,default=600);p.add_argument("--anchor-steps",type=int,default=1600)
     p.add_argument("--flow-updates",type=int,default=1200);p.add_argument("--adaptation-steps",type=int,default=300)
     p.add_argument("--preference-steps",type=int,default=200);p.add_argument("--preference-examples",type=int,default=384)
+    p.add_argument("--test-count",type=int,default=64);p.add_argument("--validation-count",type=int,default=64)
+    p.add_argument("--representation-examples",type=int,default=1024)
     p.add_argument("--replicate-if-time",action="store_true")
     a=p.parse_args();torch.set_num_threads(a.threads);torch.set_num_interop_threads(1)
     deadline=perf_counter()+a.seconds
