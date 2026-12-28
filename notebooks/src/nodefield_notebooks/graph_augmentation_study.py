@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 from copy import deepcopy
 from dataclasses import asdict
-import hashlib
 from pathlib import Path
 from time import perf_counter
 import json
@@ -17,8 +16,6 @@ from nodefield import NodeField, GraphAugmentationSettings, augment_graphs, Trai
 from nodefield.graph_adapter import identity_graph, NSPPKCondition
 from nodefield.training.prepare import Corpus, ExperimentConfig, prepare_experiment, prepare_validation_batches, _batch
 from nodefield.domains.molecular.study import molecular_graph
-from nodefield.domains.molecular.adapter import molecule_from_graph
-from nodefield.utils.graph_hashing import topology_hash
 from .reconstruction_supervision import saved_split
 from .error_sources import heldout_references
 from .flow_study import evaluate_draws
@@ -26,48 +23,7 @@ from .reporting import read_manifest
 from .component_ablation import write_json
 
 
-def component_decomposition():
-    """The existing AbstractGraph molecular generative example's decomposition."""
-    from abstractgraph.operators import add, compose, cycle, intersection_edges, name, tree
-    return compose(intersection_edges(),add(compose(name("cycle"),cycle()),compose(name("tree"),tree())))
-
-
-class TrainingScaffoldGate:
-    """The original split rule, applied without consulting held-out examples."""
-
-    def __init__(self, provenance):
-        self.seed=provenance["seed"]
-        self.validation_fraction=provenance["validation_fraction"]
-        self.unmeasurable=0
-        self.heldout_partition=0
-        self.validation_partition=0
-
-    def __call__(self, graph):
-        from rdkit import rdBase
-        from rdkit.Chem.Scaffolds import MurckoScaffold
-        # This is ONLY split assignment, not a chemistry repair rule. If an
-        # independent scaffold cannot be measured, disjointness is unproven.
-        mol=molecule_from_graph(graph)
-        if mol is None:
-            self.unmeasurable+=1
-            return False
-        try:
-            with rdBase.BlockLogs():
-                scaffold=MurckoScaffold.MurckoScaffoldSmiles(mol=mol)
-        except RuntimeError:
-            self.unmeasurable+=1
-            return False
-        if not scaffold:
-            scaffold=topology_hash(graph)
-        key=hashlib.blake2b(f"{self.seed}:{scaffold}".encode(),digest_size=8).digest()
-        if int.from_bytes(key,"little")%5==0:
-            self.heldout_partition+=1
-            return False
-        val_key=hashlib.blake2b(f"{self.seed}:validation:{scaffold}".encode(),digest_size=8).digest()
-        if int.from_bytes(val_key,"little")/2**64<self.validation_fraction:
-            self.validation_partition+=1
-            return False
-        return True
+from .molecular_augmentation import component_decomposition, TrainingScaffoldGate
 
 
 def run(args):

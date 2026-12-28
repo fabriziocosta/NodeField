@@ -216,8 +216,14 @@ def evaluate_candidates(domain, q, candidates, elapsed):
             "generation_seconds":elapsed}
 
 
-def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbose=0):
-    """Build the actual NodeField and a repeatable encoded batch factory."""
+def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbose=0,
+                       augment_training=None):
+    """Build NodeField and its training batch factory.
+
+    An optional augmentation callback receives the fitted model and original
+    corpus, and returns additional examples. Representation, planner, context
+    and observer fitting remain real-only; validation and heldout are unchanged.
+    """
     from tqdm.auto import tqdm
     torch.manual_seed(config.seed)
     train_stream = iter(corpus.train())
@@ -281,6 +287,22 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
     field._optimization_provenance = {k: corpus.provenance[k] for k in
         ("min_size", "max_size", "min_nodes", "max_nodes", "train_classes")
         if k in corpus.provenance}
+    training_factory = corpus.train
+    effective_count = known_count
+    if augment_training is not None:
+        additions = list(augment_training(field, corpus))
+        if additions:
+            originals = list(corpus.train())
+            examples = originals + additions
+            rng = np.random.default_rng(config.seed)
+            order = rng.permutation(len(examples))
+            examples = [examples[i] for i in order]
+            def training_factory():
+                return iter(examples)
+            train_stream = training_factory()
+            warm_records = []
+            effective_count = len(examples)
+        corpus.provenance["effective_train_count"] = effective_count
     encoded = None
     if config.cache_encoded:
         encoded = []
@@ -293,7 +315,7 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
             for examples in _chunks(train_stream, config.batch_size):
                 yield from domain.encode(examples)
 
-        with tqdm(total=corpus.provenance.get("train_count"), desc="Encode and prepare training batches",
+        with tqdm(total=effective_count, desc="Encode and prepare training batches",
                   unit="graph", disable=not verbose) as progress:
             for records in _size_bucketed_batches(encoded_records(), config.batch_size, config.bucket_window):
                 # Keep only the already-padded CPU tensors, not both encoded
@@ -306,7 +328,7 @@ def prepare_experiment(domain,corpus: Corpus,config: ExperimentConfig, *, verbos
             for batch in encoded:
                 yield batch.to(config.device)
         else:
-            for examples in _chunks(corpus.train(),config.batch_size):
+            for examples in _chunks(training_factory(),config.batch_size):
                 yield _batch(domain,examples,config)
     return field,batches
 

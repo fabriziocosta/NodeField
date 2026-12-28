@@ -1,10 +1,13 @@
 """Runtime molecular observation and optimization callbacks."""
 import numpy as np
+import networkx as nx
 from .adapter import molecule_from_graph
 from .features import typed_graph
 
 
 def molecular_graph(case):
+    if isinstance(case, nx.Graph):
+        return case
     return typed_graph(case.atoms, case.adjacency)
 
 

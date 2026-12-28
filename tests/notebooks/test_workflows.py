@@ -386,3 +386,40 @@ def test_latest_run_selects_requested_field_without_overwriting_pointer(tmp_path
         latest_run(tmp_path, "artificial", field_model="flow")
     pointer.write_text(json.dumps({"run": older.name}))
     assert latest_run(tmp_path, "artificial", field_model="anchored_flow") == older
+
+
+@pytest.mark.parametrize("cache_encoded", [False, True])
+def test_augmentation_hook_preserves_fitting_and_heldout_partition(cache_encoded):
+    """Synthetic examples enter training only, after the real-only fit."""
+    from dataclasses import replace
+    from nodefield_notebooks.artificial_data import artificial_corpus
+    from nodefield.training.prepare import Corpus, prepare_experiment, prepare_validation_batches
+    from tests._study_fixtures import artificial_study
+
+    data = artificial_corpus("simple", train_per_class=2, heldout_per_class=1,
+                             validation_per_class=1)
+    originals = list(data.train())
+    validation = list(data.validation())
+    heldout = list(data.heldout())
+    corpus = Corpus(lambda: iter(originals), lambda: iter(heldout),
+                    dict(data.provenance), lambda: iter(validation))
+    cfg = replace(config("augmentation-hook", "linear"), cache_encoded=cache_encoded)
+    extra = originals[0].copy()
+    calls = []
+
+    def augment(model, original_corpus):
+        calls.append(1)
+        assert model.planner.training_count == len(originals)
+        assert list(original_corpus.train()) == originals
+        return [extra, extra.copy()]
+
+    model, batches = prepare_experiment(artificial_study(), corpus, cfg, augment_training=augment)
+    assert calls == [1]
+    assert corpus.provenance["train_count"] == len(originals)
+    assert corpus.provenance["effective_train_count"] == len(originals)+2
+    assert model.planner.training_count == len(originals)
+    for _ in range(2):
+        assert sum(len(batch.q) for batch in batches()) == len(originals)+2
+    vb = prepare_validation_batches(model.domain_adapter, corpus, cfg)
+    assert sum(len(batch.q) for batch in vb()) == len(validation)
+    assert list(corpus.heldout()) == heldout

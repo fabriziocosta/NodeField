@@ -17,6 +17,19 @@ adapt the typed graph head on a 50/50 mixture of real and sampled embeddings
 and 0.25 for artificial graphs. Both training stages and adaptation budgets
 are explicit. Direct regression and pure flow are comparison options.
 
+Molecular training exposes `AUGMENTATION_FACTOR` in the data settings of
+notebook 01. A factor of 0 disables it; 10 requests ten additional
+component-swapped graphs per original. Start with a small training corpus
+and set `AUGMENTATION_MAX_ATTEMPTS` to bound preparation time. Install
+`pip install -e '.[augmentation]'` to enable it. Accepted graphs must
+pass real-only fragment support and the original training-scaffold split;
+their actual conditioning vectors are measured again. The representation,
+planner, observer and feasibility estimator are fitted on the original
+corpus only. The neural training batches then mix original and accepted
+synthetic graphs, with unchanged validation/test partitions and optimizer
+budgets. The manifest records the requested and achieved augmentation.
+RDKit is used for split assignment, not as a decoder repair rule.
+
 The generation notebooks and needle optimization select the most recent
 saved run of the requested `FIELD_MODEL` (anchored flow by default). A fresh
 anchored training run is selected automatically; if the latest registered run

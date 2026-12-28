@@ -695,3 +695,15 @@ real-plus-generated batches with equal optimizer updates.
 The default factor is zero (disabled). The generated graphs are synthetic
 training examples, not new empirical observations, so do not count them as
 additional independent evidence when fitting feasibility support.
+
+Notebook `01_train_mol.ipynb` exposes `AUGMENTATION_FACTOR` (0 disables;
+10 requests ten additional accepted graphs per original), a global attempt
+cap, an attempts-per-graph budget and the explicit component decomposition.
+Its `prepare_experiment(..., augment_training=callback)` hook runs after
+real-only representation, context, planner and observer fitting but before
+training-batch encoding. The callback fits feasibility on the original
+graphs and returns accepted additional graph examples. The batch encoder
+measures their true conditioning using the fitted provider. The combined
+training order is reproducibly shuffled; the original training count,
+effective count, requested/accepted counts and rejection statistics are
+retained in the run manifest. Validation and held-out batches are untouched.
