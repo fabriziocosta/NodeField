@@ -179,3 +179,78 @@ error delta −.00291 [−.01024,.00395]; no practical gain. It costs
 approximately four times as much to train the unchanged variant,
 although wall-clock timings reflect concurrent loads. Field width alone
 is not demonstrated to address the bottleneck.
+
+### Artificial rung 1: 4,096 pristine + 12,288 degraded graphs
+
+| Field feasibility | Decoder | Mean grammar error | Best-of-4 error | Raw support | Exact grammar | Mean violations | Training (s) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Off | No preference | 38.72 | 29.80 | 18.75% | .98% | 43.14 | 505 |
+| Off | Preference | 38.17 | 28.22 | 20.96% | .98% | 42.93 | 3035 |
+| Off | Matched imitation | 39.69 | 29.95 | 18.14% | .98% | 45.20 | 532 |
+| On | No preference | 45.23 | 33.35 | 13.48% | 1.10% | 57.14 | 1667 |
+| On | Preference | 45.12 | 33.67 | 15.93% | 1.84% | 56.03 | 4649 |
+| On | Matched imitation | 46.73 | 35.52 | 14.71% | 1.10% | 61.23 | 1698 |
+
+This doubled rung uses 204 held-out instances of 102 unseen conditioning
+parameter combinations; paired bootstraps group the repeated conditions.
+Four raw draws per instance, all decoded, diversity 3.84–3.97 distinct
+typed graphs per query, no exact typed isomorphic matches. The doubled
+representation/head/anchor/flow/adaptation budgets are 2048/1200/3200/2400/600,
+respectively; preferences use 768 experimental examples and 400 updates.
+Field learning off/on yields 452 and 498 verified pairs (mean measured gains
+1.2474 and 1.4269); both validation-best checkpoints remain at step zero,
+although the fixed-update comparison evaluates step 400. Total elapsed
+205.65 minutes, including feature preparation and evaluation under concurrent load.
+
+With feasibility learning **off**, verified preferences now reduce
+best-of-four structural error by 1.58 [−3.09,−.14] relative to unchanged
+(5.31%), and by 1.73 [−3.28,−.27] relative to matched imitation
+(5.76%). Raw support changes +2.21 pp [−.74,+5.15] and +2.82 pp
+[−.37,+6.00], respectively. Violations change −.21 [−3.01,+2.59]
+relative to unchanged, and −2.27 [−5.95,+1.08] relative to matched
+imitation. This is the first doubled artificial cohort showing a positive
+conditioning result rather than simply rescuing the weaker field arm;
+the point estimate meets the 5% margin but the interval includes smaller
+gains. It is not a replicated finding, and the preference stage costs
+roughly 42 minutes more than extra imitation.
+
+With feasibility learning **on**, preference vs unchanged gives +.31
+[−1.40,+2.05] best error, +2.45 pp [.37,4.66] support and −1.11
+[−3.76,+1.58] violations. Against extra imitation it gives −1.85
+[−3.45,−.23] best error and −5.20 [−8.22,−2.33] violations.
+However, enabling field feasibility learning itself remains harmful:
+for unchanged decoder best error rises 3.55 [.46,6.58] (11.9%),
+violations 14.00 [8.01,20.05] (32.5%), support falls 5.27 pp
+[−10.17,−.49]. The damage is smaller than at the first rung but persists
+at equal scale and across decoder controls. The best condition error
+is still obtained with field feasibility learning off and preferences on.
+
+### Isolated decoder-capacity pilot
+
+Keep field width 96 and increase the decoder width from 96 to 192.
+Reuse the original 4,096 molecular graphs, matched field initialization,
+64 held-out queries, f=0, and identical optimizer update counts.
+
+| Decoder width | Decoder branch | Best-of-4 L2 | Raw support | RDKit valid | Violations | Training (s) |
+|---|---|---:|---:|---:|---:|---:|
+| 96 | Unchanged | .4896 | .78% | 24.22% | 63.85 | 261 |
+| 192 | Unchanged | .4924 | .78% | 19.53% | 66.07 | 681 |
+| 96 | Preference | .4898 | 1.17% | 26.17% | 62.43 | 724 |
+| 192 | Preference | .4890 | 1.56% | 20.31% | 65.25 | 1410 |
+| 96 | Matched imitation | .4878 | 1.17% | 19.14% | 68.65 | 275 |
+| 192 | Matched imitation | .4895 | .78% | 10.16% | 81.25 | 709 |
+
+Widening the decoder changes the unchanged best-of-four error by +.00281
+[−.00362,.00965], violations +2.22 [−5.03,9.31], and RDKit validity
+−4.69 pp [−10.94,1.56]. Wider matched imitation is materially worse
+in violations (+12.59 [5.19,20.37]) and validity (−8.98 pp
+[−14.84,−3.52]). Wider preference has no meaningful conditioning
+gain versus the original width: −.00082 [−.00813,.00626]. Within
+width 192, preference improves the degraded extra-imitation baseline
+(−15.99 [−21.25,−10.90] violations and +10.16 pp [5.47,14.84]
+validity); against unchanged, −.82 [−5.91,3.90] violations and +.78 pp
+[−4.69,5.86] validity. Of 384 experimental examples 289 yielded verified
+pairs, mean gain .04233; best validation step 200. All final arms
+decoded 256 graphs, four distinct typed graphs per query and no exact
+typed recovery. Total wall-clock 33.08 minutes. The wider decoder alone,
+like the wider field alone, does not solve the fidelity problem.
