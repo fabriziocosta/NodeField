@@ -21,7 +21,7 @@ def query_metrics(folder, domain):
     if "quality_error" in rows:
         out["quality_error"] = q.quality_error.mean()
     div = pd.read_csv(folder / "diversity.csv").set_index("query")
-    return out.join(div[["unique_typed", "unique_feasible_typed"]])
+    return out.join(div[["unique_typed", "unique_feasible_typed"]]).astype(float)
 
 
 def paired(values, *, groups=None, seed=28734, n_boot=5000):
