@@ -95,3 +95,56 @@ PYTHONPATH=src:notebooks/src:../abstractgraph-ecosystem/repos/abstractgraph-gene
 Raw graph samples, observed condition arrays, protocols, initial checkpoints
 and per-draw measurements are retained locally; only report and aggregates
 belong in Git.
+
+## Full 10× augmentation
+
+Same 128 original training graphs, same support 3 and scaffold split;
+requested 1,280 additional examples, reserved cap 65,536. The assembler
+returned 6,793 candidates and achieved the target of 1,280 distinct
+supported additional graphs. Rejection counts: 1,758 disconnected or
+outside size bounds, 234 duplicates, 2,903 unsupported, and 618 outside
+the training partition (427 held-out, 191 validation, zero unmeasurable).
+Reserved attempt budget used 54,344, an upper bound rather than actual
+draw count. Preparation plus generation took 473 seconds under concurrent
+workstation load. The two training arms each contain 1,408 examples per
+epoch. Both completed all fixed update stages and the evaluations.
+
+| Held-out metric | Repeated real | Real + 1,280 synthetic | Paired delta [95% interval] |
+|---|---:|---:|---:|
+| Mean relative L2 | .55022 | .54319 | −.00704 [−.01914,.00484] |
+| Best-of-four relative L2 | .50239 | .50109 | −.00130 [−.01117,.00832] |
+| Mean fragment violations | 124.16 | 95.19 | −28.97 [−35.86,−22.26] |
+| RDKit valid raw draws | 4.69% | 25.78% | +21.09 pp [+14.45,+28.13] |
+| Learned support raw draws | 0% | 0% | 0 pp |
+
+Validation gives mean L2 .53710→.52561, delta −.01148
+[−.02159,−.00181], violations 127.70→98.04, delta −29.67
+[−39.15,−20.40], and RDKit validity 5.86%→16.02%, +10.16 pp
+[4.30,16.02]. All arms generate four distinct typed graphs per request.
+Primary metrics were finite after audit. Training took 261.4 and 216.6
+seconds respectively; total elapsed 1,375 seconds in the parallel study.
+
+**Interpretation:** legal, measured structural augmentations clearly help
+raw molecular validity and lower observed fragment violations in this
+small-data experiment. The 10× augmentation improves validity over the
+matched repeat-only arm by five and a half times, and violations by 23.3%.
+The conditioning-fidelity gain is small and is not established at 10×;
+the smaller pilot had a stronger within-query L2 signal. Increasing
+synthetic volume alone does not guarantee fidelity to novel conditions:
+the augmented corpus may disproportionately cover common patterns and
+the real-only fitted representation/planner remains unchanged. The
+zero learned-support yield indicates that a 128-molecule support dictionary
+is too restrictive for completely supported raw graphs, even with
+augmentation. It does not invalidate the exact support filtering of the
+accepted training examples.
+
+The two comparisons share one seed and the same source corpus, not
+independent empirical replicates. The practical next question is whether
+augmentation with a larger or independently drawn real corpus reproduces
+the structural benefits, alongside a balanced mix or condition-diverse
+selection. Do not treat synthetic examples as new independent support
+observations or turn on 10× indiscriminately. The optional default remains
+disabled.
+
+- [Arm summaries](component_augmentation_arms.csv)
+- [Paired query bootstrap contrasts](component_augmentation_contrasts.csv)
