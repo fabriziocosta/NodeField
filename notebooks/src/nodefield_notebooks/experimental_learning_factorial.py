@@ -104,7 +104,8 @@ def evaluate(model, refs, out, *, draws, seed, training_times, stage):
 
 def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         head_steps, anchor_steps, flow_updates, adaptation_steps, preference_steps, preference_examples,
-        test_count=64, validation_count=64, representation_examples=1024):
+        test_count=64, validation_count=64, representation_examples=1024,
+        width=96, field_width=None, feasibility_arms=(0,1), reference_initial=None):
     out.mkdir(parents=True, exist_ok=True)
     t = perf_counter()
     def status(stage, **rest):
@@ -119,12 +120,25 @@ def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         graph_weight=.035, reverse_weight=0. if mode=="sum" else .005,
         patience=None, restore_best=False, validation_interval=400, learning_rate=.001)
     cfg=ExperimentConfig("experimental-learning-factorial", capacity=capacity,
-        embedding_dim=32, width=96, layers=3, heads=4, batch_size=64,
+        embedding_dim=32, width=width, field_width=field_width, layers=3, heads=4, batch_size=64,
         representation_examples=representation_examples, reverse_steps=400, context_mode=mode,
         pair_distance_weight=.7, seed=seed, device=device, cache_encoded=True,
         training=settings, generation=GenerationSettings(draws=4, seed=seed))
     torch.manual_seed(seed)
     initial,batches=prepare_experiment(adapter,corpus,cfg,verbose=1)
+    # Capacity pilots preserve the identical initialization of the module
+    # not being widened, rather than changing it through RNG consumption.
+    if reference_initial is not None:
+        if domain != "molecular" or width == (field_width or width):
+            raise ValueError("Reference initialization requires a single widened molecular module")
+        ref=NodeField.load(reference_initial,device=device)
+        if width == 96:
+            initial.head.load_state_dict(ref.head.state_dict())
+        elif field_width == 96:
+            initial.backbone.load_state_dict(ref.backbone.state_dict())
+        else:
+            raise ValueError("One module must retain width 96")
+        del ref
     vb=prepare_validation_batches(adapter,corpus,cfg)
     initial.fit_feasibility(positive.train(),verbose=1)
     initial.feasibility_estimator.set_min_support(3)
@@ -134,7 +148,8 @@ def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         preparation_seconds=perf_counter()-t, flow_updates=flow_updates,
         adaptation_steps=adaptation_steps, preference_steps=preference_steps,
         preference_examples=preference_examples, test_draws=4, test_queries=len(refs),
-        seed=seed, fixed_updates=True, test_seed=28734))
+        seed=seed, fixed_updates=True, test_seed=28734,
+        feasibility_arms=list(feasibility_arms), reference_initial=reference_initial))
     del initial
     if domain == "artificial":
         pd.DataFrame({"query": range(len(refs)),
@@ -142,7 +157,7 @@ def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         }).to_csv(out/"query_groups.csv",index=False)
     fcfg=FeasibilityLearningSettings(weight=.2,warmup_steps=200,refresh_interval=200,
         conditions_per_refresh=48,draws=2,readout_steps=80,validation_conditions=32,workers=workers)
-    for f in (0,1):
+    for f in feasibility_arms:
         if perf_counter()>deadline: break
         branch=out/f"feasibility_{f}"
         branch.mkdir(exist_ok=True)
@@ -199,7 +214,7 @@ def run(out, *, domain, source, seed, train_count, workers, device, deadline,
         del m
         if device=="mps": torch.mps.empty_cache()
     completed=all((out/f"feasibility_{f}"/p/"complete.json").exists()
-                  for f in (0,1) for p in ("no_preference","preference","matched_imitation"))
+                  for f in feasibility_arms for p in ("no_preference","preference","matched_imitation"))
     write_json(out/"finished.json",dict(status="complete" if completed else "deadline",elapsed=perf_counter()-t))
     return completed,perf_counter()-t
 
@@ -216,6 +231,10 @@ def main():
     p.add_argument("--preference-steps",type=int,default=200);p.add_argument("--preference-examples",type=int,default=384)
     p.add_argument("--test-count",type=int,default=64);p.add_argument("--validation-count",type=int,default=64)
     p.add_argument("--representation-examples",type=int,default=1024)
+    p.add_argument("--width",type=int,default=96)
+    p.add_argument("--field-width",type=int)
+    p.add_argument("--feasibility-arms",type=int,nargs="+",choices=(0,1),default=(0,1))
+    p.add_argument("--reference-initial",help="Copy the unchanged module from a width-96 initial checkpoint")
     p.add_argument("--replicate-if-time",action="store_true")
     a=p.parse_args();torch.set_num_threads(a.threads);torch.set_num_interop_threads(1)
     deadline=perf_counter()+a.seconds
