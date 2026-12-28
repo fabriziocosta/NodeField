@@ -106,3 +106,15 @@ def test_cached_incremental_support_preserves_graph_observation_counts():
     assert cached.feasibility_estimators[0].min_support==1
     cached.set_min_support(4)
     assert not cached.predict(graphs).any()
+
+
+def test_new_decomposition_defaults_to_three_graph_observations():
+    from nodefield.representation.graph_support import FeasibilityDecomposition, fit_graph_support
+    from abstractgraph.operators import neighborhood
+    graph=labeled(nx.path_graph(4))
+    spec=FeasibilityDecomposition("local",neighborhood(radius=1),nbits=10)
+    assert spec.min_support == 3
+    estimator=fit_graph_support([graph,graph], [spec],batch_size=1)
+    assert not estimator.predict([graph])[0]
+    estimator.set_min_support(2)
+    assert estimator.predict([graph])[0]

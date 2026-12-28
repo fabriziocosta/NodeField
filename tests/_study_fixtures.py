@@ -12,18 +12,18 @@ def artificial_study(node_transformer=None, condition_getter=artificial_conditio
                  node_representation="abstract" if node_transformer is not None else "nsppk",
                  node_transformer=node_transformer, evaluator=artificial_measurements,
                  feasibility_unlabeled=True, feasibility_cache_unlabeled=True,
-                 feasibility_decompositions=[FeasibilityDecomposition("structural",structural_operator())])
+                 feasibility_decompositions=[FeasibilityDecomposition("structural",structural_operator(),min_support=1)])
     return GraphAdapter(**(options|kwargs))
 
 
 def molecular_decompositions(only_path=False):
     from abstractgraph.operators import neighborhood,cycle,compose,connected_component,unlabel,merge,filter_by_edge_label,edge,combination
-    entries=[FeasibilityDecomposition("valence",neighborhood(radius=1)),
-             FeasibilityDecomposition("cycle",cycle()),
-             FeasibilityDecomposition("aromatic",compose(connected_component(),unlabel(),merge(use_edges=True),filter_by_edge_label(must_have_one_of=["aromatic"]),edge())),
-             FeasibilityDecomposition("structure",compose(neighborhood(radius=2),unlabel())),
-             FeasibilityDecomposition("cycle_composition",compose(combination(number_of_elements=(2,3),distance=0),cycle(),unlabel())),
-             FeasibilityDecomposition("path3",labeled_three_edge_paths)]
+    entries=[FeasibilityDecomposition("valence",neighborhood(radius=1),min_support=1),
+             FeasibilityDecomposition("cycle",cycle(),min_support=1),
+             FeasibilityDecomposition("aromatic",compose(connected_component(),unlabel(),merge(use_edges=True),filter_by_edge_label(must_have_one_of=["aromatic"]),edge()),min_support=1),
+             FeasibilityDecomposition("structure",compose(neighborhood(radius=2),unlabel()),min_support=1),
+             FeasibilityDecomposition("cycle_composition",compose(combination(number_of_elements=(2,3),distance=0),cycle(),unlabel()),min_support=1),
+             FeasibilityDecomposition("path3",labeled_three_edge_paths,min_support=1)]
     return entries[-1:] if only_path else entries
 
 
@@ -40,7 +40,7 @@ def molecular_study(node_transformer=None, **kwargs):
 
 
 def fit_artificial_support(graphs, **kwargs):
-    return fit_graph_support(graphs,[FeasibilityDecomposition("structural",structural_operator())],
+    return fit_graph_support(graphs,[FeasibilityDecomposition("structural",structural_operator(),min_support=1)],
         graph_transform=unlabeled_graph,deduplicate_unlabeled=True,**kwargs)
 
 

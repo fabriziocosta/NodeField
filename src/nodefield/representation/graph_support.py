@@ -20,7 +20,7 @@ class FeasibilityDecomposition:
     operator: object
     nbits: int = 19
     hash_mode: str = "fast"
-    min_support: int = 1
+    min_support: int = 3
 
     def __post_init__(self):
         if isinstance(self.min_support,bool) or not isinstance(self.min_support,Integral) or self.min_support<1:
@@ -63,7 +63,7 @@ def fit_graph_support(graphs, decompositions, *, graph_transform=None,
         hash_mode=getattr(spec,"hash_mode","fast")
         children.append(FeasibilityEstimatorFeatureCannotExist(
             decomposition_function=spec.operator, nbits=spec.nbits, hash_mode=hash_mode,
-            min_support=getattr(spec,"min_support",1), parallel=workers>1,backend="loky",n_jobs=workers))
+            min_support=getattr(spec,"min_support",3), parallel=workers>1,backend="loky",n_jobs=workers))
     # Fit on already transformed graphs, then install the identical transform
     # for prediction. This prevents double transformation during accumulation.
     estimator = StructuralFeasibilityEstimator(children, parallel=workers > 1,

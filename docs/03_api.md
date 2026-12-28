@@ -613,8 +613,7 @@ For the independent training and inference switches, see [component ablation](06
 
 The shared AbstractGraph-ML feature feasibility estimator counts the number
 of training graph observations containing each nonzero feature bucket. A
-`FeasibilityDecomposition` accepts `min_support=1` by default; choose a
-higher positive integer for a typicality prior. Hash collisions are still
+`FeasibilityDecomposition` accepts `min_support=3` by default for newly fitted models; choose 1 for the historical Boolean gate, or another positive integer for a typicality prior. Hash collisions are still
 possible; canonical hashing and joint-fragment decompositions can encode
 more specific structural constraints.
 

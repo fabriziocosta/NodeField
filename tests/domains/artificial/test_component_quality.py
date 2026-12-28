@@ -60,7 +60,10 @@ def test_distinct_degraded_examples_and_real_validation():
 def test_parameter_support_detects_unequal_components_and_localizes():
     from nodefield_notebooks.component_support_study import fused_cycles,star
     from nodefield.representation.graph_support import ParameterQualityEstimator,component_pair_decompositions
-    specs=component_pair_decompositions()
+    # This structural-discrimination exercise supplies each positive pattern once.
+    # Explicitly select the historical threshold-one policy.
+    from dataclasses import replace
+    specs=[replace(spec,min_support=1) for spec in component_pair_decompositions()]
     support=ParameterQualityEstimator(specs,{"cycle_length":("connected_cycle_pairs",),
         "branch_length":("terminal_arm_pairs",)},workers=1)
     positive=[fused_cycles(n,n) for n in range(3,7)]+[star([n]*3) for n in range(1,5)]

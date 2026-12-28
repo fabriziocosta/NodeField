@@ -81,7 +81,7 @@ def summarize(root):
     frame["pareto"]=False
     inf=frame[frame.phase=="inference"]
     for _,group in inf.groupby(["domain","seed"]):
-        values=group[["best_error","seconds","fill_rate","support_rate"]].to_numpy()
+        values=group[["best_error","seconds","fill_rate","support_rate"]].to_numpy(copy=True)
         values[:,2:]*=-1
         for j,ix in enumerate(group.index):
             if np.isfinite(values[j]).all():
