@@ -1,6 +1,6 @@
 # Experimental learning: larger matched factorial study
 
-Status at 12:15 UTC, 28 December 2026: the first molecular rung is complete; the doubled molecular rung and first artificial rung are running. This is an interim scientific record, not a final conclusion. See the [sequential scaling protocol](experimental_learning_scaling_protocol.md).
+Status at 12:39 UTC, 28 December 2026: the first molecular rung is complete; the doubled molecular rung and first artificial rung have completed their feasibility-off baseline, and the artificial feasibility-off decoder comparisons have also finished. This is an interim scientific record, not a final conclusion. See the [sequential scaling protocol](experimental_learning_scaling_protocol.md).
 
 ## Design
 
@@ -41,6 +41,20 @@ Preference training produced 281/384 and 296/384 verified pairs respectively, wi
 For the adapted decoder without preference, interleaved feasibility learning changed mean best-of-four L2 by +.0035 (paired interval [-.0042, +.0115]), mean violations by +.56 ([-5.34, +6.47]), support by +1.6 percentage points ([-.4, +4.7]) and RDKit validity by +3.9 points ([-3.1, +10.9]). Anchor-only comparisons likewise lack a consistent benefit. There is no demonstrated interaction with decoder preference in the conditioning metric.
 
 **Interim decision:** the additional conditioning benefit is not established, and there is mixed evidence on structural validity and support. The next molecular rung starts with 8,192 training graphs, 128 test queries, 3,200 anchor updates, 2,400 flow updates, 600 adaptation updates and 400 preference updates on 768 examples. The original first-rung seed has been preserved; its automatically initiated second seed was interrupted at preparation to prioritize doubling.
+
+## Artificial rung 0: 2,048 pristine + 6,144 degraded graphs (partial)
+
+| Field feasibility | Decoder | Mean grammar error | Best-of-4 error | Raw support | Exact grammar | Mean violations | Training time (s) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Off | No preference | 45.05 | 33.58 | 17.6% | 2.0% | 41.69 | 270 |
+| Off | Preference | 47.07 | 35.71 | 16.2% | 1.7% | 48.39 | 1609 |
+| Off | Matched imitation | 46.32 | 34.70 | 16.7% | 1.5% | 42.89 | 287 |
+
+On 102 unseen condition queries, preference training without field feasibility learning increased violations relative to the unchanged decoder by 6.70 [2.55, 10.54] and to matched imitation by 5.49 [2.44, 8.62]. Its best-of-four grammar error increased by 2.13 [-0.21, 4.31] and 1.01 [-1.09, 3.08], respectively. The training found 269/384 verified pairs with mean gain 1.325, but validation selected step zero. Thus verified improvement at collection time did not transfer reliably to raw held-out graphs. The anchor diagnostic (32 queries, two draws) found that field feasibility learning increased best-of-two error by 10.59 [4.31, 16.56], with violations changing by -1.86 [-8.86, 4.75]. The complete feasibility-on decoder arms are still pending, so these are not full factorial conclusions.
+
+## Molecular rung 1: 8,192 graphs (partial)
+
+The feasibility-off adapted decoder has completed evaluation on 128 scaffold-held-out queries: mean relative L2 .5301, best-of-four .4884, support 3.3%, RDKit validity 20.1%, mean violations 60.10. The other decoder arms and feasibility-on branches are still being trained. This partial row alone cannot establish the effect of either experimental learning component or a scaling trend.
 
 ## Reproduction
 
