@@ -64,7 +64,8 @@ def summarize(root):
                        fill_rate=float(qs.returned.sum()/qs.requested.sum()),
                        scored_edits=int(qs.repair_evaluations.sum()+qs.refinement_evaluations.sum()),
                        attempts=int(qs.attempts.sum()),refined=int(qs.refined.sum()),
-                       scorer_error=_mean(draws,"error"),distinct_returned=int(qs.distinct_returned.sum()) if "distinct_returned" in qs else np.nan)
+                       scorer_error=_mean(draws,"error"),distinct_returned=(int(qs.distinct_returned.sum()) if "distinct_returned" in qs else
+                                          int(qs.returned.sum()) if meta.get("overrides",{}).get("deduplicate",True) else np.nan))
         else:
             div=_csv(folder/"diversity.csv")
             row.update(seconds=meta["training_seconds"],mean_distinct=_mean(div,"unique_typed"))
@@ -88,6 +89,46 @@ def summarize(root):
     return frame
 
 
+def pooled_inference(root):
+    """Combine only arms with the same disjoint cohorts, preserving query identities."""
+    groups={}
+    for path in Path(root).rglob("complete.json"):
+        folder=path.parent
+        if not (folder/"queries.csv").exists() or not (folder/"draws.csv").exists():
+            continue
+        meta=json.loads(path.read_text())
+        key=(meta["domain"],meta["arm"])
+        off=int(meta.get("query_offset",0))
+        q=_csv(folder/"queries.csv").assign(query=lambda x:x["query"]+off)
+        d=_csv(folder/"draws.csv")
+        if "query" in d:
+            d=d.assign(query=lambda x:x["query"]+off)
+        cohorts=groups.setdefault(key,{})
+        if off in cohorts:
+            raise ValueError(f"Duplicate completed inference cohort: {key}, offset {off}")
+        cohorts[off]=(q,d)
+    rows=[]
+    for (domain,arm),cohorts in sorted(groups.items()):
+        full=groups.get((domain,"full"),{})
+        if len(cohorts)<2 or set(cohorts)!=set(full):
+            continue
+        qs=pd.concat([q for q,_ in cohorts.values()],ignore_index=True)
+        d=pd.concat([d for _,d in cohorts.values()],ignore_index=True)
+        b=pd.concat([d for _,d in full.values()],ignore_index=True)
+        if qs.query.duplicated().any():
+            raise ValueError(f"Overlapping query cohorts for {domain}/{arm}")
+        metric=metric_column(domain)
+        best=_best(d,metric)
+        row=dict(domain=domain,arm=arm,queries=len(qs),requested=int(qs.requested.sum()),
+                 returned=int(qs.returned.sum()),covered=int((qs.returned>0).sum()),
+                 best_error=float(best.mean()),support_rate=_mean(d,"feasible"),
+                 independent_validity=_mean(d,"valid" if domain=="molecular" else "exact"),
+                 scored_edits=int(qs.repair_evaluations.sum()+qs.refinement_evaluations.sum()),
+                 seconds=float(qs.elapsed.sum()),**paired_best_difference(_best(b,metric),best))
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def markdown_table(frame, columns):
     if frame.empty:return "_No completed arms._"
     data=frame[columns]
@@ -99,7 +140,7 @@ def markdown_table(frame, columns):
         "| "+" | ".join(map(fmt,row))+" |" for row in data.itertuples(index=False,name=None))
 
 
-def report(frame):
+def report(frame, pooled=None):
     blocks=["# Component ablation: matched exploratory results",
             "Only completed arms are included. This is a bounded pilot, not a multi-seed scaling claim. "
             "The primary metrics are NSPPK relative L2 (molecules) and independent grammar error (artificial). "
@@ -114,6 +155,14 @@ def report(frame):
         if phase=="inference":cols=["seed","arm","queries","returned","distinct_returned","fill_rate","coverage","best_error","support_rate","independent_validity","scored_edits","seconds","paired_queries","delta_best","ci_low","ci_high","pareto"]
         elif "mean_distinct" in g:cols.insert(9,"mean_distinct")
         blocks.append(markdown_table(g,cols))
+    if pooled is not None and not pooled.empty:
+        blocks.append("## Pooled disjoint inference confirmation")
+        blocks.append("Only arms present in both disjoint query cohorts are pooled. "
+                      "Counts include every query; error differences pair the common successful query IDs. "
+                      "Elapsed times are descriptive because the cohorts ran under different CPU loads.")
+        blocks.append(markdown_table(pooled,["domain","arm","queries","requested","returned","covered",
+            "best_error","support_rate","independent_validity","scored_edits","seconds","paired_queries",
+            "delta_best","ci_low","ci_high"]))
     return "\n\n".join(blocks)+"\n"
 
 
@@ -121,7 +170,9 @@ def main():
     p=argparse.ArgumentParser();p.add_argument("root");p.add_argument("--report");args=p.parse_args()
     frame=summarize(args.root)
     frame.to_csv(Path(args.root)/"summary.csv",index=False)
-    text=report(frame)
+    pooled=pooled_inference(args.root)
+    pooled.to_csv(Path(args.root)/"pooled_inference.csv",index=False)
+    text=report(frame,pooled)
     if args.report:Path(args.report).write_text(text)
     print(text)
 
