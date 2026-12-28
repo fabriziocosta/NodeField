@@ -38,6 +38,7 @@ ecosystem = [
   "abstractgraph-ml>=0.1.0",
   "abstractgraph-graphicalizer>=0.1.0"
 ]
+augmentation = ["abstractgraph-generative>=0.1.1"]
 chem = [
   "abstractgraph-graphicalizer[chem]>=0.1.0; python_version < '3.13'",
   "abstractgraph-graphicalizer>=0.1.0; python_version >= '3.13'"
