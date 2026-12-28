@@ -77,8 +77,8 @@ class GenerationSettings:
         for name in ("correct_context", "rank_candidates"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be boolean")
-        if self.repair_guidance not in ("gate", "count", "local"):
-            raise ValueError("repair_guidance must be gate, count or local")
+        if self.repair_guidance not in ("gate", "count", "local", "support"):
+            raise ValueError("repair_guidance must be gate, count, local or support")
         from nodefield.reconstruction.neighborhood import validate_edge_moves
         for name in ("repair_moves", "refinement_moves"):
             if getattr(self, name) is not None:

@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import islice
 from operator import length_hint
+from numbers import Integral
 
 import networkx as nx
 import numpy as np
@@ -19,8 +20,11 @@ class FeasibilityDecomposition:
     operator: object
     nbits: int = 19
     hash_mode: str = "fast"
+    min_support: int = 1
 
     def __post_init__(self):
+        if isinstance(self.min_support,bool) or not isinstance(self.min_support,Integral) or self.min_support<1:
+            raise ValueError("min_support must be a positive integer")
         if self.hash_mode not in ("fast","canonical"):
             raise ValueError("Feasibility hash mode must be fast or canonical")
 
@@ -41,6 +45,7 @@ def fit_graph_support(graphs, decompositions, *, graph_transform=None,
     The decomposition does not see conditions or any independent validity oracle.
     Optional isomorphism caching is limited to unlabeled acyclic/unicyclic
     graphs, as some cycle-basis decompositions depend on node order otherwise.
+    Repeated observations are compressed with integer multiplicities, not discarded.
     """
     from abstractgraph_ml.feasibility import FeasibilityEstimatorFeatureCannotExist
     from joblib import parallel_config
@@ -56,21 +61,27 @@ def fit_graph_support(graphs, decompositions, *, graph_transform=None,
     children = []
     for spec in specs:
         hash_mode=getattr(spec,"hash_mode","fast")
-        if hash_mode=="canonical":
-            from nodefield.representation.canonical_support import HashModeSupportEstimator
-            cls=HashModeSupportEstimator
-        else:
-            cls=FeasibilityEstimatorFeatureCannotExist
-        children.append(cls(decomposition_function=spec.operator,nbits=spec.nbits,
-            parallel=workers>1,backend="loky",n_jobs=workers))
+        children.append(FeasibilityEstimatorFeatureCannotExist(
+            decomposition_function=spec.operator, nbits=spec.nbits, hash_mode=hash_mode,
+            min_support=getattr(spec,"min_support",1), parallel=workers>1,backend="loky",n_jobs=workers))
     # Fit on already transformed graphs, then install the identical transform
     # for prediction. This prevents double transformation during accumulation.
     estimator = StructuralFeasibilityEstimator(children, parallel=workers > 1,
                                                estimator_names=[spec.name for spec in specs])
+    from abstractgraph_ml.feasibility import label_attribute_is_present
     index = defaultdict(list)
+    cached = []
     stream = iter(graphs)
-    forbidden = None
     count = fitted_count = 0
+
+    def accumulate(batch, weights=None):
+        nonlocal fitted_count
+        if not batch:
+            return
+        for child in children:
+            child.partial_fit(batch, sample_weight=weights)
+        fitted_count += len(batch)
+
     with parallel_config(backend="loky", inner_max_num_threads=1), tqdm(
             total=total if total is not None else length_hint(stream) or None,
             desc="Fit structural feasibility", unit="graph", disable=not verbose) as progress:
@@ -78,27 +89,36 @@ def fit_graph_support(graphs, decompositions, *, graph_transform=None,
             selected = []
             for graph in batch:
                 graph = graph if graph_transform is None else graph_transform(graph)
+                if not label_attribute_is_present(graph):
+                    continue
                 if deduplicate_unlabeled and graph.number_of_edges()-len(graph)+nx.number_connected_components(graph) <= 1:
                     key = (len(graph), graph.number_of_edges(), topology_hash(graph))
                     bucket = index[key]
-                    if any(nx.is_isomorphic(graph, old) for old in bucket):
-                        continue
-                    bucket.append(graph)
+                    found = next((entry for entry in bucket if nx.is_isomorphic(graph, entry[0])), None)
+                    if found is not None:
+                        found[1] += 1
+                    else:
+                        entry = [graph, 1]
+                        bucket.append(entry)
+                        cached.append(entry)
+                    continue
                 selected.append(graph)
-            if selected:
-                estimator.fit(selected)
-                current = [c.cannot_exist_features_vec.copy() for c in estimator.feasibility_estimators]
-                forbidden = current if forbidden is None else [a & b for a, b in zip(forbidden, current)]
-                fitted_count += len(selected)
+            accumulate(selected)
             count += len(batch)
             progress.update(len(batch))
             if verbose:
-                progress.set_postfix(structures=fitted_count)
-    if forbidden is None:
-        raise ValueError("No training graphs for feasibility")
-    for child, support in zip(estimator.feasibility_estimators, forbidden):
-        child.cannot_exist_features_vec = support
-        child.seen_feature_labels = set(np.flatnonzero(~support))
+                progress.set_postfix(structures=fitted_count + len(cached))
+        # Cached isomorphic graphs still represent repeated observations. The
+        # compressed multiplicities preserve exact graph-level counts.
+        with tqdm(total=len(cached), desc="Fit cached structural support", unit="graph",
+                  disable=not verbose or not cached, leave=False) as cached_progress:
+            for start in range(0,len(cached),batch_size):
+                entries = cached[start:start+batch_size]
+                accumulate([g for g,_ in entries], [w for _,w in entries])
+                cached_progress.update(len(entries))
+    if not fitted_count:
+        raise ValueError("No labeled training graphs for feasibility")
+    for child in children:
         child.n_jobs = 1
         child.backend = "threading"
     estimator.graph_transform = graph_transform

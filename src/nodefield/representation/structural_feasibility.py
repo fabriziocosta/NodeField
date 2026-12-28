@@ -135,7 +135,7 @@ class StructuralFeasibilityEstimator:
             child = feasibility_estimator
             if child.cannot_exist_features_vec is None:
                 raise ValueError("Fit feasibility before predicting")
-            label = graph_hash_label_function_factory(nbits=child.nbits)
+            label = graph_hash_label_function_factory(nbits=child.nbits,hash_mode=getattr(child,"hash_mode","fast"))
             result = []
             for graph in selected_graphs:
                 abstract = AbstractGraph(graph=graph, label_function=label)
@@ -146,6 +146,55 @@ class StructuralFeasibilityEstimator:
                     abstract, child.cannot_exist_features_vec, label, graph_presence=True))
             return np.asarray(result,dtype=bool)
         return np.asarray(feasibility_estimator.predict(selected_graphs))
+
+    def set_min_support(self, thresholds):
+        """Change minimum support globally or by decomposition name, without fitting."""
+        from collections.abc import Mapping
+        from numbers import Integral
+        if isinstance(thresholds, Mapping):
+            unknown = set(thresholds) - set(self.estimator_names)
+            if unknown:
+                raise ValueError(f"Unknown feasibility decompositions: {sorted(unknown)}")
+            updates = [(c,thresholds[name]) for name,c in zip(self.estimator_names,self.feasibility_estimators)
+                       if name in thresholds]
+        else:
+            updates = [(c,thresholds) for c in self.feasibility_estimators]
+        # Validate the complete update before modifying any estimator.
+        for child, threshold in updates:
+            if (isinstance(threshold,(bool,np.bool_)) or not isinstance(threshold,Integral)
+                    or not 1 <= threshold <= np.iinfo(np.int64).max):
+                raise ValueError("min_support must be a positive integer")
+            if not callable(getattr(child,"set_min_support",None)):
+                raise TypeError("Estimator does not support minimum graph support")
+            if (threshold != 1 and child.cannot_exist_features_vec is not None
+                    and getattr(child,"feature_support_counts_",None) is None):
+                raise ValueError("Refit legacy feasibility estimators before raising support thresholds")
+        for child,threshold in updates:
+            child.set_min_support(threshold)
+        return self
+
+    def support_deficits(self, graphs, estimator_mask=None, *, normalize=False):
+        """One graph-level support-deficit column per active decomposition."""
+        graphs = self._prepare(graphs)
+        selected = self._selected_estimators(estimator_mask)
+        if not selected:
+            return np.zeros((len(graphs),0),float)
+        with self._temporary_child_serial_execution():
+            return np.column_stack([child.support_deficit(graphs,normalize=normalize)
+                                    for _,_,child in selected])
+
+    def support_deficit(self, graphs, estimator_mask=None, *, normalize=False):
+        return self.support_deficits(graphs,estimator_mask,normalize=normalize).sum(axis=1)
+
+    def node_support_deficits(self, graphs, estimator_mask=None, *, normalize=False):
+        """Allocate exact deficits to nodes for repair guidance."""
+        graphs = self._prepare(graphs)
+        selected = self._selected_estimators(estimator_mask)
+        result = [np.zeros((len(g),len(selected)),float) for g in graphs]
+        for col,(_,_,child) in enumerate(selected):
+            for matrix,values in zip(result,child.node_support_deficits(graphs,normalize=normalize),strict=True):
+                matrix[:,col] = values
+        return result
 
     def set_parallel(self, parallel):
         for feasibility_estimator in self.feasibility_estimators:

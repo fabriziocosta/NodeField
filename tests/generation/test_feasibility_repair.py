@@ -293,3 +293,16 @@ def test_repair_and_refinement_move_families_independent():
     assert result.repaired == 1 and result.refinement_evaluations == 0
     with pytest.raises(ValueError, match="edge move"):
         GenerationSettings(repair_moves=("add",))
+
+
+def test_support_deficit_guidance_prioritizes_and_rechecks_boolean_gate():
+    model = model_with_star()
+    class GradedSupport(Support):
+        def node_support_deficits(self, graphs, *, normalize=False):
+            return [np.asarray(r,dtype=float)*.5 for r in self.node_violations(graphs)]
+    model.domain_adapter.feasibility_estimator=GradedSupport()
+    model.settings=PipelineSettings(generation=GenerationSettings(repair_guidance="support"))
+    result=model.generate_samples([1.],n_samples=1,max_attempts=1,use_feasibility=True,
+                                  feasibility_repair_budget=16,seed=5)
+    assert result.repaired==1
+    assert model.domain_adapter.feasibility_estimator.predict([result.candidates[0].graph])[0]

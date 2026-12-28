@@ -608,3 +608,41 @@ pooling currently uses fast node hashing; choose `pooling="counts"` with
 `hash_mode="canonical"` if full canonical graph-fragment hashing is desired.
 
 For the independent training and inference switches, see [component ablation](06_ablation.md).
+
+### Minimum fragment support and graded repair
+
+The shared AbstractGraph-ML feature feasibility estimator counts the number
+of training graph observations containing each nonzero feature bucket. A
+`FeasibilityDecomposition` accepts `min_support=1` by default; choose a
+higher positive integer for a typicality prior. Hash collisions are still
+possible; canonical hashing and joint-fragment decompositions can encode
+more specific structural constraints.
+
+For a model whose feasibility has been fitted with graph support counts:
+
+```python
+from dataclasses import replace
+
+# Change a fitted model's gate without refitting or re-vectorizing the corpus.
+model.feasibility_estimator.set_min_support(5)
+# Or select a threshold per named decomposition.
+model.feasibility_estimator.set_min_support({"valence": 5, "cycle_composition": 2})
+
+# Independently select graded, node-local support-deficit repair guidance.
+model.settings = replace(model.settings, generation=replace(
+    model.settings.generation, repair_guidance="support"))
+samples = model.generate_samples(condition, n_samples=12, max_attempts=120,
+    use_feasibility=True, feasibility_repair_budget=96)
+```
+
+The ordinary `gate`, `count` and `local` guidance modes are unchanged;
+`support` weights rare and unseen features by their normalized support
+shortfall and still requires the Boolean gate to pass before returning
+a candidate. `support_deficits` and `node_support_deficits` expose the
+measured graph and node contributions. Increasing the threshold is not
+a chemical validity guarantee, and can reject legitimate rare molecules.
+The estimator fits by bounded batches; optional unlabeled isomorphism
+caching compresses repeated observations with their integer multiplicities
+so the support counts remain exactly the same with caching enabled.
+Existing Boolean-only checkpoints retain threshold-1 behavior but need
+a support refit before a higher threshold or deficit guidance can be used.

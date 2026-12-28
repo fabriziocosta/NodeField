@@ -79,3 +79,30 @@ def test_fit_feasibility_shows_exact_corpus_limit(cap, expected, capsys):
     assert estimator.training_count == expected
     captured = capsys.readouterr()
     assert f"{expected}/{expected}" in captured.err
+
+
+def test_cached_incremental_support_preserves_graph_observation_counts():
+    from nodefield.representation.graph_support import (
+        FeasibilityDecomposition, fit_graph_support, unlabeled_graph)
+    from abstractgraph.operators import cycle, neighborhood
+    graphs = [labeled(nx.cycle_graph(5)), labeled(nx.path_graph(6)),
+              labeled(nx.relabel_nodes(nx.cycle_graph(5), lambda n: n+10))]
+    specs = [FeasibilityDecomposition("rings",cycle(),nbits=10,hash_mode="canonical",min_support=2),
+             FeasibilityDecomposition("local",neighborhood(radius=1),nbits=10,min_support=2)]
+    kw = dict(graph_transform=unlabeled_graph,workers=1,batch_size=1)
+    cached = fit_graph_support(graphs,specs,deduplicate_unlabeled=True,**kw)
+    plain = fit_graph_support(graphs,specs,deduplicate_unlabeled=False,**kw)
+    assert cached.fitted_structure_count == 2 and plain.fitted_structure_count == 3
+    for a,b in zip(cached.feasibility_estimators,plain.feasibility_estimators):
+        assert a.n_training_graphs_ == 3
+        np.testing.assert_array_equal(a.feature_support_counts_,b.feature_support_counts_)
+    np.testing.assert_array_equal(cached.predict(graphs),plain.predict(graphs))
+    local=cached.node_support_deficits(graphs,normalize=True)
+    np.testing.assert_allclose(np.stack([r.sum(0) for r in local]),cached.support_deficits(graphs,normalize=True))
+    cached.set_min_support({"rings":1,"local":1})
+    assert cached.predict(graphs).all()
+    with pytest.raises(ValueError):
+        cached.set_min_support({"rings":3, "local":0})
+    assert cached.feasibility_estimators[0].min_support==1
+    cached.set_min_support(4)
+    assert not cached.predict(graphs).any()

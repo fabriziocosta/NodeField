@@ -22,6 +22,7 @@ class FeasibilityGuidance:
     gate: Boolean-only expansion (one infeasible starting parent is allowed).
     count: rank all hard-valid candidates by fidelity plus normalized violations.
     local: same ranking and evaluation budget; prioritize edits at violating nodes.
+    support: prioritize normalized support deficits, not just violation counts.
     """
     mode: str = "local"
     weight: float = 0.5
@@ -35,8 +36,8 @@ class FeasibilityGuidance:
         from nodefield.reconstruction.neighborhood import validate_edge_moves
         if self.edge_moves is not None:
             object.__setattr__(self, "edge_moves", validate_edge_moves(self.edge_moves))
-        if self.mode not in ("gate", "count", "local"):
-            raise ValueError("Feasibility guidance mode must be gate, count or local")
+        if self.mode not in ("gate", "count", "local", "support"):
+            raise ValueError("Feasibility guidance mode must be gate, count, local or support")
         if not math.isfinite(self.weight) or self.weight <= 0:
             raise ValueError("Feasibility weight must be finite and positive")
         if not math.isfinite(self.max_fidelity_degradation) or self.max_fidelity_degradation < 0:
@@ -67,8 +68,13 @@ def _cost(fidelity, violations, size, guidance):
 
 def assess_candidates(model, q, candidates, guidance, fidelity, *, use_feasibility=True):
     """Evaluate actual graphs; return their original graph-order node errors."""
-    local = (model.ensure_feasibility().node_violations([c.graph for c in candidates])
-             if use_feasibility else [np.zeros(len(c.graph)) for c in candidates])
+    if use_feasibility:
+        estimator = model.ensure_feasibility()
+        graphs = [c.graph for c in candidates]
+        local = (estimator.node_support_deficits(graphs, normalize=True) if guidance.mode == "support"
+                 else estimator.node_violations(graphs))
+    else:
+        local = [np.zeros(len(c.graph)) for c in candidates]
     errors = np.asarray(fidelity(candidates), dtype=float)
     if errors.shape != (len(candidates),) or not np.isfinite(errors).all():
         raise ValueError("Fidelity must return finite errors for every actual candidate")
@@ -109,7 +115,7 @@ class _PrioritizedStates:
         return float(np.sum(self.errors[changed])) / max(1., float(changed.sum()) ** .5)
 
     def next_state(self):
-        focused = (self.guidance.mode == "local" and self.errors.any()
+        focused = (self.guidance.mode in ("local", "support") and self.errors.any()
                    and hasattr(self.stream, "labels") and hasattr(self.stream, "adjacency"))
         width = self.guidance.lookahead if focused else 1
         while len(self.buffer) < width:
