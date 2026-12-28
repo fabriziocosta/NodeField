@@ -17,23 +17,35 @@ from .reconstruction_supervision import saved_split
 from .reporting import read_manifest
 
 
-def study(output, *, train_limit=4096, queries=32, thresholds=(1,2,5,10,20),
-          repair_queries=6, repair_budget=24):
+def study(output, *, train_limit=4096, queries=32, thresholds=(1,2,3,5,10,20),
+          repair_queries=6, repair_budget=24, support_model=None):
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
-    run=latest("molecular");manifest=read_manifest(run)
-    model=NodeField.load(run,device="cpu")
-    model.domain_adapter.workers=4
-    train=saved_split(manifest,split="train",limit=train_limit)
+    if support_model is None:
+        run=latest("molecular")
+        manifest=read_manifest(run)
+        model=NodeField.load(run,device="cpu")
+        train=saved_split(manifest,split="train",limit=train_limit)
+        print("Fit support on",len(train),"training graphs",flush=True)
+        start=perf_counter()
+        model.domain_adapter.workers=4
+        model.fit_feasibility(train,batch_size=512,verbose=1)
+        train_count=len(train)
+        fit_seconds=perf_counter()-start
+        model.save(output/"support_model.pkl")
+    else:
+        source=Path(support_model)
+        original=json.loads((source.parent/"protocol.json").read_text())
+        run=Path(original["source"])
+        manifest=read_manifest(run)
+        model=NodeField.load(source,device="cpu")
+        train_count=original["train_count"]
+        fit_seconds=original["fit_seconds"]
     refs=heldout_references(manifest,limit=queries,seed=28611)
     q=model.domain_adapter.conditions(refs)
     true_graphs=model.domain_adapter.graphs(refs)
-    print("Fit support on",len(train),"training graphs",flush=True)
-    start=perf_counter()
-    model.fit_feasibility(train,batch_size=512,verbose=1)
     estimator=model.feasibility_estimator
-    model.save(output/"support_model.pkl")
-    config=dict(train_count=len(train),test_queries=len(refs),thresholds=list(thresholds),
-                source=str(run),fit_seconds=perf_counter()-start,repair_queries=repair_queries,
+    config=dict(train_count=train_count,test_queries=len(refs),thresholds=list(thresholds),
+                source=str(run),fit_seconds=fit_seconds,repair_queries=repair_queries,
                 repair_budget=repair_budget,seed=28611,raw_samples_per_query=4)
     (output/"protocol.json").write_text(json.dumps(config,indent=2))
     print("Generate a common raw candidate pool",flush=True)
@@ -88,5 +100,7 @@ if __name__=="__main__":
     parser.add_argument("--queries",type=int,default=32)
     parser.add_argument("--repair-queries",type=int,default=6)
     parser.add_argument("--repair-budget",type=int,default=24)
+    parser.add_argument("--thresholds",type=int,nargs="+",default=(1,2,3,5,10,20))
+    parser.add_argument("--support-model")
     a=parser.parse_args();study(a.output,train_limit=a.train_limit,queries=a.queries,
-                                repair_queries=a.repair_queries,repair_budget=a.repair_budget)
+                                repair_queries=a.repair_queries,repair_budget=a.repair_budget,thresholds=a.thresholds,support_model=a.support_model)
