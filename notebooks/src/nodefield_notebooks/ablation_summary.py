@@ -115,7 +115,7 @@ def pooled_inference(root):
         qs=pd.concat([q for q,_ in cohorts.values()],ignore_index=True)
         d=pd.concat([d for _,d in cohorts.values()],ignore_index=True)
         b=pd.concat([d for _,d in full.values()],ignore_index=True)
-        if qs.query.duplicated().any():
+        if qs["query"].duplicated().any():
             raise ValueError(f"Overlapping query cohorts for {domain}/{arm}")
         metric=metric_column(domain)
         best=_best(d,metric)
