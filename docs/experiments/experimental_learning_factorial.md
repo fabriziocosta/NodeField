@@ -254,3 +254,89 @@ pairs, mean gain .04233; best validation step 200. All final arms
 decoded 256 graphs, four distinct typed graphs per query and no exact
 typed recovery. Total wall-clock 33.08 minutes. The wider decoder alone,
 like the wider field alone, does not solve the fidelity problem.
+
+### Independent training-seed confirmation: 4,096 molecules
+
+Seed 28711 uses the original data partition and held-out query/draw seeds,
+but a separately initialized and trained model. This tests repeatability
+across training seeds, not an independent scaffold cohort.
+
+| Field feasibility | Decoder | Mean relative L2 | Best-of-4 | Raw support | RDKit valid | Violations | Training (s) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Off | Unchanged | .5316 | .4938 | 2.73% | 26.56% | 66.54 | 244 |
+| Off | Preference | .5240 | .4863 | 1.56% | 27.34% | 67.45 | 694 |
+| Off | Matched imitation | .5246 | .4866 | 1.56% | 16.41% | 78.69 | 253 |
+| On | Unchanged | .5281 | .4929 | 1.17% | 26.56% | 66.70 | 256 |
+| On | Preference | .5243 | .4866 | 1.95% | 23.83% | 69.38 | 623 |
+| On | Matched imitation | .5224 | .4862 | 1.17% | 14.45% | 75.03 | 265 |
+
+All 256 raw draws per final arm decoded, with four distinct typed graphs
+per query and no exact typed recovery. Verified pairs 285/384 and 291/384
+with mean gain .04781 and .04361; both selected validation-best step zero.
+The run completed in 30.64 minutes. The result repeats the advantage
+over matched imitation: f=0 −11.24 [−15.63,−6.66] violations and
++10.94 pp [5.86,16.02] validity; f=1 −5.65 [−10.20,−.88] violations
+and +9.38 pp [3.91,14.84] validity. Best errors differ by only −.0003
+[−.0057,.0050] and +.0005 [−.0054,.0063].
+
+Relative to unchanged, preference improves best error by −.0076
+[−.0135,−.0019] and −.0063 [−.0115,−.0011], about 1–1.5%, but
+violations change +.92 [−3.13,5.02] and +2.68 [−1.66,7.01]. RDKit
+validity changes +.78 pp [−4.30,6.25] and −2.73 pp [−9.38,3.52].
+Again the larger structural gain is relative to extra imitation, not
+unchanged. The unchanged decoder with feasibility learning on/off changes
+best error −.0010 [−.0066,.0047], violations +.16 [−6.56,6.81],
+raw support −1.56 pp [−3.12,−.39], validity 0 pp [−7.03,7.42].
+
+## Final conclusions after the four-hour extension
+
+All planned extension runs completed successfully: the 16,384-molecule
+rung, the 4,096+12,288 artificial rung, two isolated capacity pilots,
+and the independent 4,096-molecule training seed. Across the original
+and extension windows there are 48 factorial arm evaluations and eight
+capacity pilot evaluations (including anchor controls); all primary
+per-draw metrics are finite. Aggregate tables preserve a separate rung
+and seed identifier; the capacity comparisons are kept apart.
+
+1. **Verified preferences are useful but not a universal improvement.**
+   Relative to matched extra imitation, the molecular structural advantage
+   recurs across all three scales and the new seed. Relative to the
+   unchanged adapted decoder it is far weaker: the best molecular
+   conditioning gain is roughly 2% at 16K (and validity +2.83 pp).
+   None meets the predefined 5% best-error or 5 pp validity margins
+   against unchanged. At the doubled artificial size the 5.3% best
+   error improvement relative to unchanged is the first promising
+   result, but the interval spans smaller gains and there is no new
+   independent artificial seed. The stage is expensive, and the
+   validation-best model frequently occurs before preference updates.
+2. **Interleaved field feasibility learning is not justified by the
+   current objective.** The artificial case worsens across both dataset
+   sizes, with the doubled unchanged comparison still 12% worse best
+   error and 32% more violations. Molecular results remain mixed and
+   below practical margins; neither the larger cohort nor new seed
+   resolves this. Keep the feasibility estimator and its decoder repair
+   distinct from this problematic field-training loss.
+3. **Increasing width is not the solution at the tested size.** Doubling
+   either field width or decoder width (without widening the other)
+   does not improve held-out conditioning meaningfully at 4K. These
+   are exploratory fixed-update capacity pilots, not a claim that
+   capacity can never help. The widened models consume more training
+   compute and may need a different optimization schedule.
+4. **A more useful next experiment is to improve the learning signal,
+   not blindly double again.** Compare the selected checkpoint against
+   the unchanged decoder, weight preferences jointly by observed
+   conditioning and feasibility, compare local rather than global
+   feasibility credit assignment, and use a wall-clock-matched control.
+   A 32K molecular and 8K-pristine artificial rung were not launched:
+   extrapolating from the completed 16K and 4K-pristine runtimes shows
+   neither could finish by 18:50. There is no defensible scaling-law
+   exponent from these non-independent size/budget changes.
+
+No default switches were changed by this experiment. The data support
+keeping feasibility learning and decoder preferences separately selectable
+for ablation, rather than equating their use with a guaranteed gain.
+
+- [Factorial arm metrics, including seed 28711](experimental_learning_factorial_arms.csv)
+- [All factorial paired contrasts](experimental_learning_factorial_contrasts.csv)
+- [Isolated capacity metrics](experimental_learning_capacity_arms.csv)
+- [Isolated capacity paired contrasts](experimental_learning_capacity_contrasts.csv)
