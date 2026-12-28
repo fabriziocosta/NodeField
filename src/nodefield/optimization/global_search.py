@@ -82,6 +82,8 @@ def _global_sample(model, space, pool, archive, count, cap, rng, batch_size):
             seed=int(rng.integers(2**31 - 1)),
             use_feasibility=False,
             deduplicate=False,
+            feasibility_repair_budget=0,
+            conditioning_refinement_budget=0,
         )
         used = int(np.sum(result.attempts))
         if not 0 <= used <= len(q) or len(result.candidates) != len(q):

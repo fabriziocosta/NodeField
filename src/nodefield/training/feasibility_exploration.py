@@ -29,8 +29,12 @@ class FeasibilityGuidance:
     lookahead: int = 12
     random_fraction: float = 0.25
     parents: int = 3
+    edge_moves: tuple[str, ...] | None = None
 
     def __post_init__(self):
+        from nodefield.reconstruction.neighborhood import validate_edge_moves
+        if self.edge_moves is not None:
+            object.__setattr__(self, "edge_moves", validate_edge_moves(self.edge_moves))
         if self.mode not in ("gate", "count", "local"):
             raise ValueError("Feasibility guidance mode must be gate, count or local")
         if not math.isfinite(self.weight) or self.weight <= 0:
@@ -61,10 +65,10 @@ def _cost(fidelity, violations, size, guidance):
     return float(fidelity + guidance.weight * violations / max(1, size))
 
 
-def assess_candidates(model, q, candidates, guidance, fidelity):
+def assess_candidates(model, q, candidates, guidance, fidelity, *, use_feasibility=True):
     """Evaluate actual graphs; return their original graph-order node errors."""
-    estimator = model.ensure_feasibility()
-    local = estimator.node_violations([c.graph for c in candidates])
+    local = (model.ensure_feasibility().node_violations([c.graph for c in candidates])
+             if use_feasibility else [np.zeros(len(c.graph)) for c in candidates])
     errors = np.asarray(fidelity(candidates), dtype=float)
     if errors.shape != (len(candidates),) or not np.isfinite(errors).all():
         raise ValueError("Fidelity must return finite errors for every actual candidate")
@@ -124,7 +128,7 @@ class _PrioritizedStates:
 
 def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelity,
                         candidate_filter=None, batch_size=8, stop_on_feasible=False,
-                        search_space=None, improve_only=False):
+                        search_space=None, improve_only=False, use_feasibility=True):
     """Compare gate/count/local policies under the same scored-candidate budget.
 
     Candidates are ordered with the first decoded draw as the baseline.
@@ -141,7 +145,7 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
     proposal = start.proposal
     opt = OptimizationSettings(strategy="local", variable_nodes=False,
                                variable_edges=False, min_nodes=proposal.node_count,
-                               max_nodes=proposal.node_count)
+                               max_nodes=proposal.node_count, edge_moves=guidance.edge_moves)
     from nodefield.optimization.spaces import LabelledGraphSpace
     factory = getattr(model.domain_adapter, "optimization_space", None)
     seeds = [c.graph for c in candidates]
@@ -157,17 +161,19 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
     else:
         space = factory(model, seeds, opt) if callable(factory) else LabelledGraphSpace(model, seeds, opt)
     seen, archive = set(), []
-    estimator = model.ensure_feasibility()
+    estimator = model.ensure_feasibility() if use_feasibility else None
+    def feasible_graph(graph):
+        return estimator is None or estimator.predict([graph])[0]
     # Learned support is soft during exploration. Any separately supplied
     # Boolean domain filter retains its hard-screening role.
     hard_filter = (candidate_filter if getattr(candidate_filter, "__self__", None) is not estimator
                    else None)
 
     def add(candidates, keys, parent_errors=None):
-        rows = assess_candidates(model, q, candidates, guidance, fidelity)
+        rows = assess_candidates(model, q, candidates, guidance, fidelity, use_feasibility=use_feasibility)
         for i, (c, key, (f, v, errors, cost)) in enumerate(zip(candidates, keys, rows)):
             if improve_only and parent_errors is not None and (
-                    f >= parent_errors[i] or v != 0 or not estimator.predict([c.graph])[0]):
+                    f >= parent_errors[i] or v != 0 or not feasible_graph(c.graph)):
                 continue
             archive.append(_Observation(key, c, f, v, errors, cost))
 
@@ -243,7 +249,7 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
         if stop_on_feasible and any(
                 r.violations == 0
                 and r.fidelity <= initial.fidelity + guidance.max_fidelity_degradation
-                and estimator.predict([r.candidate.graph])[0]
+                and feasible_graph(r.candidate.graph)
                 and model._accepted([r.candidate], candidate_filter)[0]
                 for r in archive[-len(pending):]):
             break
@@ -255,7 +261,7 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
                       key=lambda r: r.fidelity)
     selected = None
     for r in feasible:
-        if (estimator.predict([r.candidate.graph])[0]
+        if (feasible_graph(r.candidate.graph)
                 and model._accepted([r.candidate], candidate_filter)[0]):
             selected = r
             break

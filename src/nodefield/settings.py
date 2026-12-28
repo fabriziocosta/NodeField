@@ -25,6 +25,7 @@ class TrainingSettings:
     rollout_steps: int = 2
     rollout_context_weight: float = 0.0
     endpoint_rematch: bool = False
+    project_context: bool = True
 
     def __post_init__(self):
         if self.patience is not None and self.patience < 1:
@@ -43,8 +44,9 @@ class TrainingSettings:
                 or isinstance(self.rollout_steps, bool) or not isinstance(self.rollout_steps, int)
                 or self.rollout_steps < 1):
             raise ValueError("Invalid differentiable rollout supervision settings")
-        if not isinstance(self.endpoint_rematch,bool):
-            raise ValueError("endpoint_rematch must be boolean")
+        for name in ("endpoint_rematch", "project_context"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be boolean")
         if isinstance(self.feasibility_learning, dict):
             object.__setattr__(self, "feasibility_learning",
                                FeasibilityLearningSettings(**self.feasibility_learning))
@@ -63,10 +65,24 @@ class GenerationSettings:
     deduplicate: bool = False
     feasibility_repair_budget: int = 0
     conditioning_refinement_budget: int = 0
+    correct_context: bool = True
+    rank_candidates: bool = True
+    repair_guidance: str = "local"
+    repair_moves: tuple[str, ...] | None = None
+    refinement_moves: tuple[str, ...] | None = None
 
     def __post_init__(self):
         if self.draws < 1 or self.latent_noise < 0:
             raise ValueError("Invalid generation budget")
+        for name in ("correct_context", "rank_candidates"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be boolean")
+        if self.repair_guidance not in ("gate", "count", "local"):
+            raise ValueError("repair_guidance must be gate, count or local")
+        from nodefield.reconstruction.neighborhood import validate_edge_moves
+        for name in ("repair_moves", "refinement_moves"):
+            if getattr(self, name) is not None:
+                object.__setattr__(self, name, validate_edge_moves(getattr(self, name)))
         for name in ("feasibility_repair_budget", "conditioning_refinement_budget"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:

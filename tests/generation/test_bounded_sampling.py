@@ -153,3 +153,15 @@ def test_population_deduplicates_globally_and_reports_failed_slots():
     assert any(c is None for c in result.candidates)
     assert all(a<=5 for a in result.attempts)
     assert int(result.attempts.sum())==len(observed)
+
+
+def test_candidate_ranking_is_independently_switchable():
+    from dataclasses import replace
+    field, _ = toy_field(draws=4)
+    field.scorer = lambda q, candidates: -np.array([c.graph.graph["id"] for c in candidates])
+    assert field.generate([[1.,2.]], seed=3)[0].graph.graph["id"] == 3
+    field, _ = toy_field(draws=4)
+    field.scorer = lambda *args: (_ for _ in ()).throw(AssertionError("ranking was disabled"))
+    field.settings = replace(field.settings, generation=replace(field.settings.generation, rank_candidates=False))
+    assert field.generate([[1.,2.]], seed=3)[0].graph.graph["id"] == 1
+    assert field.generate_samples([1.,2.],n_samples=1,max_attempts=4).candidates

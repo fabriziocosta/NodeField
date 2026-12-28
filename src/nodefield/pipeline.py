@@ -184,7 +184,7 @@ class NodeField:
                 inventory_counts=plan.inventory,
                 edge_inventory_counts=getattr(plan, "edge_inventory", None),
                 additive_goal=plan.additive_goal,
-                context_reconstruction=self.context,
+                context_reconstruction=self.context if self.settings.generation.correct_context else "none",
                 context_target=plan.reverse_target,
                 head_transform=self.head_transform,
                 device=str(self.device),

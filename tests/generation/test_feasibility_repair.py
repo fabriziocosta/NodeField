@@ -245,8 +245,11 @@ def test_conditioning_refinement_retains_feasible_original_and_counts_rejected_e
     assert 0 < result.refinement_evaluations <= 2
     assert result.candidates[0].graph.degree(0) == 3
     assert model.feasibility_estimator.predict([result.candidates[0].graph])[0]
-    with pytest.raises(ValueError, match="use_feasibility=True"):
-        model.generate_samples([1.], n_samples=1, conditioning_refinement_budget=1, use_feasibility=False)
+    # Disabling the gate must not disable condition-only refinement.
+    unconstrained = model.generate_samples([1.], n_samples=1, max_attempts=1,
+        conditioning_refinement_budget=16, use_feasibility=False, seed=5)
+    assert unconstrained.refined == 1
+    assert not model.feasibility_estimator.predict([unconstrained.candidates[0].graph])[0]
     with pytest.raises(ValueError, match="conditioning_refinement_budget"):
         model.generate_samples([1.], n_samples=1, conditioning_refinement_budget=-1, use_feasibility=True)
 
@@ -278,3 +281,15 @@ def test_refinement_cannot_collapse_selected_unique_graphs(monkeypatch):
                                      deduplicator=IsomorphicGraphDeduplicator())
     assert retained == [star, better]
     assert repair.refinement_attempted == 2 and repair.refined == 0
+
+
+def test_repair_and_refinement_move_families_independent():
+    from dataclasses import replace
+    model = model_with_star()
+    model.settings = replace(model.settings, generation=GenerationSettings(repair_moves=("relocate",),refinement_moves=()))
+    model.scorer = lambda q, candidates: np.zeros(len(candidates))
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1, use_feasibility=True,
+        feasibility_repair_budget=16, conditioning_refinement_budget=8,seed=5)
+    assert result.repaired == 1 and result.refinement_evaluations == 0
+    with pytest.raises(ValueError, match="edge move"):
+        GenerationSettings(repair_moves=("add",))

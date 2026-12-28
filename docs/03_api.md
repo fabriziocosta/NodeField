@@ -197,9 +197,10 @@ condition discrepancy after each edit; only strictly improving, Boolean-feasible
 children can become new search parents. Unsupported or non-improving alternatives
 still consume the scored-edit budget. Hard inventories and connectivity are
 preserved; if no improvement is found or a refinement would duplicate another
-selected graph, the original sample is retained. Both budgets require
-`use_feasibility=True`; the refinement budget defaults to zero in the core API
-and to 24 in the generation notebooks when feasibility is enabled.
+selected graph, the original sample is retained. Repair requires `use_feasibility=True`. Conditioning refinement is independent:
+when feasibility is disabled it still preserves connectivity and hard inventories,
+but does not consult the feasibility estimator. The refinement budget defaults to
+zero in the core API; the notebooks expose the independent REFINE_CONDITIONING switch.
 No retraining is needed. `generate`, `generate_samples`, and
 `generate_population_samples` support the same option. Result statistics
 separately report `refinement_attempted`, `refined`,
@@ -605,3 +606,5 @@ the same decomposition. The default artificial observer uses this pooling,
 which is permutation invariant and does not pass through node SVD. Moment
 pooling currently uses fast node hashing; choose `pooling="counts"` with
 `hash_mode="canonical"` if full canonical graph-fragment hashing is desired.
+
+For the independent training and inference switches, see [component ablation](06_ablation.md).

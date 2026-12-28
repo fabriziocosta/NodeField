@@ -9,6 +9,7 @@ Read the numbered documents in order, or jump to the one relevant to your work.
 | [03 · API](03_api.md) | The public interfaces, configuration and usage. |
 | [04 · Experimental learning](04_experimental_learning.md) | Learning by imitation and from independently evaluated experiments. |
 | [05 · Optimization](05_optimization.md) | Finding better graphs under a scalar oracle and a finite evaluation budget. |
+| [06 · Component ablation](06_ablation.md) | Independent switches and a matched experimental protocol. |
 
 For executable usage, start with the [five maintained notebooks](../notebooks/README.md).
 The default workflow is a joint regression anchor, conditional equivariant

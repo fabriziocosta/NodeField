@@ -41,11 +41,15 @@ class OptimizationSettings:
     min_nodes: int | None = None
     max_nodes: int | None = None
     node_move_fraction: float = 0.35
+    edge_moves: tuple[str, ...] | None = None
 
     def __post_init__(self):
         for name in ("filter_seeds", "variable_nodes", "variable_edges", "adaptive_screening"):
             if not isinstance(getattr(self, name), (bool, np.bool_)):
                 raise TypeError(f"{name} must be Boolean")
+        from nodefield.reconstruction.neighborhood import validate_edge_moves
+        if self.edge_moves is not None:
+            object.__setattr__(self, "edge_moves", validate_edge_moves(self.edge_moves, variable_edges=self.variable_edges))
         if self.surrogate not in ("generic", "cosine_distance", "cosine_similarity"):
             raise ValueError("Select generic, cosine_distance or cosine_similarity surrogate")
         if self.strategy not in ("adaptive", "local", "global"):

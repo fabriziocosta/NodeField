@@ -49,7 +49,7 @@ def sampled_head_batches(model,batches,*,seed=914,verbose=0):
         draws=predict_joint_nodes(model.backbone,raw,b.node_counts.numpy(),b.edge_counts.numpy().astype(int),
             condition_scale=scale,inventory_counts=b.inventory.numpy().astype(int),
             additive_goal=None if b.goal is None else b.goal.numpy(),
-            context_reconstruction=model.context,context_target=None if b.reverse_target is None else b.reverse_target.numpy(),
+            context_reconstruction=model.context if model.settings.generation.correct_context else "none",context_target=None if b.reverse_target is None else b.reverse_target.numpy(),
             device=str(model.device),draw_seed=seed+i,latent_noise=model.settings.generation.latent_noise,
             draw_dropout=model.settings.generation.draw_dropout)
         z=torch.zeros_like(b.nodes)

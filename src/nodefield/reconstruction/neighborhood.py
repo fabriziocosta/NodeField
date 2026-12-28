@@ -78,7 +78,23 @@ def _pair_at(index, count):
     return lo, lo + 1 + index - prefix
 
 
-def exhaustive_edge_moves(adjacency, rng, *, labels=(1, 2, 3), variable_edges=False):
+EDGE_MOVE_FAMILIES = ("relocate", "swap", "swap_labels", "relabel")
+VARIABLE_EDGE_MOVE_FAMILIES = (*EDGE_MOVE_FAMILIES, "add", "remove")
+
+
+def validate_edge_moves(families, *, variable_edges=False):
+    available = VARIABLE_EDGE_MOVE_FAMILIES if variable_edges else EDGE_MOVE_FAMILIES
+    if families is None:
+        return available
+    if isinstance(families, str):
+        raise ValueError("edge moves must be a sequence of family names")
+    families = tuple(families)
+    if len(set(families)) != len(families) or not set(families).issubset(available):
+        raise ValueError(f"Select distinct edge move families from {available}")
+    return families
+
+
+def exhaustive_edge_moves(adjacency, rng, *, labels=(1, 2, 3), variable_edges=False, families=None):
     """Enumerate every original mixed edge move once per family.
 
     Randomize index streams, not adjacency matrices. Interleave families so
@@ -143,9 +159,8 @@ def exhaustive_edge_moves(adjacency, rng, *, labels=(1, 2, 3), variable_edges=Fa
         for index in _random_indices(m, rng):
             yield EdgeMove((edges[int(index)],), ())
 
-    streams = [iter(x) for x in (relocate(), swap(), swap_labels(), relabel())]
-    if variable_edges:
-        streams.extend([iter(add()), iter(remove())])
+    factories = dict(relocate=relocate, swap=swap, swap_labels=swap_labels, relabel=relabel, add=add, remove=remove)
+    streams = [iter(factories[name]()) for name in validate_edge_moves(families, variable_edges=variable_edges)]
     while streams:
         active = []
         for stream in streams:
@@ -250,7 +265,8 @@ class TypedNeighborhood:
         self.settings = settings
         self.edge_stream = iter(
             exhaustive_edge_moves(
-                self.adjacency, rng, labels=edge_labels, variable_edges=settings.variable_edges
+                self.adjacency, rng, labels=edge_labels, variable_edges=settings.variable_edges,
+                families=getattr(settings, "edge_moves", None)
             )
         )
         self.node_stream = (

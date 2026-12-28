@@ -559,12 +559,12 @@ Once a candidate passes support, a separate optional search uses the same
 generic edits to minimize the discrepancy between the requested condition
 and the condition recomputed on the actual edited graph. This also applies
 to initially feasible graphs, not only repaired ones. Each new search parent
-must strictly improve its parent's discrepancy and pass Boolean support.
+must strictly improve its parent's discrepancy and pass Boolean support when enabled.
 The independent budget counts examined graphs, including rejected edits.
 It operates only on selected outputs rather than every oversampled proposal;
 the original is retained when no improvement is found or when the edited
 graph would duplicate another output. The maintained generation notebooks
-provide 24 scored edits per selected graph when feasibility is enabled;
+expose an independent 24-edit refinement budget and on/off switch;
 the core API defaults to zero for explicit cost control. No neural weights
 or feasibility estimates change.
 
@@ -938,3 +938,5 @@ replaced by the graph-level MLP. The graph observer is fitted on a bounded
 training-only sample and is stored in the model checkpoint. It may later be
 refitted from independently measured actual graph/condition pairs. It is not
 an independent oracle merely because it sees an actual decoded graph.
+
+For the independent component controls and matched study design, see [component ablation](06_ablation.md).

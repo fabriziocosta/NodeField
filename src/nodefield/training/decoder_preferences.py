@@ -32,6 +32,8 @@ class DecoderPreferenceSettings:
     temperature: float = .1
     trust_weight: float = 1.
     learning_rate: float = 2e-4
+    guard_feasibility: bool = True
+    context_directions: bool = True
 
     def __post_init__(self):
         for name in ("steps", "max_examples", "validation_examples"):
@@ -40,7 +42,12 @@ class DecoderPreferenceSettings:
                 raise ValueError(f"{name} must be a positive integer")
         if not self.radii or any(not math.isfinite(r) or r <= 0 for r in self.radii):
             raise ValueError("Preference radii must be positive and finite")
-        for name in ("gradient_ratio", "temperature", "trust_weight", "learning_rate"):
+        for name in ("guard_feasibility", "context_directions"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be Boolean")
+        if not math.isfinite(self.trust_weight) or self.trust_weight < 0:
+            raise ValueError("trust_weight must be finite and nonnegative")
+        for name in ("gradient_ratio", "temperature", "learning_rate"):
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} must be positive and finite")
@@ -96,7 +103,7 @@ def _packets(model, batch, nodes, raw, plan):
             for i, k in enumerate(n)]
 
 
-def _measure(model, candidates, raw, error):
+def _measure(model, candidates, raw, error, *, guard_feasibility=True):
     distances = np.full(len(candidates), np.inf)
     violations = np.full(len(candidates), np.inf)
     indices = [i for i, c in enumerate(candidates) if c is not None]
@@ -106,7 +113,7 @@ def _measure(model, candidates, raw, error):
         if values.shape != (len(graphs),) or not np.isfinite(values).all() or (values < 0).any():
             raise ValueError("condition_error must return one finite nonnegative error per graph")
         distances[indices] = values
-        estimator = model.feasibility_estimator
+        estimator = model.feasibility_estimator if guard_feasibility else None
         counts = (np.zeros(len(graphs)) if estimator is None else
                   np.asarray(estimator.number_of_violations(graphs), dtype=float))
         if counts.shape != (len(graphs),) or not np.isfinite(counts).all() or (counts < 0).any():
@@ -153,7 +160,7 @@ def _collect(model, real, aligned, error, config, seed, verbose):
     from tqdm.auto import tqdm
     rng = torch.Generator(device="cpu").manual_seed(seed)
     rows = []
-    with FeasibilityRepair.resolve(model, 0, None, seed) as decoder:
+    with FeasibilityRepair.resolve(model, 0, None, seed, refinement_budget=0) as decoder:
         for r, s in tqdm(zip(real, aligned), total=len(real), desc="Decode / score experimental alternatives",
                          unit="batch", disable=not verbose):
             raw = _raw(model, r)
@@ -163,7 +170,7 @@ def _collect(model, real, aligned, error, config, seed, verbose):
             # Eight candidate perturbations at default radii. Use both signs
             # of the learned correction and independent random directions.
             states = [z]
-            if model.context is not None and model.context.mode != "sum" and b.reverse_target is not None:
+            if config.context_directions and model.context is not None and model.context.mode != "sum" and b.reverse_target is not None:
                 with torch.enable_grad():
                     x = z.detach().requires_grad_(True)
                     pred = model.context.predict(x, mask, target_dim=b.reverse_target.shape[-1])
@@ -184,7 +191,7 @@ def _collect(model, real, aligned, error, config, seed, verbose):
                           _unit_rms(torch.randn(z.shape, generator=rng).to(z), mask))
             candidates = decoder.decode_many([p for state in states
                                               for p in _packets(model, b, state, raw, plan)])
-            distances, violations = _measure(model, candidates, raw, error)
+            distances, violations = _measure(model, candidates, raw, error, guard_feasibility=config.guard_feasibility)
             count = len(raw)
             eligible = np.isfinite(distances) & (violations <= violations[0])
             best = np.where(eligible, distances, np.inf).argmin(axis=0)
@@ -237,15 +244,15 @@ def _balanced_weight(base, auxiliary, params, ratio):
 
 
 @torch.no_grad()
-def _validate(model, real, aligned, error, seed):
+def _validate(model, real, aligned, error, seed, *, guard_feasibility=True):
     distances, violations = [], []
     model.head.eval()
-    with FeasibilityRepair.resolve(model,0,None,seed) as decoder:
+    with FeasibilityRepair.resolve(model,0,None,seed,refinement_budget=0) as decoder:
         for r, s in zip(real,aligned):
             raw = _raw(model,r)
             b = s.to(model.device)
             candidates = decoder.decode_many(_packets(model,b,b.nodes,raw,_plan(model,raw,r)))
-            d,v = _measure(model,candidates,raw,error)
+            d,v = _measure(model,candidates,raw,error,guard_feasibility=guard_feasibility)
             distances.extend(d[0])
             violations.extend(v[0])
     d,v = np.asarray(distances),np.asarray(violations)
@@ -293,7 +300,7 @@ def fit_decoder_preferences(self, batches, *, settings=None, condition_error=Non
         if validation_batches is not None:
             val = _bounded_batches(validation_batches,cfg.validation_examples)
             valign = sampled_head_batches(self,val,seed=seed+100003,verbose=verbose)
-            baseline = _validate(self,val,valign,error,seed)
+            baseline = _validate(self,val,valign,error,seed,guard_feasibility=cfg.guard_feasibility)
             validation = (val,valign,baseline)
         stopper = EarlyStopping(self.settings.training.patience,self.settings.training.min_delta)
         def metric(measured):
@@ -354,7 +361,7 @@ def fit_decoder_preferences(self, batches, *, settings=None, condition_error=Non
                        verified_pairs=int((gains>0).sum()), mean_verified_gain=float(mean))
             history.append(row)
             if validation is not None and (step%self.settings.training.validation_interval==0 or step==cfg.steps):
-                measured = _validate(self,*validation[:2],error,seed)
+                measured = _validate(self,*validation[:2],error,seed,guard_feasibility=cfg.guard_feasibility)
                 score = metric(measured)
                 stopped = stopper.observe(self.head,score,step)
                 row.update(validation_loss=score,best_step=stopper.best_step,
@@ -384,12 +391,14 @@ def fit_decoder(self, batches, *, steps=400, generated_fraction=.5,
                 validation_batches=None, seed=None, verbose=0):
     """Default post-field decoder refinement: refresh, then verified preferences.
 
-    Pass preference_settings=None to disable the second stage. For opaque
+    Pass steps=0 to disable adaptation independently, or preference_settings=None to disable preferences. For opaque
     conditions without an independent oracle, only the refresh stage runs.
     """
+    if isinstance(steps, bool) or not isinstance(steps, Integral) or steps < 0:
+        raise ValueError("Decoder adaptation steps must be a nonnegative integer")
     history = self.fit_head_on_samples(batches,steps=steps,generated_fraction=generated_fraction,
         max_examples=max_examples,sample_refresh_interval=sample_refresh_interval,
-        seed=seed,validation_batches=validation_batches,verbose=verbose)
+        seed=seed,validation_batches=validation_batches,verbose=verbose) if steps else []
     history = [{**row,"stage":"mixed_head"} for row in history]
     if preference_settings is not None:
         if _verifier(self,condition_error) is not None:

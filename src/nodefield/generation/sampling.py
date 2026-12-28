@@ -9,7 +9,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
     candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility)
     q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
     settings = self.settings.generation
-    if settings.draws > 1 and self.scorer is None:
+    if settings.draws > 1 and settings.rank_candidates and self.scorer is None:
         raise ValueError("Multiple draws require an explicit candidate scorer")
     from nodefield.generation.feasibility_repair import FeasibilityRepair
     repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter,
@@ -35,8 +35,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
         if not pool:
             output.append(None)
             continue
-        scores = self._score(condition, pool)
-        i = int(np.argmin(scores))
+        i = int(np.argmin(self._score(condition, pool))) if settings.rank_candidates else 0
         output.extend(repair.refine_selected(condition, [pool[i]]))
     return output
 
@@ -111,8 +110,11 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
                     duplicates += len(accepted) - len(kept)
                     accepted = [by_id[id(g)] for g in kept]
             if len(accepted) > missing:
-                order = np.argsort(self._score(q[0], accepted), kind="stable")[:missing]
-                accepted = [accepted[i] for i in order]
+                if settings.rank_candidates:
+                    order = np.argsort(self._score(q[0], accepted), kind="stable")[:missing]
+                    accepted = [accepted[i] for i in order]
+                else:
+                    accepted = accepted[:missing]
             accepted = repair.refine_selected(q[0], accepted, deduplicator=deduplicator, previous=result)
             result.extend(accepted)
             progress.update(count)
@@ -191,7 +193,7 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
                 duplicates += len(pool)-len(kept)
                 pool = [by_id[id(g)] for g in kept]
             if pool:
-                chosen = pool[int(np.argmin(self._score(q[i], pool)))] if len(pool)>1 else pool[0]
+                chosen = pool[int(np.argmin(self._score(q[i], pool)))] if len(pool)>1 and settings.rank_candidates else pool[0]
                 result[i] = repair.refine_selected(q[i], [chosen], deduplicator=deduper,
                     previous=[c for c in result if c is not None])[0]
     return PopulationSampleResult(tuple(result), attempts, decoded, feasible, duplicates, *repair.counts)

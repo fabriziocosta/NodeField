@@ -129,7 +129,9 @@ class GraphAdapter:
                  feasibility_decompositions=(), feasibility_unlabeled=False,
                  feasibility_cache_unlabeled=False, workers=1,
                  evaluator=None, condition_repair=None, projection_factory=None,
-                 graph_condition_regressor=None, graph_condition_fit_limit=4096):
+                 graph_condition_regressor=None, graph_condition_fit_limit=4096,
+                 decoder_strategy="milp", decoder_degree_weight=.5, decoder_edge_screening=True,
+                 decoder_typed_odds=True):
         if node_representation not in ("nsppk", "abstract"):
             raise ValueError("Choose node_representation='nsppk' or 'abstract'")
         if node_representation == "abstract" and node_transformer is None:
@@ -168,7 +170,9 @@ class GraphAdapter:
             graph_condition_regressor = GraphConditionRegressor.from_node_transformer(node_transformer, workers=workers)
         self.graph_condition_regressor = graph_condition_regressor
         self.feasibility_estimator = None
-        self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels)
+        self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels,
+            strategy=decoder_strategy, degree_weight=decoder_degree_weight,
+            edge_screening=decoder_edge_screening, typed_odds=decoder_typed_odds)
 
     def graphs(self, examples):
         return [self.to_graph(x) for x in examples]
@@ -310,7 +314,7 @@ class GraphAdapter:
         fitted.training_count = len(q)
         self.plan = GraphRequestPlanner(fitted, self.supplied_counts,
                                         self._sum_goal if self.context_mode == "sum" else None)
-        self.decoder = GenericTypedDecoder(node_labels=self.node_labels, edge_labels=self.edge_labels,
+        self.decoder = replace(self.decoder,
             enforce_node_inventory=self.learn_node_inventory and (fitted.stable_node_inventory if self.enforce_node_inventory is None else self.enforce_node_inventory),
             enforce_edge_inventory=self.learn_edge_inventory and (fitted.stable_edge_inventory if self.enforce_edge_inventory is None else self.enforce_edge_inventory))
         return self.plan

@@ -37,3 +37,24 @@ def test_confident_large_graph_is_screened_without_losing_edges_or_connectivity(
     assert diag["candidate_pairs"] < diag["full_pairs"]//4
     assert nx.is_connected(nx.from_numpy_array(actual))
     assert np.all((actual>0).sum(1)==2)
+
+
+def test_greedy_head_ablation_never_calls_milp_and_preserves_types(monkeypatch):
+    from nodefield.reconstruction import connected_milp
+    from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
+    from nodefield.contracts import NodeProposal
+    def forbidden(*args, **kwargs):
+        raise AssertionError("MILP disabled")
+    monkeypatch.setattr(connected_milp,"solve_connected_milp", forbidden)
+    n=4
+    p=np.zeros((n,n,3))
+    p[...,0]=.9
+    p[...,2]=.1
+    for u,v in nx.path_graph(n).edges():
+        p[u,v]=p[v,u]=[.01,.01,.98]
+    proposal=NodeProposal(np.zeros((n,2)),np.ones((n,1)),np.full(n,2.),p,n,3,np.array([1.]),np.array([n]))
+    decoder=GenericTypedDecoder(strategy="greedy",node_labels=("C",),edge_labels=("single","double"))
+    c=decoder(proposal)
+    assert c.diagnostics["milp_calls"] == 0
+    assert nx.is_connected(c.graph) and c.graph.number_of_edges()==3
+    assert all(d["label"] == "double" for _,_,d in c.graph.edges(data=True))

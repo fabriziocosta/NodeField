@@ -15,10 +15,10 @@ from nodefield.training.feasibility_exploration import FeasibilityGuidance, guid
 
 class _RepairModel:
     """Process-local CPU view: exclude the neural field and graph head."""
-    def __init__(self, model):
+    def __init__(self, model, use_support):
         self.decoder = model.decoder
         self.domain_adapter = None
-        self.feasibility_estimator = model.ensure_feasibility()
+        self.feasibility_estimator = model.ensure_feasibility() if use_support else None
         # Serialize only the actual scorer (including its fitted reverse map),
         # retaining its feedback terms exactly instead of recreating a closure.
         # map_location moves any accelerator tensors in the scorer to CPU.
@@ -62,13 +62,15 @@ class _RepairModel:
 _worker_repair = None
 
 
-def _initialize_repair_worker(model, budget, refinement_budget):
+def _initialize_repair_worker(model, budget, refinement_budget, guidance, refinement_moves):
     global _worker_repair
     import torch
     torch.set_num_threads(1)
     from threadpoolctl import threadpool_limits
     threadpool_limits(1)
-    _worker_repair = FeasibilityRepair(model, budget, model.ensure_feasibility().predict, 0, refinement_budget=refinement_budget)
+    estimator = model.ensure_feasibility()
+    _worker_repair = FeasibilityRepair(model, budget, estimator.predict if estimator is not None else None, 0,
+        refinement_budget=refinement_budget, guidance=guidance, refinement_moves=refinement_moves)
 
 
 def _recover_worker(condition, candidate, seed):
@@ -84,11 +86,15 @@ def _refine_worker(condition, candidate, seed):
 
 
 class FeasibilityRepair:
-    def __init__(self, model, budget, candidate_filter, seed, verbose=0, workers=1, refinement_budget=0):
+    def __init__(self, model, budget, candidate_filter, seed, verbose=0, workers=1, refinement_budget=0, guidance=None, refinement_moves=None):
         self.model = model
         self.budget = budget
         self.refinement_budget = refinement_budget
         self.filter = candidate_filter
+        self.guidance = guidance or FeasibilityGuidance()
+        self.refinement_moves = refinement_moves
+        estimator = getattr(model, "feasibility_estimator", None)
+        self.use_support = estimator is not None and getattr(candidate_filter, "__self__", None) is estimator
         self.verbose = verbose
         self.workers = workers
         self._parallel = None
@@ -96,7 +102,7 @@ class FeasibilityRepair:
         self.attempted = self.repaired = self.evaluations = self.edits = 0
         self.refinement_rng = np.random.default_rng(np.random.SeedSequence([seed, 1]))
         self.refinement_attempted = self.refined = self.refinement_evaluations = self.refinement_edits = 0
-        if budget or refinement_budget:
+        if budget:
             if candidate_filter is None:
                 raise ValueError("Feasibility repair requires use_feasibility=True")
             estimator = model.ensure_feasibility()
@@ -104,8 +110,8 @@ class FeasibilityRepair:
                 raise ValueError("Feasibility repair requires use_feasibility=True")
             if not callable(getattr(estimator, "node_violations", None)):
                 raise ValueError("Feasibility repair requires node-local violation counts")
-            if model.scorer is None:
-                raise ValueError("Feasibility repair requires a condition scorer")
+        if (budget or refinement_budget) and model.scorer is None:
+            raise ValueError("Graph repair/refinement requires a condition scorer")
 
     @classmethod
     def resolve(cls, model, budget, candidate_filter, seed, verbose=0, workers=None, refinement_budget=None):
@@ -121,7 +127,10 @@ class FeasibilityRepair:
             workers = min(4, getattr(getattr(model, "domain_adapter", None), "workers", 1))
         if isinstance(workers, bool) or not isinstance(workers, Integral) or workers < 1:
             raise ValueError("repair_workers must be a positive integer")
-        return cls(model, int(budget), candidate_filter, seed, verbose, int(workers), int(refinement_budget))
+        return cls(model, int(budget), candidate_filter, seed, verbose, int(workers), int(refinement_budget),
+                   FeasibilityGuidance(mode=model.settings.generation.repair_guidance,
+                                       edge_moves=model.settings.generation.repair_moves),
+                   model.settings.generation.refinement_moves)
 
     def __enter__(self):
         return self
@@ -180,7 +189,7 @@ class FeasibilityRepair:
         """One independent bounded repair; return candidate and measured work."""
         model = self.model
         initial, final, accepted, _, scored, attempts = guided_graph_search(
-            model, condition, [candidate], guidance=FeasibilityGuidance(),
+            model, condition, [candidate], guidance=self.guidance,
             budget=self.budget, seed=seed,
             fidelity=lambda candidates: model._score(condition, candidates),
             candidate_filter=self._inventory_filter(candidate), stop_on_feasible=True,
@@ -198,12 +207,18 @@ class FeasibilityRepair:
     def _refine(self, condition, candidate, seed):
         """Explore feasible edits and retain only a strict fidelity improvement."""
         model = self.model
+        inventory = self._inventory_filter(candidate)
+        def gate(graphs):
+            passed = inventory(graphs)
+            if self.filter is not None and not self.use_support:
+                passed &= self.filter(graphs)
+            return passed
         initial, final, accepted, _, scored, attempts = guided_graph_search(
             model, condition, [candidate],
-            guidance=FeasibilityGuidance(mode="gate", max_fidelity_degradation=0.),
+            guidance=FeasibilityGuidance(mode="gate", max_fidelity_degradation=0., edge_moves=self.refinement_moves),
             budget=self.refinement_budget, seed=seed,
             fidelity=lambda candidates: model._score(condition, candidates),
-            candidate_filter=self._inventory_filter(candidate), improve_only=True,
+            candidate_filter=gate, improve_only=True, use_feasibility=self.use_support,
         )
         fixed = None
         if accepted and final.fidelity < initial.fidelity and self.keep([final.candidate])[0]:
@@ -264,7 +279,7 @@ class FeasibilityRepair:
             # CPU reverse-map evaluation can differ slightly from the accelerator.
             # Recheck the same hard gate and fidelity ceiling in the parent.
             scores = self.model._score(condition, [original, fixed])
-            if not self.keep([fixed])[0] or scores[1] > scores[0] + FeasibilityGuidance().max_fidelity_degradation:
+            if not self.keep([fixed])[0] or scores[1] > scores[0] + self.guidance.max_fidelity_degradation:
                 return None
         self.repaired += 1
         return fixed
@@ -278,7 +293,8 @@ class FeasibilityRepair:
         from nodefield.reconstruction.typed_reconstruction import GenericTypedDecoder
         from nodefield.reconstruction.pipeline_feedback import ReembeddingScorer
         scorer = self.model.scorer
-        return (self.workers > 1 and type(self.model.decoder) is GenericTypedDecoder
+        return (self.workers > 1 and (self.filter is None or self.use_support)
+                and type(self.model.decoder) is GenericTypedDecoder
                 and type(self.model.domain_adapter) is GraphAdapter
                 and type(scorer) is ReembeddingScorer
                 and all(callback is None or getattr(callback, "__self__", None) is self.model.domain_adapter
@@ -290,7 +306,7 @@ class FeasibilityRepair:
             # Dedicated pool: decoder/feature joblib calls must not replace it.
             self._parallel = ProcessPoolExecutor(max_workers=self.workers,
                 initializer=_initialize_repair_worker,
-                initargs=(_RepairModel(self.model), self.budget, self.refinement_budget))
+                initargs=(_RepairModel(self.model, self.use_support), self.budget, self.refinement_budget, self.guidance, self.refinement_moves))
         return self._parallel
 
     def _recover_wave(self, condition, candidates):

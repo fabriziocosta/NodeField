@@ -62,3 +62,15 @@ def test_preference_settings_validate():
         DecoderPreferenceSettings(steps=0)
     with pytest.raises(ValueError):
         DecoderPreferenceSettings(radii=(0.,))
+
+
+def test_preference_stage_can_run_without_decoder_adaptation():
+    from types import SimpleNamespace
+    from nodefield.training.decoder_preferences import fit_decoder
+    def forbidden(*args, **kwargs):
+        raise AssertionError("adaptation disabled")
+    model = SimpleNamespace(fit_head_on_samples=forbidden,
+        fit_decoder_preferences=lambda *args,**kwargs: [{"stage":"decoder_preference","step":1}])
+    assert fit_decoder(model, lambda: iter(()), steps=0,
+        condition_error=lambda q,graphs: np.zeros(len(graphs))) == [{"stage":"decoder_preference","step":1}]
+    assert fit_decoder(model, lambda: iter(()), steps=0,preference_settings=None) == []

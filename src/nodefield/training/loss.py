@@ -35,7 +35,7 @@ def joint_training_loss(
     mode = (
         context_mode_override
         if context_mode_override is not None
-        else (None if context is None else context.mode)
+        else ("none" if not settings.project_context else (None if context is None else context.mode))
     )
     flow_match = getattr(backbone, "flow_match", None)
     if callable(flow_match):

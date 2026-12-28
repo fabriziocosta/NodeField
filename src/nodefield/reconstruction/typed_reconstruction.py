@@ -49,8 +49,14 @@ def solve_generic(
     pair_groups=None,
     pair_counts=None,
     edge_screening=True,
+    strategy="milp",
+    typed_odds=None,
 ):
     """Connected fixed-count typed graph selected from learned probabilities."""
+    if strategy not in ("milp", "greedy"):
+        raise ValueError("Choose milp or greedy decoder")
+    if strategy == "greedy" and pair_counts is not None:
+        raise ValueError("Greedy decoder cannot enforce pair counts")
     prob = np.asarray(prob, float)
     n = len(prob)
     i, j = np.triu_indices(n, 1)
@@ -71,11 +77,19 @@ def solve_generic(
     edge_p = 1 - p[:, 0]
     degree = np.clip(np.asarray(degree, float), 1, n - 1)
     # Learned existence and most likely label both contribute to cost.
-    odds = np.log(np.maximum(p[np.arange(m), best] if typed else edge_p, 1e-8)) - np.log(
+    odds = np.log(np.maximum(p[np.arange(m), best] if (typed if typed_odds is None else typed_odds) else edge_p, 1e-8)) - np.log(
         np.maximum(p[:, 0], 1e-8)
     )
     if not typed:
         best = np.ones_like(best)
+    if strategy == "greedy":
+        matrix = np.zeros((n,n))
+        matrix[i,j] = matrix[j,i] = edge_p
+        a = connected_probability_initialization(matrix, int(e)).astype(np.int8)
+        a[i,j] *= best.astype(np.int8)
+        a[j,i] = a[i,j]
+        return a, dict(milp_calls=0, fallback=False, decoder_strategy="greedy",
+                       full_pairs=m, candidate_pairs=m)
     # Keep full pair arrays for the connected fallback. On small graphs the
     # screening overhead rarely pays off. Exact typed pair inventories use
     # the unrestricted model because the simple incumbent ignores them.
@@ -171,6 +185,19 @@ class GenericTypedDecoder:
     enforce_edge_inventory: bool = True
     node_labels: tuple | None = None
     edge_labels: tuple | None = None
+    strategy: str = "milp"
+    degree_weight: float = 0.5
+    edge_screening: bool = True
+    typed_odds: bool = True
+
+    def __post_init__(self):
+        if self.strategy not in ("milp", "greedy"):
+            raise ValueError("Choose milp or greedy decoder")
+        if not np.isfinite(self.degree_weight) or self.degree_weight < 0:
+            raise ValueError("degree_weight must be finite and nonnegative")
+        if not isinstance(self.edge_screening, bool) or not isinstance(self.typed_odds, bool):
+            raise ValueError("Decoder switches must be Boolean")
+
     @staticmethod
     def _assign_types(prob, counts):
         """MAP assignment of types under an optional exact count inventory."""
@@ -193,7 +220,9 @@ class GenericTypedDecoder:
             proposal.edge_probabilities,
             proposal.degrees,
             proposal.edge_count,
-            time_limit=self.time_limit,
+            time_limit=self.time_limit, degree_weight=self.degree_weight,
+            edge_screening=self.edge_screening, strategy=self.strategy,
+            typed_odds=self.typed_odds,
         )
         edge_inventory = getattr(proposal, "edge_inventory", None)
         if self.enforce_edge_inventory and edge_inventory is not None:
