@@ -645,3 +645,53 @@ caching compresses repeated observations with their integer multiplicities
 so the support counts remain exactly the same with caching enabled.
 Existing Boolean-only checkpoints retain threshold-1 behavior but need
 a support refit before a higher threshold or deficit guidance can be used.
+
+## Optional component-based training augmentation
+
+The AbstractGraph ecosystem's conditional assembler can recombine existing
+mapped base subgraphs under an interpretation-graph scaffold. This is a
+preparation-stage augmentation, not a replacement for NodeField, an
+experimentally learned preference, or a rule that the original condition is
+unchanged. Install the optional `augmentation` dependency to use the assembler.
+
+```python
+from nodefield import GraphAugmentationSettings, NSPPKCondition, augment_graphs
+from abstractgraph.operators import add, compose, cycle, intersection_edges, name, tree
+
+decomposition = compose(
+    intersection_edges(),
+    add(compose(name("cycle"), cycle()), compose(name("tree"), tree())),
+)
+observer = NSPPKCondition().fit(real_training_graphs)
+# The support estimator must be fitted only on the original real training graphs.
+# train_partition is an optional predicate representing the existing split rule.
+result = augment_graphs(
+    real_training_graphs,
+    decomposition_function=decomposition,
+    condition_provider=observer,
+    feasibility_estimator=real_training_support,
+    partition_accepts=train_partition,
+    settings=GraphAugmentationSettings(
+        augmentation_factor=10,   # ten additional accepted graphs per original
+        max_total_attempts=4096,
+        min_nodes=15, max_nodes=30,
+    ),
+)
+augmented_training_graphs = real_training_graphs + result.graphs
+print(result.accepted, result.requested, result.achieved_factor)
+```
+
+The requested count is a target, not a guarantee: component assembly,
+connectivity, exact graph deduplication, structural support and train-partition
+membership are checked with a bounded attempt budget. The original corpus is
+retained. The measured `result.conditions` correspond to the accepted graphs
+in order. A condition provider must be observable and fitted without
+held-out data; an opaque metadata label or learned inverse prediction cannot
+supply this supervision. For a fair small-data experiment, fit the
+representation/planner and feasibility estimator on the same real training
+graphs for each arm, then compare real-only repeated batches against
+real-plus-generated batches with equal optimizer updates.
+
+The default factor is zero (disabled). The generated graphs are synthetic
+training examples, not new empirical observations, so do not count them as
+additional independent evidence when fitting feasibility support.
