@@ -69,19 +69,24 @@ INFERENCE_ARMS = [
 ]
 
 
-def inference_study(out, deadline, *, device, queries=8):
+def inference_study(out, deadline, *, device, queries=8, query_offset=0,
+                    domains=("molecular","artificial"), arms=None):
     mol=latest("molecular"); mm=read_manifest(mol)
     quality=Path(".artifacts/experiments/graph_condition/quality_generator_additive_40k")
     am={"dataset":json.loads((quality/"protocol.json").read_text())["split"]}
     sources=[("molecular",mol,mm),("artificial",quality/"quality_mixed"/"model.pkl",am)]
     for domain,path,manifest in sources:
+        if domain not in domains: continue
         if perf_counter()>deadline: return
         model=NodeField.load(path,device=device)
-        refs=heldout_references(manifest,limit=queries,seed=28401)
+        refs=heldout_references(manifest,limit=queries+query_offset,seed=28401)[query_offset:]
+        if len(refs)!=queries:
+            raise ValueError(f"Expected {queries} held-out references after offset {query_offset}, got {len(refs)}")
         q=model.domain_adapter.conditions(refs)
         graphs=model.domain_adapter.graphs(refs)
         g0=model.settings.generation; d0=model.decoder
         for arm,overrides in INFERENCE_ARMS:
+            if arms is not None and arm not in arms: continue
             dest=out/"inference"/domain/arm
             if (dest/"complete.json").exists(): continue
             if perf_counter()>deadline: return
@@ -101,16 +106,22 @@ def inference_study(out, deadline, *, device, queries=8):
             for i,condition in enumerate(q):
                 t=perf_counter()
                 r=model.generate_samples(condition,n_samples=2,max_attempts=6,proposal_draws=3,batch_size=6,
-                    seed=28401+i,use_feasibility=gate,deduplicate=deduplicate,
+                    seed=28401+query_offset+i,use_feasibility=gate,deduplicate=deduplicate,
                     feasibility_repair_budget=repair,conditioning_refinement_budget=refine,repair_workers=1)
                 elapsed=perf_counter()-t
-                summaries.append(dict(query=i,elapsed=elapsed,**r.statistics))
+                # Independently measure exact distinct returns even with deduplication off.
+                unique=[]
+                for c in r.candidates:
+                    if not any(nx.is_isomorphic(c.graph,g,node_match=lambda a,b:a["label"]==b["label"],
+                                                edge_match=lambda a,b:a["label"]==b["label"]) for g in unique):
+                        unique.append(c.graph)
+                summaries.append(dict(query=i,elapsed=elapsed,distinct_returned=len(unique),**r.statistics))
                 for draw,c in enumerate(r.candidates):
                     rows.append(dict(query=i,draw=draw,**support_measure(model,condition,c,graphs[i])))
                 pd.DataFrame(summaries).to_csv(dest/"queries.csv",index=False)
                 pd.DataFrame(rows).to_csv(dest/"draws.csv",index=False)
             write_json(dest/"complete.json",dict(domain=domain,arm=arm,queries=len(q),overrides=overrides,
-                      repair=repair,refine=refine))
+                      repair=repair,refine=refine,seed=28401+query_offset,query_offset=query_offset))
             print("DONE",domain,arm,flush=True)
         del model
 
@@ -246,6 +257,9 @@ def main():
     p.add_argument("--device",default="mps");p.add_argument("--queries",type=int,default=8)
     p.add_argument("--phase",choices=("all","inference","training"),default="all")
     p.add_argument("--seed",type=int,default=28403)
+    p.add_argument("--query-offset",type=int,default=0)
+    p.add_argument("--inference-domains",nargs="+",choices=("molecular","artificial"),default=("molecular","artificial"))
+    p.add_argument("--inference-arms",nargs="+",choices=tuple(name for name,_ in INFERENCE_ARMS))
     p.add_argument("--domains",nargs="+",choices=("molecular","artificial","artificial_clean"),default=("molecular","artificial","artificial_clean"))
     p.add_argument("--arms",nargs="+",choices=TRAIN_ARMS,default=TRAIN_ARMS)
     args=p.parse_args();out=Path(args.output);out.mkdir(parents=True,exist_ok=True)
@@ -259,7 +273,7 @@ def main():
             training_study(out,deadline,device=args.device,seed=args.seed,domains=domains,arms=args.arms)
             if "artificial_clean" in args.domains:
                 training_study(out,deadline,device=args.device,seed=args.seed,domains=("artificial_clean",),arms=("full",))
-        if args.phase in ("all","inference"):inference_study(out,deadline,device=args.device,queries=args.queries)
+        if args.phase in ("all","inference"):inference_study(out,deadline,device=args.device,queries=args.queries,query_offset=args.query_offset,domains=args.inference_domains,arms=args.inference_arms)
         write_json(out/"finished.json",dict(status="complete_or_deadline",phase=args.phase))
     except BaseException:
         write_json(out/"failed.json",dict(traceback=traceback.format_exc()))

@@ -64,7 +64,7 @@ def summarize(root):
                        fill_rate=float(qs.returned.sum()/qs.requested.sum()),
                        scored_edits=int(qs.repair_evaluations.sum()+qs.refinement_evaluations.sum()),
                        attempts=int(qs.attempts.sum()),refined=int(qs.refined.sum()),
-                       scorer_error=_mean(draws,"error"))
+                       scorer_error=_mean(draws,"error"),distinct_returned=int(qs.distinct_returned.sum()) if "distinct_returned" in qs else np.nan)
         else:
             div=_csv(folder/"diversity.csv")
             row.update(seconds=meta["training_seconds"],mean_distinct=_mean(div,"unique_typed"))
@@ -79,7 +79,7 @@ def summarize(root):
     # Pareto frontier for inference in error, wall time, fill and actual support.
     frame["pareto"]=False
     inf=frame[frame.phase=="inference"]
-    for _,group in inf.groupby("domain"):
+    for _,group in inf.groupby(["domain","seed"]):
         values=group[["best_error","seconds","fill_rate","support_rate"]].to_numpy()
         values[:,2:]*=-1
         for j,ix in enumerate(group.index):
@@ -111,7 +111,7 @@ def report(frame):
     for (phase,domain),g in frame.groupby(["phase","domain"],sort=False):
         blocks.append(f"## {phase.capitalize()}: {domain}")
         cols=["seed","arm","queries","draws","best_error","mean_error","support_rate","independent_validity","exact_typed","seconds","paired_queries","delta_best","ci_low","ci_high"]
-        if phase=="inference":cols=["arm","queries","returned","fill_rate","coverage","best_error","support_rate","independent_validity","scored_edits","seconds","paired_queries","delta_best","ci_low","ci_high","pareto"]
+        if phase=="inference":cols=["seed","arm","queries","returned","distinct_returned","fill_rate","coverage","best_error","support_rate","independent_validity","scored_edits","seconds","paired_queries","delta_best","ci_low","ci_high","pareto"]
         elif "mean_distinct" in g:cols.insert(9,"mean_distinct")
         blocks.append(markdown_table(g,cols))
     return "\n\n".join(blocks)+"\n"
