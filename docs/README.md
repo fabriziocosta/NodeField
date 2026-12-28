@@ -26,6 +26,7 @@ flow, and sampled-node graph-head adaptation.
 - [Unlabeled shortest-path unions](experiments/shortest_path_unions.md)
 - [Conditioning fidelity and decoder synchronization](experiments/conditioning_fidelity.md)
 - [Artificial graph quality augmentation](experiments/quality_scaling.md)
+- [Component ablation](experiments/component_ablation.md)
 
 For historical evidence, protocols and measured results, see [experiments](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/docs/experiments/README.md).
 Historical notebooks and their original outputs are in the [notebook archive](https://github.com/fabriziocosta/NodeField/blob/pre-clean-break-20261226/notebooks/archive/README.md).
