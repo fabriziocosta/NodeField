@@ -4,7 +4,7 @@ import numpy as np
 from nodefield.contracts import GraphCandidate, SampleResult, PopulationSampleResult
 
 def generate(self, conditions, *, seed=None, candidate_filter=None,
-             use_feasibility=None, feasibility_repair_budget=None) -> list[GraphCandidate | None]:
+             use_feasibility=None, feasibility_repair_budget=None, conditioning_refinement_budget=None) -> list[GraphCandidate | None]:
     """Decode, select and refine exactly one candidate per request."""
     candidate_filter = self._resolve_candidate_filter(candidate_filter, use_feasibility)
     q = np.atleast_2d(np.asarray(conditions, dtype=np.float32))
@@ -13,7 +13,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
         raise ValueError("Multiple draws require an explicit candidate scorer")
     from nodefield.generation.feasibility_repair import FeasibilityRepair
     repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter,
-                                       settings.seed if seed is None else seed, workers=1)
+                                       settings.seed if seed is None else seed, workers=1, refinement_budget=conditioning_refinement_budget)
     candidates = [[] for _ in q]
     for draw in range(settings.draws):
         proposals = self.propose(
@@ -37,7 +37,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
             continue
         scores = self._score(condition, pool)
         i = int(np.argmin(scores))
-        output.append(pool[i])
+        output.extend(repair.refine_selected(condition, [pool[i]]))
     return output
 
 
@@ -45,7 +45,7 @@ def generate(self, conditions, *, seed=None, candidate_filter=None,
 def generate_samples(self, condition, *, n_samples, max_attempts=None,
                      candidate_filter=None, deduplicator=None, use_feasibility=None,
                      deduplicate=None, seed=None, batch_size=64, proposal_draws=None,
-                     feasibility_repair_budget=None, repair_workers=None, verbose=0) -> SampleResult:
+                     feasibility_repair_budget=None, conditioning_refinement_budget=None, repair_workers=None, verbose=0) -> SampleResult:
     """Generate accepted samples for one condition, with a strict proposal cap.
 
     proposal_draws optionally overrides the oversampling multiplier per
@@ -55,6 +55,8 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
     With feasibility_repair_budget > 0, rejected decoded graphs may be
     repaired using measured node-local violations before resampling.
     The budget caps additional scored edits per rejected proposal.
+    conditioning_refinement_budget caps extra scored edits per selected
+    sample. Only strictly better feasible structures replace selected samples.
     repair_workers controls concurrent independent repairs (1 is serial; None auto).
     Full parallel waves may score up to workers-1 surplus repairs in the final
     wave; all edit evaluations are counted and accepted samples keep serial order.
@@ -83,7 +85,7 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
     seed = settings.seed if seed is None else int(seed)
     from nodefield.generation.feasibility_repair import FeasibilityRepair
     repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed, verbose=verbose,
-                                       workers=repair_workers)
+                                       workers=repair_workers, refinement_budget=conditioning_refinement_budget)
     result = []
     attempts = decoded = feasible = duplicates = 0
     from tqdm.auto import tqdm
@@ -111,6 +113,7 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
             if len(accepted) > missing:
                 order = np.argsort(self._score(q[0], accepted), kind="stable")[:missing]
                 accepted = [accepted[i] for i in order]
+            accepted = repair.refine_selected(q[0], accepted, deduplicator=deduplicator, previous=result)
             result.extend(accepted)
             progress.update(count)
             if verbose:
@@ -124,7 +127,8 @@ def generate_samples(self, condition, *, n_samples, max_attempts=None,
 def generate_population_samples(self, conditions, *, max_attempts_per_condition=10,
                                 batch_size=64, proposal_draws=None, seed=None,
                                 candidate_filter=None, deduplicator=None,
-                                use_feasibility=None, deduplicate=None, feasibility_repair_budget=None):
+                                use_feasibility=None, deduplicate=None, feasibility_repair_budget=None,
+                                conditioning_refinement_budget=None):
     """Draw one accepted graph per proposed condition in parallel batches.
 
     Each slot has its own strict raw-proposal budget; failed slots are
@@ -145,7 +149,7 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
     deduper = self._resolve_deduplicator(deduplicator, deduplicate)
     seed = settings.seed if seed is None else int(seed)
     from nodefield.generation.feasibility_repair import FeasibilityRepair
-    repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed, workers=1)
+    repair = FeasibilityRepair.resolve(self, feasibility_repair_budget, candidate_filter, seed, workers=1, refinement_budget=conditioning_refinement_budget)
     attempts = np.zeros(len(q), dtype=int)
     result = [None] * len(q)
     decoded = feasible = duplicates = 0
@@ -187,6 +191,8 @@ def generate_population_samples(self, conditions, *, max_attempts_per_condition=
                 duplicates += len(pool)-len(kept)
                 pool = [by_id[id(g)] for g in kept]
             if pool:
-                result[i] = pool[int(np.argmin(self._score(q[i], pool)))] if len(pool)>1 else pool[0]
+                chosen = pool[int(np.argmin(self._score(q[i], pool)))] if len(pool)>1 else pool[0]
+                result[i] = repair.refine_selected(q[i], [chosen], deduplicator=deduper,
+                    previous=[c for c in result if c is not None])[0]
     return PopulationSampleResult(tuple(result), attempts, decoded, feasible, duplicates, *repair.counts)
 

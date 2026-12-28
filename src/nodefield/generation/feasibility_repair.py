@@ -1,4 +1,4 @@
-"""Optional inference-time repair of rejected decoded graphs.
+"""Optional inference-time feasibility repair and conditioning refinement.
 
 Reuse the measured local search policy; never weaken the Boolean feasibility
 gate or let a repair violate the decoder's hard typed inventory.
@@ -62,13 +62,13 @@ class _RepairModel:
 _worker_repair = None
 
 
-def _initialize_repair_worker(model, budget):
+def _initialize_repair_worker(model, budget, refinement_budget):
     global _worker_repair
     import torch
     torch.set_num_threads(1)
     from threadpoolctl import threadpool_limits
     threadpool_limits(1)
-    _worker_repair = FeasibilityRepair(model, budget, model.ensure_feasibility().predict, 0)
+    _worker_repair = FeasibilityRepair(model, budget, model.ensure_feasibility().predict, 0, refinement_budget=refinement_budget)
 
 
 def _recover_worker(condition, candidate, seed):
@@ -77,17 +77,26 @@ def _recover_worker(condition, candidate, seed):
     return _worker_repair._recover(condition, candidate, seed)
 
 
+def _refine_worker(condition, candidate, seed):
+    if _worker_repair is None:
+        raise RuntimeError("Repair worker was not initialized")
+    return _worker_repair._refine(condition, candidate, seed)
+
+
 class FeasibilityRepair:
-    def __init__(self, model, budget, candidate_filter, seed, verbose=0, workers=1):
+    def __init__(self, model, budget, candidate_filter, seed, verbose=0, workers=1, refinement_budget=0):
         self.model = model
         self.budget = budget
+        self.refinement_budget = refinement_budget
         self.filter = candidate_filter
         self.verbose = verbose
         self.workers = workers
         self._parallel = None
         self.rng = np.random.default_rng(seed)
         self.attempted = self.repaired = self.evaluations = self.edits = 0
-        if budget:
+        self.refinement_rng = np.random.default_rng(np.random.SeedSequence([seed, 1]))
+        self.refinement_attempted = self.refined = self.refinement_evaluations = self.refinement_edits = 0
+        if budget or refinement_budget:
             if candidate_filter is None:
                 raise ValueError("Feasibility repair requires use_feasibility=True")
             estimator = model.ensure_feasibility()
@@ -99,16 +108,20 @@ class FeasibilityRepair:
                 raise ValueError("Feasibility repair requires a condition scorer")
 
     @classmethod
-    def resolve(cls, model, budget, candidate_filter, seed, verbose=0, workers=None):
+    def resolve(cls, model, budget, candidate_filter, seed, verbose=0, workers=None, refinement_budget=None):
         if budget is None:
             budget = getattr(model.settings.generation, "feasibility_repair_budget", 0)
         if isinstance(budget, bool) or not isinstance(budget, Integral) or budget < 0:
             raise ValueError("feasibility_repair_budget must be a nonnegative integer")
+        if refinement_budget is None:
+            refinement_budget = getattr(model.settings.generation, "conditioning_refinement_budget", 0)
+        if isinstance(refinement_budget, bool) or not isinstance(refinement_budget, Integral) or refinement_budget < 0:
+            raise ValueError("conditioning_refinement_budget must be a nonnegative integer")
         if workers is None:
             workers = min(4, getattr(getattr(model, "domain_adapter", None), "workers", 1))
         if isinstance(workers, bool) or not isinstance(workers, Integral) or workers < 1:
             raise ValueError("repair_workers must be a positive integer")
-        return cls(model, int(budget), candidate_filter, seed, verbose, int(workers))
+        return cls(model, int(budget), candidate_filter, seed, verbose, int(workers), int(refinement_budget))
 
     def __enter__(self):
         return self
@@ -148,8 +161,7 @@ class FeasibilityRepair:
         """Learned Boolean support is the only optional feasibility gate."""
         return self.model._accepted(candidates, self.filter)
 
-    def _recover(self, condition, candidate, seed):
-        """One independent bounded repair; return candidate and measured work."""
+    def _inventory_filter(self, candidate):
         model = self.model
         # Every local move preserves node identities, node labels and edge count.
         # A generic decoder can additionally require an exact edge-type histogram.
@@ -162,11 +174,16 @@ class FeasibilityRepair:
                 for g in graphs
             ], dtype=bool)
 
+        return inventory_filter
+
+    def _recover(self, condition, candidate, seed):
+        """One independent bounded repair; return candidate and measured work."""
+        model = self.model
         initial, final, accepted, _, scored, attempts = guided_graph_search(
             model, condition, [candidate], guidance=FeasibilityGuidance(),
             budget=self.budget, seed=seed,
             fidelity=lambda candidates: model._score(condition, candidates),
-            candidate_filter=inventory_filter, stop_on_feasible=True,
+            candidate_filter=self._inventory_filter(candidate), stop_on_feasible=True,
         )
         if not accepted or not self.keep([final.candidate])[0]:
             return None, scored, attempts
@@ -177,6 +194,64 @@ class FeasibilityRepair:
             "repair_evaluations": scored,
             "repair_edit_attempts": attempts,
         }), scored, attempts
+
+    def _refine(self, condition, candidate, seed):
+        """Explore feasible edits and retain only a strict fidelity improvement."""
+        model = self.model
+        initial, final, accepted, _, scored, attempts = guided_graph_search(
+            model, condition, [candidate],
+            guidance=FeasibilityGuidance(mode="gate", max_fidelity_degradation=0.),
+            budget=self.refinement_budget, seed=seed,
+            fidelity=lambda candidates: model._score(condition, candidates),
+            candidate_filter=self._inventory_filter(candidate), improve_only=True,
+        )
+        fixed = None
+        if accepted and final.fidelity < initial.fidelity and self.keep([final.candidate])[0]:
+            fixed = final.candidate
+        return fixed, scored, attempts
+
+    def refine_selected(self, condition, candidates, *, deduplicator=None, previous=()):
+        """Refine only selected outputs; retain originals on failure or collision."""
+        candidates = list(candidates)
+        if not self.refinement_budget or not candidates:
+            return candidates
+        from tqdm.auto import tqdm
+        workers = self.workers if self._parallel_supported() else 1
+        with tqdm(total=len(candidates), desc="Refine conditioning", unit="graph",
+                  position=1, leave=False, disable=not self.verbose) as progress:
+            for offset in range(0, len(candidates), workers):
+                wave = candidates[offset:offset+workers]
+                seeds = [int(self.refinement_rng.integers(2**31)) for _ in wave]
+                if len(wave) > 1:
+                    pool = self._worker_pool()
+                    futures = [pool.submit(_refine_worker, condition, c, seed)
+                               for c, seed in zip(wave, seeds)]
+                    outcomes = [f.result() for f in futures]
+                else:
+                    outcomes = [self._refine(condition, c, seed) for c, seed in zip(wave, seeds)]
+                for i, (fixed, scored, attempts) in enumerate(outcomes, offset):
+                    self.refinement_attempted += 1
+                    self.refinement_evaluations += scored
+                    self.refinement_edits += attempts
+                    original = candidates[i]
+                    if fixed is not None and self.keep([fixed])[0]:
+                        # Check strict improvement in the parent, including CPU-worker results.
+                        before, after = self.model._score(condition, [original, fixed])
+                        if after < before:
+                            if deduplicator is not None:
+                                others = [*previous, *candidates[:i], *candidates[i+1:]]
+                                deduplicator.fit([c.graph for c in others])
+                                if not deduplicator.filter([fixed.graph]):
+                                    progress.update(1)
+                                    continue
+                            candidates[i] = replace(fixed, diagnostics={
+                                **fixed.diagnostics, "conditioning_refined": True,
+                                "conditioning_before": float(before), "conditioning_after": float(after),
+                                "refinement_evaluations": scored, "refinement_edit_attempts": attempts,
+                            })
+                            self.refined += 1
+                    progress.update(1)
+        return candidates
 
     def _record(self, result, *, condition=None, original=None):
         fixed, scored, attempts = result
@@ -209,17 +284,22 @@ class FeasibilityRepair:
                 and all(callback is None or getattr(callback, "__self__", None) is self.model.domain_adapter
                         for callback in (scorer.descriptor, scorer.embeddings, getattr(scorer, "graph_prediction", None))))
 
-    def _recover_wave(self, condition, candidates):
-        """Ordered independent repairs; measure every launched search."""
-        if len(candidates) < 2 or not self._parallel_supported():
-            return [self.recover(condition, c) for c in candidates]
+    def _worker_pool(self):
         from joblib.externals.loky import ProcessPoolExecutor
         if self._parallel is None:
             # Dedicated pool: decoder/feature joblib calls must not replace it.
             self._parallel = ProcessPoolExecutor(max_workers=self.workers,
-                initializer=_initialize_repair_worker, initargs=(_RepairModel(self.model), self.budget))
+                initializer=_initialize_repair_worker,
+                initargs=(_RepairModel(self.model), self.budget, self.refinement_budget))
+        return self._parallel
+
+    def _recover_wave(self, condition, candidates):
+        """Ordered independent repairs; measure every launched search."""
+        if len(candidates) < 2 or not self._parallel_supported():
+            return [self.recover(condition, c) for c in candidates]
+        pool = self._worker_pool()
         seeds = [int(self.rng.integers(2**31)) for _ in candidates]
-        futures = [self._parallel.submit(_recover_worker, condition, c, seed)
+        futures = [pool.submit(_recover_worker, condition, c, seed)
                    for c, seed in zip(candidates, seeds)]
         return [self._record(f.result(), condition=condition, original=c)
                 for f,c in zip(futures,candidates)]
@@ -263,4 +343,5 @@ class FeasibilityRepair:
 
     @property
     def counts(self):
-        return self.attempted, self.repaired, self.evaluations, self.edits
+        return (self.attempted, self.repaired, self.evaluations, self.edits,
+                self.refinement_attempted, self.refined, self.refinement_evaluations, self.refinement_edits)

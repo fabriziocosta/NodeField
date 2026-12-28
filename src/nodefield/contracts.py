@@ -87,6 +87,10 @@ class SampleResult:
     repaired: int = 0
     repair_evaluations: int = 0
     repair_edit_attempts: int = 0
+    refinement_attempted: int = 0
+    refined: int = 0
+    refinement_evaluations: int = 0
+    refinement_edit_attempts: int = 0
 
     @property
     def statistics(self):
@@ -96,6 +100,8 @@ class SampleResult:
                     initially_feasible=self.feasible-self.repaired,
                     repair_attempted=self.repair_attempted, repaired=self.repaired,
                     repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts,
+                    refinement_attempted=self.refinement_attempted, refined=self.refined,
+                    refinement_evaluations=self.refinement_evaluations, refinement_edit_attempts=self.refinement_edit_attempts,
                     rejected_invalid=self.attempts-self.decoded,
                     rejected_infeasible=self.decoded-self.feasible,
                     rejected_duplicates=self.duplicates,
@@ -120,6 +126,10 @@ class PopulationSampleResult:
     repaired: int = 0
     repair_evaluations: int = 0
     repair_edit_attempts: int = 0
+    refinement_attempted: int = 0
+    refined: int = 0
+    refinement_evaluations: int = 0
+    refinement_edit_attempts: int = 0
 
     @property
     def statistics(self):
@@ -129,7 +139,9 @@ class PopulationSampleResult:
                     feasible=self.feasible, rejected_duplicates=self.duplicates,
                     initially_feasible=self.feasible-self.repaired,
                     repair_attempted=self.repair_attempted, repaired=self.repaired,
-                    repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts)
+                    repair_evaluations=self.repair_evaluations, repair_edit_attempts=self.repair_edit_attempts,
+                    refinement_attempted=self.refinement_attempted, refined=self.refined,
+                    refinement_evaluations=self.refinement_evaluations, refinement_edit_attempts=self.refinement_edit_attempts)
 
 
 

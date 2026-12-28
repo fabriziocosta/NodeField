@@ -281,6 +281,10 @@ def test_generation_notebooks_expose_optional_local_repair():
                    and any(isinstance(t, ast.Name) and t.id == "FEASIBILITY_REPAIR_BUDGET" for t in node.targets)
                    and isinstance(node.value, ast.Constant) and node.value.value > 0
                    for node in ast.walk(tree))
+        assert any(isinstance(node, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == "CONDITIONING_REFINEMENT_BUDGET" for t in node.targets)
+                   and isinstance(node.value, ast.Constant) and node.value.value > 0
+                   for node in ast.walk(tree))
         if name == "02_generate_mol.ipynb":
             assert "model.use_generic_decoder()" not in source
         calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
@@ -291,6 +295,9 @@ def test_generation_notebooks_expose_optional_local_repair():
             assert kwargs["use_feasibility"] == "USE_FEASIBILITY"
             assert kwargs["feasibility_repair_budget"] == (
                 "FEASIBILITY_REPAIR_BUDGET if USE_FEASIBILITY else 0"
+            )
+            assert kwargs["conditioning_refinement_budget"] == (
+                "CONDITIONING_REFINEMENT_BUDGET if USE_FEASIBILITY else 0"
             )
 
 

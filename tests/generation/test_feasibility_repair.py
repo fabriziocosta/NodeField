@@ -204,3 +204,77 @@ def test_parallel_repair_preserves_order_budgets_and_inventory():
     assert one.repair_evaluations <= 2*16
     with pytest.raises(ValueError, match="repair_workers"):
         model.generate_samples([4.],repair_workers=0,**kwargs)
+
+
+class UnrestrictedSupport(Support):
+    def node_violations(self, graphs):
+        return [np.zeros(len(g)) for g in graphs]
+
+
+def test_conditioning_refinement_improves_already_feasible_graphs():
+    model = model_with_star()
+    model.domain_adapter.feasibility_estimator = UnrestrictedSupport()
+    model.scorer = lambda q, candidates: np.array([
+        max(dict(c.graph.degree()).values()) - 2. for c in candidates])
+    kwargs = dict(n_samples=1, max_attempts=1, use_feasibility=True, seed=5)
+    baseline = model.generate_samples([1.], **kwargs)
+    refined = model.generate_samples([1.], conditioning_refinement_budget=16, **kwargs)
+    assert baseline.candidates[0].graph.degree(0) == 3
+    assert refined.repaired == 0 and refined.refined == refined.refinement_attempted == 1
+    assert 0 < refined.refinement_evaluations <= 16
+    assert refined.candidates[0].diagnostics["conditioning_before"] == 1.
+    assert refined.candidates[0].diagnostics["conditioning_after"] == 0.
+    assert max(dict(refined.candidates[0].graph.degree()).values()) == 2
+    assert model.generate([[1.]], use_feasibility=True, conditioning_refinement_budget=16, seed=5)[0].diagnostics["conditioning_refined"]
+    population = model.generate_population_samples([[1.], [2.]], use_feasibility=True,
+        conditioning_refinement_budget=16, max_attempts_per_condition=1, seed=5)
+    assert population.refined == 2 and population.refinement_evaluations <= 32
+
+
+def test_conditioning_refinement_retains_feasible_original_and_counts_rejected_edits():
+    model = model_with_star()
+    class StarSupport(Support):
+        def node_violations(self, graphs):
+            return [np.array([int(max(dict(g.degree()).values()) < 3)] * len(g)) for g in graphs]
+    model.domain_adapter.feasibility_estimator = StarSupport()
+    model.scorer = lambda q, candidates: np.array([
+        max(dict(c.graph.degree()).values()) - 2. for c in candidates])
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1,
+        use_feasibility=True, conditioning_refinement_budget=2, seed=5)
+    assert result.refined == 0 and result.refinement_attempted == 1
+    assert 0 < result.refinement_evaluations <= 2
+    assert result.candidates[0].graph.degree(0) == 3
+    assert model.feasibility_estimator.predict([result.candidates[0].graph])[0]
+    with pytest.raises(ValueError, match="use_feasibility=True"):
+        model.generate_samples([1.], n_samples=1, conditioning_refinement_budget=1, use_feasibility=False)
+    with pytest.raises(ValueError, match="conditioning_refinement_budget"):
+        model.generate_samples([1.], n_samples=1, conditioning_refinement_budget=-1, use_feasibility=True)
+
+
+def test_conditioning_refinement_runs_after_repair():
+    model = model_with_star()
+    model.scorer = lambda q, candidates: np.zeros(len(candidates))
+    result = model.generate_samples([1.], n_samples=1, max_attempts=1,
+        use_feasibility=True, feasibility_repair_budget=16, conditioning_refinement_budget=8, seed=5)
+    assert result.repaired == 1 and result.refinement_attempted == 1 and result.refined == 0
+    assert result.candidates[0].diagnostics["feasibility_repaired"]
+
+
+def test_refinement_cannot_collapse_selected_unique_graphs(monkeypatch):
+    from nodefield.generation.feasibility_repair import FeasibilityRepair
+    from nodefield.optimization.spaces import IsomorphicGraphDeduplicator
+    model = model_with_star()
+    model.domain_adapter.feasibility_estimator = UnrestrictedSupport()
+    model.scorer = lambda q, candidates: np.array([
+        max(dict(c.graph.degree()).values()) - 2. for c in candidates])
+    star = model.decoder(model.propose([[1.]])[0])
+    path = nx.path_graph(4)
+    nx.set_node_attributes(path, 0, "label")
+    nx.set_edge_attributes(path, 1, "label")
+    better = GraphCandidate(path, star.proposal)
+    repair = FeasibilityRepair(model, 0, model.feasibility_estimator.predict, 5, refinement_budget=8)
+    monkeypatch.setattr(repair, "_refine", lambda *args: (better, 1, 1))
+    retained = repair.refine_selected(np.array([1.]), [star, better],
+                                     deduplicator=IsomorphicGraphDeduplicator())
+    assert retained == [star, better]
+    assert repair.refinement_attempted == 2 and repair.refined == 0

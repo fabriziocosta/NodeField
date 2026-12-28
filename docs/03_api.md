@@ -166,6 +166,7 @@ result = model.generate_samples(
     use_feasibility=True,
     deduplicate=True,
     feasibility_repair_budget=96,
+    conditioning_refinement_budget=24,
     batch_size=64,
     repair_workers=4,
     verbose=1,
@@ -188,6 +189,21 @@ using bounded local graph edits. Specify `feasibility_repair_budget` to cap
 the number of scored edits per rejected proposal. With zero budget, only
 Boolean acceptance/rejection is performed. Failed repair does not relax the
 feasibility rule. `max_attempts` separately caps raw generated proposals.
+
+After repair and selection (including initially feasible graphs), optionally
+set `conditioning_refinement_budget=24` to search up to 24 additional scored
+graph edits per selected sample. The search measures the actual graph's
+condition discrepancy after each edit; only strictly improving, Boolean-feasible
+children can become new search parents. Unsupported or non-improving alternatives
+still consume the scored-edit budget. Hard inventories and connectivity are
+preserved; if no improvement is found or a refinement would duplicate another
+selected graph, the original sample is retained. Both budgets require
+`use_feasibility=True`; the refinement budget defaults to zero in the core API
+and to 24 in the generation notebooks when feasibility is enabled.
+No retraining is needed. `generate`, `generate_samples`, and
+`generate_population_samples` support the same option. Result statistics
+separately report `refinement_attempted`, `refined`,
+`refinement_evaluations`, and `refinement_edit_attempts`.
 
 Sample multiple candidates together using `batch_size`: the neural field and
 typed head run as one tensor batch, while large sets of independent graph

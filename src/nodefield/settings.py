@@ -62,13 +62,15 @@ class GenerationSettings:
     use_feasibility: bool = False
     deduplicate: bool = False
     feasibility_repair_budget: int = 0
+    conditioning_refinement_budget: int = 0
 
     def __post_init__(self):
         if self.draws < 1 or self.latent_noise < 0:
             raise ValueError("Invalid generation budget")
-        if (isinstance(self.feasibility_repair_budget, bool) or
-                not isinstance(self.feasibility_repair_budget, (int, np.integer)) or self.feasibility_repair_budget < 0):
-            raise ValueError("feasibility_repair_budget must be a nonnegative integer")
+        for name in ("feasibility_repair_budget", "conditioning_refinement_budget"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 0:
+                raise ValueError(f"{name} must be a nonnegative integer")
 
 
 

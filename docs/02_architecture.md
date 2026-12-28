@@ -48,7 +48,9 @@ flowchart TD
     P -->|Pass| C
     P -->|Fail or budget exhausted| X[Reject / resample]
     Q --> C
-    C --> G[Rank, deduplicate, return graphs]
+    C --> G[Rank and deduplicate]
+    G --> R2[Optional feasible conditioning refinement]
+    R2 --> OUT[Return distinct graphs]
 ```
 
 The rest of this document describes each module in the order of the data flow,
@@ -549,7 +551,31 @@ decoder remain unchanged; the search improves the particular candidate.
 
 The standard generation notebooks enable bounded repair (24 scored edits per
 rejected artificial graph; 96 per rejected molecule). A zero budget reduces
-this to Boolean rejection sampling. RDKit validity is reported independently
+this to Boolean rejection sampling.
+
+### Conditioning refinement after feasibility
+
+Once a candidate passes support, a separate optional search uses the same
+generic edits to minimize the discrepancy between the requested condition
+and the condition recomputed on the actual edited graph. This also applies
+to initially feasible graphs, not only repaired ones. Each new search parent
+must strictly improve its parent's discrepancy and pass Boolean support.
+The independent budget counts examined graphs, including rejected edits.
+It operates only on selected outputs rather than every oversampled proposal;
+the original is retained when no improvement is found or when the edited
+graph would duplicate another output. The maintained generation notebooks
+provide 24 scored edits per selected graph when feasibility is enabled;
+the core API defaults to zero for explicit cost control. No neural weights
+or feasibility estimates change.
+
+A paired smoke check on one held-out ZINC condition (three samples, same
+model and seed) improved two graphs and retained the third: mean measured
+conditioning discrepancy fell from 0.242 to 0.224 (7.4%), with 72 extra scored
+edits and all three remaining distinct and supported. CPU wall time was
+17.4 versus 19.6 seconds. This confirms the mechanism, not a population-level
+effect size.
+
+RDKit validity is reported independently
 after generation; it is not a construction, repair, or acceptance predicate
 in the current shared generator.
 

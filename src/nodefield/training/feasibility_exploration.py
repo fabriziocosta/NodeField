@@ -124,13 +124,15 @@ class _PrioritizedStates:
 
 def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelity,
                         candidate_filter=None, batch_size=8, stop_on_feasible=False,
-                        search_space=None):
+                        search_space=None, improve_only=False):
     """Compare gate/count/local policies under the same scored-candidate budget.
 
     Candidates are ordered with the first decoded draw as the baseline.
     All scored graphs are hard-valid and unique under the domain identity.
     Return the baseline, selected final, additional scored count, attempts.
     A selected infeasible endpoint is diagnostic only, never teaching data.
+    With improve_only, only strictly improving, Boolean-feasible children
+    enter the archive; all evaluated alternatives consume the same budget.
     """
     if not candidates:
         raise ValueError("At least one decoded starting graph is required")
@@ -161,9 +163,12 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
     hard_filter = (candidate_filter if getattr(candidate_filter, "__self__", None) is not estimator
                    else None)
 
-    def add(candidates, keys):
+    def add(candidates, keys, parent_errors=None):
         rows = assess_candidates(model, q, candidates, guidance, fidelity)
-        for c, key, (f, v, errors, cost) in zip(candidates, keys, rows):
+        for i, (c, key, (f, v, errors, cost)) in enumerate(zip(candidates, keys, rows)):
+            if improve_only and parent_errors is not None and (
+                    f >= parent_errors[i] or v != 0 or not estimator.predict([c.graph])[0]):
+                continue
             archive.append(_Observation(key, c, f, v, errors, cost))
 
     starts, keys = [], []
@@ -194,12 +199,14 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
             # initial draws fail, permit edits of the best initial draw.
             feasible = [r for r in eligible if r.violations == 0]
             eligible = feasible or [r for r in eligible if r.key in keys0]
+        if improve_only:
+            eligible = [r for r in eligible if r.key in keys0 or r.fidelity < initial.fidelity]
         if not eligible:
             break
         parents = sorted(eligible, key=lambda r: (
             (r.fidelity if guidance.mode == "gate" else r.cost)
             + 0.0125 * np.log1p(r.searches / 4)))[:guidance.parents]
-        pending, keys = [], []
+        pending, keys, parent_errors = [], [], []
         cap = min(batch_size, budget-scored)
         while parents and len(pending) < cap and attempts < max(120, 30 * budget):
             active = []
@@ -227,10 +234,11 @@ def guided_graph_search(model, q, candidates, *, guidance, budget, seed, fidelit
                     continue
                 keys.append(key)
                 pending.append(candidate)
+                parent_errors.append(r.fidelity)
             parents = active
         if not pending:
             break
-        add(pending, keys)
+        add(pending, keys, parent_errors)
         scored += len(pending)
         if stop_on_feasible and any(
                 r.violations == 0
